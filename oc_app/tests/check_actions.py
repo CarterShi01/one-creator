@@ -170,7 +170,7 @@ async def _served() -> None:
                 opened = await api.open_for_person(action.ref)
                 assert action.ref in opened["instructions"]
                 # The shared opening contract (ENTRY) leads every procedure.
-                assert "得到明确同意后，只写同意的部分" in opened["instructions"]
+                assert "Write only what they explicitly agreed to." in opened["instructions"]
                 assert {item["ref"] for item in opened.get("uses", ())} == set(action.uses)
             # A module's actions are visible as soon as the module is opened.
             members = await api.open("project")

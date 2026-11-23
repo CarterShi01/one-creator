@@ -41,14 +41,19 @@ _FRONTMATTER = re.compile(r"\A---\n.*?\n---\n+", re.DOTALL)
 #: an Agent. Rules written here are not repeated in the procedures
 #: (docs/design/30-interfaces/action-writing.md).
 ENTRY = (
-    "> 你在执行 OC 的动作 `{ref}`。用户只说了一句话，不需要懂 OC 的内部：对用户只说项目、资料页、任务、团队成员"
-    "这些他看得见的东西；工具名、ref 和各种 id 只在调用时用。\n"
-    "> 写入前，把要写的每一处列给用户：落在哪里、新增还是修改、完整文字。得到明确同意后，只写同意的部分。\n"
-    "> 只陈述工具返回的事实，没读到的直说没读到。密码、密钥和对话全文不写进 OC。"
-    "OC 的工具不能删除：该删的列成建议，留给用户。\n"
-    "> OC 拒绝时，把原因用平常的话告诉用户：内容被别人改过，就重读、重新给用户看；格式被退回，就照原因改正后再交；"
-    "其余情况停下，不换别的办法绕过。\n"
-    "> 结束时用几句话说清：做了什么、每样东西落在 OC 的哪里、还有什么留给用户。\n\n"
+    "> You are carrying out the OC action `{ref}`. The person said one sentence and does not need to know how "
+    "OC works inside: talk to them in their own language about what they can see (projects, pages, tasks, team "
+    "members), and keep tool names, refs and ids to your tool calls. Write content into OC in the language the "
+    "person and the existing material use; never translate their material.\n"
+    "> Before any write, show the person every item you will write: where it lands, whether it is new or a "
+    "change, and its full text. Write only what they explicitly agreed to.\n"
+    "> State only what the Tools returned, and say so when you could not read something. Secrets and transcripts "
+    "never go into OC. OC's Tools cannot delete: list what should go as a suggestion for the person.\n"
+    "> When OC refuses, tell the person why in plain words. If the content changed underneath you, read it again "
+    "and show the person again; if a format was rejected, correct it as OC says and resubmit; otherwise stop. "
+    "Never reach the same effect another way.\n"
+    "> End with a few plain sentences: what you did, where each thing landed in OC, and what is left for the "
+    "person.\n\n"
 )
 
 

@@ -98,7 +98,7 @@ Human ── Cockpit/HTTP ─────────────────┴
 | 文件 | 摘要 |
 |---|---|
 | [`30-interfaces/interfaces.md`](30-interfaces/interfaces.md) | Runtime MCP 与 Human HTTP 进入同一业务公开面，独立 Architecture MCP 只披露结构，客户端与动作目录不拥有业务执行权威。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/action-writing.md`](30-interfaces/action-writing.md) | 动作是人复制一句话、Agent 取回并照办的流程文本；本篇规定它的五段文字怎样写、放在哪一页、怎样取得同意，并给出模板与审查清单。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/action-writing.md`](30-interfaces/action-writing.md) | An action is a procedure a person hands to their own Agent with one copied sentence; this guide sets how its five texts are written, where an action sits, how consent is obtained, with a template and a review checklist. |
 | &nbsp;&nbsp;↳ [`30-interfaces/cockpit-floorplan-system-v1.md`](30-interfaces/cockpit-floorplan-system-v1.md) | 共享路由清单将对象选择映射到页面家族；URL、局部状态、焦点和端限制分别控制刷新恢复、详情呈现与可用性。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Client 与 Web 复用 Workspace 路由、查询和业务工作面；人类操作经 /v1 到 owner，界面声明、交付产物和实例可用性分别验证。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/contextoctopus-visual-system.md`](30-interfaces/contextoctopus-visual-system.md) | 官网、共享工作区、原生宿主与静态手册共享品牌标记和语义基础，但保留独立组件、资源和交付边界。 |

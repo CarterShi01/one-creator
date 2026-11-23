@@ -1,205 +1,240 @@
 ---
 doc: design
-title: "OC 动作写作规范"
+title: "OC action writing guide"
 status: current
-summary: "动作是人复制一句话、Agent 取回并照办的流程文本；本篇规定它的五段文字怎样写、放在哪一页、怎样取得同意，并给出模板与审查清单。"
+summary: "An action is a procedure a person hands to their own Agent with one copied sentence; this guide sets how its five texts are written, where an action sits, how consent is obtained, with a template and a review checklist."
 canon_ref: interfaces
 last_reconciled: "2026-11-23"
 owns: []
 ---
 
-# OC 动作写作规范
+# OC action writing guide
 
-人在 OC 里只会几个简单操作：点一个按钮，复制一句话，说给自己的 Agent。
-Agent 凭这句话从 OC 取回一段流程，用自己的模型推理，再调用 OC 的工具。
-OC 没有模型，也不启动任何 Agent，所以这段流程文本是 OC 影响 Agent 行为的唯一位置：
-资料该怎样留、什么时候问人、什么不该写，都只能写在这里。
-本篇是写这段文本的规范，读者是新增或修改动作的人。
+A person using OC knows a few simple operations: press a button, copy one sentence, say it to their own Agent.
+The Agent uses that sentence to fetch a procedure from OC, reasons with its own model, and calls OC's Tools.
+OC has no model and starts no Agent, so the procedure text is the only place where OC shapes what an Agent does:
+how material is kept, when the person is asked, what must never be written. This guide is for whoever adds or
+changes an action.
 
-动作的声明在 `oc_app/capabilities/<模块>/actions.py`，流程在同目录的 `actions/<名字>.md`，
-每个动作共用的开头在 `oc_app/capabilities/actions.py` 的 `ENTRY`。
-协议和目录接口见 [Runtime 与 Architecture MCP](mcp.md) 和 [HTTP 接口](http.md)。
+An action is declared in `oc_app/capabilities/<module>/actions.py`; its procedure is
+`actions/<name>.md` beside it; the opening shared by all actions is `ENTRY` in `oc_app/capabilities/actions.py`.
+An action is served as a [Skill](../glossary.md#skill) under its module's [Role](../glossary.md#role);
+see [Runtime and Architecture MCP](mcp.md) and [HTTP](http.md) for the protocol and the catalog.
 
-## 1. 一个动作的五段文字
+## 1. Languages
 
-| 文字 | 谁读，什么时候 | 写什么 | 限制 |
+Everything an Agent reads is English: `ENTRY`, every procedure, every `description`, and the instructions and
+descriptions of the Roles, Skills and Tools around them. Code comments are English.
+
+What the client shows stays Chinese: `title`, `hint` and the `sentence` the person copies.
+
+The person may speak any language. `ENTRY` tells the Agent to talk to the person in the person's language and
+to write content into OC in the language the person and the existing material use. A procedure therefore
+describes what to tell the person; it does not script the words. A button the person should press next is named
+by its Chinese title, because that is what they see, followed by the ref: the 合并 button (`project/merge`).
+
+## 2. The five texts of an action
+
+| Text | Who reads it, when | What it says | Limit |
 |---|---|---|---|
-| `title` 按钮名 | 人，扫一眼功能区 | 做完得到什么 | 不超过 8 个字 |
-| `hint` 悬停提示 | 人，犹豫要不要点 | Agent 会做什么、东西落在哪、人在哪一步点头 | 一两句，不超过 60 个字 |
-| `sentence` 那一句话 | 人复制；Agent 第一眼读到 | 动作的 ref、对象、要的结果 | 一行，不超过 60 个字，必须含 ref |
-| `description` 路由卡 | Agent，打开模块时看到全部动作的卡 | 这个动作是什么、写不写、怎样生效 | 英文一句 |
-| 流程（`.md`） | Agent，打开动作之后 | 步骤，和步骤要查的参考 | 一屏以内 |
+| `title` | the person, scanning the ribbon | what they get | Chinese, at most 8 characters |
+| `hint` | the person, deciding whether to press | what the Agent will do, where things land, where the person says yes | Chinese, one or two sentences, at most 60 characters |
+| `sentence` | the person copies it; it is the first thing the Agent reads | the action's ref, the object, the result wanted | Chinese, one line, at most 60 characters, contains the ref |
+| `description` | the Agent, on the module's routing cards | what the action is, whether it writes, how a change takes effect | English, one sentence |
+| procedure (`.md`) | the Agent, after opening the action | steps, and the reference those steps consult | English, one screen |
 
-`ENTRY` 接在每个流程前面，写所有动作共同的约定。流程里不重复它。
+`ENTRY` is prepended to every procedure and holds what all actions share. A procedure does not repeat it.
 
-## 2. 指针：那一句话和路由卡
+## 3. Pointers: the sentence and the routing card
 
-Agent 在读到流程之前，上下文里只有那一句话和路由卡。这两段是指针：
-指针怎样措辞，决定 Agent 会不会去取流程、取对哪一个。流程写得再好，指针含糊就等于没写。
+Before an Agent reads a procedure, all it has is the sentence and the routing card. Both are pointers: their
+wording, not the procedure behind them, decides whether the Agent fetches the procedure and which one. A good
+procedure behind a vague pointer does not run.
 
-- 那一句话把 ref 放在前半句。ref 是触发词：`请用 OC 的 project/save，……`。
-- 那一句话只说对象和结果，不说步骤。步骤属于流程。
-- 范围必须由人给时才留填空（`项目：＿，时间：＿`）。能由 Agent 查到的不留空。
-- 路由卡先写动作和对象，再写边界：`read only`、`as a draft the person decides on`、`after approval`。
-  Agent 靠边界判断这个动作会不会改东西。
-- 一种情形只写一个触发说法。几个近义词指向同一种情形，只留一个。
-- 路由卡不写流程里已经有的身份说明和背景。
-- `hint` 是给人的，不是给 Agent 的：用人看得见的东西说话（这个项目、团队页右侧的「待决定」）。
+- Put the ref in the first half of the sentence. The ref is the trigger: `请用 OC 的 project/save，……`.
+- The sentence names the object and the result. Steps belong to the procedure.
+- Leave a blank to fill (`项目：＿，时间：＿`) only when the scope must come from the person. Whatever the Agent
+  can look up gets no blank.
+- The routing card leads with the verb and the object, then states the boundary: `read only`,
+  `as a draft the person decides on`, `after the person approves`. The boundary is how the Agent knows whether the
+  action changes anything.
+- One trigger per case. Synonyms that name one case are one case written twice; keep one.
+- The routing card carries no background the procedure already has.
+- `hint` is for the person: it speaks of what they can see (this project, the 待决定 panel on the Team page).
 
-## 3. 流程正文
+## 4. The procedure
 
-### 3.1 步骤和参考
+### 4.1 Steps and reference
 
-流程由两种内容组成。步骤是 Agent 按顺序做的事；参考是做某一步时要查的规则、格式和判别标准。
+A procedure holds two kinds of content. Steps are what the Agent does, in order. Reference is what a step
+consults: rules, formats, criteria.
 
-1. 开头一两行说清这个动作产出什么、落在哪里、不做什么。只读的动作第一句就写「只读」。
-2. 然后是编号步骤，顺序固定为：读、判断、给用户看、写、收尾。
-3. 只有一步用到的参考写在那一步里；几步共用或篇幅长的参考（例如草案的 YAML 格式）放在步骤之后，单独一节，
-   并在用到的那一步点名。
+1. Open with one or two lines: what the action produces, where it lands, what it leaves alone. A read-only
+   action starts with the words `Read only.`
+2. Then numbered steps, in this order: read, judge, show the person, write, close.
+3. Reference used by one step sits in that step. Reference that several steps share, or that is long (a draft's
+   YAML format), gets its own section after the steps, and the step that needs it names the section.
 
-每段内容放在三层里的一层，按 Agent 多快需要它来定：
+Each piece of content sits on one of three tiers, by how soon the Agent needs it:
 
-- 文内步骤：每次执行都要做的；
-- 文内参考：每次执行都可能查的；
-- 披露出去的参考：只有部分情形才用的，交给另一个 [Skill](../glossary.md#skill) 或工具自己的说明，流程里只留指针
-  （「打开 `work/planning/plan-work`，按它的流程办」）。
+- step in the file: done on every run;
+- reference in the file: may be consulted on every run;
+- disclosed reference: needed on some branches only. It lives in another Skill or in a Tool's own description,
+  and the procedure keeps a pointer (`Open work/planning/plan-work and follow it`).
 
-留在文内太多，步骤被淹没；推出去太多，Agent 拿不到要用的东西。判断办法是看分支：
-每条分支都要用的留在文内，只有个别分支用的推出去。
+Keep too much in the file and the steps drown; push too much out and the Agent lacks what it needs. Decide by
+branch: what every branch needs stays, what only some branches reach goes behind a pointer.
 
-一个概念的定义、规则和例外写在一处，不拆散到几个步骤里。
+Keep a concept's definition, rules and exceptions together under one step or heading.
 
-### 3.2 每一步有完成标准
+### 4.2 Every step ends on a completion criterion
 
-一步写到 Agent 能分清「做完」和「没做完」为止。两点决定它管不管用：
+Write each step until the Agent can tell done from not done. Two properties make the criterion work:
 
-- 可判断：「了解清楚」不可判断，「目的、完成标准、上级项目三样都有答案」可判断。
-- 有要求：「列出问题」要求低，「每一条都指回具体的页面或任务，指不回的不写」要求高。
-  要求写在措辞里，Agent 才会去做那些没有单列成步骤的查证。
+- Checkable. "Understand the request" is not checkable. "Purpose, name and parent each have an answer" is.
+- Demanding. "List the problems" asks little. "Every item names the page or Task it comes from; drop what has no
+  source" asks for the digging that is not written as its own step.
 
-界线含糊时 Agent 会提前收工，去做后面看得见的步骤。先把界线写清；仍然含糊再考虑拆成两个动作。
+A vague bound lets the Agent stop early and move to the steps it can see ahead. Sharpen the bound first; split
+the action in two only if it stays vague.
 
-### 3.3 用词
+A procedure also says where it ends early: when the object is missing, when nothing qualifies, when the person
+declines. Write `stop` at that point.
 
-- 固定用词。同一个意思全篇只用一个词，并且选 Agent 已经懂的词：
-  「出处」「现行页」「草案」「预览」「只读」「请你决定」「没有值得留的」。换一个说法，Agent 会当成另一件事。
-- 写要做成什么，不写一串禁令。「优先补进已有页面」比「不要重复建页」有效：禁令会把被禁的做法带进上下文。
-  禁令只留给硬边界（不存密钥、不替用户批准），并且和正面目标写在一起。
-- 对 Agent 用「你」，对人用「用户」。
+### 4.3 Wording
 
-### 3.4 修剪
+- Fixed words. One meaning, one word, throughout, chosen from words an Agent already knows: `source`,
+  `current page`, `draft`, `preview`, `read only`, `for the person to decide`, `nothing worth keeping`. A second
+  wording reads as a second thing.
+- State the target, not a list of bans. "Prefer adding to an existing page" works better than "do not create
+  duplicate pages": a ban brings the banned behaviour into context. Keep bans for hard boundaries (no secrets, no
+  approving for the person) and pair each with the target.
+- The Agent is `you`; the human is `the person`.
 
-- 一个意思只写在一处。共同约定只在 `ENTRY`；工具的参数含义只在工具自己的说明里；
-  别的动作负责的事只留一句指路（「重复的页面留给 `project/merge`」）。
-- 流程不抄 Agent 自己查得到的东西。工具说明里已有的参数不再解释；只写查不到的：
-  不成文的约定、这样做的原因、会踩的坑（「自动执行的任务不能直接改成完成，会被拒绝」）。
-- 逐句问：删掉这一句，Agent 的做法会变吗？不会变就整句删，不是删几个字。
-  「认真检查」「注意质量」这类话 Agent 默认就照办，写了等于没写。
-- 流程超过一屏时，先删，再把只有个别分支用的内容推出去，最后才考虑拆。
+### 4.4 Pruning
 
-## 4. OC 的原则
+- One meaning lives in one place. Shared rules live in `ENTRY`; what a parameter means lives in the Tool's
+  description; work another action owns gets one pointing line (`leave duplicates to project/merge`).
+- Do not copy what the Agent can look up. Write what it cannot find: the unwritten convention, the reason, the
+  trap (`an automatic Task cannot be moved to done by you; OC refuses`).
+- Test every sentence: if it were deleted, would the Agent act differently? If not, delete the whole sentence.
+  "Check carefully" and "keep quality high" are obeyed by default and say nothing.
+- When a procedure exceeds one screen: delete first, then push branch-only content behind a pointer, and split
+  only as a last resort.
 
-下面每条都是可以对照流程逐条检查的规则。前七条说人怎样感受 OC，后七条说 OC 的资料怎样保持可信。
+## 5. OC's principles
 
-| 编号 | 规则 | 怎样检查 |
+Each row is a rule a procedure can be checked against. P1 to P7 are about what the person experiences; P8 to
+P14 keep what OC holds trustworthy.
+
+| No. | Rule | How to check |
 |---|---|---|
-| P1 | 人不需要懂 OC 的内部 | 流程里要 Agent 对用户说的话，没有 ref、slug、etag、digest 和工具名；要用户提供的只有他说得出的东西（项目名、一段时间、一件事） |
-| P2 | 一句话进，几句人话出 | 只靠那一句话就能开始；查得到的事实由 Agent 查，只把决定留给用户；最后一步是给用户的说明 |
-| P3 | 先问后写，给看全文 | 每个写入步骤之前，有一步列出落点、新增还是修改、完整文字，并等用户同意 |
-| P4 | 先补后建 | 新建之前有一步读已有的；能补进已有页面、已有成员、已有任务就不新建 |
-| P5 | 留出处 | 留下的每条结论写明出自哪次会话、哪个任务或哪一页；指不回出处的不写 |
-| P6 | 宁缺毋滥 | 流程写明空结果怎么办：直接说「没有值得留的」，动作到此结束 |
-| P7 | 不替人裁决 | 遇到互相矛盾的内容，流程要求并列两边和各自出处，由用户决定 |
-| P8 | 不存机密和全文 | 密码、密钥、令牌、系统提示、工具输出、对话全文都不进 OC；会话只留概括和提炼出的结果 |
-| P9 | 说清落点和剩余 | 收尾逐项说：哪一页、哪个任务、哪份草案，在 OC 哪个页面看得到；还有什么要用户自己做 |
-| P10 | 只读先声明 | 只读动作的流程第一句是「只读」，路由卡里有 `read only` |
-| P11 | 只点名用得到、验得了的 | 流程点名的本模块工具都在 `uses` 里；别的模块以「打开 `模块`」点名；不写工具返回里核实不了的事 |
-| P12 | 被拒就报告 | OC 拒绝（内容已被改动、没有权限、状态不允许）时报告原因；不换一个工具达到同样效果 |
-| P13 | 范围由人给 | 批量动作只处理用户点名的范围；没有范围就先问，不默认「全部」 |
-| P14 | OC 不运行也不触发 | 流程不承诺「以后自动」；定时和提醒由 Agent 那边或用户自己安排 |
+| P1 | The person never needs to know OC's internals | Nothing the Agent is told to say to the person contains a ref, slug, etag, digest or tool name; the person is asked only for what they can name (a project, a period, a piece of work) |
+| P2 | One sentence in, a plain result out | The copied sentence is enough to start; the Agent looks up facts and leaves only decisions to the person; the last step tells the person the outcome |
+| P3 | Ask before writing, show the full text | Before every write step there is a step that shows where each item lands, new or changed, and its full text, and waits for the person |
+| P4 | Add to what exists before creating | A read of what exists comes before any creation; an existing page, member or Task is extended when it fits |
+| P5 | Every kept conclusion points to its source | Each item kept names the session, Task or page it comes from; an item with no source is dropped |
+| P6 | Nothing rather than padding | The procedure says what to do with an empty result: tell the person there is nothing worth keeping, and stop |
+| P7 | Never settle a contradiction for the person | On conflicting material the procedure has the Agent show both sides with their sources and wait |
+| P8 | No secrets, no transcripts | Passwords, keys, tokens, system prompts, tool output and full conversations never enter OC; a session keeps a summary and distilled results |
+| P9 | Say where things landed and what is left | The closing step names each page, Task and draft, where in OC the person sees it, and what the person still has to do |
+| P10 | A read-only action says so first | The procedure starts with `Read only.` and the routing card contains `read only` |
+| P11 | Name only what is used and can be verified | Every Tool of the action's own module that the procedure names is in `uses`, and every `uses` entry is named; another module's Tool is named by full ref after `open <module>`; every ref exists; `check_actions` enforces all of this. No claim the Tools' results cannot confirm |
+| P12 | Report a refusal, never work around it | When OC refuses (content changed, no permission, state not allowed) the Agent reports the reason; it does not reach the same effect with another Tool |
+| P13 | The person sets the scope | A batch action handles only the scope the person names; with no scope it asks, and never assumes "everything" |
+| P14 | OC runs nothing and triggers nothing | No procedure promises that something happens later by itself; schedules and reminders belong to the Agent's side or the person |
 
-P3、P8、P9、P12 和「OC 的工具不能删除」已经写在 `ENTRY` 里，流程只写与它不同的地方。
+P1, P3, P8, P9, P12 and "OC's Tools cannot delete" are stated in `ENTRY`. A procedure writes only where it
+differs.
 
-## 5. 放在哪一页，怎样取得同意
+## 6. Where an action sits and how consent is obtained
 
-**动作放在结果落下的那一页。** 结果是项目资料，按钮在项目页；结果是任务，在工作页；结果是团队能力，在团队页。
-Agent 页只放对象是会话本身的动作。人因此有两个时刻：
+**An action sits on the page where its result lands.** Project material: the Project
+page. Tasks: the Work page. Team abilities: the Team page. The Agent page holds only actions whose object is the
+session itself. That gives the person two moments:
 
-| 时刻 | 人知道什么 | 用哪个动作 |
+| Moment | What the person knows | Action |
 |---|---|---|
-| 正在对话，知道东西该去哪 | 去处 | 项目页「记下对话」`project/save`、团队页「沉淀能力」`team/capture`、工作页「规划」`work/plan` |
-| 对话告一段落，只想把它收好 | 只知道「这次会话」 | Agent 页「归档这次会话」`agent/archive-session`：Agent 把会话的产出分成项目资料、可复用的方法、要做的事三栏，同意后分别落到项目、团队和工作 |
+| In a live conversation, knowing where things belong | the destination | Project page 记下对话 (`project/save`), Team page 沉淀能力 (`team/capture`), Work page 规划 (`work/plan`) |
+| The conversation is over and should be put away | only "this session" | Agent page 归档这次会话 (`agent/archive-session`): the Agent sorts what the conversation produced into project material, reusable methods and things to do, and after agreement the results land in Project, Team and Work |
 
-「整理会话」`agent/organize-sessions` 是「归档这次会话」的批量版，用于补录旧会话，只处理用户点名的范围。
+整理会话 (`agent/organize-sessions`) is the batch form of 归档这次会话, for sessions that were never put away.
+It handles only the scope the person names.
 
-同意在哪里取得，按内容的来源和去处定：
+Where consent is given depends on where the content comes from and where it goes:
 
-| 情形 | 在哪里同意 | 之后 |
+| Case | Where the person agrees | Then |
 |---|---|---|
-| 来源是当前对话，写项目资料或任务 | 对话里：用户看过完整内容并同意 | Agent 直接写 |
-| 批量或补录（用户不在那些对话的现场） | 对话里确认清单，再到 OC 的「待决定」逐份批准 | 批准后由 OC 写入 |
-| 任何团队改动 | 对话里看过草案，再到团队页「待决定」采纳 | 采纳后生效 |
+| The source is the current conversation; the target is Project material or Tasks | in the conversation, after seeing the full content | the Agent writes |
+| Batch or backfill (the person is not looking at those conversations) | in the conversation for the list, then item by item in OC's 待决定 panel | OC writes on approval |
+| Any Team change | in the conversation for the draft, then on the Team page's 待决定 panel | it takes effect when accepted |
 
-**把当前对话变成 OC 内容的动作，写完后登记会话。** 用 `agent/record-session` 记下标题、一句概括和写下的每一项
-（哪一页、哪份草案、哪个任务）。Agent 页的会话列表因此能看到一次会话产出了什么。
-会话记录只有概括和产出的指向，没有对话全文。同一次对话里先后用了几个动作，用同一个会话标识，产出并进同一条记录。
+**An action that turns the current conversation into OC content records the session when it has written.** It
+calls `agent/record-session` with a title, one line, and one output per thing written (page, Team draft, Task).
+The Agent page's session list then shows what a session produced. A session record holds a summary and pointers,
+never the conversation. Several actions used in one conversation pass the same `session_key`, so their outputs
+join one record.
 
-## 6. 流程模板
+## 7. Procedure template
 
 ```markdown
-# <按钮名>：<一句话说产出>
+# <What the action produces, in a few words>
 
-<产出什么、落在哪里、不做什么。只读动作第一句写「只读」。>
+<What it produces, where it lands, what it leaves alone. A read-only action starts with "Read only.">
 
-1. <读：用哪些工具读什么。对象找不到时怎么办。>
-2. <判断：按什么标准挑、分、拟。空结果时说什么并结束。>
-3. <给用户看：清单每一行有哪几样。哪些列为「请你决定」。>
-4. <写：用户同意后，哪个工具写到哪里。只写与 ENTRY 不同的失败处理。>
-5. <收尾：来源是当前对话时登记会话；告诉用户每样东西在 OC 哪里看、还剩什么。>
+1. <Read: which Tools read what. What to do when the object is not found.>
+2. <Judge: the criteria for picking, sorting or drafting. What to say on an empty result; stop.>
+3. <Show the person: what each line of the list contains. What is listed "for the person to decide".>
+4. <Write: after agreement, which Tool writes where. Only the failure handling that differs from ENTRY.>
+5. <Close: record the session when the source is the current conversation; tell the person where each thing is
+   and what is left.>
 
-## <参考的名字>
+## <Name of the reference>
 
-<第 N 步要查的格式或判别标准。>
+<The format or criteria step N consults.>
 ```
 
-## 7. 审查清单
+## 8. Review checklist
 
-改完一个动作，把自己当成第一次读到它的 Agent，从那一句话读起，逐条回答：
+After changing an action, read it as an Agent meeting it for the first time, starting from the copied sentence:
 
-1. 只凭那一句话和路由卡，我知道要打开哪个动作、它会不会改东西吗？
-2. 开头两行读完，我知道产出是什么、落在哪里吗？
-3. 每一步我都能判断「做完了没有」吗？有没有「了解清楚」「适当整理」这样的界线？
-4. 流程点名的每个工具，本模块的都在 `uses` 里吗？别的模块的是不是写了「打开 `模块`」？
-5. 有没有一句话删掉后我的做法不变？有没有和 `ENTRY`、工具说明、别的动作重复的话？
-6. 结果是空的时候，流程告诉我怎么办了吗？
-7. 对象找不到、范围没给、OC 拒绝时，流程告诉我怎么办了吗？
-8. 流程让我对用户说的话里，有没有 ref、slug、etag 这类内部词？
-9. 第 4 节的十四条，每一条都过了吗？
-10. `title`、`hint`、`sentence` 过了 `oc_app/tests/check_actions.py` 的长度检查吗？
+1. From the sentence and the routing card alone, do I know which action to open and whether it changes anything?
+2. After the opening lines, do I know what is produced and where it lands?
+3. Can I tell for every step whether it is done? Is any bound as soft as "understand" or "tidy as appropriate"?
+4. Does `check_actions` pass, so every Tool I am told to use is bound or reachable by `open <module>`?
+5. Is there a sentence whose deletion would not change what I do? Anything repeated from `ENTRY`, from a Tool's
+   description, or from another action?
+6. Does the procedure tell me what to do with an empty result?
+7. Does it tell me what to do when the object is missing, the scope is absent, or OC refuses?
+8. Is there anything I am told to say to the person that contains a ref, slug or etag?
+9. Does every row of section 5 hold?
+10. Are `title`, `hint` and `sentence` Chinese and within the limits, and is everything else English?
 
-第 1、2、8 条换一个没见过这个动作的人来读更可靠。
+Items 1, 2 and 8 are best answered by someone who has not seen the action before.
 
-## 8. 来源与许可
+## 9. Sources and licence
 
-第 2、3 节的方法（指针、步骤与参考、信息层级、完成标准、固定用词、修剪）改写自 Matt Pocock 的
-`writing-for-agents`（<https://github.com/mattpocock/skills>，MIT License，© 2026 Matt Pocock）。
-本篇没有复制原文，按 OC 的动作重新表述。第 4、5 节是 OC 自己的规则。
+The method of sections 3 and 4 (pointers, steps and reference, the three tiers, completion criteria, fixed
+words, pruning) is adapted from `writing-for-agents` by Matt Pocock
+(<https://github.com/mattpocock/skills>, MIT License, © 2026 Matt Pocock). Nothing is copied; it is restated
+for OC's actions. Sections 1, 5 and 6 are OC's own rules.
 
-下表列出流程结构有所借鉴的动作。借鉴的是结构，文字按 OC 的资料、工具和非工程用户重写；
-各流程正文里不再逐一注明。
+The table lists the actions whose structure is adapted from other skills of the same repository (same licence).
+The structure is borrowed; the text is written for OC's data, Tools and non-engineer users, and the procedures
+carry no per-file credit.
 
-| OC 动作 | 借鉴的结构 | 出自同一仓库的 skill |
+| OC action | Structure adapted | Skill |
 |---|---|---|
-| `agent/archive-session`、`agent/resume` | 给接手的人写交接：做到哪、东西在哪、下一步；已经在别处的内容只指过去，不复述；去掉敏感信息 | `handoff` |
-| `work/plan`、`project/plan`、`work/split` | 竖着切：每一片从头到尾交付一个能单独验收的结果；标明谁挡着谁；一片一次做得完 | `to-tickets` |
-| `project/create`、`project/create-sub`、`team/hire`、`work/plan` 的澄清一步 | 一轮问完当前能问的问题，每个问题带上建议的答案；查得到的事实自己查，只把决定留给人 | `grilling` |
-| `team/capture`、`team/capture-member`、`project/distill` | 回顾：从原始记录里按类别找候选，按价值排序给人挑 | `retro` |
-| `work/tidy`、`project/organize`、`project/organize-all`、`team/organize`、`automation/review` | 分拣：每一项归入一个明确的处理，先给建议再等指示；已经决定过的不再问 | `triage` |
-| `project/save` | 只综合已经谈过的内容，不再访谈 | `to-spec` |
+| `agent/archive-session`, `agent/resume` | A handoff for whoever continues: where things stand, where things are, the next step; what is already kept elsewhere is pointed to, not retold; sensitive data removed | `handoff` |
+| `work/plan`, `project/plan`, `work/split` | Vertical slices: each delivers one result that can be verified by itself; blocking edges; each sized for one sitting | `to-tickets` |
+| the clarifying step of `project/create`, `project/create-sub`, `team/hire`, `work/plan` | Ask every open question in one round, each with a recommended answer; look up facts, leave decisions to the person | `grilling` |
+| `team/capture`, `team/capture-member`, `project/distill` | A retrospective: read the primary record, look for candidates by category, present them ordered by value | `retro` |
+| `work/tidy`, `project/organize`, `project/organize-all`, `team/organize`, `automation/review` | Triage: every item gets exactly one disposition; recommend first, then wait; never re-ask what is settled | `triage` |
+| `project/save` | Synthesis without interview: only what was already discussed | `to-spec` |
 
-## 代码证据
+## Code evidence
 
-- `oc_app/capabilities/actions.py:1`：`Action` 声明、`ENTRY` 和声明的自检。
-- `oc_app/capabilities/action_catalog.py:1`：客户端读取的按钮目录。
-- `oc_app/tests/check_actions.py:1`：长度、ref、`uses` 不出模块和动作数量的检查。
-- `oc_app/capabilities/agent/sessions.py:1`：会话工具，包括 `record-session`。
+- `oc_app/capabilities/actions.py:1`: the `Action` declaration, `ENTRY` and the declaration's own checks.
+- `oc_app/capabilities/action_catalog.py:1`: the button catalog a client reads.
+- `oc_app/tests/check_actions.py:1`: lengths, refs, `uses` and the action counts.
+- `oc_app/capabilities/agent/sessions.py:1`: the session Tools, including `record-session`.
