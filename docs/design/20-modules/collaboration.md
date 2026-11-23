@@ -4,7 +4,7 @@ title: "身份、授权、团队与审计"
 status: current
 summary: "Account 管身份凭据，Authorization 管实时资源裁决，Team 管可复用能力与审核草稿，Audit 管收据。"
 canon_ref: modules
-last_reconciled: "2026-11-22"
+last_reconciled: "2026-11-23"
 owns: [account, authorization, team, audit]
 ---
 
@@ -63,8 +63,12 @@ OC 不安装、运行或回读任何 Team 定时任务。主机上由更早版�
 否则会继续按时启动并失败。
 内置成员保留职责、[Skill](../glossary.md#skill) 与做法，名下没有转发外部服务的 Tool。
 
+团队只是领域专家的名册。团队管理是 `team` 根下的普通 Tool（`team/list-roster`、`team/get-role`、`team/create-draft`、
+`team/decide-draft` 等，`oc_app/capabilities/team/management.py`）与两个 Skill `team/inspect-team`、`team/govern-team-change`，
+它们不是成员，团队页不把它们列成成员，也不能被草案当作成员修改。
+
 Team 的动作（`oc_app/capabilities/team/actions.py`）：集合上「招新成员」`team/hire`（写一份 add_profile 草稿）、
-「沉淀能力」`team/capture`、「问问谁合适」`team/consult`、「整理团队」`team/organize`（update_profile /
+「沉淀能力」`team/capture`、「问问谁合适」`team/consult`、「组织讨论」`team/discuss`（只读，主持几位成员轮流发言并收敛成纪要）、「整理团队」`team/organize`（update_profile /
 update_skill 草稿）、「盘点缺什么」`team/gaps`（只读）；成员对象上「让它来做」`team/assign`（只读，打开该成员照它的说明做）、「给它沉淀能力」`team/capture-member`（给这一个成员的
 add_skill / update_skill 草稿），
 以及两个直接执行的动作「编辑」`team.edit`（提交一份 update_profile 草稿）和「历史版本」`team.history`（该成员的托管图历史与退回）。
@@ -76,7 +80,7 @@ add_skill / update_skill 草稿），
 `agent` 入口的动作都作用于一个选中的 Agent（集合上只有直接执行的「接入 Agent」`agent.connect`）：
 「盘点自己」`agent/inventory`、「归档这次会话」`agent/archive-session`、「接着上次干」`agent/resume`、
 「整理会话」`agent/organize-sessions`。`agent/inventory` 组合读取
-Work 的注册、机器、可达性与持有任务，Resident 的常驻能力/日程/连接报告，
+Work 的注册、机器、可达性与持有任务，Automation reports 组件的常驻能力与日程报告，
 以及 Account 的请求身份。盘点把「会什么」「连着什么」写成这个 Agent 的自述页
 （`agent/write-self-description`，见 [portfolio §2.2](portfolio.md)）；定时任务照旧记到常驻上报，
 只在 自动化 › 定时 里显示。Agent 的会话记录见 [portfolio §2.1](portfolio.md)。

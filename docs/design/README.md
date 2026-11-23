@@ -82,14 +82,14 @@ Human ── Cockpit/HTTP ─────────────────┴
 
 | 文件 | 摘要 |
 |---|---|
-| [`20-modules/modules.md`](20-modules/modules.md) | 模块按事实权威分界；能力树、HTTP、文件视图和 Agent 动作都是公开面的投影，不产生重复业务模型。 |
-| &nbsp;&nbsp;↳ [`20-modules/automation.md`](20-modules/automation.md) | Automation 只拥有三样记录：用户把哪个 Agent 连接指定为中控、中控行事的说明书、每条消息的处理记录。消息归 Message，执行归 Work；OC 不带模型、不跑循环。 |
+| [`20-modules/modules.md`](20-modules/modules.md) | 十个业务模块按事实权威分界并与前端一级入口对应；能力树、HTTP、文件视图和 Agent 动作都是公开面的投影，不产生重复业务模型。 |
+| &nbsp;&nbsp;↳ [`20-modules/automation.md`](20-modules/automation.md) | Automation 是一个模块五个组件：inbox（消息）、router（中控）、delivery（推送与唤醒）、sources（外部事件）、reports（Agent 上报）；别的模块只经 MessageSink 写消息，执行归 Work；OC 不带模型、不跑循环。 |
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | Account 管身份凭据，Authorization 管实时资源裁决，Team 管可复用能力与审核草稿，Audit 管收据。 |
-| &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | Operations、Resident 和 Distribution 分别拥有实例地址与更新、常驻上报和接入交付合同。 |
-| &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Information 拥有外部事件、富化分流轨迹和投递意图；外部处理器与连接目录的存在不等于现场连接成功。 |
+| &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | System 模块拥有实例地址与更新、健康、接入交付合同与套餐；Agent 的常驻上报归 Automation 的 reports 组件。 |
+| &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Automation 的 sources 组件拥有外部事件、分流轨迹和投递意图；外部处理器与连接目录的存在不等于现场连接成功。 |
 | &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Project 管笔记、资源及六文种长期文档，Work 管独立 Task Context，Space 提供回 owner 的文件视图而非另一份知识权威。 |
-| &nbsp;&nbsp;↳ [`20-modules/message.md`](20-modules/message.md) | Message 维护 principal 的持久收件事实；Producer、业务对象和通知通道分别保有自己的权威。 |
-| &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Project 组织长期上下文，Reconciliation 将有授权的来源证据转换为可审阅 owner 操作。 |
+| &nbsp;&nbsp;↳ [`20-modules/message.md`](20-modules/message.md) | Automation 的 inbox 组件维护 principal 的持久收件事实；Producer 只经 MessageSink 写入，业务对象和通知通道分别保有自己的权威。 |
+| &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Project 组织长期上下文；Agent 模块的会话把有授权的来源证据转换为可审阅 owner 操作。 |
 | &nbsp;&nbsp;↳ [`20-modules/work-planning-two-stage-disclosure.md`](20-modules/work-planning-two-stage-disclosure.md) | 规划先筛选 Team Profile 描述再检查候选结构，以 digest 校验的预览提交原生 Task DAG，并记录精确分配与版本证据。 |
 | &nbsp;&nbsp;↳ [`20-modules/work.md`](20-modules/work.md) | Work 拥有可无项目的 Task、DAG、分配、独立 Context 和执行租约；Agent 经领取合同执行，Autopilot 是独立会话驱动进程。 |
 

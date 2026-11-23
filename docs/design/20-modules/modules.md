@@ -2,13 +2,13 @@
 doc: design
 title: "业务模块与事实权威"
 status: current
-summary: "模块按事实权威分界；能力树、HTTP、文件视图和 Agent 动作都是公开面的投影，不产生重复业务模型。"
+summary: "十个业务模块按事实权威分界并与前端一级入口对应；能力树、HTTP、文件视图和 Agent 动作都是公开面的投影，不产生重复业务模型。"
 canon: modules
-last_reconciled: "2026-11-22"
+last_reconciled: "2026-11-23"
 acceptance_questions:
-  - "Project、Task、Agent 和 Workspace 分别由谁解释？"
+  - "Project、Task、Agent 和 Workspace 分别由谁解释？前端每个一级入口对应哪个后端模块？"
   - "Account 与 Authorization 的职责为何不同？"
-  - "Information 与 Message 保存的是哪两类事实？"
+  - "Automation 的收件箱与外部事件保存的是哪两类事实？"
   - "动作与公开协议如何进入 owner 的用例？"
   - "数据存在、能力披露和现场可用如何分别验证？"
 ---
@@ -21,28 +21,49 @@ acceptance_questions:
 
 ## 1. 模块地图
 
-| 事实 | 业务 owner / 公开面 | 边界 |
+业务模块是 `oc_app/modules` 下的十个目录：`account`、`agent`、`audit`、`authorization`、`automation`、
+`project`、`space`、`system`、`team`、`work`。
+
+| 事实 | 业务 owner | 边界 |
 |---|---|---|
-| 项目树、类型、标签、状态、内容政策 | Project | 项目不是机器目录 |
-| 上传来源的审阅计划与应用回执 | Reconciliation | 不建立第二份会话数据库 |
+| 项目树、类型、标签、状态、内容政策；项目动作（含组合审查） | Project | 项目不是机器目录 |
 | Task、依赖、分配、Context、租约与 presence | Work | Task 可以没有 Project |
-| Profile、资源与团队草稿 | Team | Profile 不是运行中的 Agent |
+| 成员（领域专家）、它们的能力与团队草案 | Team | 成员不是运行中的 Agent；团队管理是普通 Tool 与动作 |
+| 接入的 Agent：名册、会话（上传 → 方案 → 批准 → 应用）、自述、断开协调 | Agent | 登记与在场仍归 Work，身份与凭据仍归 Account；会话只存概括与提炼 |
 | 账号、身份链接、凭据与 Session | Account | 不以账号状态替代资源授权 |
 | Tenant、Membership、Scope、Role、capability | Authorization | 是业务实时授权边界 |
-| 外部事件、处理轨迹、投递意图 | Information | 不等于个人 Inbox |
-| 个人持久消息与收件处置 | Message | 不拥有被引用的业务对象；界面上是自动化的收件箱 |
-| 中控席位、说明书与处理记录 | Automation | 消息归 Message，执行归 Work；不带模型、不跑循环 |
-| 外部常驻能力、自动化与连接的上报 | Resident | 不运行 Provider 的日程 |
-| 业务与安全收据 | Audit | 不替 owner 改业务状态 |
-| 运营声明和健康投影 | Operations | 不凭投影取代现场 |
-| 安装合同、manifest 与 bundle 读取 | Distribution | 不等于正式发布证明 |
-| 文件树、版本、导入导出 | Space | 项目、团队写入回 owner |
+| 收件箱、中控、推送与唤醒、外部事件、Agent 上报的定时 | Automation（inbox / router / delivery / sources / reports） | 不带模型、不跑循环；执行归 Work；别的模块只经 `MessageSink` 写消息 |
+| 业务与安全收据 | Audit | 只由 owner 在用例里写；对外只读 |
+| 访问地址、版本更新、健康、安装合同与发布、套餐租约 | System（instance / health / distribution / plan） | 不凭投影取代现场；生成 manifest 不等于正式发布 |
+| 文件树、版本、导入导出 | Space | 项目、团队写入回 owner；`agents/` 由 Agent 写 |
 | 机器声明与查询 | substrate Machines | 与 Agent、项目执行目录分开 |
 
-`agent` 根 [Role](../glossary.md#role) 是跨 Work、Resident、Account 的组合入口，没有独立 Agent 仓储。
-Plan 管能力使用门，Notifications 管发送通道；它们不改变上述事实归属。
+Runtime MCP 有六个根：`agent`、`project`、`work`、`team`、`automation`、`account`。
+`agent` 根是 Agent 模块的入口，会话与自述都在这里。`automation` 根下按组件分子 [Role](../glossary.md#role)
+（`inbox`、`router`、`sources`、`reports`）；中控连接只能看到
+`automation/inbox`、`automation/router` 与 `automation/review`。Audit 与 System 没有 MCP 根。
 
-## 2. 模块内部
+## 2. 前端一级入口与后端模块
+
+| 前端入口 | 页面 / 页签 | 拥有数据的后端模块 | 读到的其他模块 |
+|---|---|---|---|
+| **Agent** | 已连接 · 接入新 Agent；对象上的会话、自述、改名、断开 | `agent`（会话、自述、名册） | `account`（OAuth client、凭据、改名与断开的写入）、`work`（在场与租约）、`system/distribution`（接入说明 `/v1/distribution/setup`） |
+| **项目** | 项目列表、一个项目、项目资料 | `project` | `work`（项目的任务）、`agent`（待批准的会话归档方案出现在 Review） |
+| **工作** | 看板 · 依赖图、任务、租约 | `work` | `automation`（任务来源 `task-origin`、中控代答） |
+| **团队** | 整个团队、一个成员、草案 | `team` | — |
+| **自动化** | 中控 · 消息 · 执行 · 定时；通知设置 | `automation`（中控 = `router`，消息 = `inbox`，定时 = `reports`，推送设置 = `delivery`） | `work`（执行页的租约与派发） |
+| **系统 › 文件** | 空间文件夹、导入导出、历史 | `space` | `project`、`work`、`agent`、`team` 的只读投影 |
+| **系统 › 设置** | 成员与权限、访问地址、版本更新 | 成员与权限：`account` + `authorization`；访问地址与版本更新：`system/instance` | `system/plan`（套餐状态） |
+| **系统 › 诊断** | 健康、架构 | `system/health`（存储健康）；架构图：`system`（`/v1/system/role-map`，HTTP 层组合） | `audit`（`GET /v1/receipts` 作为记录来源） |
+| **账户与设置**（右上角菜单） | 账户与设置（跳官网）、官网、帮助与文档、设置 · 诊断、桌面设置、退出登录 | 账户本身在官网（不是本实例）；退出登录：`account`（会话撤销） | — |
+| **登录** | 浏览器登录、设备授权、OAuth 同意页 | `account`（会话、设备、OAuth） | `authorization`（登录后的授权投影） |
+| 页头铃铛与导航红点 | — | `automation/router`（`GET /v1/attention`） | `inbox` |
+
+`space`、`authorization`、`account` 没有自己的一级入口：`space` 显示在 系统 › 文件；`authorization` 显示在
+系统 › 设置 › 成员与权限（以及登录后的权限判定，没有独立页面）；`account` 显示在 登录、Agent › 接入新 Agent 的「已允许」、
+系统 › 设置 › 成员，以及右上角菜单的退出登录。
+
+## 3. 模块内部
 
 模块通常分 `api/application/domain/adapters`：
 [Module API](../glossary.md#module-api) 声明合同，
@@ -51,7 +72,13 @@ Plan 管能力使用门，Notifications 管发送通道；它们不改变上述�
 [Adapter](../glossary.md#adapter) 实现端口。
 模块之间由公开 API、回调或端口协作，不因共享 SQLite 就互写表。
 
-## 3. 投影不增加权威
+较大的模块（Automation、System）按组件分子包，每个组件内部再按需要分层；组件之间单向依赖，模块对外只有一个门面。
+Automation 的组件在 `assembly.py` 里接线：收件箱的发布观察者是 delivery 的扇出，router 实现 delivery 定义的唤醒闸端口，
+sources 像任何外部生产者一样经 `MessageSink` 写消息，reports 的结果 ref 校验由组装时注入。
+组合根只传入跨模块端口（账号、工作、项目、审计、变更发布器、存储工厂、时钟）。
+`check_domain_layout` 核对模块与组件的分层，`check_automation` 核对组件之间的 import 方向。
+
+## 4. 投影不增加权威
 
 能力声明、Human HTTP 和 Space 文件视图都进入相同 owner 用例。
 资源动作是所属模块的 [Skill](../glossary.md#skill)，目录只提供短句，不保存“动作运行”。
@@ -65,7 +92,10 @@ Work 的 [Task DAG](../glossary.md#task-dag) 只有一套，
 
 - `oc_app/bootstrap/services.py:1`：真实模块对象图。
 - `oc_app/bootstrap/storage.py:1`：业务 SQL schema 注册。
-- `oc_app/capabilities/agent/role.py:1`：无独立数据的 Agent 入口。
+- `oc_app/modules/agent/api/facade.py:1`：Agent 模块的会话、自述与名册合同。
+- `oc_app/modules/automation/api/producer.py:1`：别的模块写消息的唯一端口 `MessageSink`。
+- `oc_app/modules/automation/assembly.py:1`：Automation 五个组件的模块内组装。
+- `tools/verification/check_domain_layout.py:1`：模块与组件分层清单。
 - `oc_app/modules/work/api/facade.py:1`：任务和租约合同。
 - `oc_app/modules/space/application/service.py:1`：回 owner 的文件视图。
 - `oc_app/capabilities/actions.py:1`：模块内动作。

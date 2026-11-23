@@ -4,7 +4,7 @@ title: "可观测性与故障诊断"
 status: current
 summary: "存活、原生就绪、账户完成、派发可达、业务完成和发布验收分别给证据；请求读收据，缺失或过时信号不推断为健康。"
 canon_ref: operations
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-23"
 owns: [observability]
 ---
 
@@ -34,7 +34,7 @@ owns: [observability]
 
 Storage Health 有独立默认 6 小时最大年龄，使用有界数值/布尔指标避免正文或私密字符串进入投影。
 缺失、陈旧和 unavailable 各自表达；restore drill 和 derived index 没有可靠统一信号时保持 unavailable。
-Resident reported adapter 按自己的 TTL 给出 fresh/stale/unknown，
+Automation reports 组件的 reported adapter 按自己的 TTL 给出 fresh/stale/unknown，
 未来时间或无效时间为 unknown，不据 stale 判定外部对象不存在。
 官方 Home 的实例心跳超时只表示官方记录的信号过期，不等于私有机器上进程一定停止。
 

@@ -1,23 +1,42 @@
 ---
 doc: design
-title: "Automation：中控席位、说明书与处理记录"
+title: "Automation：收件箱、中控、投递、外部事件与上报"
 status: current
-summary: "Automation 只拥有三样记录：用户把哪个 Agent 连接指定为中控、中控行事的说明书、每条消息的处理记录。消息归 Message，执行归 Work；OC 不带模型、不跑循环。"
+summary: "Automation 是一个模块五个组件：inbox（消息）、router（中控）、delivery（推送与唤醒）、sources（外部事件）、reports（Agent 上报）；别的模块只经 MessageSink 写消息，执行归 Work；OC 不带模型、不跑循环。"
 canon_ref: modules
-last_reconciled: "2026-11-15"
+last_reconciled: "2026-11-23"
 owns: [automation]
 ---
 
 # Automation
 
 术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)、
-[Application](../glossary.md#application)、[Role](../glossary.md#role)。
+[Application](../glossary.md#application)、[Role](../glossary.md#role)、[Skill](../glossary.md#skill)。
 
 用户可以把自己的一个常驻 Agent 指定为**中控**：它读进到 OC 的每件事，挑要紧的告诉用户，把活派给干活的 Agent，
 把用户的回答转给在等的任务。OC 没有模型，也不主动找任何 Agent；中控的循环跑在用户自己的 Agent 里。
 OC 提供它缺的那一半：状态、记忆、任务队列、收件箱和任务对人可见。
 
-## 拥有什么
+## 五个组件
+
+Automation 是 `oc_app/modules/automation` 下的一个模块，按组件分子包，每个组件内部再分层：
+
+| 组件 | 拥有的事实 | 详细说明 |
+|---|---|---|
+| `inbox` | 消息、处置、命令回执、消息类型目录；Agent 写入后的资料变更消息 | [收件箱](message.md) |
+| `router` | 中控席位、说明书、处理记录、在等谁、铃铛与红点、唤醒节流 | 本页 |
+| `delivery` | 浏览器推送订阅与发送、Agent 唤醒通道、唤醒插件装配 | 本页「资料变更与叫醒」 |
+| `sources` | 外部事件、分诊记录、outbox 投递、连接目录；收到外部事件时发给调用方的一条消息 | [外部事件](information.md) |
+| `reports` | Agent 上报的 Provider 观测、定时定义与运行 | [实例运营与上报](governance.md) |
+
+依赖只有一个方向：router 经 `assembly.py` 注入的函数读收件箱，并实现 delivery 定义的唤醒闸端口 `WakeGate`；
+delivery 只用消息视图的形状；sources 像任何外部生产者一样经 `MessageSink` 写消息；reports 不依赖其他组件，
+结果 ref 的校验由组装时注入。`automation.api` 是叶子，只有两样给别的模块用：生产者端口 `MessageSink`
+（publish / resolve / withdraw / open_for / open）与 `AutomationModule.is_router_connection`。
+Work 的派发提示、项目资料、想法排序、系统健康消息等生产者都只依赖 `MessageSink`。
+`oc_app.tests.check_automation` 核对组件之间的 import 方向。
+
+## 中控的三样记录
 
 | 记录 | 表 | 内容 |
 |---|---|---|
@@ -25,8 +44,8 @@ OC 提供它缺的那一半：状态、记忆、任务队列、收件箱和任�
 | 说明书 | `automation_definition` | 方向、怎么跟我说话、其他约定、自主程度、类型列表；每次保存一个不可变版本 |
 | 处理记录 | `automation_decision` | 针对一条消息或一个任务的一次处理：结果、类型、理由、任务、处理者、说明书版本、强度与人的原话 |
 
-不拥有：消息的生命周期（Message）、任务与租约（Work）、通知送达（Notifications）、Agent 会话。
-Automation 经 `MessageApplication` 和 Work 的公开接口读取与写入，反向没有依赖。
+router 不拥有消息的生命周期（inbox）、任务与租约（Work）、通知送达（delivery）、Agent 会话（Agent）。
+它经收件箱与 Work 的公开接口读取与写入，反向没有依赖。
 
 ## 每条消息在等谁
 
@@ -52,12 +71,16 @@ Automation 经 `MessageApplication` 和 Work 的公开接口读取与写入，�
 
 MCP 根角色 `automation`：
 
-- 对所有连接：读自己的消息并记录处置（`list-messages`、`get-message`、`mark-message-read`、`snooze-message`、
-  `acknowledge-message`），以及动作 `automation/review`。
+- 子角色 `automation/inbox`，对所有连接：读自己的消息并记录处置（`list-messages`、`get-message`、`mark-message-read`、
+  `snooze-message`、`acknowledge-message`）；根上的动作 `automation/review` 带用户处理等他的事。
 - 子角色 `automation/router`，九个工具，只应答持有席位的连接：`check-in`、`inbox`、`decide`、`open-work`、
   `status`、`relay-answer`、`control`、`recall`、`definition`。
+- 子角色 `automation/sources`（外部事件的列、读、接纳、分诊与排队投递）与 `automation/reports`
+  （`manifest`，以及 `providers`、`definitions`、`runs` 三组上报），给接入外部事件或上报定时的 Agent。
+- 根上的 Skill `automation/personal-assistant`：个人助理的做法，由用户自己的 Agent 执行，OC 不为它连接任何个人工具。
 
-**限权**在认证时完成：持有席位的连接被加上上限，只能看到 `automation` 这一棵角色树，也不能使用普通 HTTP 路由。
+**限权**在认证时完成：持有席位的连接被加上上限，只能看到 `automation/inbox`、`automation/router` 与
+`automation/review` 三个精确路径（`ROUTER_SURFACE`），看不到外部事件、上报和个人助理，也不能使用普通 HTTP 路由。
 席位是服务端记录，客户端无法自己声称。中控没有任何工具能改项目、团队或文件，也不能领任务。
 
 **宿主强制**的三条（不靠提示词）：没人明确要求的建任务，只在自主程度为「自动处理」且消息类型为「自动建任务」时允许；
@@ -81,16 +104,20 @@ OC 无法验证"用户明确说了"是否属实，因为那句话发生在中控
 
 - `oc_app/modules/automation/inbox/adapters/change_notices.py`：项目、团队、任务内容被 Agent 连接写入后，给该 Agent 的所有者发一条
   低优先级的变更消息；同一对象在用户看过之前只保留一条。租约心跳和进展汇报不算，用户自己的修改不算。
-- `RouterWakeGate`：新消息仍经已有的通知适配器送给 Agent；中控值守时，在它上次签到之后只叫一次。
-  叫醒不带消息正文。
+- delivery 的扇出：新消息先发浏览器推送，再经 Agent 唤醒通道送给 Agent；router 的 `RouterWakeGate` 让中控值守时
+  在它上次签到之后只叫一次。叫醒不带消息正文，只让 Agent 打开 `automation/inbox`。唤醒插件由
+  `OC_AGENT_NOTIFICATION_PLUGIN` 加载，插件用 `oc_app.modules.automation.delivery.api` 的类型；
+  `oc_app/modules/notifications.py` 为旧 import 路径保留同名类型。
 
 ## 边界
 
-- Resident（Agent 自述的定时与连接）是独立模块；界面上它的定时页在「自动化 › 定时」。
-- Information 拥有外部事件的判断阶段和处理器端口；Automation 只收到它发来的消息。
+- reports 只保存 Agent 报上来的定时与 Provider，不运行任何日程；界面上它是「自动化 › 定时」。
+- sources 拥有外部事件的判断阶段和处理器端口；收件箱只收到它发来的那一条消息。
 - 收件人：变更消息发给写入的 Agent 的所有者，其余确定性生产者发给部署指定的一个人。多人共用一个 OC 时的分发规则不在本模块。
 - 中控值守时，系统通知和浏览器推送照常立即发出，不按"先等中控"延后。
 
-代码锚点：`oc_app/modules/automation/router/application/service.py:1`、
+代码锚点：`oc_app/modules/automation/assembly.py:1`、`oc_app/modules/automation/api/producer.py:1`、
+`oc_app/modules/automation/router/application/service.py:1`、
 `oc_app/modules/automation/router/domain/model.py:1`、`oc_app/capabilities/automation/router.py:1`、
-`oc_app/bootstrap/authentication.py:1`、`oc_app/modules/automation/inbox/adapters/change_notices.py:1`。
+`oc_app/bootstrap/authentication.py:1`、`oc_app/modules/automation/inbox/adapters/change_notices.py:1`、
+`oc_app/modules/automation/delivery/application/fanout.py:1`、`oc_app/tests/check_automation.py:1`。

@@ -4,7 +4,7 @@ title: "运维架构"
 status: current
 summary: "用户原生实例、仓库 core 环境和官方发布各有生命周期；声明、观察、业务回执与执行动作分开，不以目录或 CI 定义冒充在线状态。"
 canon: operations
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-23"
 owns: [operations]
 acceptance_questions:
   - "用户实例、core 环境和官方发布为什么不是同一个运维目标？"
@@ -61,7 +61,7 @@ core 环境没有声明驱动的 doctor、健康投影或 `/v1/operations/*` 目
 
 Architecture 是独立只披露 Host，有自己的入口、凭据和就绪检查；不读取实时健康来指挥 Work。
 原生 services 不启动 Architecture；payload glob 包含 Host 代码也不等于一个完整、
-运行中的独立 Architecture 产品服务。Resident 只保存有 TTL 的 Provider 报告；
+运行中的独立 Architecture 产品服务。Automation 的 reports 组件只保存有 TTL 的 Provider 报告；
 供应商会话、终端和云机现场由外部系统负责。
 
 ## 5. 恢复和发布

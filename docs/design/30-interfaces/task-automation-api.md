@@ -4,7 +4,7 @@ title: "Work 领取、租约与自动执行接口"
 status: current
 summary: "Agent 经 work/claim 持租约执行，人经 Work 与 HTTP 查看并控制；独立 Autopilot 使用同一任务权威驱动自己的会话。"
 canon_ref: interfaces
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-23"
 owns: [automation-interface]
 ---
 
@@ -54,7 +54,7 @@ Autopilot 是独立进程：`wake=resident` 注册 machine/capacity/version/sche
 以 machine/slot 轮询并运行适配的 unattended Task，会启动/停止自身环境的 Agent 会话。
 它的安装与一次性注册由 Account/Distribution 的专门合同准入；
 普通 MCP [Hand](../glossary.md#hand) 接入不等于安装 Autopilot。
-Resident 记录 Agent 上报的自动化，不能据记录推导出服务器有 cron 控制 API。
+Automation 的 reports 组件记录 Agent 上报的自动化，不能据记录推导出服务器有 cron 控制 API。
 
 ## 领取与规划入口
 

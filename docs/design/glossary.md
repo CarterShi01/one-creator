@@ -102,8 +102,8 @@ Distribution 安装到机器并用 owned-file ledger 管理生命周期的 OC Cl
 
 ### owner Module
 
-独占解释一类业务事实的模块，目录为 `oc_app/modules/<name>`。它通过自己的 Module API 对外，内部按
-Application、Domain、Adapter 分层。一个事实可以有多个投影，但只能有一个 owner。
+独占解释一类业务事实的模块，目录为 `oc_app/modules/<name>`，共十个。它通过自己的 Module API 对外，内部按
+Application、Domain、Adapter 分层；较大的模块（Automation、System）先按组件分子包，组件内部再分层。一个事实可以有多个投影，但只能有一个 owner。
 
 ### Module API
 
