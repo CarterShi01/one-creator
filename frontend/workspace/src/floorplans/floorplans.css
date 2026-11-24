@@ -4,7 +4,7 @@
   min-height: 100%;
   grid-template-rows: repeat(5, auto) minmax(420px, 1fr) auto;
   color: var(--oc-color-graphite);
-  background: var(--oc-color-canvas);
+  background: var(--oc-color-instrument);
   font-family: var(--oc-font-body);
 }
 .oc-floorplan > * { min-width: 0; }
@@ -63,7 +63,7 @@
   align-items: start;
   gap: var(--oc-space-4);
   padding: var(--oc-space-4) var(--oc-page-gutter) var(--oc-space-6);
-  background: var(--oc-color-canvas);
+  background: var(--oc-color-instrument);
 }
 
 .oc-floorplan__main,

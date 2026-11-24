@@ -5,27 +5,27 @@
   grid-template-rows: minmax(0, 1fr) auto;
   overflow-x: hidden;
   color: var(--oc-color-graphite);
-  background: var(--oc-color-workspace);
+  background: var(--oc-color-canvas);
   font-size: var(--oc-font-size-body);
 }
 .oc-application-navigation__scroll { min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-color: color-mix(in srgb, var(--oc-color-steel) 36%, transparent) transparent; scrollbar-width: thin; }
 .oc-application-navigation ul { margin: 0; padding: 0; list-style: none; }
-.oc-application-navigation__domains { display: grid; gap: 2px; padding: var(--oc-space-3) var(--oc-space-2); }
+.oc-application-navigation__domains { display: grid; gap: 2px; padding: var(--oc-space-2); }
 .oc-application-navigation__domains > li { position: relative; }
 .oc-application-navigation__domain-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: var(--oc-radius-medium); }
 .oc-application-navigation__domain-row > a {
   display: grid;
-  min-height: 36px;
-  grid-template-columns: 28px minmax(0, 1fr);
+  min-height: 30px;
+  grid-template-columns: 26px minmax(0, 1fr);
   align-items: center;
   padding: 0 var(--oc-space-2);
   border-radius: var(--oc-radius-medium);
-  color: var(--oc-color-graphite);
-  font-weight: 600;
+  color: var(--oc-color-steel);
+  font-weight: 400;
   text-decoration: none;
 }
 .oc-application-navigation__domain-row > a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oc-application-navigation__domain-row .oc-icon { width: 18px; height: 18px; color: var(--oc-color-steel); }
+.oc-application-navigation__domain-row .oc-icon { width: 16px; height: 16px; color: var(--oc-color-steel); }
 .oc-application-navigation__domain-row > button,
 .oc-application-navigation__section-row > button {
   display: grid;
@@ -45,12 +45,13 @@
 .oc-application-navigation__section-row > button span { display: grid; place-items: center; transition: transform var(--oc-motion-standard); }
 .oc-application-navigation__domain-row > button[aria-expanded="false"] span,
 .oc-application-navigation__section-row > button[aria-expanded="false"] span { transform: rotate(-90deg); }
-.oc-application-navigation__domain-row:hover { background: color-mix(in srgb, var(--oc-color-steel) 9%, transparent); }
+.oc-application-navigation__domain-row:hover { background: color-mix(in srgb, var(--oc-color-selected) 60%, transparent); }
+.oc-application-navigation__domain-row:hover > a { color: var(--oc-color-graphite); }
 .oc-application-navigation__domain-row > button:hover,
-.oc-application-navigation__section-row > button:hover { color: var(--oc-color-graphite); background: color-mix(in srgb, var(--oc-color-steel) 14%, transparent); }
-.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row { background: color-mix(in srgb, var(--oc-color-steel) 12%, transparent); }
-.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row > a { font-weight: 600; }
-.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row .oc-icon { color: var(--oc-color-trace); }
+.oc-application-navigation__section-row > button:hover { color: var(--oc-color-graphite); background: var(--oc-color-selected); }
+.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row { background: var(--oc-color-selected); }
+.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row > a { color: var(--oc-color-graphite); font-weight: 600; }
+.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row .oc-icon { color: var(--oc-color-graphite); }
 
 .oc-application-navigation__sections { display: grid; gap: 1px; margin: 2px 0 var(--oc-space-2) 21px !important; padding: 0 0 0 var(--oc-space-3) !important; border-left: 1px solid var(--oc-color-line); }
 .oc-application-navigation__sections .oc-application-navigation__sections { margin: 2px 0 2px var(--oc-space-2) !important; }
@@ -58,18 +59,18 @@
 .oc-application-navigation__sections a {
   position: relative;
   display: flex;
-  min-height: 32px;
+  min-height: 28px;
   align-items: center;
   padding: 0 var(--oc-space-2);
-  border-radius: var(--oc-radius-small);
+  border-radius: var(--oc-radius-medium);
   color: var(--oc-color-steel);
   text-decoration: none;
 }
 .oc-application-navigation__sections a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oc-application-navigation__sections a:hover { color: var(--oc-color-graphite); background: color-mix(in srgb, var(--oc-color-steel) 9%, transparent); }
+.oc-application-navigation__sections a:hover { color: var(--oc-color-graphite); background: color-mix(in srgb, var(--oc-color-selected) 60%, transparent); }
 .oc-application-navigation__sections li[data-current="true"] > .oc-application-navigation__section-row > a { color: var(--oc-color-graphite); font-weight: 600; }
-.oc-application-navigation__sections a[aria-current="page"] { color: var(--oc-color-graphite); background: color-mix(in srgb, var(--oc-color-steel) 12%, transparent); font-weight: 600; }
-.oc-application-navigation__sections a[aria-current="page"]::before { position: absolute; top: 7px; bottom: 7px; left: calc(-1 * var(--oc-space-3) - 1px); width: 2px; border-radius: 1px; background: var(--oc-color-trace); content: ""; }
+.oc-application-navigation__sections a[aria-current="page"] { color: var(--oc-color-graphite); background: var(--oc-color-selected); font-weight: 600; }
+.oc-application-navigation__sections a[aria-current="page"]::before { position: absolute; top: 7px; bottom: 7px; left: calc(-1 * var(--oc-space-3) - 1px); width: 1px; background: var(--oc-color-graphite); content: ""; }
 
 .oc-application-navigation[data-collapsed="true"] .oc-application-navigation__domain-row { display: block; }
 .oc-application-navigation[data-collapsed="true"] .oc-application-navigation__domain-row > a { min-height: 40px; grid-template-columns: 1fr; justify-items: center; padding: 0; }
