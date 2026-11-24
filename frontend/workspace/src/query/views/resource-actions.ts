@@ -95,23 +95,35 @@ export function actionCommandDetail(action: OcAction): string {
 }
 
 /**
- * A plain glyph for the ribbon icon. Every action in the catalog has one; an
- * unknown (newer server) action gets a neutral dot, so a new catalog row needs
- * no client change to work.
+ * The ribbon icon (ui/enterprise/ActionIcon). Every action in the catalog has
+ * one; an unknown (newer server) action gets a neutral dot, so a new catalog
+ * row needs no client change to work.
  */
-const GLYPHS: Readonly<Record<string, string>> = {
-  "project/create": "+", "project/save": "✎", "project/organize": "≋", "project/merge": "⇄",
-  "project/distill": "◇", "project/use": "→", "work/plan": "≡", "work/tidy": "≋", "work/explain": "?",
-  "work/take": "→", "work/split": "≡", "agent/inventory": "≋", "team/capture": "+", "team/consult": "?",
-  "project.new-page": "+", "project.upload": "↑", "project.edit": "✐", "project.move": "⇢",
-  "project.trash": "⌫", "project.pause": "‖", "project.resume": "▶", "project.archive": "▣", "project.history": "↺", "work.new-task": "+",
-  "work.add-note": "✎", "work.change-status": "◐", "work.upgrade-profiles": "⇡", "work.pause": "‖", "work.stop": "■",
-  "work.archive": "▣", "agent.connect": "+", "team.edit": "✐", "team.history": "↺",
-  "agent/archive-session": "▣", "agent/resume": "▶", "agent/organize-sessions": "≋", "agent.rename": "✐",
-  "agent.disconnect": "⊘", "project/create-sub": "+", "project/plan": "≡", "project/organize-all": "≋",
-  "team/capture-member": "◇", "team/hire": "+", "team/assign": "→", "team/organize": "≋", "team/gaps": "?",
-  "work/take-task": "→", "automation/review": "✓", "team/discuss": "⇆", "project/review-portfolio": "⌕",
-};
-export function actionGlyph(action: OcAction): string {
-  return GLYPHS[action.command || action.ref] ?? GLYPHS[action.ref] ?? "•";
+/** Icon names the ribbon draws (ui/enterprise/ActionIcon); kept here as names so views stay free of UI code. */
+export type ActionIconName =
+  | "archive" | "circle-arrow-up" | "circle-check" | "circle-dot" | "dot" | "file-plus" | "folder-input" | "folder-plus"
+  | "funnel" | "hand" | "history" | "layers" | "list-tree" | "merge" | "message-circle-question-mark" | "message-square-plus"
+  | "message-square-text" | "messages-square" | "pause" | "pencil" | "play" | "plus" | "search" | "send" | "square"
+  | "trash-2" | "unplug" | "upload" | "user-plus";
+
+const ICONS = {
+  "agent/archive-session": "archive", "agent/inventory": "layers", "agent/resume": "play", "agent/organize-sessions": "layers",
+  "agent.connect": "plus", "agent.rename": "pencil", "agent.disconnect": "unplug",
+  "project/save": "message-square-plus", "project/organize": "layers", "project/merge": "merge", "project/distill": "funnel",
+  "project/create": "folder-plus", "project/create-sub": "folder-plus", "project/use": "send", "project/plan": "list-tree",
+  "project/organize-all": "layers", "project/review-portfolio": "search",
+  "project.new-page": "file-plus", "project.upload": "upload", "project.edit": "pencil", "project.move": "folder-input",
+  "project.trash": "trash-2", "project.pause": "pause", "project.resume": "play", "project.archive": "archive", "project.history": "history",
+  "team/consult": "message-circle-question-mark", "team/discuss": "messages-square", "team/capture": "plus", "team/capture-member": "funnel",
+  "team/hire": "user-plus", "team/assign": "send", "team/organize": "layers", "team/gaps": "message-circle-question-mark",
+  "team.edit": "pencil", "team.history": "history",
+  "work/plan": "list-tree", "work/take": "hand", "work/take-task": "hand", "work/split": "list-tree", "work/explain": "message-circle-question-mark",
+  "work/tidy": "layers", "work.new-task": "plus", "work.add-note": "message-square-text", "work.change-status": "circle-dot",
+  "work.pause": "pause", "work.stop": "square", "work.upgrade-profiles": "circle-arrow-up", "work.archive": "archive",
+  "automation/review": "circle-check",
+} as const satisfies Readonly<Record<string, ActionIconName>>;
+
+export function actionIcon(action: OcAction): ActionIconName {
+  const icons: Readonly<Record<string, ActionIconName>> = ICONS;
+  return icons[action.command || action.ref] ?? icons[action.ref] ?? "dot";
 }

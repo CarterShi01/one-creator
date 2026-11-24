@@ -8,10 +8,10 @@ export { actionsApi, actionsQueries } from "./actions.api";
 export { actionSentence, actionsFor, actionTargetLabel } from "./views/agent-actions";
 export type { ActionTarget } from "./views/agent-actions";
 export {
-  actionCommandDetail, actionCommandId, actionGlyph, actionGroupOf, actionKindOf, actionOrderOf,
+  actionCommandDetail, actionCommandId, actionIcon, actionGroupOf, actionKindOf, actionOrderOf,
   emptyStateAction, ribbonActions, ribbonGroups, ribbonSentence, RIBBON_GROUP_LABELS,
 } from "./views/resource-actions";
-export type { ResourceModule, RibbonGroup } from "./views/resource-actions";
+export type { ActionIconName as ActionIconId, ResourceModule, RibbonGroup } from "./views/resource-actions";
 export {
   filterReview, REVIEW_KIND_LABELS, reviewFromAttention, reviewFromDrafts, reviewFromSessions,
 } from "./views/resource-review";

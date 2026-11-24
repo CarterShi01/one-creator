@@ -173,7 +173,7 @@ function MemberObject({ member, loading }: { readonly member: Member; readonly l
       <dl className="oc-team-facts">
         <div><dt>职责</dt><dd>{member.description || "还没有写职责"}</dd></div>
         {node?.description && node.description !== member.description ? <div><dt>什么时候用</dt><dd>{node.description}</dd></div> : null}
-        <div><dt>来源</dt><dd>{member.group === "builtin" ? "OC 内置" : member.group === "captured" ? "你批准的草案" : "等你在 Review 里决定的草案"}</dd></div>
+        <div><dt>来源</dt><dd>{member.group === "builtin" ? "OC 内置" : member.group === "captured" ? "你批准的草案" : "等你在右侧「等你决定」 里决定的草案"}</dd></div>
         {member.hand ? <div><dt>由谁来做</dt><dd>{member.hand}{member.division ? ` · ${member.division}` : ""}</dd></div> : null}
         {member.tools.length ? <div><dt>建议配套的外部工具</dt><dd>{member.tools.join("、")}<small>由你的 Agent 自己接入</small></dd></div> : null}
         {version ? <div><dt>版本</dt><dd>修订 {version.revision}</dd></div> : null}
@@ -212,10 +212,10 @@ function EditForm({ member, onDone }: { readonly member: Member; readonly onDone
       reason: reason.trim() || "在团队页里编辑", body: updateDraftBody(member.name, description.trim(), instructions),
     }).then(async () => {
       await invalidateAfterReceipt([queryKeys.operations.all, queryKeys.space.all]);
-      onDone("已提交草案，在右侧 Review 里决定。");
+      onDone("已提交草案，在右侧「等你决定」里决定。");
     }, (reason: unknown) => { setError(failure(reason, "草案没有提交，请重试。")); setBusy(false); });
   }}>
-    <p>改动不会马上生效：提交后成为一份草案，你在 Review 里 Accept 后才生效。</p>
+    <p>改动不会马上生效：提交后成为一份草案，你在右侧「等你决定」里同意后才生效。</p>
     <label>职责<input required maxLength={400} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
     <label>正文<textarea required rows={14} value={instructions} onChange={(event) => setInstructions(event.target.value)}
       placeholder="在什么情况下、怎么做、为什么" /></label>
@@ -263,7 +263,7 @@ export function TeamPage({ route, onNavigate }: {
     const current = (context: DirectActionContext) => {
       const { selected: member } = live.current;
       if (!member || member.candidate) {
-        context.notify(member?.candidate ? "培养中的成员先在 Review 里决定草案，通过后才能编辑。" : "先在左侧选中一个成员。", true);
+        context.notify(member?.candidate ? "培养中的成员先在右侧「等你决定」里决定草案，通过后才能编辑。" : "先在左侧选中一个成员。", true);
         return null;
       }
       return member;

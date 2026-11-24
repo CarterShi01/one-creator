@@ -1,10 +1,17 @@
 .oc-cache-status {
   padding: var(--oc-space-2) var(--oc-space-4);
-  border-bottom: 1px solid var(--oc-color-line);
-  color: var(--oc-color-steel);
-  background: var(--oc-color-instrument);
+  border-bottom: 1px solid var(--oc-color-attention-line);
+  color: var(--oc-color-attention);
+  background: var(--oc-color-attention-soft);
   font-size: var(--oc-font-size-body);
 }
 .oc-cache-status p { margin: 0; }
 .oc-cache-status p + p { margin-top: var(--oc-space-1); }
 .oc-cache-status [role="alert"] { color: var(--oc-color-critical); }
+.oc-cache-status button { min-height: 0; height: 22px; margin-left: var(--oc-space-2); padding: 0 var(--oc-space-2); font-size: var(--oc-font-size-meta); }
+
+.oc-sync-status { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); white-space: nowrap; }
+.oc-sync-status > i { width: 6px; height: 6px; border-radius: 50%; background: var(--oc-color-line-strong); }
+.oc-sync-status[data-tone="positive"] > i { background: var(--oc-color-success); }
+.oc-sync-status[data-tone="attention"] { color: var(--oc-color-attention); }
+.oc-sync-status[data-tone="attention"] > i { background: var(--oc-color-attention); }

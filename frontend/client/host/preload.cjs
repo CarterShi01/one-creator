@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld("oc", Object.freeze({
   windowState: Object.freeze({
     read: () => invokeNative("oc:window-state", undefined, null, null),
     observe: (callback) => listen("oc:window-state", callback),
+    /** The palette's colours for the window behind the page and the window-button strip. */
+    setColors: (colors) => invokeNative("oc:window-colors", colors, null, null),
   }),
   resourceChanges: Object.freeze({
     owner: "main",

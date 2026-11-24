@@ -28,6 +28,7 @@ const { createWindowState, visibleBounds, workspaceRoute } = require("./lib/wind
 const { commandMetadata, commandMenuTemplate, macIdleMenuTemplate, HOST_COMMANDS } = require("./lib/command-menu.cjs");
 const { closeIntent, dockMenuTemplate, hideWindow, presentForDialog, showHidden } = require("./lib/mac-lifecycle.cjs");
 const { followHeader, macWindowOptions, reportFullScreen } = require("./lib/mac-chrome.cjs");
+const { DEFAULT_WINDOW_COLORS, applyWindowColors, windowColorOptions, windowColors } = require("./lib/window-colors.cjs");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { createDesktopSettings } = require("./lib/desktop-settings.cjs");
 const { createGlobalShortcut } = require("./lib/global-shortcut.cjs");
@@ -563,14 +564,17 @@ function displayAreas() {
   return [primary.workArea, ...screen.getAllDisplays().filter((display) => display.id !== primary.id).map((display) => display.workArea)];
 }
 
+/** The palette colours a page last sent; a new window opens in them. */
+let lastWindowColors = DEFAULT_WINDOW_COLORS;
+
 async function createProductWindow(route, restored = null) {
   const bounds = visibleBounds(restored?.bounds, displayAreas());
   const window = new BrowserWindow({
     ...bounds, minWidth: Math.min(900, bounds.width), minHeight: Math.min(640, bounds.height),
-    title: "OC", icon: iconPath, backgroundColor: "#f3f6f8",
+    title: "OC", icon: iconPath, backgroundColor: windowColorOptions(lastWindowColors).backgroundColor,
     ...(process.platform === "win32" ? {
       titleBarStyle: "hidden",
-      titleBarOverlay: { color: "#f7f9fa", symbolColor: "#18242d", height: HEADER },
+      titleBarOverlay: { ...windowColorOptions(lastWindowColors, process.platform).titleBarOverlay, height: HEADER },
       autoHideMenuBar: true,
     } : macWindowOptions(route)),
     webPreferences: {
@@ -1074,6 +1078,14 @@ else {
       return { opened: true, id: windowIds.get(window) };
     });
     handle("oc:window-state", async (event) => ({ fullScreen: authorize(event).isFullScreen() }));
+    handle("oc:window-colors", async (event, value) => {
+      const window = authorize(event);
+      const colors = windowColors(value);
+      if (!colors) return { applied: false };
+      lastWindowColors = colors;
+      applyWindowColors(window, colors);
+      return { applied: true };
+    });
     handle("oc:menu", async (event) => {
       const window = authorize(event);
       const menu = Menu.getApplicationMenu();

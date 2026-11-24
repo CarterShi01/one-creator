@@ -3,6 +3,7 @@ import { buildProjectTree, filterProjectTree, projectBreadcrumb, type ProjectTre
 import type { ProjectCard } from "@oc/contract/cockpit";
 import { useWorkspaceUi } from "@/state";
 import { AccessibleTree, type AccessibleTreeRow } from "@/ui";
+import { ActionIcon } from "@/ui/enterprise";
 import "./project-directory.css";
 
 interface ProjectDirectoryProps {
@@ -44,14 +45,14 @@ export function ProjectDirectory({ projects, selected = "", query = "", label = 
   const treeRows: AccessibleTreeRow[] = [];
   const actions = new Map<string, () => void>();
   if (includeAll) {
-    treeRows.push({ id: "all", depth: 0, label: "全部项目", secondary: "项目索引", selected: !selected, current: !selected ? "page" : undefined, icon: "⌂", className: "oc-project-tree__all", dataAttributes: { "data-explorer-row": "all", "data-project-row": "" } });
+    treeRows.push({ id: "all", depth: 0, label: "全部项目", selected: !selected, current: !selected ? "page" : undefined, icon: <ActionIcon name="house" size={15} />, className: "oc-project-tree__all", dataAttributes: { "data-explorer-row": "all", "data-project-row": "" } });
     actions.set("all", () => onSelect(""));
   }
   for (const { node, expanded } of rows) {
     const id = `project:${node.project.slug}`;
     const hasChildren = node.children.length > 0;
     const marker = node.detached || node.cyclic ? "!" : node.project.status !== "active" ? node.project.status : node.project.types.includes("goal") ? "目标" : node.project.types.includes("area") ? "领域" : undefined;
-    treeRows.push({ id, depth: node.depth, label: node.project.title, secondary: node.project.slug, expandable: hasChildren, expanded, selected: selected === node.project.slug, current: selected === node.project.slug ? "page" : undefined, icon: "□", metadata: marker, className: "oc-project-tree__row", restorationKey: id, dataAttributes: { "data-explorer-row": id, "data-project-row": node.project.slug } });
+    treeRows.push({ id, depth: node.depth, label: node.project.title, ...(node.project.slug.toLowerCase() === node.project.title.toLowerCase() ? {} : { title: node.project.slug }), expandable: hasChildren, expanded, selected: selected === node.project.slug, current: selected === node.project.slug ? "page" : undefined, icon: <ActionIcon name={node.project.types.includes("goal") ? "target" : hasChildren && expanded ? "folder-open" : "folder"} size={15} />, metadata: marker, className: "oc-project-tree__row", restorationKey: id, dataAttributes: { "data-explorer-row": id, "data-project-row": node.project.slug } });
     actions.set(id, () => { if (hasChildren) setExpanded(id, true); onSelect(node.project.slug); });
   }
 

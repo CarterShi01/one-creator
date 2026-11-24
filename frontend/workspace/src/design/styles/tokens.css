@@ -10,31 +10,45 @@
   --oc-brand-trace-soft: #e7f3f4;
   --oc-brand-trace-bright: #5cc6cf;
   --oc-brand-pulse: #ff6652;
-  --oc-color-canvas: var(--oc-brand-canvas);
-  --oc-color-workspace: #f7f9fa;
-  --oc-color-instrument: var(--oc-brand-instrument);
-  --oc-color-graphite: var(--oc-brand-graphite);
-  --oc-color-steel: var(--oc-brand-steel);
-  --oc-color-trace: var(--oc-brand-trace);
-  --oc-color-trace-soft: var(--oc-brand-trace-soft);
-  --oc-color-attention: #9a5a00;
+  /* Product palette. The default is 暖白 (paper); the others override it below. */
+  --oc-color-canvas: #f5f3ee;
+  --oc-color-workspace: #faf8f4;
+  --oc-color-instrument: #fffefc;
+  --oc-color-graphite: #23211d;
+  --oc-color-steel: #645f55;
+  /* The faintest text. Only on instrument: on canvas or selected it falls below 4.5:1. */
+  --oc-color-muted: #787266;
+  --oc-color-line: #e8e4da;
+  --oc-color-line-strong: #d9d3c6;
+  --oc-color-chip: #f0ede5;
+  --oc-color-selected: #ebe7dc;
+  --oc-color-trace: #0a6f7a;
+  --oc-color-trace-soft: #dfeeee;
+  --oc-color-trace-strong: #085a63;
+  --oc-color-on-trace: #ffffff;
+  --oc-color-attention: #875a08;
+  --oc-color-attention-soft: #fbf4e3;
+  --oc-color-attention-line: #eedfbb;
   --oc-color-critical: #b4232d;
-  --oc-color-success: #247a4b;
+  --oc-color-success: #2a7a50;
   --oc-color-warning: var(--oc-color-attention);
   --oc-color-positive: var(--oc-color-success);
-  --oc-color-line: var(--oc-brand-rule);
-  --oc-color-line-strong: #c7d2da;
+  --oc-color-count: #23211d;
+  --oc-color-on-count: #ffffff;
   --oc-color-focus: #006edb;
-  --oc-color-on-trace: #ffffff;
-  --oc-color-trace-strong: #066672;
-  --oc-font-display: "Red Hat Display Variable", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
-  --oc-font-body: "Red Hat Text Variable", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+  /* One family for titles and text; the display name is kept for its callers. */
+  --oc-font-body: "Inter Variable", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+  --oc-font-display: var(--oc-font-body);
   /* Labels, counts and metadata read in the body face; only code is monospaced. */
   --oc-font-data: var(--oc-font-body);
   --oc-font-code: "Red Hat Mono Variable", "IBM Plex Mono", "SFMono-Regular", "Cascadia Code", Consolas, monospace;
-  --oc-font-size-utility: 0.6875rem;
-  --oc-font-size-body: 0.875rem;
-  --oc-font-size-title: 1.25rem;
+  /* Six sizes. Hierarchy in Chinese comes from size and colour: CJK system faces have two weights. */
+  --oc-font-size-utility: 11px;
+  --oc-font-size-meta: 12px;
+  --oc-font-size-body: 13px;
+  --oc-font-size-reading: 14px;
+  --oc-font-size-title: 18px;
+  --oc-font-size-display: 24px;
   --oc-space-1: 4px;
   --oc-space-2: 8px;
   --oc-space-3: 12px;
@@ -45,7 +59,7 @@
   --oc-space-8: 32px;
   --oc-space-10: 40px;
   --oc-space-12: 48px;
-  --oc-control-size: 34px;
+  --oc-control-size: 28px;
   --oc-touch-target: 44px;
   --oc-page-gutter: clamp(18px, 2.4vw, 28px);
   --oc-reader-measure: 52rem;
@@ -58,9 +72,10 @@
   --oc-detail-pane-width: 360px;
   --oc-radius-small: 4px;
   --oc-radius-medium: 6px;
-  --oc-radius-large: 10px;
-  --oc-elevation-surface: 0 1px 2px rgb(24 36 45 / 7%);
-  --oc-elevation-detail: 0 10px 28px rgb(24 36 45 / 12%);
+  --oc-radius-large: 8px;
+  /* Content is separated by lines; only floating layers cast a shadow. */
+  --oc-elevation-surface: none;
+  --oc-elevation-detail: 0 0 0 1px rgb(0 0 0 / 3%), 0 8px 24px rgb(40 30 10 / 13%), 0 2px 6px rgb(40 30 10 / 6%);
   --oc-motion-trace: 120ms;
   --oc-motion-standard: 180ms;
   --oc-safe-top: max(env(safe-area-inset-top, 0px), var(--oc-native-safe-top, 0px));
@@ -70,31 +85,118 @@
 }
 
 [data-oc-density="compact"] {
-  --oc-control-size: 30px;
+  --oc-control-size: 26px;
   --oc-page-gutter: clamp(12px, 2vw, 24px);
 }
 
-[data-oc-theme="dark"] {
+/*
+ * Palettes (系统 › 设置 › 外观). design/appearance.ts sets data-oc-theme on <html>;
+ * a theme preview card sets it on itself, so every palette is also scoped to any element.
+ */
+[data-oc-theme="paper"] {
+  color-scheme: light;
+  --oc-color-canvas: #f5f3ee;
+  --oc-color-workspace: #faf8f4;
+  --oc-color-instrument: #fffefc;
+  --oc-color-graphite: #23211d;
+  --oc-color-steel: #645f55;
+  --oc-color-muted: #787266;
+  --oc-color-line: #e8e4da;
+  --oc-color-line-strong: #d9d3c6;
+  --oc-color-chip: #f0ede5;
+  --oc-color-selected: #ebe7dc;
+  --oc-color-trace: #0a6f7a;
+  --oc-color-trace-soft: #dfeeee;
+  --oc-color-trace-strong: #085a63;
+  --oc-color-on-trace: #ffffff;
+  --oc-color-attention: #875a08;
+  --oc-color-attention-soft: #fbf4e3;
+  --oc-color-attention-line: #eedfbb;
+  --oc-color-critical: #b4232d;
+  --oc-color-success: #2a7a50;
+  --oc-color-count: #23211d;
+  --oc-color-on-count: #ffffff;
+  --oc-color-focus: #006edb;
+}
+
+[data-oc-theme="cool"] {
+  color-scheme: light;
+  --oc-color-canvas: #f7f7f8;
+  --oc-color-workspace: #fafafb;
+  --oc-color-instrument: #ffffff;
+  --oc-color-graphite: #1a1d21;
+  --oc-color-steel: #5c636b;
+  --oc-color-muted: #6f767e;
+  --oc-color-line: #ebecee;
+  --oc-color-line-strong: #dcdee1;
+  --oc-color-chip: #f1f2f3;
+  --oc-color-selected: #eef0f1;
+  --oc-color-trace: #087985;
+  --oc-color-trace-soft: #e6f2f3;
+  --oc-color-trace-strong: #066672;
+  --oc-color-on-trace: #ffffff;
+  --oc-color-attention: #8f5a08;
+  --oc-color-attention-soft: #fdf8ef;
+  --oc-color-attention-line: #f0e2c6;
+  --oc-color-critical: #b4232d;
+  --oc-color-success: #247a4b;
+  --oc-color-count: #1a1d21;
+  --oc-color-on-count: #ffffff;
+  --oc-color-focus: #006edb;
+}
+
+[data-oc-theme="ink"] {
   color-scheme: dark;
-  --oc-color-canvas: #0d1217;
-  --oc-color-workspace: #121920;
-  --oc-color-instrument: #18212a;
-  --oc-color-graphite: #e7edf2;
-  --oc-color-steel: #93a3b0;
-  --oc-color-trace: #54c8d3;
-  --oc-color-trace-soft: #18373c;
+  --oc-color-canvas: #191816;
+  --oc-color-workspace: #1c1b18;
+  --oc-color-instrument: #1f1e1b;
+  --oc-color-graphite: #ece8e0;
+  --oc-color-steel: #a9a397;
+  --oc-color-muted: #8f897d;
+  --oc-color-line: #2e2c28;
+  --oc-color-line-strong: #43403a;
+  --oc-color-chip: #2a2825;
+  --oc-color-selected: #33302b;
+  --oc-color-trace: #5cc6cf;
+  --oc-color-trace-soft: #1c3436;
+  --oc-color-trace-strong: #7fd9e2;
+  --oc-color-on-trace: #06262a;
   --oc-color-attention: #e2a84b;
+  --oc-color-attention-soft: #2b2416;
+  --oc-color-attention-line: #4a3c1e;
   --oc-color-critical: #f1747c;
   --oc-color-success: #63c58b;
-  --oc-color-warning: var(--oc-color-attention);
-  --oc-color-positive: var(--oc-color-success);
-  --oc-color-line: #2b3943;
-  --oc-color-line-strong: #52636f;
+  --oc-color-count: #ece8e0;
+  --oc-color-on-count: #191816;
   --oc-color-focus: #72d7df;
-  --oc-color-on-trace: #04252a;
+  --oc-elevation-detail: 0 0 0 1px rgb(255 255 255 / 8%), 0 12px 32px rgb(0 0 0 / 50%);
+}
+
+[data-oc-theme="abyss"] {
+  color-scheme: dark;
+  --oc-color-canvas: #0b1117;
+  --oc-color-workspace: #0d151c;
+  --oc-color-instrument: #101820;
+  --oc-color-graphite: #e7edf2;
+  --oc-color-steel: #93a3b0;
+  --oc-color-muted: #7d8e9b;
+  --oc-color-line: #1f2a33;
+  --oc-color-line-strong: #33434f;
+  --oc-color-chip: #18232c;
+  --oc-color-selected: #1b2a34;
+  --oc-color-trace: #5cc6cf;
+  --oc-color-trace-soft: #15333a;
   --oc-color-trace-strong: #7fd9e2;
-  --oc-elevation-surface: 0 1px 2px rgb(0 0 0 / 28%);
-  --oc-elevation-detail: 0 16px 40px rgb(0 0 0 / 38%);
+  --oc-color-on-trace: #04252a;
+  --oc-color-attention: #e2a84b;
+  --oc-color-attention-soft: #272214;
+  --oc-color-attention-line: #463a1c;
+  --oc-color-critical: #f1747c;
+  --oc-color-success: #63c58b;
+  --oc-color-count: #ff6652;
+  --oc-color-on-count: #ffffff;
+  --oc-color-focus: #72d7df;
+  --oc-elevation-detail: 0 0 0 1px rgb(255 255 255 / 8%), 0 12px 32px rgb(0 0 0 / 55%);
 }
 
 [data-oc-theme="high-contrast"] {
@@ -105,6 +207,13 @@
   --oc-color-steel: CanvasText;
   --oc-color-trace: LinkText;
   --oc-color-trace-soft: Canvas;
+  --oc-color-muted: CanvasText;
+  --oc-color-chip: Canvas;
+  --oc-color-selected: Highlight;
+  --oc-color-attention-soft: Canvas;
+  --oc-color-attention-line: CanvasText;
+  --oc-color-count: CanvasText;
+  --oc-color-on-count: Canvas;
   --oc-color-attention: MarkText;
   --oc-color-critical: LinkText;
   --oc-color-success: CanvasText;
@@ -116,30 +225,6 @@
   --oc-color-on-trace: Canvas;
   --oc-color-trace-strong: LinkText;
   --oc-elevation-surface: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-oc-theme="light"]):not([data-oc-theme="high-contrast"]) {
-    color-scheme: dark;
-    --oc-color-canvas: #0d1217;
-    --oc-color-workspace: #121920;
-    --oc-color-instrument: #18212a;
-    --oc-color-graphite: #e7edf2;
-    --oc-color-steel: #93a3b0;
-    --oc-color-trace: #54c8d3;
-    --oc-color-trace-soft: #18373c;
-    --oc-color-attention: #e2a84b;
-    --oc-color-critical: #f1747c;
-    --oc-color-success: #63c58b;
-    --oc-color-warning: var(--oc-color-attention);
-    --oc-color-positive: var(--oc-color-success);
-    --oc-color-line: #33424e;
-    --oc-color-line-strong: #657684;
-    --oc-color-focus: #72d7df;
-  --oc-color-on-trace: #04252a;
-  --oc-color-trace-strong: #7fd9e2;
-    --oc-elevation-surface: 0 1px 2px rgb(0 0 0 / 28%);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -158,6 +243,13 @@
     --oc-color-steel: CanvasText;
     --oc-color-trace: LinkText;
     --oc-color-trace-soft: Canvas;
+    --oc-color-muted: CanvasText;
+    --oc-color-chip: Canvas;
+    --oc-color-selected: Highlight;
+    --oc-color-attention-soft: Canvas;
+    --oc-color-attention-line: CanvasText;
+    --oc-color-count: CanvasText;
+    --oc-color-on-count: Canvas;
     --oc-color-attention: MarkText;
     --oc-color-critical: LinkText;
     --oc-color-success: CanvasText;

@@ -19,9 +19,11 @@ async function ribbonTitles(page: import("@playwright/test").Page): Promise<stri
 }
 
 test("a Project page hands its actions to the person's Agent as one copied sentence", async ({ page }) => {
+  // Wide enough that no operation folds into 更多 (narrow windows: the layout test below).
+  await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto("/cockpit?v=projects");
-  // The collection's actions: 新建项目 and 整理全部, never an object's.
-  await expect.poll(() => ribbonTitles(page)).toEqual(["新建项目", "整理全部", "待决定", "改动记录"]);
+  // The collection's actions: 新建项目, 整理全部 and 组合审查, never an object's.
+  await expect.poll(() => ribbonTitles(page)).toEqual(["新建项目", "整理全部", "组合审查", "待决定", "改动记录"]);
   await page.locator('[data-project-row="algorithm_practice"] > button').click();
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
   // The object's actions replace them; nothing is greyed out.
@@ -30,11 +32,14 @@ test("a Project page hands its actions to the person's Agent as one copied sente
   await expect(page.getByRole("group", { name: "功能区" }).locator("button:disabled")).toHaveCount(0);
 
   const organize = page.getByRole("group", { name: "功能区" }).locator('[data-action="project/organize"]');
+  // Before the click the bar under the ribbon shows the sentence that will be copied.
   await organize.hover();
-  await expect(page.locator(".oc-resource-card q")).toContainText("algorithm_practice");
+  const preview = page.locator('.oc-resource-strip[data-preview="true"]');
+  await expect(preview).toContainText("点击会复制这句话");
+  await expect(preview.locator("code")).toContainText("algorithm_practice");
   await organize.click();
-  const strip = page.locator(".oc-resource-strip");
-  await expect(strip).toContainText("已复制 ✓");
+  const strip = page.locator('.oc-resource-strip[role="status"]');
+  await expect(strip).toContainText("已复制");
   const sentence = (await strip.locator("code").textContent()) ?? "";
   expect(sentence).toContain("algorithm_practice");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(sentence);

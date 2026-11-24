@@ -9,7 +9,7 @@ import type { ConfirmRequest, DirectActionContext } from "./direct-actions";
 import { ResourcePageContext, type ResourcePageState } from "./resource-context";
 import { useActivity, useReview, useRibbon } from "./resource-data";
 import { ReviewCard } from "./review-rail";
-import { CopyStrip, NoticeStrip, Ribbon, type CopyNotice } from "./ribbon";
+import { CopyStrip, NoticeStrip, Ribbon, SentencePreview, type CopyNotice } from "./ribbon";
 import "./resource.css";
 
 /** The last copy on this page; a receipt after it is labelled with the action. */
@@ -36,10 +36,9 @@ function ActivityRows({ entries, self, lastCopy }: {
     </article> : null}
     {rest.length ? <ol className="oc-resource-activity">{rest.slice(0, 30).map((entry) => {
       const who = actorLabel(entry.actor, self);
-      return <li key={entry.key}>
-        <span className="oc-resource-activity__who"><span className="oc-resource-dot" data-tone={who === "你" ? "muted" : "trace"} aria-hidden />
-          {who} · {whenLabel(entry.at)}</span>
-        <span>{entry.summary}</span>
+      return <li key={entry.key} data-actor={who === "你" ? "self" : "other"}>
+        <span className="oc-resource-activity__what"><strong>{who}</strong> {entry.summary}</span>
+        <time className="oc-resource-activity__when">{whenLabel(entry.at)}</time>
       </li>;
     })}</ol> : null}
   </>;
@@ -86,6 +85,7 @@ export function ResourcePage({ module, target, scope, tabs, collection, object, 
   const review = useReview(module, target);
   const activity = useActivity(module, target);
   const [copied, setCopied] = useState<CopyNotice | null>(null);
+  const [previewing, setPreviewing] = useState<OcAction | null>(null);
   const [notice, setNotice] = useState<{ readonly text: string; readonly failed: boolean } | null>(null);
   const [lastCopy, setLastCopy] = useState<LastCopy | null>(null);
   const [confirming, setConfirming] = useState<(ConfirmRequest & { readonly resolve: (value: boolean) => void }) | null>(null);
@@ -94,7 +94,13 @@ export function ResourcePage({ module, target, scope, tabs, collection, object, 
 
   useEffect(() => registerDirectActions("resource-template", BUILTIN_DIRECT_ACTIONS), []);
   // A new selection starts with a clean strip.
-  useEffect(() => { setCopied(null); setNotice(null); }, [module, target?.kind, target?.id]);
+  useEffect(() => { setCopied(null); setNotice(null); setPreviewing(null); }, [module, target?.kind, target?.id]);
+  // A successful copy says so for a while and then gets out of the way; a failed one waits to be closed.
+  useEffect(() => {
+    if (!copied || copied.failed) return;
+    const timer = window.setTimeout(() => setCopied(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
 
   const copy = useCallback((action: OcAction) => {
     const sentence = ribbonSentence(action, target);
@@ -138,7 +144,9 @@ export function ResourcePage({ module, target, scope, tabs, collection, object, 
   return <ResourcePageContext.Provider value={state}>
     <div className="oc-resource-page" data-module={module} data-selected={selected} aria-label={label} role="region">
       <Ribbon groups={ribbon.groups} target={target} scope={scope} reviewCount={review.items.length}
-        active={copied && !copied.failed ? copied.ref : ""} onRun={run} onFocusRail={focusRail} />
+        active={copied && !copied.failed ? copied.ref : ""} onRun={run} onFocusRail={focusRail} onPreview={setPreviewing} />
+      {/* The strips float over the page under the ribbon; they never push the content down. */}
+      {previewing && !copied && !notice ? <SentencePreview action={previewing} target={target} /> : null}
       {copied ? <CopyStrip notice={copied} onClose={() => setCopied(null)}
         onCopyAgain={() => { const action = ribbon.actions.find((item) => item.ref === copied.ref); if (action) copy(action); }} /> : null}
       {notice ? <NoticeStrip text={notice.text} failed={notice.failed} onClose={() => setNotice(null)} /> : null}
@@ -150,13 +158,13 @@ export function ResourcePage({ module, target, scope, tabs, collection, object, 
         {selected ? <div className="oc-resource-page__object">{object}</div> : null}
         <aside className="oc-resource-page__rail" aria-label="待决定与改动记录">
           <section ref={reviewRef} tabIndex={-1} aria-labelledby="oc-resource-review-title">
-            <h2 id="oc-resource-review-title">Review <small>等你决定 {review.items.length}</small></h2>
+            <h2 id="oc-resource-review-title">等你决定 <span className="oc-resource-page__count">{review.items.length}</span></h2>
             {review.failed ? <p role="alert" className="oc-resource-muted">待决定的内容暂时读不到。</p>
               : review.items.length ? review.items.map((item) => <ReviewCard key={item.key} item={item} />)
               : review.pending ? null : <p className="oc-resource-muted">现在没有等你决定的改动。</p>}
           </section>
           <section ref={activityRef} tabIndex={-1} aria-labelledby="oc-resource-activity-title">
-            <h2 id="oc-resource-activity-title">Activity <small>谁改了什么</small></h2>
+            <h2 id="oc-resource-activity-title">改动记录</h2>
             {activity.failed ? <p role="alert" className="oc-resource-muted">改动记录暂时读不到。</p>
               : activity.entries.length ? <ActivityRows entries={activity.entries} self={activity.self} lastCopy={lastCopy} />
               : activity.pending ? null : <p className="oc-resource-muted">还没有改动记录。</p>}

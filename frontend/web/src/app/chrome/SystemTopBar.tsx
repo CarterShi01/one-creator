@@ -3,13 +3,15 @@ import { NavigationIcon } from "@/ui/enterprise";
 import { PRODUCT_NAME, WORKSPACE_HOME_PATH } from "@/platform/product-entry";
 import { AccountMenu } from "@/app/chrome/AccountMenu";
 import { AttentionBell } from "@/app/chrome/AttentionBell";
+import { SyncStatus } from "@/app/chrome/QueryCacheStatus";
 import { navigateWorkspace } from "@/app/workspace/workspace-route";
 import { officialAccountHref, useOfficialOrigin } from "@/app/chrome/official-links";
 import { executeCommand } from "@/app/commands";
 import "./system-top-bar.css";
 
-export function SystemTopBar({ navigationExpanded, online, accountEmail, accountName, handbookHref, onToggleNavigation, onLogout }: {
+export function SystemTopBar({ navigationExpanded, accountEmail, accountName, handbookHref, onToggleNavigation, onLogout }: {
   readonly navigationExpanded: boolean;
+  /** Shown by SyncStatus, which reads the connection state itself. */
   readonly online: boolean;
   readonly accountEmail: string;
   readonly accountName: string;
@@ -24,9 +26,9 @@ export function SystemTopBar({ navigationExpanded, online, accountEmail, account
     </a>
     <button className="oc-system-top-bar__navigation-toggle" type="button" aria-label={navigationExpanded ? "收起业务导航" : "展开业务导航"} aria-expanded={navigationExpanded} onClick={onToggleNavigation}><NavigationIcon name="menu" /></button>
     <span className="oc-system-top-bar__spacer" />
+    <SyncStatus />
     <button type="button" onClick={() => { void executeCommand("app.palette", "button"); }}>查找命令与内容</button>
     <AttentionBell onNavigate={navigateWorkspace} />
-    <div className="oc-system-top-bar__status" data-online={online || undefined}><NavigationIcon name="online" /><span>{online ? "已连接" : "离线"}</span></div>
     <AccountMenu email={accountEmail || accountName} managementHref={officialAccountHref(officialOrigin)} managementLabel="账户与设置" productSiteHref={officialOrigin} handbookHref={handbookHref} onLogout={onLogout} />
   </header>;
 }

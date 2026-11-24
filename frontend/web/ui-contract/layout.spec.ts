@@ -98,20 +98,24 @@ test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 系统 a
 });
 
 for (const width of [1000, 760]) {
-  test(`at ${width}px the ribbon's scope and legend wrap instead of being cut off`, async ({ page }) => {
+  test(`at ${width}px the ribbon stays one row: Agent actions keep their names, operations fold into 更多`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice");
     await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
-    const legend = page.locator(".oc-resource-ribbon__legend");
-    await expect(legend).toContainText("复制一句话给 Agent");
-    await expect(legend).toContainText("直接执行");
-    const box = await legend.boundingBox();
-    const ribbon = await page.locator(".oc-resource-ribbon").boundingBox();
-    expect(box).not.toBeNull(); expect(ribbon).not.toBeNull();
-    // The whole legend sits inside the ribbon's visible box, not behind its horizontal scroll.
-    expect(box!.x).toBeGreaterThanOrEqual(ribbon!.x);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(ribbon!.x + ribbon!.width + 1);
-    await capture(page, `ribbon-legend-${width}`);
+    const ribbon = page.getByRole("group", { name: "功能区" });
+    const bar = page.locator(".oc-resource-ribbon__bar");
+    // Nothing is cut off or scrolled: the bar holds exactly what it shows.
+    await expect.poll(() => bar.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    const box = await page.locator(".oc-resource-ribbon").boundingBox();
+    expect(box!.height).toBeLessThanOrEqual(45);
+    for (const name of ["整理", "合并", "提炼"]) await expect(ribbon.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
+    // Every folded operation is still one click away in its group's 更多.
+    const more = ribbon.getByRole("button", { name: /^更多.*操作$/ });
+    expect(await more.count()).toBeGreaterThan(0);
+    await more.first().click();
+    expect(await page.getByRole("menuitem").count()).toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    await capture(page, `ribbon-${width}`);
   });
 }
 

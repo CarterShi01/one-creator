@@ -1,10 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Core, ElementDefinition, LayoutOptions } from "cytoscape";
+import type { StylesheetJson } from "cytoscape";
 import { TASK_STATUS_LABEL, type TaskDagPage } from "@oc/contract/task";
+import { observeTheme } from "@/design/appearance";
 
 function statusLabel(status: string): string {
   return (TASK_STATUS_LABEL as Readonly<Record<string, string>>)[status] ?? status;
 }
+/** The graph draws on a canvas, so it reads the palette from CSS once per palette. */
+function dagStyle(): StylesheetJson {
+  const css = getComputedStyle(document.documentElement);
+  const token = (name: string) => css.getPropertyValue(`--oc-color-${name}`).trim();
+  const font = css.getPropertyValue("--oc-font-body").trim() || "sans-serif";
+  return [
+    { selector: "node", style: { "background-color": token("instrument"), "border-color": token("line-strong"), "border-width": 1, color: token("graphite"), label: "data(label)", "font-family": font, "font-size": 11, "font-weight": 600, "text-valign": "center", "text-halign": "center", "text-wrap": "wrap", "text-max-width": "150px", shape: "round-rectangle", width: 164, height: 56, padding: "7px" } },
+    { selector: 'node[root = "yes"]', style: { "background-color": token("trace-soft"), "border-color": token("trace"), "border-width": 2 } },
+    { selector: 'node[status = "ready"]', style: { "border-color": token("success") } },
+    { selector: 'node[status = "running"]', style: { "border-color": token("trace") } },
+    { selector: 'node[status = "blocked"]', style: { "background-color": token("attention-soft"), "border-color": token("attention") } },
+    { selector: 'node[status = "done"]', style: { "background-color": token("chip"), "border-color": token("line-strong"), color: token("steel") } },
+    { selector: "edge", style: { width: 1.4, "line-color": token("line-strong"), "target-arrow-color": token("line-strong"), "target-arrow-shape": "triangle", "curve-style": "taxi", "taxi-direction": "rightward" } },
+    { selector: ":selected", style: { "border-width": 3, "border-color": token("trace"), "overlay-opacity": 0 } },
+  ] as StylesheetJson;
+}
+
 function fitGraph(runtime: Core): void {
   runtime.fit(undefined, 42);
   if (runtime.zoom() > 1.05) {
@@ -43,6 +62,7 @@ export function TaskDagCanvas({ graph, selectedId, onSelect }: {
   useEffect(() => {
     const token = ++generation.current;
     let resizeObserver: ResizeObserver | null = null;
+    let stopTheme: (() => void) | null = null;
     setState("loading");
     void Promise.all([import("cytoscape"), import("cytoscape-dagre")]).then(([cyModule, dagreModule]) => {
       if (token !== generation.current || !host.current) return;
@@ -54,18 +74,10 @@ export function TaskDagCanvas({ graph, selectedId, onSelect }: {
         minZoom: .3,
         maxZoom: 2.2,
         layout: { name: "dagre", rankDir: "LR", nodeSep: 34, rankSep: 92, padding: 42 } as LayoutOptions,
-        style: [
-          { selector: "node", style: { "background-color": "#f8faf9", "border-color": "#82939b", "border-width": 1, color: "#17252c", label: "data(label)", "font-family": "Red Hat Mono", "font-size": 10, "font-weight": "bold", "text-valign": "center", "text-halign": "center", "text-wrap": "wrap", "text-max-width": "150px", shape: "round-rectangle", width: 164, height: 56, padding: "7px" } },
-          { selector: 'node[root = "yes"]', style: { "background-color": "#e2f0f1", "border-color": "#0b6973", "border-width": 3 } },
-          { selector: 'node[status = "ready"]', style: { "background-color": "#edf8f3", "border-color": "#4d8a73" } },
-          { selector: 'node[status = "running"]', style: { "background-color": "#e7f1f5", "border-color": "#34738c" } },
-          { selector: 'node[status = "blocked"]', style: { "background-color": "#fff2e8", "border-color": "#b75c32" } },
-          { selector: 'node[status = "done"]', style: { "background-color": "#f2f4f3", "border-color": "#66777e", opacity: .72 } },
-          { selector: "edge", style: { width: 1.4, "line-color": "#8ea0a8", "target-arrow-color": "#8ea0a8", "target-arrow-shape": "triangle", "curve-style": "taxi", "taxi-direction": "rightward" } },
-          { selector: ":selected", style: { "border-width": 4, "border-color": "#0b6973", "overlay-opacity": 0 } },
-        ],
+        style: dagStyle(),
       });
       graphRef.current = runtime;
+      stopTheme = observeTheme(() => runtime.style(dagStyle()));
       runtime.on("tap", "node", (event) => selectRef.current(String(event.target.id())));
       const chosen = runtime.getElementById(selectedId);
       if (chosen.length) chosen.select();
@@ -77,6 +89,7 @@ export function TaskDagCanvas({ graph, selectedId, onSelect }: {
     return () => {
       generation.current += 1;
       resizeObserver?.disconnect();
+      stopTheme?.();
       graphRef.current?.destroy();
       graphRef.current = null;
     };

@@ -8,7 +8,7 @@ input,
 select,
 textarea {
   font-family: inherit;
-  font-size: .8125rem;
+  font-size: var(--oc-font-size-body);
   line-height: 1.4;
   letter-spacing: 0;
 }
@@ -20,7 +20,7 @@ button {
   border-radius: var(--oc-radius-medium);
   color: var(--oc-color-graphite);
   background: var(--oc-color-instrument);
-  font-weight: 550;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--oc-motion-trace), border-color var(--oc-motion-trace), color var(--oc-motion-trace), box-shadow var(--oc-motion-trace);
@@ -85,10 +85,9 @@ select:where(:not([multiple])) {
   background-size: 14px;
   cursor: pointer;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-oc-theme="light"]) select:where(:not([multiple])) {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2393a3b0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
-  }
+[data-oc-theme="ink"] select:where(:not([multiple])),
+[data-oc-theme="abyss"] select:where(:not([multiple])) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2393a3b0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
 input:where([type="checkbox"], [type="radio"]) { width: 16px; height: 16px; margin: 0; accent-color: var(--oc-color-trace); cursor: pointer; }
@@ -111,7 +110,7 @@ a:where(:not([class])):hover { color: var(--oc-color-trace-strong); }
 }
 
 /* A status word next to an object: a dot and a word, never a coloured slab. */
-.oc-status { display: inline-flex; align-items: center; gap: 6px; color: var(--oc-color-steel); font-size: .75rem; font-weight: 550; white-space: nowrap; }
+.oc-status { display: inline-flex; align-items: center; gap: 6px; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); font-weight: 600; white-space: nowrap; }
 .oc-status::before { width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentcolor; content: ""; }
 .oc-status[data-tone="positive"] { color: var(--oc-color-success); }
 .oc-status[data-tone="attention"] { color: var(--oc-color-attention); }
@@ -121,8 +120,8 @@ a:where(:not([class])):hover { color: var(--oc-color-trace-strong); }
 /* What a region says when it has nothing to show, and what to do next. */
 .oc-empty { display: grid; max-width: 30rem; justify-items: center; gap: var(--oc-space-2); margin: 0 auto; padding: var(--oc-space-12) var(--oc-space-6); color: var(--oc-color-steel); text-align: center; }
 .oc-empty > svg { width: 28px; height: 28px; margin-bottom: var(--oc-space-2); fill: none; stroke: var(--oc-color-line-strong); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.5; }
-.oc-empty > strong { color: var(--oc-color-graphite); font-size: .9375rem; font-weight: 600; }
-.oc-empty > p { margin: 0; font-size: .8125rem; line-height: 1.6; }
+.oc-empty > strong { color: var(--oc-color-graphite); font-size: var(--oc-font-size-reading); font-weight: 600; }
+.oc-empty > p { margin: 0; font-size: var(--oc-font-size-body); line-height: 1.6; }
 .oc-empty > :is(button, a) { margin-top: var(--oc-space-3); }
 
 code, pre, kbd, samp { font-family: var(--oc-font-code) !important; }

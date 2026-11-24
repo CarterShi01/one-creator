@@ -14,8 +14,9 @@ import { InstanceUpdateSurface } from "./instance-update";
 import { FilesSurface } from "./files-surface";
 import { Dialog } from "@/ui/primitives";
 import { DiagnosticsTabs } from "./diagnostics-tabs";
+import { AppearanceSurface } from "./appearance-surface";
 
-type SettingsView = "members" | "address" | "update";
+type SettingsView = "members" | "address" | "update" | "appearance";
 
 function settingsHref(view: SettingsView): string {
   return `/cockpit?v=system&system=settings${view === "members" ? "" : `&settings_view=${view}`}`;
@@ -45,12 +46,12 @@ function healthState(item: StorageHealthItem): "healthy" | "unavailable" | "fail
 const stateLabels = { healthy: "正常", empty: "空", unavailable: "不可达", failure: "异常", unknown: "未知" } as const;
 
 function SurfaceState({ pending, error, retry }: { readonly pending: boolean; readonly error?: unknown; readonly retry: () => void }) {
-  return <section className="oc-m6-system-state" role={error ? "alert" : "status"}><span>{error ? "SOURCE FAILURE" : "READING AUTHORITY"}</span>
-    <h1>{error ? "系统工作面没有到达" : "正在读取系统事实"}</h1><p>{error ? textError(error) : "不会用上次的结果填补当前未知。"}</p>
+  return <section className="oc-m6-system-state" role={error ? "alert" : "status"}>
+    <h1>{error ? "没有读到" : "正在读取…"}</h1><p>{error ? textError(error) : "读到之前不会拿旧的结果来顶替。"}</p>
     {!pending && error ? <button type="button" onClick={retry}>重新读取</button> : null}</section>;
 }
 
-/** 系统 › 设置: 成员与权限, 访问地址 and 版本更新. */
+/** 系统 › 设置: 成员与权限, 访问地址, 版本更新 and 外观 (the one tab that needs no permission). */
 function SettingsSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const principal = useQuery(probeQueries.principal());
   const access = useQuery(systemQueries.myAccess());
@@ -61,14 +62,20 @@ function SettingsSurface({ route, onNavigate }: { readonly route: RouteSnapshot;
   const hasAddress = address.data?.managed === true;
   const hasServerUpdate = update.data?.managed === true;
   // 程序访问 moved to Agent › 接入新 Agent (08-C6); its old links redirect there.
-  const view: SettingsView = route.params.settings_view === "address" && hasAddress ? "address"
+  const accessKnown = access.data !== undefined || access.isError;
+  const view: SettingsView = route.params.settings_view === "appearance" ? "appearance"
+    : route.params.settings_view === "address" && hasAddress ? "address"
     : route.params.settings_view === "update" && hasServerUpdate ? "update"
+    // Someone who cannot manage accounts lands on the one tab they can use.
+    : !canManageAccounts && accessKnown ? "appearance"
     : "members";
   const navigation = <PageTabs label="设置" current={view} onNavigate={onNavigate} items={[
     ...(canManageAccounts ? [{ id: "members", label: "成员与权限", href: settingsHref("members") }] : []),
     ...(hasAddress ? [{ id: "address", label: "访问地址", href: settingsHref("address") }] : []),
     ...(hasServerUpdate ? [{ id: "update", label: "版本更新", href: settingsHref("update") }] : []),
+    { id: "appearance", label: "外观", href: settingsHref("appearance") },
   ]} />;
+  if (view === "appearance") return <AppearanceSurface navigation={navigation} canonicalHref={settingsHref("appearance")} />;
   if (view === "address") return <InstanceAddressSurface navigation={navigation} canonicalHref={settingsHref("address")} />;
   if (view === "update") return <InstanceUpdateSurface navigation={navigation} canonicalHref={settingsHref("update")} />;
   if (!canManageAccounts) return <>{navigation}<p className="oc-m6-empty">成员与权限需要账户管理权限。</p></>;

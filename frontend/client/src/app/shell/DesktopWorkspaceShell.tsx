@@ -5,7 +5,7 @@ import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
 import { activeNavigationPath, type DomainId } from "@/app/navigation/navigation.model";
 import { AccountMenu } from "@/app/chrome/AccountMenu";
 import { AttentionBell } from "@/app/chrome/AttentionBell";
-import { QueryCacheStatus } from "@/app/chrome/QueryCacheStatus";
+import { QueryCacheStatus, SyncStatus } from "@/app/chrome/QueryCacheStatus";
 import { openDesktopSettings } from "@/app/chrome/DesktopSettings";
 import { openDiagnostics } from "@/app/chrome/DiagnosticsPanel";
 import { executeCommand } from "@/app/commands";
@@ -60,6 +60,7 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
         <nav aria-label="工作面路径" className="oc-desktop-workspace__breadcrumb">
           {path.map((node, index) => <span key={node.id}>{index ? <i aria-hidden="true">/</i> : null}{index === path.length - 1 ? <strong aria-current="page">{node.label}</strong> : <WorkspaceLink href={node.href}>{node.label}</WorkspaceLink>}</span>)}
         </nav>
+        <span className="oc-desktop-workspace__sync"><SyncStatus /></span>
         <button type="button" className="oc-desktop-workspace__jump" data-desktop-command-trigger aria-haspopup="dialog" aria-expanded={paletteOpen} onClick={() => { void executeCommand("app.palette", "button"); }}>
           前往<kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
         </button>

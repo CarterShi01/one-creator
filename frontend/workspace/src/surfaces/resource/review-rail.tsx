@@ -60,8 +60,8 @@ function DecisionButtons({ busy, accept, reject, more, expanded, onMore }: {
   readonly more: string; readonly expanded: boolean; readonly onMore: () => void;
 }) {
   return <>
-    <button type="button" className="primary" disabled={busy} onClick={accept}>Accept</button>
-    <button type="button" disabled={busy} onClick={reject}>Reject</button>
+    <button type="button" className="primary" disabled={busy} onClick={accept}>同意</button>
+    <button type="button" disabled={busy} onClick={reject}>拒绝</button>
     <button type="button" aria-expanded={expanded} onClick={onMore}>{more}</button>
   </>;
 }

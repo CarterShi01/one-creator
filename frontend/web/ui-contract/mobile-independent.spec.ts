@@ -195,7 +195,7 @@ test("phone lease controls submit the observed control revision and require expl
   await expect(page).toHaveURL(/\/m\/work/);
 });
 
-for (const theme of ["light", "dark"]) test(`phone task response is accessible and readable in ${theme} mode`, async ({ page }) => {
+for (const theme of ["paper", "cool", "ink", "abyss"]) test(`phone task response is accessible and readable with the ${theme} palette`, async ({ page }) => {
   await page.goto("/m/work?task=305");
   await expect(page.getByRole("form", { name: "回答 Agent 的问题" })).toBeVisible();
   await page.evaluate((value) => { document.documentElement.dataset.ocTheme = value; }, theme);

@@ -112,6 +112,8 @@ export interface NativeHost {
   readonly windowState?: {
     read(): Promise<{ readonly fullScreen: boolean }>;
     observe(listener: (state: { readonly fullScreen: boolean }) => void): () => void;
+    /** Hosts older than 外观 do not have it. */
+    setColors?(colors: { readonly background: string; readonly header: string; readonly symbol: string }): Promise<{ readonly applied: boolean }>;
   };
   readonly api: { request(request: NativeApiRequest): Promise<NativeApiResponse> };
   readonly auth: {

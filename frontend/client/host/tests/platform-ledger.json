@@ -12,6 +12,7 @@
     "host/lib/global-shortcut.cjs": { "win32": 0, "darwin": 2, "other": "CommandOrControl is Command on macOS; the refusal names Cmd there and Ctrl elsewhere." },
     "host/lib/interactive-acceptance.cjs": { "win32": 3, "darwin": 1,
       "other": "Release-lab evidence: Zone.Identifier on Windows, com.apple.quarantine on macOS. The macOS lane is closed in CI." },
+    "host/lib/window-colors.cjs": { "win32": 2, "darwin": 0, "other": "Windows also colours its title bar overlay (the strip with the window buttons) in the palette; macOS and Linux have no overlay, only the window background follows the palette." },
     "host/lib/mac-chrome.cjs": { "win32": 0, "darwin": 3, "other": "macOS only: window button position and full-screen reporting. Windows draws its controls in an overlay." },
     "host/lib/mac-lifecycle.cjs": { "win32": 0, "darwin": 3, "other": "macOS only: closing hides, the Dock brings back. Windows asks when the last window closes and uses a tray." },
     "host/lib/mac-updater.cjs": { "win32": 0, "darwin": 2, "other": "The macOS updater; createDesktopUpdater returns the Windows one everywhere else." },

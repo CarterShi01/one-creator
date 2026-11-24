@@ -33,6 +33,8 @@ test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () 
     // 系统 moved from `v=onboarding` to `v=system` (文件 · 设置 · 诊断).
     ["/?v=onboarding&connection_view=members", "/?v=system&system=settings"],
     ["/?v=onboarding&connection_view=update", "/?v=system&system=settings&settings_view=update"],
+    ["/?v=system&system=settings&settings_view=appearance", "/?v=system&system=settings&settings_view=appearance"],
+    ["/?v=system&system=settings&settings_view=colours", "/?v=system&system=settings"],
     ["/?v=onboarding&system=health&health_view=storage", "/?v=system&system=health&health_view=storage"],
     ["/?v=onboarding&system=files&path=team", "/?v=system&system=files&path=team"],
     ["/?v=system", "/?v=system&system=files"],

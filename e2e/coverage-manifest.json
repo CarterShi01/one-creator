@@ -124,6 +124,13 @@
       "paths": ["oc_app/modules/system/**", "oc_app/architecture/**", "frontend/web/src/surfaces/operations/**", "frontend/web/src/surfaces/system/**"],
       "journeys": ["J10"],
       "review_journeys": ["J10"]
+    },
+    {
+      "id": "workspace-presentation",
+      "title": "共享界面外观：色调、字体、导航壳、功能区与桌面宿主窗口",
+      "paths": ["frontend/workspace/src/**", "frontend/workspace/tests/**", "frontend/workspace/package.json", "frontend/workspace/package-lock.json", "frontend/client/**", "frontend/web/index.html", "frontend/web/package-lock.json", "frontend/web/.storybook/**"],
+      "journeys": ["J02", "J03", "J08", "J10"],
+      "review_journeys": []
     }
   ],
   "journeys": [
