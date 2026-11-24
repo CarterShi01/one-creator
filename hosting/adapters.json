@@ -1,12 +1,13 @@
 {
   "schema": "oc.hosting-adapter-pins/1",
-  "note": "The ACP adapters the component carries for directory rows with launch.kind adapter. hosting/packaging/fetch_adapters.py installs each pinned package (exact version, with its dependencies, no install scripts) into one folder per name, removes the paths listed in prune, and writes adapter.json {schema: oc.hosting-adapter/1, name, version, entry}; that folder is passed to the release build as OC_HOSTING_ADAPTERS. Pins were checked on 2026-11-24 by running initialize and session/new against both adapters; a run against a logged-in Agent is still a test-machine item.",
+  "note": "The ACP adapters the component carries for directory rows with launch.kind adapter. hosting/packaging/fetch_adapters.py installs each pinned package (exact version, with its dependencies, no install scripts) into one folder per name, optionally omits optional dependencies, removes the paths listed in prune, and writes adapter.json {schema: oc.hosting-adapter/1, name, version, entry}; that folder is passed to the release build as OC_HOSTING_ADAPTERS. Pins were checked on 2026-11-24 with the Client's Node 24: initialize and session/new passed for both adapters, and a logged-in Codex completed a real read/edit/execute turn. Claude's final subscription check remains a workstation item because this release machine's otherwise visible Pro login has a revoked OAuth token even in Claude Code itself.",
   "adapters": [
     {
       "name": "claude-agent-acp",
-      "package": "@zed-industries/claude-agent-acp",
-      "version": "0.23.1",
-      "entry": "node_modules/@zed-industries/claude-agent-acp/dist/index.js",
+      "package": "@agentclientprotocol/claude-agent-acp",
+      "version": "0.110.1",
+      "entry": "node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js",
+      "omit_optional": true,
       "prune": []
     },
     {

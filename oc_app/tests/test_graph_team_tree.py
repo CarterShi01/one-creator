@@ -12,7 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-import httpx
+import httpx2 as httpx
 import uvicorn
 from contexture.core.graph.errors import GraphError
 

@@ -33,8 +33,11 @@ def fetch(out: Path, npm: str = "npm") -> dict[str, str]:
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
         (folder / "package.json").write_text('{"private": true}\n', encoding="utf-8")
-        subprocess.run([npm, "install", "--no-audit", "--no-fund", "--ignore-scripts",
-                        "--save-exact", f"{pin['package']}@{pin['version']}"],
+        install = [npm, "install", "--no-audit", "--no-fund", "--ignore-scripts"]
+        if pin.get("omit_optional") is True:
+            install.append("--omit=optional")
+        install.extend(["--save-exact", f"{pin['package']}@{pin['version']}"])
+        subprocess.run(install,
                        cwd=folder, check=True)
         for relative in pin.get("prune") or ():
             target = PurePosixPath(relative)

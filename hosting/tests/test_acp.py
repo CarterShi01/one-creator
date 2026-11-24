@@ -252,6 +252,14 @@ class CatalogTest(unittest.TestCase):
     def test_every_adapter_the_directory_names_is_pinned(self):
         pins = json.loads((REPOSITORY / "hosting" / "adapters.json").read_text(encoding="utf-8"))
         catalog.hosting_agents.cache_clear()
+
+    def test_claude_uses_the_current_adapter_without_bundling_an_agent(self):
+        pins = json.loads((REPOSITORY / "hosting" / "adapters.json").read_text(encoding="utf-8"))
+        claude = next(row for row in pins["adapters"] if row["name"] == "claude-agent-acp")
+        self.assertEqual(claude["package"], "@agentclientprotocol/claude-agent-acp")
+        self.assertEqual(claude["entry"],
+                         "node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js")
+        self.assertTrue(claude["omit_optional"])
         with patch.dict(os.environ, {}, clear=False):
             os.environ.pop("OC_HOSTING_CATALOG", None)
             self.assertEqual({row["name"] for row in pins["adapters"]}, set(catalog.adapters()))
