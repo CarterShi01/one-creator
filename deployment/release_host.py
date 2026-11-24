@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -275,8 +276,81 @@ def _fetch(url: str, sink: Any, *, expected_size: int) -> dict[str, Any]:
             "immutable_cache": "immutable" in cache, "hardened": hardened}
 
 
+def _curl_response_headers(raw: str, url: str) -> tuple[int, dict[str, str]]:
+    blocks = re.split(r"\r?\n\r?\n", raw.strip())
+    for block in reversed(blocks):
+        lines = block.splitlines()
+        match = re.fullmatch(r"HTTP/\S+ ([0-9]{3})(?: .*)?", lines[0] if lines else "")
+        if match is None:
+            continue
+        headers: dict[str, str] = {}
+        for line in lines[1:]:
+            if ":" not in line:
+                continue
+            name, value = line.split(":", 1)
+            headers[name.strip().lower()] = value.strip()
+        return int(match.group(1)), headers
+    raise ReleaseHostError(f"public file returned no valid HTTP response: {url}")
+
+
+def _fetch_with_curl(curl: str, url: str, sink: Any, *, expected_size: int) -> dict[str, Any]:
+    """Stream public bytes through curl while preserving the verifier contract."""
+    with tempfile.NamedTemporaryFile() as header_file:
+        command = [
+            curl,
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--proto", "=https",
+            "--tlsv1.2",
+            "--max-filesize", str(expected_size),
+            "--dump-header", header_file.name,
+            "--output", "-",
+            "--", url,
+        ]
+        try:
+            process = subprocess.Popen(command, stdout=subprocess.PIPE,
+                                       stderr=subprocess.PIPE)
+        except OSError as error:
+            raise ReleaseHostError(f"public file is not retrievable: {url}") from error
+        size = 0
+        assert process.stdout is not None
+        for chunk in iter(lambda: process.stdout.read(64 * 1024), b""):
+            size += len(chunk)
+            if size > _MAX_ARTIFACT_BYTES or size > expected_size:
+                process.terminate()
+                process.communicate()
+                raise ReleaseHostError("public file exceeds its bound")
+            sink(chunk)
+        _, error = process.communicate()
+        if process.returncode != 0:
+            detail = error.decode("utf-8", "replace").strip() if error else ""
+            raise ReleaseHostError(f"public file is not retrievable: {url}"
+                                   + (f" ({detail})" if detail else ""))
+        header_file.seek(0)
+        status, headers = _curl_response_headers(
+            header_file.read().decode("iso-8859-1"), url,
+        )
+    if status != 200:
+        raise ReleaseHostError(f"public file did not return 200: {url}")
+    try:
+        content_length = int(headers.get("content-length", ""))
+    except ValueError as error:
+        raise ReleaseHostError(f"public file has no valid Content-Length: {url}") from error
+    if content_length != expected_size:
+        raise ReleaseHostError(f"public file has the wrong declared size: {url}")
+    if size != expected_size:
+        raise ReleaseHostError(f"public file ended before its declared size: {url}")
+    cache = headers.get("cache-control", "").lower()
+    hardened = (bool(headers.get("strict-transport-security"))
+                and headers.get("x-content-type-options", "").lower() == "nosniff")
+    return {"url": url, "size": size, "redirected": False,
+            "immutable_cache": "immutable" in cache, "hardened": hardened}
+
+
 def verify_publication(receipt_path: Path, package: Path, *,
-                       public_base_url: str = DEFAULT_PUBLIC_BASE_URL) -> dict[str, Any]:
+                       public_base_url: str = DEFAULT_PUBLIC_BASE_URL,
+                       curl_path: str | None = None) -> dict[str, Any]:
     """Download every public machine-acquisition file and compare it with the retained package."""
     receipt = verify_receipt(receipt_path, package, public_base_url=public_base_url)
     with tarfile.open(package, "r") as bundle:
@@ -290,7 +364,11 @@ def verify_publication(receipt_path: Path, package: Path, *,
     artifacts = []
     for url, (digest, expected_size) in expected.items():
         hasher = hashlib.sha256()
-        row = _fetch(url, hasher.update, expected_size=expected_size)
+        if curl_path is None:
+            row = _fetch(url, hasher.update, expected_size=expected_size)
+        else:
+            row = _fetch_with_curl(curl_path, url, hasher.update,
+                                   expected_size=expected_size)
         if hasher.hexdigest() != digest:
             raise ReleaseHostError(f"public file differs from the published release: {url}")
         if not row["immutable_cache"]:
@@ -320,6 +398,8 @@ def main(argv: list[str] | None = None) -> int:
         verify.add_argument("--receipt", type=Path, required=True)
         verify.add_argument("--package", type=Path, required=True)
         verify.add_argument("--public-base-url", default=DEFAULT_PUBLIC_BASE_URL)
+        if name == "verify-publication":
+            verify.add_argument("--curl-path")
     args = parser.parse_args(argv)
     try:
         if args.command == "build":
@@ -334,8 +414,14 @@ def main(argv: list[str] | None = None) -> int:
             result = verify_receipt(args.receipt.resolve(), args.package.resolve(),
                                     public_base_url=args.public_base_url)
         else:
+            curl_path = getattr(args, "curl_path", None)
+            if curl_path is not None:
+                curl = Path(curl_path)
+                if not curl.is_absolute() or not curl.is_file() or not os.access(curl, os.X_OK):
+                    raise ReleaseHostError("curl path must be one absolute executable file")
             result = verify_publication(args.receipt.resolve(), args.package.resolve(),
-                                        public_base_url=args.public_base_url)
+                                        public_base_url=args.public_base_url,
+                                        curl_path=curl_path)
     except (ReleaseHostError, OSError, KeyError, tarfile.TarError) as error:
         print(json.dumps({"ok": False, "reason": str(error)}), file=sys.stderr)
         return 1

@@ -222,6 +222,35 @@ class ReleaseTest(unittest.TestCase):
                 release_host._fetch("https://oc.enjoyapier.cloud/file", lambda _chunk: None,
                                     expected_size=len(body))
 
+    def test_public_fetch_with_curl_preserves_http_and_header_checks(self) -> None:
+        fake_curl = self.root / "curl"
+        fake_curl.write_text("""#!/bin/sh
+set -eu
+headers=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --dump-header) headers="$2"; shift 2 ;;
+    --) shift; break ;;
+    *) shift ;;
+  esac
+done
+test -n "$headers"
+printf 'HTTP/2 200\\r\\nContent-Length: 6\\r\\nCache-Control: public, max-age=31536000, immutable\\r\\nStrict-Transport-Security: max-age=31536000\\r\\nX-Content-Type-Options: nosniff\\r\\n\\r\\n' > "$headers"
+printf abcdef
+""")
+        fake_curl.chmod(0o755)
+        received = bytearray()
+
+        result = release_host._fetch_with_curl(
+            str(fake_curl), "https://oc.enjoyapier.cloud/file", received.extend,
+            expected_size=6,
+        )
+
+        self.assertEqual(bytes(received), b"abcdef")
+        self.assertEqual(result["size"], 6)
+        self.assertTrue(result["immutable_cache"])
+        self.assertTrue(result["hardened"])
+
     def test_website_entry_pins_exact_bytes_and_is_valid_bash(self) -> None:
         _, receipt_path, receipt = self.publish()
         verification = self.root / "public.json"

@@ -38,10 +38,16 @@ verification="$(mktemp)"
 trap 'rm -f -- "$verification"' EXIT
 
 # The verifier needs only the standard library and proves the public bytes.
-"$python" "$repository_root/deployment/release_host.py" verify-publication \
-  --receipt "$receipt" \
-  --package "$package" \
-  --public-base-url "$official_origin/releases" > "$verification" || \
+verification_args=(
+  "$repository_root/deployment/release_host.py" verify-publication
+  --receipt "$receipt"
+  --package "$package"
+  --public-base-url "$official_origin/releases"
+)
+if curl_path="$(command -v curl 2>/dev/null)" && [[ "$curl_path" == /* && -x "$curl_path" ]]; then
+  verification_args+=(--curl-path "$curl_path")
+fi
+"$python" "${verification_args[@]}" > "$verification" || \
   die 'public release verification failed; nothing was written'
 
 "$python" "$repository_root/deployment/native/release.py" website \
