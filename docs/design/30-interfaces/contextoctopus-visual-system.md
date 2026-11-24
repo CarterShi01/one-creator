@@ -4,7 +4,7 @@ title: "ContextOctopus 视觉系统"
 status: current
 summary: "官网、共享工作区、原生宿主与静态手册共享品牌标记和语义基础，但保留独立组件、资源和交付边界。"
 canon_ref: interfaces
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-24"
 owns: []
 ---
 
@@ -50,31 +50,49 @@ Handbook 有自己的 CSS 变量，不能声称它所有 token 都自动继承�
 
 ## 产品 token 的当前数值
 
-下表来自共享 Workspace CSS，不是另立一份颜色常量表；修改以实现和对应校验为准。
+下表来自共享 Workspace CSS（`tokens.css`），不是另立一份颜色常量表；修改以实现和对应校验为准。
+
+品牌色 `--oc-brand-*`（abyss `#0b1117`、canvas `#f3f6f8`、trace `#087985`、trace-bright `#5cc6cf`、pulse `#ff6652` 等）
+与官网共用并由脚本校验；产品界面不直接用它们，而用下一层的色调 token `--oc-color-*`。
+
+**四套色调**（`data-oc-theme`；`:root` 即暖白）：
+
+| token | 暖白 paper（默认） | 冷灰 cool | 暖黑 ink | 深海 abyss |
+|---|---|---|---|---|
+| canvas（侧栏、窗口底） | `#f5f3ee` | `#f7f7f8` | `#191816` | `#0b1117` |
+| workspace（工具条、树、右栏） | `#faf8f4` | `#fafafb` | `#1c1b18` | `#0d151c` |
+| instrument（内容面） | `#fffefc` | `#ffffff` | `#1f1e1b` | `#101820` |
+| graphite / steel / muted（文字三级） | `#23211d` / `#645f55` / `#787266` | `#1a1d21` / `#5c636b` / `#6f767e` | `#ece8e0` / `#a9a397` / `#8f897d` | `#e7edf2` / `#93a3b0` / `#7d8e9b` |
+| line / line-strong | `#e8e4da` / `#d9d3c6` | `#ebecee` / `#dcdee1` | `#2e2c28` / `#43403a` | `#1f2a33` / `#33434f` |
+| chip / selected | `#f0ede5` / `#ebe7dc` | `#f1f2f3` / `#eef0f1` | `#2a2825` / `#33302b` | `#18232c` / `#1b2a34` |
+| trace（唯一强调色） | `#0a6f7a` | `#087985` | `#5cc6cf` | `#5cc6cf` |
+| attention / critical / success | `#875a08` / `#b4232d` / `#2a7a50` | `#8f5a08` / `#b4232d` / `#247a4b` | `#e2a84b` / `#f1747c` / `#63c58b` | 同暖黑 |
+
+另有 `trace-soft`、`trace-strong`、`on-trace`、`attention-soft`、`attention-line`、`count`、`on-count`、`focus`。
+`muted` 只用在内容面上（放在 canvas 或 selected 上对比度低于 4.5:1）。
 
 | 角色 | 当前基础 |
 |---|---|
-| 品牌 | abyss `#0b1117`、canvas `#f3f6f8`、instrument `#ffffff` |
-| 文字与线 | graphite `#18242d`、steel `#5f6f7a`、rule `#dde5ea` |
-| 信号 | trace `#087985`、trace-soft `#e7f3f4`、trace-bright `#5cc6cf`、pulse `#ff6652` |
-| 工作区语义 | workspace `#f7f9fa`、attention `#9a5a00`、critical `#b4232d`、success `#247a4b` |
-| 字体 | display 为 Red Hat Display + 系统 CJK；body 为 Red Hat Text + 系统 CJK；代码使用独立等宽栈 |
-| 尺寸 | 4px 空间基数；控件 34px，compact 30px；触控目标 44px；阅读宽度 52rem |
-| 导航 | 共享壳顶栏 token 48px、展开栏 224px、折叠栏 64px；各平台可再覆写 |
+| 字体 | Inter + 系统 CJK（标题与正文同一字族）；代码 Red Hat Mono |
+| 字号 | 11 / 12 / 13 / 14（阅读区，行高 1.75）/ 18（标题）/ 24（首次启动标题），对应 `--oc-font-size-*` |
+| 字重 | 只用 400 与 600：中文系统字体只有常规和粗体两档 |
+| 尺寸 | 4px 空间基数；控件 28px，compact 26px；触控目标 44px；圆角 4 / 6 / 8 |
+| 分隔 | 1px 细线；内容区不用阴影，只有菜单、悬停卡片、对话框、命令面板有 |
+| 状态 | 6px 圆点 + 文字；数量是一种小圆角徽标；选中用 selected 底色，不用强调色底或左侧色条 |
 
-计数和元数据的 `--oc-font-data` 当前复用正文字体，不能笼统说所有读数都用等宽。
-暗色和高对比由 `data-oc-theme` 覆写语义 token，高对比使用系统颜色。
-主题与密度是偏好，不改变 principal、业务状态或资源权限。动效缩减由相关 CSS 响应系统偏好。
+外观是设备设置（`design/appearance.ts`，`localStorage` 键 `oc.appearance.v1`）：默认跟随系统，白天暖白、夜间暖黑；
+入口在 系统 › 设置 › 外观 与命令面板「色调：…」。强制颜色（高对比）由 CSS 处理。
+原生窗口的底色与 Windows 标题栏按钮区随色调更新（`windowState.setColors`）。
 
 代码锚点：
-`frontend/workspace/src/design/styles/tokens.css:13`、
-`frontend/workspace/src/design/styles/tokens.css:72`、
-`frontend/workspace/src/state/preferences/preferences.store.ts:1`、
-`frontend/workspace/src/floorplans/floorplans.css:1`。
+`frontend/workspace/src/design/styles/tokens.css:1`、
+`frontend/workspace/src/design/appearance.ts:1`、
+`frontend/workspace/src/surfaces/system/appearance-surface.tsx:1`、
+`frontend/client/host/lib/window-colors.cjs:1`。
 
 ## 导航与内容呈现
 
-产品主导航是消息、Agent、项目、团队、工作、系统，二级分支与对象视角不混为同一个层级。
+产品主导航是 Agent、项目、团队、工作、自动化、系统，二级分支与对象视角不混为同一个层级。
 原生客户端有自己的窗口控制、连接入口、路径条和账户菜单；共享实体面在同一个工作区中呈现。
 项目目录可展开为辅助索引，也可在窄屏作为临时选择器，不强迫正文永远让出第二条全局侧栏。
 
@@ -85,7 +103,7 @@ react-resizable-panels，不自建滚动引擎或拖拽布局。触控使用更�
 精细指针才提供分栏调整；不能只以屏宽判断输入方式。
 
 PatternFly 已退出三端依赖和 CSS。共享重置规则独立维护，字体改由锁定版本的
-Fontsource Red Hat Text / Display / Mono Variable 本地打包，不从远程站点加载字体。
+Fontsource Inter Variable 与 Red Hat Mono Variable 本地打包，不从远程站点加载字体；Ribbon 图标取自 Lucide（ISC），以路径数据写在 `ui/enterprise/ActionIcon.tsx`，不引入图标包。
 
 业务正文优先是队列、目录、图、表、阅读器与租约控制面，状态色同时配文本和可读证据。
 normal、partial、empty、error 与 unavailable 都有明确呈现；缺少 Provider 上报不能用绿色状态代替。

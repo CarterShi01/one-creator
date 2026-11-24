@@ -1,6 +1,6 @@
 # 客户端调性与色调：设计方案与实施计划
 
-> 日期：2026-11-24。基于 master `6c12a99a2`（OC 0.5.0）。状态：**已定方向，未实施**。
+> 日期：2026-11-24。基于 master `6c12a99a2`（OC 0.5.0）。状态：**已实施**（分支 `feat/client-taste`；与本文不同之处见[交接](client-taste-handoff.md)第二节）。
 > 评审材料与样机：分支 `preview/client-taste`
 > （<https://github.com/CarterShi01/one-creator/tree/preview/client-taste>）。
 > 样机源码在该分支的 `mock-src/`：`build.mjs` 生成页面，`css/base.css` + `css/a.css` + `css/e.css` 是本方案的样式。

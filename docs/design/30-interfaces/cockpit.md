@@ -152,7 +152,7 @@ Agent 是概况、会话列表与自述；团队是成员概况、正文与能�
 行内编辑组件在服务端确认后结束编辑，失败保留草稿，Escape 取消，不代替 owner 裁决。
 
 三端已移除 PatternFly 依赖、基础样式和主题适配；最小重置规则在共享样式中，
-Red Hat Text / Display / Mono 通过独立 Fontsource 可变字体本地打包，颜色仍用语义令牌。
+Inter（标题与正文）与 Red Hat Mono（代码）通过独立 Fontsource 可变字体本地打包，颜色用语义令牌，四套色调的数值见视觉系统文档。
 架构检查同时禁止工作面直接导入 Radix 子包、绕过封装或重建手写模态窗口。
 本地浏览器控件验收覆盖深浅色 axe、键盘分栏、触控降级与 1000/10000 行连续滚动；
 测试配置和测量边界见 `frontend/client/ui-contract/primitives.spec.ts`，不是所有硬件的性能保证。
