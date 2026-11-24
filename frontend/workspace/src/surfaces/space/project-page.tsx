@@ -140,11 +140,21 @@ function ProjectCollection({ projects, total, route, loading, failed, onRetry, o
 
 const TYPE_LABEL: Readonly<Record<string, string>> = { goal: "目标", area: "领域" };
 
-/** A listing time is epoch seconds or milliseconds, or an ISO string. */
-function updatedLabel(value: number | string | undefined): string {
+/**
+ * A listing time may be an ISO string or an epoch number in seconds, milliseconds,
+ * microseconds or nanoseconds. Anything unreadable shows nothing; this never throws.
+ */
+function updatedLabel(value: number | string | undefined | null): string {
   if (value === undefined || value === null || value === "") return "";
-  const at = typeof value === "number" ? new Date(value < 1e12 ? value * 1000 : value).toISOString() : value;
-  return whenLabel(at);
+  let instant: number;
+  if (typeof value === "number") {
+    const magnitude = Math.abs(value);
+    instant = magnitude > 1e17 ? value / 1e6 : magnitude > 1e14 ? value / 1e3 : magnitude > 1e11 ? value : value * 1000;
+  } else instant = Date.parse(value);
+  if (!Number.isFinite(instant)) return "";
+  const moment = new Date(instant);
+  if (Number.isNaN(moment.getTime())) return "";
+  return whenLabel(moment.toISOString());
 }
 
 function ProjectFacts({ project, projects, onNavigate }: {
