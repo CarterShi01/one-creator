@@ -12,11 +12,11 @@ default_authority: "Browser or client -> OC App /v1 human API -> owner Module (t
 actions:
   - { id: auth.start, surface: app.admission, kind: write, method: GET, endpoint: "/v1/auth/start", authority: workos-authkit, risk: low, migration: migrate, note: "Preserves a validated same-origin return path; no local password material." }
   - { id: auth.logout, surface: app.admission, kind: write, method: GET, endpoint: "/v1/auth/logout", authority: workos-authkit, risk: low, migration: migrate }
-  - { id: account.invite-identity, surface: system.settings, kind: write, method: POST, endpoint: "/v1/account/accounts/identity-invite", authority: account-membership, risk: high, migration: migrate, note: "Preauthorizes one verified email; never issues an invite code or password." }
-  - { id: account.set-status, surface: system.settings, kind: write, method: POST, endpoint: "/v1/account/accounts/status", authority: account-membership, risk: high, migration: migrate }
-  - { id: account.revoke-sessions, surface: system.settings, kind: write, method: POST, endpoint: "/v1/account/accounts/revoke-sessions", authority: account-session, risk: high, migration: migrate }
-  - { id: account.set-permissions, surface: system.settings, kind: write, method: POST, endpoint: "/v1/account/accounts/permissions", authority: account-authorization, risk: critical, migration: migrate }
-  - { id: account.set-role, surface: system.settings, kind: write, method: POST, endpoint: "/v1/account/accounts/role", authority: tenant-authorization, risk: critical, migration: migrate }
+  - { id: account.invite-identity, surface: system.members, kind: write, method: POST, endpoint: "/v1/account/accounts/identity-invite", authority: account-membership, risk: high, migration: migrate, note: "Preauthorizes one verified email; never issues an invite code or password." }
+  - { id: account.set-status, surface: system.members, kind: write, method: POST, endpoint: "/v1/account/accounts/status", authority: account-membership, risk: high, migration: migrate }
+  - { id: account.revoke-sessions, surface: system.members, kind: write, method: POST, endpoint: "/v1/account/accounts/revoke-sessions", authority: account-session, risk: high, migration: migrate }
+  - { id: account.set-permissions, surface: system.members, kind: write, method: POST, endpoint: "/v1/account/accounts/permissions", authority: account-authorization, risk: critical, migration: migrate }
+  - { id: account.set-role, surface: system.members, kind: write, method: POST, endpoint: "/v1/account/accounts/role", authority: tenant-authorization, risk: critical, migration: migrate }
 
 
   - { id: message.read, surface: automation.messages, kind: write, method: POST, endpoint: "/v1/messages/{messageId}/read", authority: message, risk: low, migration: migrate }

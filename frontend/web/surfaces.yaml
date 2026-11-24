@@ -168,10 +168,23 @@ surfaces:
     migration: migrate
     status: complete
 
+  - id: system.overview
+    title: 主机 / 概览
+    canonical_route: "/cockpit?v=system"
+    legacy_match: "v=system|v=system&system=settings|v=onboarding&connection_view=address|update|external-tools"
+    route_params: [v, system, settings_view]
+    platforms: [desktop, web]
+    floorplan: F10-settings-admission
+    reads: [system]
+    actions: []
+    priority: 23
+    migration: migrate
+    status: complete
+
   - id: system.files
-    title: 系统 / 文件
+    title: 主机 / 文件
     canonical_route: "/cockpit?v=system&system=files"
-    legacy_match: "v=system|v=onboarding&system=files"
+    legacy_match: "v=system&system=files|v=onboarding&system=files"
     route_params: [v, system, path]
     platforms: [desktop, web, mobile]
     floorplan: F4-hierarchy-browser
@@ -181,21 +194,21 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: system.settings
-    title: 系统 / 设置
-    canonical_route: "/cockpit?v=system&system=settings"
-    legacy_match: "v=onboarding&system=connections|v=onboarding&connection_view=members|address|update|external-tools"
-    route_params: [v, system, settings_view]
+  - id: system.members
+    title: 主机 / 成员
+    canonical_route: "/cockpit?v=system&system=members"
+    legacy_match: "v=system&system=settings&settings_view=members|v=onboarding&system=connections|v=onboarding&connection_view=members"
+    route_params: [v, system]
     platforms: [desktop, web]
     floorplan: F10-settings-admission
     reads: [system]
-    actions: [auth.start, auth.logout, account.invite-identity, account.set-status, account.revoke-sessions, account.set-permissions, account.set-role]
-    priority: 23
+    actions: [account.invite-identity, account.set-status, account.revoke-sessions, account.set-permissions, account.set-role]
+    priority: 24
     migration: migrate
     status: complete
 
   - id: system.health
-    title: 系统 / 诊断 / 健康
+    title: 主机 / 运行状态 / 健康
     canonical_route: "/cockpit?v=system&system=health"
     legacy_match: "v=onboarding&system=health|v=storage|v=onboarding&system=integrations|v=onboarding&system=infra|today_view=connections|v=assistant&assistant=capabilities|v=map&kind=infra|v=infra"
     route_params: [v, system, health_view, source]
@@ -208,7 +221,7 @@ surfaces:
     status: complete
 
   - id: system.architecture
-    title: 系统 / 诊断 / 架构
+    title: 主机 / 运行状态 / 架构
     canonical_route: "/cockpit?v=system&system=architecture"
     legacy_match: "v=map&kind=architecture|v=onboarding&system=architecture|v=onboarding&system=map"
     route_params: [v, system, role_surface, role_ref]
@@ -217,5 +230,31 @@ surfaces:
     reads: [system.role-map]
     actions: []
     priority: 35
+    migration: migrate
+    status: complete
+
+  - id: app.settings
+    title: 应用设置
+    canonical_route: "/cockpit?v=settings"
+    legacy_match: "v=system&system=settings&settings_view=appearance|/connect?updates=1"
+    route_params: [v, settings_view]
+    platforms: [desktop, web, mobile]
+    floorplan: F10-settings-admission
+    reads: []
+    actions: [auth.logout]
+    priority: 44
+    migration: migrate
+    status: complete
+
+  - id: app.connection
+    title: 连接
+    canonical_route: "/cockpit?v=connection"
+    legacy_match: "/connect (settings stage)"
+    route_params: [v]
+    platforms: [desktop]
+    floorplan: F10-settings-admission
+    reads: [system]
+    actions: [auth.logout]
+    priority: 44
     migration: migrate
     status: complete

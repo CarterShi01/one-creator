@@ -5,7 +5,8 @@ import { selectContextNavCollapsed, usePreferences } from "@/state";
 import { SystemTopBar } from "../chrome/SystemTopBar";
 import { handbookLink } from "@/app/handbook";
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
-import { type DomainId, type NavigationBranch } from "@/app/navigation/navigation.model";
+import { breadcrumbFor, type DomainId, type NavigationBranch } from "@/app/navigation/navigation.model";
+import { AppCorner } from "@/app/chrome/AppCorner";
 import { NavigationIcon } from "@/ui/enterprise";
 import { Dialog } from "@/ui/primitives";
 import "@/floorplans/floorplans.css";
@@ -25,12 +26,12 @@ function MobileSheet({ label, onClose, children }: { readonly label: string; rea
 
 const PRIMARY_MOBILE_DOMAINS: readonly DomainId[] = ["automation", "agent", "work"];
 
-function MobileNavigation({ active, branches, moreOpen, onOpenMore, moreButtonRef }: { readonly active: DomainId; readonly branches: readonly NavigationBranch[]; readonly moreOpen: boolean; readonly onOpenMore: () => void; readonly moreButtonRef: RefObject<HTMLButtonElement | null> }) {
-  // 消息 · Agent · 工作 on the bar; 项目, 团队 and 系统 live under 更多.
+function MobileNavigation({ active, branches, moreOpen, onOpenMore, moreButtonRef }: { readonly active: DomainId | null; readonly branches: readonly NavigationBranch[]; readonly moreOpen: boolean; readonly onOpenMore: () => void; readonly moreButtonRef: RefObject<HTMLButtonElement | null> }) {
+  // 消息 · Agent · 工作 on the bar; 项目, 团队 and 主机 live under 更多.
   const primary = branches.filter((item) => PRIMARY_MOBILE_DOMAINS.includes(item.id));
   return <nav className="oc-next-mobile-nav" aria-label="手机主要导航" style={{ gridTemplateColumns: `repeat(${primary.length + 1}, 1fr)` }}>
     {primary.map((item) => <AppLink key={item.id} href={item.href} current={item.id === active}><NavigationIcon name={item.icon} /><small>{item.label}</small></AppLink>)}
-    <button ref={moreButtonRef} type="button" aria-current={!PRIMARY_MOBILE_DOMAINS.includes(active) ? "page" : undefined} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={onOpenMore}><NavigationIcon name="more" /><small>更多</small></button>
+    <button ref={moreButtonRef} type="button" aria-current={!active || !PRIMARY_MOBILE_DOMAINS.includes(active) ? "page" : undefined} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={onOpenMore}><NavigationIcon name="more" /><small>更多</small></button>
   </nav>;
 }
 
@@ -69,13 +70,17 @@ function BrowserWorkspaceShell({ principal, onLogout, controller }: WorkspaceShe
     <a className="oc-skip-link" href="#oc-next-workspace">跳到主要工作面</a>
     <F0ContextShell
       label={`${PRODUCT_NAME} 工作台应用壳`}
-      systemBar={<SystemTopBar navigationExpanded={compactNavigation ? navigationOpen : !navigationCollapsed} online={online} accountEmail={accountEmail} accountName={accountName} handbookHref={handbook.href} onToggleNavigation={toggleNavigation} onLogout={onLogout} />}
-      navigation={<ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={navigationCollapsed} version={appVersion} buildRevision={buildRevision} branches={branches} onNavigate={navigateFromTree} />}
+      systemBar={<SystemTopBar path={breadcrumbFor(branches, active, currentSurfaceId)} navigationExpanded={compactNavigation ? navigationOpen : !navigationCollapsed} online={online} accountEmail={accountEmail} accountName={accountName} handbookHref={handbook.href} onToggleNavigation={toggleNavigation} onLogout={onLogout} />}
+      navigation={<div className="oc-web-navigation">
+        <ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={navigationCollapsed} version={appVersion} buildRevision={buildRevision} branches={branches} onNavigate={navigateFromTree} />
+        {/* The bottom left is this page's own settings (外观) and help; the top right is the person. */}
+        <AppCorner handbookHref={handbook.href} current={currentSurfaceId === "app.settings"} collapsed={navigationCollapsed} />
+      </div>}
       navigationCollapsed={navigationCollapsed}
       workspace={<div id="oc-next-workspace"><SurfaceWorkspace route={surface.route} active={active} /></div>}
       transientLayer={navigationOpen ? <MobileSheet label="业务导航" onClose={() => setNavigationOpen(false)}><div className="oc-next-context-sheet">
         <button type="button" onClick={() => setNavigationOpen(false)} aria-label="关闭业务导航">×</button><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} branches={branches} onNavigate={(href, restoreFocus) => navigateFromTree(href, restoreFocus, true)} />
-      </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><strong>项目、团队与系统</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} branches={branches.filter((item) => !PRIMARY_MOBILE_DOMAINS.includes(item.id))} onNavigate={(href, restoreFocus) => { navigate(href, restoreFocus); setMoreOpen(false); }} /></div></MobileSheet> : undefined}
+      </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><strong>项目、团队与主机</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} branches={branches.filter((item) => !PRIMARY_MOBILE_DOMAINS.includes(item.id))} onNavigate={(href, restoreFocus) => { navigate(href, restoreFocus); setMoreOpen(false); }} /></div></MobileSheet> : undefined}
     />
     <p className="oc-next-mobile-network" hidden={online} role="status">当前离线，可继续查看已读内容，写入不会提交。</p>
     <MobileNavigation active={active} branches={branches} moreOpen={moreOpen} moreButtonRef={moreButtonRef} onOpenMore={() => setMoreOpen(true)} />

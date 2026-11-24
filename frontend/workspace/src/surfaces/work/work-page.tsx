@@ -445,16 +445,16 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
     });
   }, [upgradeRequired]);
 
-  const header = <header className="oc-work-head">
-    <h1 tabIndex={-1} data-restoration-key="surface-title">工作</h1>
+  // 工作's project filter and search: the right end of the operations row.
+  const filters = objectId ? undefined : <>
     <ProjectFilter route={route} view={view} projects={projects} onNavigate={onNavigate} />
     {view === "board" ? <input type="search" aria-label="查找任务" placeholder="查找任务" value={route.params.q ?? ""}
       onChange={(event) => onNavigate(workHref({ project: route.params.project || undefined, q: event.target.value || undefined }))} /> : null}
-  </header>;
+  </>;
   const tabs = <WorkTabs route={route} current={view} task={view === "dag" ? route.params.task : objectId || undefined} onNavigate={onNavigate} />;
   const collection = objectId
-    ? <>{tabs}{view === "dag" ? <DagList route={route} selected={objectId} onNavigate={onNavigate} /> : <BoardList route={route} selected={objectId} onNavigate={onNavigate} />}</>
-    : <>{header}{tabs}{view === "dag" ? <Dag route={route} onNavigate={onNavigate} /> : <Board route={route} onNavigate={onNavigate} />}</>;
+    ? view === "dag" ? <DagList route={route} selected={objectId} onNavigate={onNavigate} /> : <BoardList route={route} selected={objectId} onNavigate={onNavigate} />
+    : view === "dag" ? <Dag route={route} onNavigate={onNavigate} /> : <Board route={route} onNavigate={onNavigate} />;
   const relation = view === "dag" && dag.data ? {
     downstream: dag.data.links.filter((link) => link.parent === objectId).map((link) => link.child),
     root: objectId === dag.data.root_id,
@@ -464,6 +464,8 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
     : object.isError && !task ? <div className="oc-work-state" role="alert"><h1>这件任务没有读到</h1><p>{failure(object.error, "请检查任务是否仍然存在。")}</p></div>
     : task ? <TaskObject task={task} mode={view === "dag" ? "dag" : "board"} relation={relation} filter={route.params.project || undefined} onNavigate={onNavigate} /> : null;
   return <ResourcePage module="work" target={target} label="工作" onNavigate={onNavigate}
+    heading={{ title: "工作", summary: route.params.project ? `只看 ${route.params.project === "none" ? "无项目" : route.params.project}` : "" }}
+    tabs={tabs} filters={filters}
     scope={task?.title ?? (objectId ? `#${objectId}` : route.params.project ? `项目 ${route.params.project === "none" ? "无项目" : route.params.project}` : "全部任务")}
     collection={collection} object={opened} />;
 }

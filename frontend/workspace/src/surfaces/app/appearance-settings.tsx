@@ -1,8 +1,6 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
-import { F10SettingsAdmission } from "@/floorplans";
-import { IdentityBand } from "@/ui";
+import { useRef, type KeyboardEvent } from "react";
 import { chooseTheme, resolveTheme, THEMES, useAppearance, writeAppearance, type ThemeId } from "@/design/appearance";
-import "./appearance-surface.css";
+import "./appearance-settings.css";
 
 function systemDark(): boolean {
   try { return window.matchMedia("(prefers-color-scheme: dark)").matches; } catch { return false; }
@@ -17,8 +15,8 @@ function ThemePreview({ id }: { readonly id: ThemeId }) {
   </span>;
 }
 
-/** 系统 › 设置 › 外观: the palette of this device. */
-export function AppearanceSurface({ navigation, canonicalHref }: { readonly navigation: ReactNode; readonly canonicalHref: string }) {
+/** 应用设置 › 外观: the palette of this device. */
+export function AppearanceSettings() {
   const appearance = useAppearance();
   const current = resolveTheme(appearance, systemDark());
   const cards = useRef<(HTMLButtonElement | null)[]>([]);
@@ -73,7 +71,5 @@ export function AppearanceSurface({ navigation, canonicalHref }: { readonly navi
         </div>
       </div>
     </section>;
-  return <F10SettingsAdmission label="外观" route={{ canonicalHref, restorationKey: "appearance-title" }}
-    identity={<IdentityBand title="外观" meta={<span>只影响这台设备上的显示</span>} />}
-    tertiaryNavigation={navigation} primary={primary} />;
+  return primary;
 }

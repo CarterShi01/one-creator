@@ -17,3 +17,6 @@ export type {
   SaveFileInput,
   ShareInput,
 } from "./contract";
+export type { AppUpdateBridge, AppUpdatePhase, AppUpdateState } from "./app-updates";
+export { appUpdateReady } from "./app-updates";
+export type { ConnectionBridge, HostConnection } from "./connection";

@@ -32,9 +32,6 @@ contextBridge.exposeInMainWorld("oc", Object.freeze({
     state: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "state" }, operationId, epoch),
     configure: (input, operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "configure", input }, operationId, epoch),
     notify: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "notify" }, operationId, epoch),
-    checkUpdate: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "check-update" }, operationId, epoch),
-    downloadUpdate: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "download-update" }, operationId, epoch),
-    installUpdate: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "install-update" }, operationId, epoch),
     observe: (callback) => listen("oc:desktop-state", callback),
   }),
   hosting: Object.freeze({

@@ -33,8 +33,12 @@ function chapterFor(surfaceId: string): HandbookChapter {
   if (surfaceId.startsWith("work.")) return chapters.planning;
   if (surfaceId === "system.files") return chapters.knowledge;
   if (surfaceId.startsWith("team.") || surfaceId === "system.architecture") return chapters.team;
-  if (surfaceId === "system.settings") return chapters.owner;
+  // 主机: its overview and members are the Owner's chapter; its running state is recovery.
+  if (surfaceId === "system.overview" || surfaceId === "system.members") return chapters.owner;
   if (surfaceId === "system.health") return chapters.recovery;
+  // This application: its settings, diagnostics and updates are recovery; its connection is connecting.
+  if (surfaceId === "app.settings") return chapters.recovery;
+  if (surfaceId === "app.connection") return chapters.machine;
   return chapters.start;
 }
 

@@ -4,6 +4,8 @@ import type { ResourceChangeBridge } from "./resource-changes";
 import type { CommandMenuBridge } from "./commands";
 import type { DesktopBridge } from "./desktop";
 import type { HostingBridge } from "./hosting";
+import type { AppUpdateBridge } from "./app-updates";
+import type { ConnectionBridge } from "./connection";
 
 export type PlatformKind = "desktop" | "browser" | "mobile-web";
 
@@ -38,6 +40,10 @@ export interface PlatformBridge {
   readonly desktop: DesktopBridge | null;
   /** Hosting Agents on this computer; only the desktop client has it. */
   readonly hosting: HostingBridge | null;
+  /** Updating this OC application; the installed Windows and macOS client only. */
+  readonly updates: AppUpdateBridge | null;
+  /** This computer's connection to its host; the installed client only. */
+  readonly connection: ConnectionBridge | null;
   readonly commands: CommandMenuBridge | null;
   readonly resourceChanges: ResourceChangeBridge | null;
   readonly queryPersistence: QueryPersistenceBridge | null;
@@ -48,7 +54,7 @@ export interface PlatformBridge {
   openExternal(url: string): Promise<void>;
   /** Open official Account management (browser: the official origin's /account). */
   openAccount(): Promise<void>;
-  /** Open the host's server-connection settings; a no-op where unsupported. */
+  /** Open 连接 (or, with `updates`, 应用设置 › 关于与更新); a no-op where unsupported. */
   openConnection(options?: { readonly updates?: boolean }): Promise<void>;
   openWindow(href: string): Promise<boolean>;
   copyText(text: string): Promise<void>;

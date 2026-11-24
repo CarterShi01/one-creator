@@ -206,3 +206,6 @@
 .oc-floorplan-state button { justify-self: center; min-height: var(--oc-control-size); margin-top: var(--oc-space-3); }
 .oc-floorplan__detail-controls button { width: 32px; min-height: 32px; height: 32px; padding: 0; border-color: transparent; box-shadow: none; }
 .oc-floorplan__detail-controls button:hover { border-color: transparent; background: var(--oc-color-workspace); }
+.oc-floorplan__toolbar .oc-toolbar-spacer { flex: 1 1 auto; }
+/* A page heading that lives in the shell's top bar takes no row here; a route exit (back) still does. */
+.oc-floorplan__identity:not(:has(.oc-floorplan__back)):has(> .oc-identity-band[data-summary-in-shell]) { display: contents; }

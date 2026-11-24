@@ -103,10 +103,11 @@ export function MessagesSurface({ route, navigation, onNavigate, showBrowserPush
   return <F1AttentionWorklist label="消息" state="normal"
     route={{ canonicalHref: messagesHref({ f: filter, kind }), detailParam: "msg", selectionActive: Boolean(route.params.msg), restorationKey: "hub-messages-title" }}
     identity={<IdentityBand title="消息"
-      meta={<span>{totals ? `${totals.you} 条等你 · ${totals.router} 条等中控 · ${totals.work} 条执行中` : "每条消息都写明在等谁"}</span>}
-      actions={<ModuleActions module="automation" />} />}
+      meta={<span>{totals ? `${totals.you} 条等你 · ${totals.router} 条等中控 · ${totals.work} 条执行中` : "每条消息都写明在等谁"}</span>} />}
     tertiaryNavigation={navigation}
     toolbar={<div className="oc-m6-today-toolbar">
+      <ModuleActions module="automation" />
+      <span className="oc-toolbar-spacer" />
       <label>在等谁<ComboBox label="在等谁" value={filter} options={FILTERS} onChange={(value) => onNavigate(messagesHref({ f: value, kind }))} /></label>
       <label>类型<ComboBox label="类型" value={kind || "all"} options={[{ value: "all", label: "全部类型" }, ...types.map((type) => ({ value: type.id, label: type.name }))]}
         onChange={(value) => onNavigate(messagesHref({ f: filter, kind: value === "all" ? "" : value }))} /></label>

@@ -10,7 +10,8 @@ import "./application-navigation.css";
 const Chevron = () => <span aria-hidden><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4" /></svg></span>;
 
 export function ApplicationNavigation({ active, currentSurfaceId, collapsed, version, buildRevision, branches, onNavigate, presentation = "browser", expandedDomain, onExpandDomain }: {
-  readonly active: DomainId;
+  /** Null on 应用设置 and 连接, which belong to no module. */
+  readonly active: DomainId | null;
   readonly currentSurfaceId: string;
   readonly collapsed: boolean;
   readonly version: string;
@@ -29,6 +30,7 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
   const expandedNodeIds = useWorkspaceUi((state) => state.expandedNodeIds);
   const setNodeExpanded = useWorkspaceUi((state) => state.setNodeExpanded);
   useEffect(() => {
+    if (!active) return;
     setNodeExpanded(`navigation:${active}`, true);
     const branch = branches.find((item) => item.id === active);
     for (const node of branch ? activeNavigationPath(branch, currentSurfaceId).slice(0, -1) : []) {

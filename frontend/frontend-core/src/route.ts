@@ -68,9 +68,13 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   if (v === "team") return ["v", "q", "obj"];
   if (v === "work") return ["v", "work_view", "project", "q", "task", "sel"];
   if (v === "system") return params.system === "health" ? ["v", "system", "source", "health_view"]
-    : params.system === "settings" ? ["v", "system", "settings_view"]
     : params.system === "architecture" ? ["v", "system", "role_surface", "role_ref"]
-    : ["v", "system", "path"];
+    : params.system === "files" ? ["v", "system", "path"]
+    : params.system === "members" ? ["v", "system"]
+    // 主机 › 概览 is the page without a `system` value; `settings_view=address` opens its address form.
+    : ["v", "system", "settings_view"];
+  // 应用设置: one tab of this application's settings; 连接: no parameters.
+  if (v === "settings") return ["v", "settings_view"];
   return ["v"];
 }
 
@@ -306,8 +310,9 @@ function workAutomationToProject(params: Partial<Record<RouteParam, string>>): v
 }
 
 /**
- * 系统 lived at `v=onboarding` until round two (08-C7). It is now 文件 · 设置 ·
- * 诊断 at `v=system`; every old system address lands on the nearest new place.
+ * 系统 lived at `v=onboarding` until round two (08-C7). It is now 主机 at
+ * `v=system` (概览 · 文件 · 成员 · 运行状态); every old system address lands on
+ * the nearest new place.
  */
 function onboardingToSystem(params: Partial<Record<RouteParam, string>>): void {
   if (params.v !== "onboarding") return;
@@ -325,7 +330,8 @@ function onboardingToSystem(params: Partial<Record<RouteParam, string>>): void {
     // 接入与权限 (members, address, update, the retired external-tools tab and
     // any unknown system page) became 设置.
     params.system = "settings";
-    if (params.connection_view === "address" || params.connection_view === "update") params.settings_view = params.connection_view;
+    const view = params.connection_view;
+    if (view === "address" || view === "update" || view === "members") params.settings_view = view;
   }
   delete params.connection_view;
 }
@@ -367,7 +373,7 @@ function retiredViews(params: Partial<Record<RouteParam, string>>): void {
 function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   // 项目 is the home. An address with no view, or an unknown one, opens the
   // project index and keeps its short form; `v=projects` stays the explicit one.
-  const acceptedViews = new Set(["home", "agent", "projects", "team", "work", "automation", "system"]);
+  const acceptedViews = new Set(["home", "agent", "projects", "team", "work", "automation", "system", "settings", "connection"]);
   if (!acceptedViews.has(params.v ?? "home")) params.v = "home";
   if (params.v === "home") delete params.v;
   if (params.v === "automation") {
@@ -422,10 +428,29 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if (params.sel !== undefined && !/^[0-9]+$/.test(params.sel)) delete params.sel;
     if (params.work_view !== "dag") delete params.sel;
   }
+  if (params.v === "system" && params.system === "settings") {
+    // 主机 has no 设置 layer any more: 成员 is its own page, 访问地址 and 版本更新
+    // are rows of 概览, and 外观 belongs to this application's settings.
+    const view = params.settings_view;
+    if (view === "appearance") {
+      params.v = "settings";
+      delete params.system;
+    } else if (view === "members") {
+      params.system = "members";
+      delete params.settings_view;
+    } else {
+      delete params.system;
+      if (view !== "address") delete params.settings_view;
+    }
+  }
+  if (params.v === "settings") {
+    // 应用设置: 通用 · 外观 · 关于与更新 · 诊断. Without a tab the page opens the first one this platform has.
+    if (!new Set(["general", "appearance", "updates", "diagnostics"]).has(params.settings_view ?? "")) delete params.settings_view;
+  }
   if (params.v === "system") {
-    // 系统 is 文件 · 设置 · 诊断 (健康, 架构); 文件 is its first page.
-    if (!new Set(["files", "settings", "health", "architecture"]).has(params.system ?? "")) params.system = "files";
-    if (params.system === "settings" && !new Set(["address", "update", "appearance"]).has(params.settings_view ?? "")) delete params.settings_view;
+    // 主机 is 概览 · 文件 · 成员 · 运行状态 (健康, 架构); 概览 is its first page and has no `system` value.
+    if (!new Set(["files", "members", "health", "architecture"]).has(params.system ?? "")) delete params.system;
+    if (!params.system && params.settings_view !== "address") delete params.settings_view;
     if (params.system === "health") {
       if (!new Set(["sources", "storage"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;

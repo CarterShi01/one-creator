@@ -55,3 +55,11 @@ export function redactedState(result: RuntimeResult): unknown {
     key === "verificationUrl" && typeof value === "string" ? value.replace(/#.*$/, "#…") : value
   )));
 }
+
+/** Set once this installation finished getting started; a per-installation convenience only. */
+export const ONBOARDED_KEY = "oc.client.first-run.done";
+
+/** After a disconnect or an uninstall preparation, the next visit starts from the first-run screen. */
+export function forgetOnboarded(): void {
+  try { window.localStorage.removeItem(ONBOARDED_KEY); } catch { /* nothing was remembered */ }
+}

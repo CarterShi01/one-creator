@@ -515,8 +515,8 @@
     {
       "id": "retired-onboarding-connections",
       "input": "/?v=onboarding&system=connections",
-      "canonical": "/?v=system&system=settings",
-      "surface": "system.settings",
+      "canonical": "/?v=system&system=members",
+      "surface": "system.members",
       "migration": "replace"
     },
     {
@@ -529,8 +529,8 @@
     {
       "id": "retired-external-tools",
       "input": "/?v=onboarding&connection_view=external-tools",
-      "canonical": "/?v=system&system=settings",
-      "surface": "system.settings",
+      "canonical": "/?v=system",
+      "surface": "system.overview",
       "migration": "replace"
     },
     {
@@ -946,40 +946,15 @@
     {
       "id": "system-default",
       "input": "/?v=system",
-      "canonical": "/?v=system&system=files",
-      "surface": "system.files",
+      "canonical": "/?v=system",
+      "surface": "system.overview",
       "migration": "replace"
     },
     {
       "id": "system-unknown-page",
       "input": "/?v=system&system=infra",
-      "canonical": "/?v=system&system=files",
-      "surface": "system.files",
-      "migration": "replace"
-    },
-    {
-      "id": "system-settings",
-      "input": "/?v=system&system=settings",
-      "canonical": "/?v=system&system=settings",
-      "surface": "system.settings"
-    },
-    {
-      "id": "system-settings-address",
-      "input": "/?v=system&system=settings&settings_view=address",
-      "canonical": "/?v=system&system=settings&settings_view=address",
-      "surface": "system.settings"
-    },
-    {
-      "id": "system-settings-update",
-      "input": "/?v=system&system=settings&settings_view=update",
-      "canonical": "/?v=system&system=settings&settings_view=update",
-      "surface": "system.settings"
-    },
-    {
-      "id": "system-settings-members",
-      "input": "/?v=system&system=settings&settings_view=members",
-      "canonical": "/?v=system&system=settings",
-      "surface": "system.settings",
+      "canonical": "/?v=system",
+      "surface": "system.overview",
       "migration": "replace"
     },
     {
@@ -991,29 +966,29 @@
     {
       "id": "retired-onboarding-members",
       "input": "/?v=onboarding&connection_view=members",
-      "canonical": "/?v=system&system=settings",
-      "surface": "system.settings",
+      "canonical": "/?v=system&system=members",
+      "surface": "system.members",
       "migration": "replace"
     },
     {
       "id": "retired-onboarding-address",
       "input": "/?v=onboarding&connection_view=address",
-      "canonical": "/?v=system&system=settings&settings_view=address",
-      "surface": "system.settings",
+      "canonical": "/?v=system&settings_view=address",
+      "surface": "system.overview",
       "migration": "replace"
     },
     {
       "id": "retired-onboarding-update",
       "input": "/?v=onboarding&connection_view=update",
-      "canonical": "/?v=system&system=settings&settings_view=update",
-      "surface": "system.settings",
+      "canonical": "/?v=system",
+      "surface": "system.overview",
       "migration": "replace"
     },
     {
       "id": "retired-onboarding-connections-address",
       "input": "/?v=onboarding&system=connections&connection_view=address",
-      "canonical": "/?v=system&system=settings&settings_view=address",
-      "surface": "system.settings",
+      "canonical": "/?v=system&settings_view=address",
+      "surface": "system.overview",
       "migration": "replace"
     },
     {
@@ -1026,15 +1001,15 @@
     {
       "id": "retired-onboarding-unknown-view",
       "input": "/?v=onboarding&connection_view=connected",
-      "canonical": "/?v=system&system=settings",
-      "surface": "system.settings",
+      "canonical": "/?v=system",
+      "surface": "system.overview",
       "migration": "replace"
     },
     {
       "id": "retired-onboarding-unknown-page",
       "input": "/?v=onboarding&system=bogus",
-      "canonical": "/?v=system&system=settings",
-      "surface": "system.settings",
+      "canonical": "/?v=system",
+      "surface": "system.overview",
       "migration": "replace"
     },
     {
@@ -1077,6 +1052,54 @@
       "input": "/?v=onboarding&system=infra",
       "canonical": "/?v=system&system=health",
       "surface": "system.health",
+      "migration": "replace"
+    },
+    {
+      "id": "host-settings-layer-removed",
+      "input": "/?v=system&system=settings",
+      "canonical": "/?v=system",
+      "surface": "system.overview",
+      "migration": "replace"
+    },
+    {
+      "id": "host-settings-members",
+      "input": "/?v=system&system=settings&settings_view=members",
+      "canonical": "/?v=system&system=members",
+      "surface": "system.members",
+      "migration": "replace"
+    },
+    {
+      "id": "host-settings-address",
+      "input": "/?v=system&system=settings&settings_view=address",
+      "canonical": "/?v=system&settings_view=address",
+      "surface": "system.overview",
+      "migration": "replace"
+    },
+    {
+      "id": "host-settings-update",
+      "input": "/?v=system&system=settings&settings_view=update",
+      "canonical": "/?v=system",
+      "surface": "system.overview",
+      "migration": "replace"
+    },
+    {
+      "id": "host-appearance-to-app-settings",
+      "input": "/?v=system&system=settings&settings_view=appearance",
+      "canonical": "/?v=settings&settings_view=appearance",
+      "surface": "app.settings",
+      "migration": "replace"
+    },
+    {
+      "id": "app-settings-updates",
+      "input": "/cockpit?v=settings&settings_view=updates",
+      "canonical": "/cockpit?v=settings&settings_view=updates",
+      "surface": "app.settings"
+    },
+    {
+      "id": "app-connection",
+      "input": "/cockpit?v=connection&system=files",
+      "canonical": "/cockpit?v=connection",
+      "surface": "app.connection",
       "migration": "replace"
     }
   ]

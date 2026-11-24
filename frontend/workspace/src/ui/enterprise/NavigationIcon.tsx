@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type NavigationIconName = "automation" | "bell" | "agent" | "projects" | "team" | "work" | "system" | "files" | "menu" | "account" | "logout" | "online" | "help" | "connection" | "more";
+export type NavigationIconName = "automation" | "bell" | "agent" | "projects" | "team" | "work" | "system" | "files" | "menu" | "account" | "logout" | "online" | "help" | "connection" | "more" | "settings";
 
 /** One line weight for every glyph in the shell: 20px grid, 1.5 stroke, round joins. */
 const glyphs: Readonly<Record<NavigationIconName, ReactNode>> = {
@@ -17,6 +17,7 @@ const glyphs: Readonly<Record<NavigationIconName, ReactNode>> = {
   logout: <><path d="M8.2 4H5.6A1.6 1.6 0 0 0 4 5.6v8.8A1.6 1.6 0 0 0 5.6 16h2.6" /><path d="m12.4 6.6 3.4 3.4-3.4 3.4M15.8 10H8.2" /></>,
   online: <><path d="M3.4 8.4a9.6 9.6 0 0 1 13.2 0M5.9 11.1a6 6 0 0 1 8.2 0M8.3 13.7a2.6 2.6 0 0 1 3.4 0" /><circle cx="10" cy="16" r=".6" /></>,
   help: <><circle cx="10" cy="10" r="6.8" /><path d="M7.9 8.1a2.2 2.2 0 1 1 3.3 1.9c-.8.5-1.2.9-1.2 1.8" /><circle cx="10" cy="14.1" r=".5" /></>,
+  settings: <><circle cx="10" cy="10" r="2.4" /><path d="M10 2.9v2M10 15.1v2M2.9 10h2M15.1 10h2M5 5l1.4 1.4M13.6 13.6 15 15M5 15l1.4-1.4M13.6 6.4 15 5" /></>,
   connection: <><path d="M8.6 11.4a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-.9.9" /><path d="M11.4 8.6a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l.9-.9" /></>,
   more: <><circle cx="4.6" cy="10" r=".9" /><circle cx="10" cy="10" r=".9" /><circle cx="15.4" cy="10" r=".9" /></>,
 };

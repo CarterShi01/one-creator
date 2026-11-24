@@ -32,3 +32,8 @@
 @media (prefers-reduced-motion: reduce) {
   .oc-account-menu__trigger > i { transition: none; }
 }
+
+.oc-account-menu__popover header span[data-account-role] { color: var(--oc-color-trace); }
+.oc-account-menu__confirm h2 { margin: 0 0 var(--oc-space-2); font-size: var(--oc-font-size-reading); }
+.oc-account-menu__confirm p { margin: 0 0 var(--oc-space-2); color: var(--oc-color-steel); }
+.oc-account-menu__confirm > div { display: flex; justify-content: flex-end; gap: var(--oc-space-2); margin-top: var(--oc-space-4); }

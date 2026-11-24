@@ -69,6 +69,8 @@ export function createBrowserPlatformBridge(target: Window = window): PlatformBr
     diagnostics: null,
     desktop: null,
     hosting: null,
+    updates: null,
+    connection: null,
     commands: null,
     queryPersistence,
     resourceChanges,

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { optimisticQueries } from "@/query/optimistic";
@@ -6,21 +6,15 @@ import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { SourceObservation, SystemPage } from "@oc/contract/experience";
 import type { StorageHealthItem } from "@oc/contract/authority-read";
 import { F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
-import { EvidenceFooter, IdentityBand, PageTabs, ViewNavigation } from "@/ui";
+import { EvidenceFooter, IdentityBand, ViewSwitcher } from "@/ui";
 import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
 import "./system-surface.css";
-import { InstanceAddressSurface } from "./instance-address";
-import { InstanceUpdateSurface } from "./instance-update";
 import { FilesSurface } from "./files-surface";
 import { Dialog } from "@/ui/primitives";
-import { DiagnosticsTabs } from "./diagnostics-tabs";
-import { AppearanceSurface } from "./appearance-surface";
+import { StatusTabs } from "./status-tabs";
+import { HostOverviewSurface } from "./overview-surface";
 
-type SettingsView = "members" | "address" | "update" | "appearance";
-
-function settingsHref(view: SettingsView): string {
-  return `/cockpit?v=system&system=settings${view === "members" ? "" : `&settings_view=${view}`}`;
-}
+const MEMBERS_HREF = "/cockpit?v=system&system=members";
 
 
 function healthHref(view: "sources" | "storage", source?: string): string {
@@ -51,35 +45,18 @@ function SurfaceState({ pending, error, retry }: { readonly pending: boolean; re
     {!pending && error ? <button type="button" onClick={retry}>重新读取</button> : null}</section>;
 }
 
-/** 系统 › 设置: 成员与权限, 访问地址, 版本更新 and 外观 (the one tab that needs no permission). */
-function SettingsSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+/** 主机 › 成员: who can enter this host. Managing it needs the account-management capability. */
+function MembersPage() {
   const principal = useQuery(probeQueries.principal());
   const access = useQuery(systemQueries.myAccess());
   const canManageAccounts = access.data?.capabilities.includes("account.manage")
     ?? principal.data?.principal?.permissions?.includes("account.manage") === true;
-  const address = useQuery(systemQueries.address());
-  const update = useQuery(systemQueries.update());
-  const hasAddress = address.data?.managed === true;
-  const hasServerUpdate = update.data?.managed === true;
-  // 程序访问 moved to Agent › 接入新 Agent (08-C6); its old links redirect there.
-  const accessKnown = access.data !== undefined || access.isError;
-  const view: SettingsView = route.params.settings_view === "appearance" ? "appearance"
-    : route.params.settings_view === "address" && hasAddress ? "address"
-    : route.params.settings_view === "update" && hasServerUpdate ? "update"
-    // Someone who cannot manage accounts lands on the one tab they can use.
-    : !canManageAccounts && accessKnown ? "appearance"
-    : "members";
-  const navigation = <PageTabs label="设置" current={view} onNavigate={onNavigate} items={[
-    ...(canManageAccounts ? [{ id: "members", label: "成员与权限", href: settingsHref("members") }] : []),
-    ...(hasAddress ? [{ id: "address", label: "访问地址", href: settingsHref("address") }] : []),
-    ...(hasServerUpdate ? [{ id: "update", label: "版本更新", href: settingsHref("update") }] : []),
-    { id: "appearance", label: "外观", href: settingsHref("appearance") },
-  ]} />;
-  if (view === "appearance") return <AppearanceSurface navigation={navigation} canonicalHref={settingsHref("appearance")} />;
-  if (view === "address") return <InstanceAddressSurface navigation={navigation} canonicalHref={settingsHref("address")} />;
-  if (view === "update") return <InstanceUpdateSurface navigation={navigation} canonicalHref={settingsHref("update")} />;
-  if (!canManageAccounts) return <>{navigation}<p className="oc-m6-empty">成员与权限需要账户管理权限。</p></>;
-  return <MembersSurface navigation={navigation} />;
+  const known = access.data !== undefined || access.isError;
+  if (!known) return <SurfaceState pending retry={() => void access.refetch()} />;
+  if (!canManageAccounts) return <F10SettingsAdmission label="成员" route={{ canonicalHref: MEMBERS_HREF, restorationKey: "members-title" }}
+    identity={<IdentityBand title="成员" />}
+    primary={<p className="oc-m6-empty">查看和管理这台主机的成员，需要这台主机的管理员权限。</p>} />;
+  return <MembersSurface />;
 }
 
 const tenantRoleLabels: Record<TenantRole, string> = {
@@ -95,7 +72,7 @@ type PendingConfirmation =
   | { readonly kind: "remove"; readonly member: AccountMember; readonly projectId: string; readonly revision: number };
 const memberName = (member: AccountMember) => member.display_name || member.id;
 
-function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
+function MembersSurface() {
   const client = useQueryClient();
   const members = useQuery(systemQueries.members());
   const myAccess = useQuery(systemQueries.myAccess());
@@ -168,8 +145,8 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
     if (confirmation.kind === "suspend") statusMutation.mutate({ id: confirmation.member.id, status: "suspended" }, done);
     else projectRemoval.mutate({ member: confirmation.member.id, projectId: confirmation.projectId, revision: confirmation.revision }, done);
   };
-  if (members.isPending) return <>{navigation}<SurfaceState pending retry={() => void members.refetch()} /></>;
-  if ((members.isError && members.data === undefined)) return <>{navigation}<SurfaceState pending={false} error={members.error} retry={() => void members.refetch()} /></>;
+  if (members.isPending) return <SurfaceState pending retry={() => void members.refetch()} />;
+  if ((members.isError && members.data === undefined)) return <SurfaceState pending={false} error={members.error} retry={() => void members.refetch()} />;
   const ownerProjects = (myAccess.data?.memberships ?? [])
     .filter((membership) => membership.scope_kind === "project" && membership.role === "owner")
     .map((membership) => membership.scope_ref.replace(/^project:\/\//, ""));
@@ -177,9 +154,8 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
     .filter((membership) => membership.status === "active")
     .map((membership) => ({ member, membership })));
   const canChangeTenantRoles = myAccess.data?.tenant_role === "owner";
-  return <F10SettingsAdmission label="成员与权限" route={{ canonicalHref: settingsHref("members"), restorationKey: "members-title" }}
-    identity={<IdentityBand eyebrow="System · Authorization" title="成员与权限" meta={<span>{members.data.users.length} 个账号 · 租户 {members.data.tenant_id} · 权限目录 v{members.data.catalog.version}</span>} />}
-    tertiaryNavigation={navigation}
+  return <F10SettingsAdmission label="成员" route={{ canonicalHref: MEMBERS_HREF, restorationKey: "members-title" }}
+    identity={<IdentityBand title="成员" meta={<span>{members.data.users.length} 人 · 成员用自己的 OC 账户登录，不需要另设用户名和密码</span>} />}
     primary={<div className="oc-m6-members" id="members-title" tabIndex={-1}>
       <section className="oc-m6-member-invite"><header><h2>邀请成员</h2><p>指定成员邮箱后，对方使用 Google 或邮箱验证码登录；ContextOctopus 不保存密码。</p></header><form onSubmit={(event) => { event.preventDefault(); inviteMutation.mutate(); }}><label>账号 ID<input required pattern="[a-z0-9][a-z0-9-]{1,31}" value={invite.userId} onChange={(event) => setInvite({ ...invite, userId: event.target.value })} /></label><label>登录邮箱<input required type="email" value={invite.email} onChange={(event) => setInvite({ ...invite, email: event.target.value })} /></label><label>显示名称<input value={invite.displayName} onChange={(event) => setInvite({ ...invite, displayName: event.target.value })} /></label><button type="submit" disabled={inviteMutation.isPending}>{inviteMutation.isPending ? "正在邀请…" : "授权邮箱"}</button></form>
         {invited ? <div className="oc-m6-member-invite-code" role="status"><strong>{invited.user} 已等待登录</strong><p>{invited.email} 可在 7 天内从官网登录；首次成功登录会完成账号激活。</p><button type="button" onClick={() => setInvited(null)}>知道了</button></div> : null}
@@ -216,8 +192,7 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
 function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const status = useQuery(systemQueries.status());
   const view: "sources" | "storage" = route.params.health_view === "storage" ? "storage" : "sources";
-  const tabs = <DiagnosticsTabs current="health" onNavigate={onNavigate} />;
-  const navigation = <>{tabs}<ViewNavigation label="健康工作视角" current={view} onNavigate={onNavigate} items={[{ id: "sources", label: "数据源", href: healthHref("sources") }, { id: "storage", label: "存储", href: healthHref("storage") }]} /></>;
+  const tabs = <StatusTabs current="health" onNavigate={onNavigate} />;
   if (status.isPending) return <>{tabs}<SurfaceState pending retry={() => void status.refetch()} /></>;
   if ((status.isError && status.data === undefined)) return <>{tabs}<SurfaceState pending={false} error={status.error} retry={() => void status.refetch()} /></>;
   const page: SystemPage = status.data;
@@ -228,17 +203,24 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
   const selected = rows.find((row) => row.name === selectedName);
   const bad = rows.filter((row) => row.state === "failure" || row.state === "unavailable").length;
   const floorState = rows.some((row) => row.state !== "healthy" && row.state !== "empty") ? "partial" : "normal";
-  return <F5DenseOperations label="系统健康" state={floorState} route={{ canonicalHref: healthHref(view), detailParam: "source", selectionActive: Boolean(route.params.source), restorationKey: "health-title" }}
-    identity={<IdentityBand eyebrow={`System · Receipt / ${view}`} title={view === "storage" ? "存储健康" : "数据源健康"} meta={<span>{rows.length} 项观测 · {bad} 项需要注意</span>} actions={<button type="button" onClick={() => void status.refetch()}>重新读取收据</button>} />}
-    tertiaryNavigation={navigation}
+  // 数据源 and 存储 narrow the same ledger, so they are a switch in the operations row, not a second row of tabs.
+  const toolbar = <><button type="button" onClick={() => void status.refetch()}>重新读取</button>
+    <span className="oc-toolbar-spacer" />
+    <ViewSwitcher label="看哪一类" current={view} onSelect={(id) => onNavigate(healthHref(id as "sources" | "storage"))}
+      items={[{ id: "sources", label: "数据源" }, { id: "storage", label: "存储" }]} /></>;
+  return <F5DenseOperations label="主机健康" state={floorState} route={{ canonicalHref: healthHref(view), detailParam: "source", selectionActive: Boolean(route.params.source), restorationKey: "health-title" }}
+    identity={<IdentityBand title="运行状态" meta={<span>{rows.length} 项 · {bad ? `${bad} 项需要注意` : "全部正常"}</span>} />}
+    tertiaryNavigation={tabs} toolbar={toolbar}
     primary={<section className="oc-m6-health-index" id="health-title" tabIndex={-1}><header><h2>事实台账</h2><p>刷新只重新读取现有收据，不会运行 doctor。</p></header>{!rows.length ? <p className="oc-m6-empty">Authority 明确返回了空健康台账。</p> : rows.map((row) => <button key={row.name} type="button" data-state={row.state} aria-current={selectedName === row.name || undefined} onClick={() => onNavigate(healthHref(view, row.name))}><span>{stateLabels[row.state]}</span><strong>{row.name}</strong><small>{row.detail}</small></button>)}</section>}
     detail={<article className="oc-m6-health-detail"><h2>{selected?.name ?? `没有可展示的${view === "storage" ? "存储" : "数据源"}收据`}</h2>{selected ? <><p className="oc-m6-health-state" data-state={selected.state}>{stateLabels[selected.state]}</p><dl><div><dt>说明 / 指标</dt><dd>{selected.detail}</dd></div>{"at" in selected ? <div><dt>来源读取</dt><dd>{time(selected.at)}</dd></div> : null}{"target" in selected && selected.target ? <div><dt>Authority target</dt><dd><code>{selected.target}</code></dd></div> : null}</dl></> : <p>Authority 明确没有返回这个视角的健康收据。</p>}
         <div className="oc-m6-health-boundary"><strong>状态边界</strong><p>正常、不可达、空、未知分别呈现；未知不会被统计成健康。</p></div></article>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Storage receipt", value: page.storage?.generated_at ? time(page.storage.generated_at) : "unavailable" }, { label: "Freshness", value: page.storage?.stale ? `stale · ${page.storage.age_seconds ?? "?"}s` : "current receipt" }, { label: "Refresh", value: "read only · no doctor run" }]} />} />;
 }
 
+/** 主机: 概览 · 文件 · 成员 · 运行状态 (架构 is the second tab of 运行状态, served by the operations surface). */
 export function M6SystemSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   if (surfaceId === "system.health") return <HealthSurface route={route} onNavigate={onNavigate} />;
-  if (surfaceId === "system.settings") return <SettingsSurface route={route} onNavigate={onNavigate} />;
-  return <FilesSurface route={route} onNavigate={onNavigate} />;
+  if (surfaceId === "system.members") return <MembersPage />;
+  if (surfaceId === "system.files") return <FilesSurface route={route} onNavigate={onNavigate} />;
+  return <HostOverviewSurface route={route} onNavigate={onNavigate} />;
 }
