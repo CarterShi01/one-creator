@@ -10,7 +10,7 @@
 .oc-view-switcher { display: inline-flex; flex: none; max-width: 100%; align-items: center; padding: 2px; border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-small); overflow-x: auto; background: var(--oc-color-canvas); }
 .oc-view-switcher button { flex: none; min-height: 30px; padding: 0 var(--oc-space-3); border: 0; border-radius: 2px; color: var(--oc-color-steel); background: transparent; cursor: pointer; white-space: nowrap; }
 .oc-view-switcher button:hover { color: var(--oc-color-graphite); }
-.oc-view-switcher button[aria-pressed="true"] { color: var(--oc-color-graphite); background: var(--oc-color-instrument); box-shadow: 0 1px 2px rgb(23 32 41 / 12%); font-weight: 650; }
+.oc-view-switcher button[aria-pressed="true"] { color: var(--oc-color-graphite); background: var(--oc-color-instrument); box-shadow: 0 0 0 1px var(--oc-color-line); font-weight: 650; }
 
 .oc-context-trace {
   color: var(--oc-color-steel);
@@ -229,5 +229,5 @@
 
 /* One mark for "something here needs you": a count, or a plain dot for an unseen change. */
 .oc-attention-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; margin-left: 6px; border-radius: 999px; font: 650 .6875rem/1 var(--oc-font-data); }
-.oc-attention-mark[data-kind="count"] { min-width: 18px; height: 18px; padding: 0 5px; color: #fff; background: var(--oc-color-critical); }
+.oc-attention-mark[data-kind="count"] { min-width: 18px; height: 18px; padding: 0 5px; color: var(--oc-color-on-count); background: var(--oc-color-count); }
 .oc-attention-mark[data-kind="dot"] { width: 7px; height: 7px; background: var(--oc-color-trace); }

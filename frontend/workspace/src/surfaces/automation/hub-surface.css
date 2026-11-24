@@ -62,7 +62,7 @@
 .oc-m6-message-actions a,
 .oc-m6-message-actions button:first-of-type { border-color: var(--oc-color-trace); color: var(--oc-color-on-trace); background: var(--oc-color-trace); }
 .oc-m6-today-empty { margin: auto; padding: var(--oc-space-12); color: var(--oc-color-steel); }
-.oc-m6-source-warning { margin: 0; padding: var(--oc-space-3) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-attention); color: #6d5628; background: color-mix(in srgb, var(--oc-color-attention) 10%, var(--oc-color-workspace)); font-size: .75rem; }
+.oc-m6-source-warning { margin: 0; padding: var(--oc-space-3) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-attention); color: var(--oc-color-attention); background: var(--oc-color-attention-soft); font-size: .75rem; }
 @container (max-width: 1199px) {
 }
 @media (max-width: 767px) {

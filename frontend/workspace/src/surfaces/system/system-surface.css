@@ -38,7 +38,7 @@
 .oc-m6-member-invite label { display: grid; gap: 5px; color: var(--oc-color-steel); font-size: .75rem; }
 .oc-m6-member-invite input { min-height: 42px; border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); }
 .oc-m6-member-invite button, .oc-m6-member-matrix button, .oc-m6-project-access button { min-height: 42px; padding-inline: var(--oc-space-3); border: 1px solid var(--oc-color-trace); background: var(--oc-color-trace); color: var(--oc-color-on-trace); }
-.oc-m6-member-invite-code { display: grid; gap: var(--oc-space-2); padding: var(--oc-space-4); border-left: 4px solid var(--oc-color-attention); background: #fff7e3; }
+.oc-m6-member-invite-code { display: grid; gap: var(--oc-space-2); padding: var(--oc-space-4); border: 1px solid var(--oc-color-attention-line); border-radius: var(--oc-radius-large); background: var(--oc-color-attention-soft); }
 .oc-m6-member-invite-code code { overflow-wrap: anywhere; font-size: .8125rem; }
 .oc-m6-member-invite-code button { justify-self: start; border-color: var(--oc-color-line-strong); background: transparent; color: var(--oc-color-graphite); }
 .oc-m6-member-reset-preview { display: flex; align-items: center; justify-content: space-between; gap: var(--oc-space-4); padding: var(--oc-space-4); border-left: 4px solid var(--oc-color-attention); background: var(--oc-color-instrument); }

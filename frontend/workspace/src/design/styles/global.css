@@ -1,18 +1,18 @@
 :root {
-  color-scheme: light;
-  --oc-canvas: var(--oc-brand-canvas);
-  --oc-workspace: #f7f9fa;
-  --oc-ink: var(--oc-brand-abyss);
-  --oc-ink-soft: var(--oc-brand-steel);
-  --oc-line: var(--oc-brand-rule);
-  --oc-line-strong: #8d9aa3;
-  --oc-steel: #dce3e7;
-  --oc-graphite: var(--oc-brand-abyss);
-  --oc-trace: var(--oc-brand-trace);
-  --oc-trace-soft: var(--oc-brand-trace-soft);
-  --oc-passed: #247a4b;
-  --oc-failed: #b42318;
-  --oc-focus: #006edb;
+  /* Older names, kept as aliases so they follow the selected palette. */
+  --oc-canvas: var(--oc-color-canvas);
+  --oc-workspace: var(--oc-color-workspace);
+  --oc-ink: var(--oc-color-graphite);
+  --oc-ink-soft: var(--oc-color-steel);
+  --oc-line: var(--oc-color-line);
+  --oc-line-strong: var(--oc-color-line-strong);
+  --oc-steel: var(--oc-color-chip);
+  --oc-graphite: var(--oc-color-graphite);
+  --oc-trace: var(--oc-color-trace);
+  --oc-trace-soft: var(--oc-color-trace-soft);
+  --oc-passed: var(--oc-color-success);
+  --oc-failed: var(--oc-color-critical);
+  --oc-focus: var(--oc-color-focus);
   --oc-display: var(--oc-font-display);
   --oc-body: var(--oc-font-body);
   --oc-mono: var(--oc-font-data);
@@ -67,7 +67,7 @@ button:focus-visible {
   top: 0.75rem;
   left: 0.75rem;
   padding: 0.65rem 0.9rem;
-  color: #fff;
+  color: var(--oc-color-instrument);
   background: var(--oc-graphite);
   transform: translateY(-180%);
 }
