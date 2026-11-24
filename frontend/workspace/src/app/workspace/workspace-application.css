@@ -9,7 +9,7 @@
 .oc-next-context-sheet { position: relative; min-height: 100%; }
 .oc-next-context-sheet > button { position: absolute; z-index: 2; top: var(--oc-space-3); right: var(--oc-space-3); width: 44px; height: 44px; border: 1px solid var(--oc-color-line); background: var(--oc-color-workspace); font-size: var(--oc-font-size-title); }
 .oc-next-more-sheet { min-height: 100%; }
-.oc-next-more-sheet header { position: relative; display: grid; gap: var(--oc-space-2); padding: var(--oc-space-8) 64px var(--oc-space-5) var(--oc-space-5); border-bottom: 2px solid var(--oc-color-line-strong); }
+.oc-next-more-sheet header { position: relative; display: grid; gap: var(--oc-space-2); padding: var(--oc-space-8) 64px var(--oc-space-5) var(--oc-space-5); border-bottom: 1px solid var(--oc-color-line-strong); }
 .oc-next-more-sheet header span { color: var(--oc-color-trace); font: 600 var(--oc-font-size-utility)/1 var(--oc-font-data); }
 .oc-next-more-sheet header strong { font: 600 var(--oc-font-size-title)/1 var(--oc-font-display); }
 .oc-next-more-sheet header button { position: absolute; top: var(--oc-space-3); right: var(--oc-space-3); width: 44px; height: 44px; border: 1px solid var(--oc-color-line); background: var(--oc-color-workspace); font-size: var(--oc-font-size-title); }

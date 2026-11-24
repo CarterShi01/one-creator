@@ -39,7 +39,7 @@
 .oc-m7-rail-jobs span, .oc-m7-rail-jobs small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-m7-rail-jobs small { color: var(--oc-color-steel); }
 .oc-m7-automation-briefs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--oc-space-6); }
-.oc-m7-automation-briefs > section { min-width: 0; border-top: 2px solid var(--oc-color-graphite); }
+.oc-m7-automation-briefs > section { min-width: 0; border-top: 1px solid var(--oc-color-line-strong); }
 .oc-m7-automation-briefs > section > header { padding: var(--oc-space-4) 0; }
 .oc-m7-automation-briefs > section > p { color: var(--oc-color-steel); }
 .oc-m7-automation-briefs > section > button { display: grid; width: 100%; grid-template-columns: 86px minmax(0, 1fr) auto; gap: var(--oc-space-3); padding: var(--oc-space-3) 0; border: 0; border-top: 1px solid var(--oc-color-line); background: transparent; text-align: left; }

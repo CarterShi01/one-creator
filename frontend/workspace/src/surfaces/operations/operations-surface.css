@@ -43,7 +43,7 @@
 .oc-m8-infra-topology { display: grid; padding: var(--oc-space-6) var(--oc-page-gutter); overflow-x: auto; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); background-image: linear-gradient(90deg, transparent 0 49%, color-mix(in srgb, var(--oc-color-trace) 8%, transparent) 49% 51%, transparent 51%); }
 .oc-m8-infra-topology > section { min-height: 480px; border: 1px solid var(--oc-color-line-strong); border-right: 0; background: var(--oc-color-workspace); }
 .oc-m8-infra-topology > section:last-child { border-right: 1px solid var(--oc-color-line-strong); }
-.oc-m8-infra-topology header { display: grid; min-height: 76px; grid-template-columns: 38px 1fr; align-items: center; gap: var(--oc-space-3); padding: var(--oc-space-3); border-bottom: 2px solid var(--oc-color-graphite); }
+.oc-m8-infra-topology header { display: grid; min-height: 76px; grid-template-columns: 38px 1fr; align-items: center; gap: var(--oc-space-3); padding: var(--oc-space-3); border-bottom: 1px solid var(--oc-color-line-strong); }
 .oc-m8-infra-topology header > span { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid var(--oc-color-trace); color: var(--oc-color-trace); font: .6875rem/1 var(--oc-font-data); }
 .oc-m8-infra-topology header div { display: grid; gap: 4px; }
 .oc-m8-infra-topology header small { color: var(--oc-color-steel); }
@@ -52,7 +52,7 @@
 .oc-m8-infra-topology section button[aria-current="true"] { background: var(--oc-color-selected); }
 .oc-m8-infra-topology section button small { color: var(--oc-color-steel); }
 .oc-m8-infra-gaps { display: grid; }
-.oc-m8-infra-gaps > header { display: grid; gap: var(--oc-space-2); padding: var(--oc-space-6) var(--oc-page-gutter); border-bottom: 2px solid var(--oc-color-graphite); }
+.oc-m8-infra-gaps > header { display: grid; gap: var(--oc-space-2); padding: var(--oc-space-6) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-line-strong); }
 .oc-m8-infra-gaps > header h2,
 .oc-m8-infra-backing h2 { margin: 0; font-family: var(--oc-font-display); }
 .oc-m8-infra-gaps > header p { margin: 0; color: var(--oc-color-steel); }
@@ -69,7 +69,7 @@
 .oc-m8-infra-gaps dt { color: var(--oc-color-steel); font-size: var(--oc-font-size-utility); }
 .oc-m8-infra-gaps dd { margin: 0; }
 .oc-m8-infra-backing { display: grid; }
-.oc-m8-infra-backing > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--oc-space-2); padding: var(--oc-space-5) var(--oc-page-gutter); border-bottom: 2px solid var(--oc-color-graphite); }
+.oc-m8-infra-backing > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--oc-space-2); padding: var(--oc-space-5) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-line-strong); }
 .oc-m8-infra-backing > header span { grid-column: 1 / -1; }
 .oc-m8-infra-backing > header small { color: var(--oc-color-steel); }
 .oc-m8-infra-backing > section { display: grid; grid-template-columns: minmax(200px, 30%) minmax(0, 1fr); min-height: 96px; border-bottom: 1px solid var(--oc-color-line); }
@@ -93,7 +93,7 @@
 .oc-m8-disclosure-path small { color: var(--oc-color-steel); font: .61rem/1.3 var(--oc-font-data); }
 .oc-m8-procedure-document { display: grid; max-width: var(--oc-reader-measure); gap: var(--oc-space-3); color: var(--oc-color-graphite); }
 .oc-m8-procedure-document h2, .oc-m8-procedure-document h3, .oc-m8-procedure-document h4 { margin: var(--oc-space-4) 0 0; color: var(--oc-color-graphite); font-family: var(--oc-font-display); line-height: 1.3; }
-.oc-m8-procedure-document h2 { padding-bottom: var(--oc-space-2); border-bottom: 2px solid var(--oc-color-graphite); font-size: var(--oc-font-size-title); }
+.oc-m8-procedure-document h2 { padding-bottom: var(--oc-space-2); border-bottom: 1px solid var(--oc-color-line-strong); font-size: var(--oc-font-size-title); }
 .oc-m8-procedure-document h3 { font-size: var(--oc-font-size-reading); }
 .oc-m8-procedure-document h4 { font-size: var(--oc-font-size-body); }
 .oc-m8-procedure-document p, .oc-m8-procedure-document li { margin: 0; font-size: var(--oc-font-size-body); line-height: 1.75; }
