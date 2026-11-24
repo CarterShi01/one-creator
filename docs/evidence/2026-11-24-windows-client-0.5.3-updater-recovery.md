@@ -1,19 +1,21 @@
 # Windows Client 0.5.3 updater recovery
 
 Date: 2026-11-24
-Status: source repair validated on Linux; native Windows launch model proven; publication pending
+Status: source repair validated on Linux; native Windows launch model proven; exact product-shaped gate pending
 
 ## Scope
 
 This release is a narrow follow-up to the failed 0.5.1 to 0.5.2 in-product update on the persistent Windows 11
 workstation. The 0.5.2 installer bytes and Carter deployment remain immutable. The workstation remains on its usable
 0.5.1 profile; its Account session, selected Carter center, local-placement state and all previous transaction evidence
-must remain untouched until a changed 0.5.3 candidate opens Round 4.
+must remain untouched until the superseding 0.5.4 candidate opens Round 4.
 
 The updater launcher belongs to the installed Client, not the downloaded candidate. Therefore the broken 0.5.1 launcher
-cannot install a fixed 0.5.3 through the in-product button: it would repeat the same pre-handoff failure before any 0.5.3
-code ran. Round 4 must use one official-site no-uninstall over-install to establish 0.5.3 while preserving the profile.
-The repaired in-product path is then accepted only by a separate 0.5.3 to 0.5.4 canary round.
+cannot install a fixed Client through the in-product button: it would repeat the same pre-handoff failure before any new
+code ran. The repaired 0.5.3 source was subsequently joined by the automation two-lines release before Windows
+publication, while the immutable Linux 0.5.3 already existed. Round 4 therefore uses one official-site no-uninstall
+over-install to establish 0.5.4 while preserving the profile. The repaired in-product path is then accepted only by a
+separate 0.5.4 to 0.5.5 canary round.
 
 ## Field failure and root cause
 
@@ -56,7 +58,8 @@ worker stdout/stderr evidence and avoids the broken detached launch path.
 
 ## Validation ledger
 
-- Desktop host full suite: 212 tests, 211 passed, one native-Windows test skipped on Linux, zero failures.
+- Desktop host full suite on the merged automation source: 218 tests, 217 passed, one native-Windows test skipped on
+  Linux, zero failures.
 - Updater, release-contract and platform-ledger focused suite: 25 tests, 24 passed, the same native-Windows test skipped,
   zero failures.
 - JavaScript syntax and diff whitespace gates: passed.
@@ -74,6 +77,6 @@ Fill only after the parent-exit probe and immutable artifacts are complete:
 - Linux bundle size / SHA-256: pending
 - Carter release and retained identity: pending
 - public descriptor, exact Range and bootstrap verification: pending
-- Windows 0.5.1 to 0.5.3 official-site over-install and preserved profile: pending (Round 4)
-- Windows 0.5.3 to 0.5.4 in-product handoff / receipt / install / restart: pending (Round 5)
+- Windows 0.5.1 to 0.5.4 official-site over-install and preserved profile: pending (Round 4)
+- Windows 0.5.4 to 0.5.5 in-product handoff / receipt / install / restart: pending (Round 5)
 - Project visibility, account/device/Carter preservation and close/reopen/Windows restart: pending
