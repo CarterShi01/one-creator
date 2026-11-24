@@ -70,19 +70,27 @@ test("the navigation marks what waits for the person and what an Agent changed",
   await expect(page).toHaveURL(/v=automation&automation_view=messages$/);
 });
 
-test("自动化 › 中控 names a router in three steps and saves its definition as versions", async ({ page }) => {
+test("自动化 › 中控 names a router with one sentence and saves its definition as versions", async ({ page }) => {
   const posts: Array<{ path: string; body: unknown }> = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (request.method() === "POST" && url.pathname.startsWith("/v1/automation/")) posts.push({ path: url.pathname, body: request.postDataJSON() });
   });
   await page.goto("/cockpit?v=automation");
-  await expect(page.getByRole("heading", { level: 2, name: "三步设好中控" })).toBeVisible();
-  await expect(page.getByText("请用 OC 的 automation/router 开始替我值守。")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "三步设好中控" })).toHaveCount(0);
+  // The one sentence is shown in full before it is copied, with this OC's MCP endpoint filled in.
+  const sentence = page.locator(".oc-hub-connect .oc-hub-sentence p");
+  await expect(sentence).toContainText("请把你自己接入我的 OC 并替我值守。");
+  await expect(sentence).toContainText("/mcp 添加为名为 oc 的 MCP 服务");
+  await expect(sentence).not.toContainText("{endpoint}");
+  await page.getByLabel("选一个 Agent").selectOption("openclaw");
+  await expect(sentence).toContainText("（openclaw）");
+  expect(posts[0]).toEqual({ path: "/v1/automation/seat/intent", body: { agent: "openclaw" } });
   await page.locator(".oc-hub-candidates li").filter({ hasText: "Muse" }).getByRole("button", { name: "设为中控" }).click();
   await expect(page.getByText("已把 Muse 设为中控，它还没来过。")).toBeVisible();
-  expect(posts[0]).toEqual({ path: "/v1/automation/seat", body: { client_id: "oc-hand-muse", label: "Muse", agent: "muse" } });
-  // The definition: nothing to save until something changes; a save makes version 1.
+  expect(posts.find((post) => post.path === "/v1/automation/seat")).toEqual({ path: "/v1/automation/seat", body: { client_id: "oc-hand-muse", label: "Muse", agent: "muse" } });
+  // The definition is folded under the status; nothing to save until something changes; a save makes version 1.
+  await page.getByText(/^说明书（你写给它的话）/).click();
   await expect(page.getByRole("button", { name: "保存", exact: true })).toHaveCount(0);
   await page.getByLabel("方向").fill("这周只做官网改版。");
   await page.getByRole("radio", { name: /先问我/ }).check();
@@ -91,10 +99,12 @@ test("自动化 › 中控 names a router in three steps and saves its definitio
   const saved = posts.find((post) => post.path === "/v1/automation/definition")?.body as Record<string, unknown>;
   expect(saved).toMatchObject({ base_version: 0, direction: "这周只做官网改版。", autonomy: "ask" });
   await page.getByRole("button", { name: "暂停值守" }).click();
-  await expect(page.getByText("值守已暂停。现在所有事都直接通知你。")).toBeVisible();
-  await page.getByRole("button", { name: "取消中控", exact: true }).click();
+  await expect(page.getByText("值守已暂停，所有事直接到你这里。")).toBeVisible();
+  await expect(page.getByRole("button", { name: "恢复值守" })).toBeVisible();
+  await page.getByRole("button", { name: "更多 ▾" }).click();
+  await page.getByRole("menuitem", { name: "取消中控" }).click();
   await page.getByRole("button", { name: "确认取消中控" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "三步设好中控" })).toBeVisible();
+  await expect(page.getByLabel("选一个 Agent")).toBeVisible();
 });
 
 test("installed local OC explains that its address is loopback-only", async ({ page }) => {
@@ -231,33 +241,36 @@ test("M6 mobile notification enrollment is user-triggered and revocable per devi
   expect(await page.evaluate(() => Boolean((window as typeof window & { __pushUnsubscribed?: boolean }).__pushUnsubscribed))).toBe(true);
 });
 
-test("自动化 › 执行 shows held Tasks, waiting Projects, machines and a global pause", async ({ page }) => {
+test("自动化 › 执行 shows this computer, hosting computers and Tasks as 等你 / 在做 / 排队", async ({ page }) => {
   const pauses: unknown[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/v1/work/dispatch/pause") pauses.push(request.postDataJSON());
   });
   await page.goto("/cockpit?v=automation&automation_view=running");
   await expect(page.getByRole("heading", { level: 1, name: "执行" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "等你回答" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "托管中的电脑" })).toBeVisible();
-  // A browser cannot host; it says how a computer is added and offers no separate product to install.
-  await expect(page.locator(".oc-hosting")).toHaveCount(0);
-  await expect(page.getByText("在跑 Agent 的电脑上安装 OC 应用", { exact: false })).toBeVisible();
-  const held = page.locator(".oc-dispatch-lease").filter({ hasText: "algorithm_practice · Task #305" });
-  await expect(held.getByRole("link", { name: "algorithm_practice · Task #305" })).toHaveAttribute("href", "/cockpit?v=work&work_view=dag&task=305&sel=305");
-  await expect(held).toContainText("Claude Code · Singapore 2");
-  await expect(held).toContainText("等你回答");
-  await expect(held).toContainText("有问题等你回答");
-  await expect(held).toContainText("已整理三道题的四段耗时");
-  const project = page.locator(".oc-dispatch-project").filter({ hasText: "algorithm_practice" });
-  await expect(project).toContainText("2 个 Task 等待领取");
-  await expect(project.getByRole("link", { name: "最早等待：Task #306" })).toHaveAttribute("href", /task=306/);
-  await expect(page.locator(".oc-dispatch-project").filter({ hasText: "focus" })).toContainText("本项目已暂停派发");
+  await expect(page.getByRole("heading", { level: 2, name: /^等你 / })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /^在做 / })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /^排队 / })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "托管的电脑" })).toBeVisible();
+  // A browser cannot host; it says so in one sentence and offers no separate product to install.
+  await expect(page.locator(".oc-hosting")).toContainText("托管需要 OC 桌面应用。在装着 Agent 的电脑上打开它，到这一页开启。");
+  await expect(page.getByText("任务由托管的电脑领取，或由你让某个 Agent 去领。")).toBeVisible();
+  await expect(page.getByText("OC 不启动任何 Agent", { exact: false })).toHaveCount(0);
+  const held = page.locator(".oc-running-row").filter({ hasText: "algorithm_practice · 任务 #305" });
+  await expect(held.getByRole("link", { name: "algorithm_practice · 任务 #305" })).toHaveAttribute("href", "/cockpit?v=work&work_view=dag&task=305&sel=305");
+  await expect(held).toContainText("先复盘哪一道题？");
+  await expect(held.getByRole("link", { name: "去回答 →" })).toBeVisible();
+  // Lease details live only in the Task's own detail.
+  await expect(page.getByText("第几次领取")).toHaveCount(0);
+  const project = page.locator(".oc-running-row").filter({ hasText: "algorithm_practice" }).filter({ hasText: "个任务" });
+  await expect(project).toContainText("2 个任务");
+  await expect(project.getByRole("link", { name: "任务 #306" })).toHaveAttribute("href", /task=306/);
+  await expect(page.locator(".oc-running-row").filter({ hasText: "focus" })).toContainText("本项目已暂停派发");
   await page.getByRole("button", { name: "暂停全部派发" }).click();
   await expect(page.getByText("派发已全部暂停", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "恢复全部派发" })).toBeVisible();
   expect(pauses).toEqual([{ paused: true }]);
-  await held.getByRole("link", { name: "algorithm_practice · Task #305" }).click();
+  await held.getByRole("link", { name: "algorithm_practice · 任务 #305" }).click();
   await expect(page.locator(".oc-m5-lease")).toContainText("先复盘哪一道题？");
 });
 
@@ -276,10 +289,10 @@ test("自动化 › 执行 pauses one Project without touching the others", asyn
     if (new URL(request.url()).pathname === "/v1/work/dispatch/pause") pauses.push(request.postDataJSON());
   });
   await page.goto("/cockpit?v=automation&automation_view=running");
-  const project = page.locator(".oc-dispatch-project").filter({ hasText: "algorithm_practice" });
-  await project.getByRole("button", { name: "暂停本项目派发" }).click();
+  const project = page.locator(".oc-running-row").filter({ hasText: "algorithm_practice" }).filter({ hasText: "个任务" });
+  await project.getByRole("button", { name: "暂停本项目" }).click();
   await expect(project).toContainText("本项目已暂停派发");
-  await expect(project.getByRole("button", { name: "恢复本项目派发" })).toBeVisible();
+  await expect(project.getByRole("button", { name: "恢复本项目" })).toBeVisible();
   await expect(page.getByRole("button", { name: "暂停全部派发" })).toBeVisible();
   expect(pauses).toEqual([{ paused: true, project: "algorithm_practice" }]);
 });
@@ -393,9 +406,9 @@ test("reported Automation reads intent without offering native start control", a
   const writes: string[] = [];
   page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/v1/resident/")) writes.push(request.url()); });
   await page.goto("/cockpit?v=agent&agent_view=automation");
-  await page.locator(".oc-m7-job-index > button").filter({ hasText: "每日复盘" }).click();
+  await page.locator(".oc-schedule-row").filter({ hasText: "每日复盘" }).click();
   await expect(page).toHaveURL(/job=resident-automation/);
-  await page.getByText("任务意图", { exact: true }).click();
+  await page.getByText("它要做的事", { exact: true }).click();
   await expect(page.getByText("复盘今日事实、判断和下一步。")).toBeVisible();
   for (const name of ["立即运行", "暂停", "恢复", "暂停排期", "恢复排期", "设置", "编辑", "删除"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "＋ 安排任务" })).toHaveCount(0);
@@ -405,7 +418,7 @@ test("reported Automation reads intent without offering native start control", a
 test("Automation with no Provider cannot create or imply an execution host", async ({ page }) => {
   await page.route("**/v1/resident/{providers,automations?*}", (route) => route.fulfill({ json: { schema: "oc.resident-automation-page/1", observed_at: "2026-09-04T12:00:00Z", providers: [], automations: [], partial: false, sources: [] } }));
   await page.goto("/cockpit?v=automation&automation_view=schedules");
-  await expect(page.getByText("还没有 Agent 登记定时任务。", { exact: true })).toBeVisible();
+  await expect(page.getByText("没有 Agent 报上来的定时。", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "＋ 安排任务" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "立即运行", exact: true })).toHaveCount(0);
 });
@@ -620,7 +633,7 @@ test("M9 Agent connections show how each Agent takes work and offer no way to wa
   await page.goto("/cockpit?v=agent&agent_view=connections");
   await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeVisible();
   const cards = page.getByRole("region", { name: "已接入的 Agent" });
-  // Only an online OC Autopilot takes work by itself; every other Agent is told by its person.
+  // Only an online hosting computer takes work by itself; every other Agent is told by its person.
   const claude = cards.locator(".oc-agent-card").filter({ hasText: "Claude Code · Singapore 2" });
   await expect(claude.locator(".oc-agent-chip")).toHaveText("自动领取 · 托管中");
   await expect(claude).toContainText("它自己来领");
@@ -749,7 +762,7 @@ test("legacy Agent and project Automation links replace into 自动化 › 定�
   await page.goto("/cockpit?v=agent&agent_view=automation");
   await expect(page).toHaveURL(/v=automation&automation_view=schedules$/);
   await expect(page.getByRole("heading", { level: 1, name: "定时" })).toBeVisible();
-  await expect(page.getByText("这些定时任务跑在各个 Agent 自己那边。OC 只记录，不执行也不触发。")).toBeVisible();
+  await expect(page.getByText("跑在 Agent 自己那边，OC 只显示")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "自动化", exact: true }).getByRole("link")).toHaveText(["中控", /^消息/, "执行", "定时"]);
   await expect(page.getByRole("navigation", { name: "自动化类型" })).toHaveCount(0);
   await expect(page.getByText("每日复盘", { exact: true }).first()).toBeVisible();

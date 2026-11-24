@@ -53,7 +53,12 @@ from ..policies.task_lease import (
 
 #: A hosted Agent asks every few seconds; quieter than this means it is not running.
 HOSTED_ONLINE_SECONDS = 90
-#: How often an Autopilot's frequent calls may rewrite its presence row.
+#: What an Agent may ask a person through ``ask-human``.
+QUESTION_KINDS = ("question", "permission")
+#: The answers a permission question accepts, in the order pages show them.
+PERMISSION_CHOICES = ("allow_once", "allow_always", "reject")
+
+#: How often a hosting computer's frequent calls may rewrite its presence row.
 _PRESENCE_TOUCH_SECONDS = 30
 from .service import WorkActor
 
@@ -187,7 +192,7 @@ class WorkLeaseApplication:
         parts = [principal, client, selected]
         holder: dict = {}
         if where:
-            # OC Autopilot: each concurrency slot on a machine holds its own lease.
+            # A hosting computer: each concurrency slot on a machine holds its own lease.
             number = slot_value(slot)
             parts += [where, str(number)]
             holder = {"machine": where, "slot": number,
@@ -537,7 +542,7 @@ class WorkLeaseApplication:
         }
         if (frequent and level is None and current.get("last_seen_at")
                 and seconds_between(current["last_seen_at"], now) < _PRESENCE_TOUCH_SECONDS):
-            # An Autopilot calls every few seconds; its row only needs a fresh time now and then.
+            # A hosting computer calls every few seconds; its row only needs a fresh time now and then.
             return current
         updated = {**current, "label": holder["label"], "last_seen_at": now}
         if holder.get("machine"):
@@ -555,42 +560,39 @@ class WorkLeaseApplication:
     def register_agent(self, agent: str, wake: str = "human", *,
                        projects: list[str] | None = None,
                        machine: str | None = None, machine_label: str | None = None,
-                       capacity: int | None = None, version: str | None = None,
-                       schedules: list[dict] | None = None) -> dict:
+                       capacity: int | None = None, version: str | None = None) -> dict:
         """Declare this Agent's kind and the Projects it serves.
 
         ``projects`` names the Projects this Agent works on; ``next-task`` then
         offers only their Tasks. Without it the Agent is offered every Project
         it may write to.
 
-        An Agent takes work when its person tells it to. Only OC Autopilot
-        (``wake="resident"``) takes work by itself; it also names its machine,
-        how many Tasks it runs at once, its version and the schedules it keeps
-        locally, which OC only shows (ADR 0155).
+        An Agent takes work when its person tells it to. Only a hosting
+        computer (``wake="hosted"``) takes work by itself; it also names its
+        machine, how many Tasks it runs at once and its version.
         """
 
         holder = self._holder(agent, machine=machine, machine_label=machine_label)
         now = self._now()
-        resident = str(wake or "").strip().lower() == "resident"
+        hosted = str(wake or "").strip().lower() == "hosted"
         facts = None
         if holder.get("machine"):
-            if not resident:
-                raise ValueError("a machine is declared only by OC Autopilot (wake resident)")
+            if not hosted:
+                raise ValueError("a machine is declared only by a hosting computer (wake hosted)")
             facts = {
-                "runner": "autopilot",
+                "runner": "hosting",
                 "capacity": max(1, min(int(capacity or 1), 8)),
                 "version": clean_text(version, 40),
-                "schedules": _schedules(schedules),
             }
-        elif resident:
-            raise ValueError("the resident wake level is OC Autopilot's and needs a machine")
+        elif hosted:
+            raise ValueError("the hosted wake level belongs to a hosting computer and needs a machine")
         served = None
         if projects is not None:
             if not isinstance(projects, list) or len(projects) > 64:
                 raise ValueError("projects must be a list of at most 64 Project slugs")
             served = tuple(sorted({self._require_project(str(item)) for item in projects}))
         presence = self._touch_presence(
-            holder, now=now, level="resident" if resident else "human",
+            holder, now=now, level="hosted" if hosted else "human",
             projects=served, machine_facts=facts,
         )
         return {
@@ -605,15 +607,15 @@ class WorkLeaseApplication:
                   machine: str | None = None, slot: int | None = None) -> dict:
         """Claim the next automatic Task this Agent may run, or say why there is none.
 
-        OC Autopilot names its *machine* and concurrency *slot*; it is offered only
+        A hosting computer names its *machine* and concurrency *slot*; it is offered only
         unattended Tasks for that machine, and other callers never see those.
         """
 
         holder = self._holder(agent, machine=machine, slot=slot)
-        autopilot = bool(holder.get("machine"))
+        hosted = bool(holder.get("machine"))
         now = self._now()
         self._expire_due(now=now)
-        presence = self._touch_presence(holder, now=now, frequent=autopilot)
+        presence = self._touch_presence(holder, now=now, frequent=hosted)
         retry = self.settings.report_every_seconds
         if self.repository.control(TENANT_SCOPE)["paused"]:
             return {"ok": True, "work": None, "reason": "paused", "retry_after_seconds": retry}
@@ -638,7 +640,7 @@ class WorkLeaseApplication:
             for task in self._claimable(slug):
                 refusal = unattended_refusal(task, holder.get("machine") or "", holder["agent"])
                 if refusal is not None:
-                    if not autopilot:
+                    if not hosted:
                         skipped.append({"task_ref": task.get("ref"), "reason": refusal})
                     continue
                 if not hand_matches((task.get("execution") or {}).get("hand"),
@@ -651,9 +653,9 @@ class WorkLeaseApplication:
                     continue
                 except (RuntimeError, ValueError) as error:
                     skipped.append({"task_ref": task.get("ref"), "reason": str(error)[:200]})
-        for slug in candidates if not autopilot else ():
+        for slug in candidates if not hosted else ():
             # Work this Agent kind cannot take still needs someone's attention.
-            # An Autopilot asks every few seconds; the serving sweep covers it.
+            # A hosting computer asks every few seconds; the serving sweep covers it.
             self._escalate_unclaimed(slug, now=now)
         return {"ok": True, "work": None, "reason": "none", "retry_after_seconds": retry,
                 "skipped": skipped[:20]}
@@ -845,7 +847,7 @@ class WorkLeaseApplication:
     def check_lease(self, lease: str) -> dict:
         """Read what the person wants now and keep a live hold alive; no timeline entry.
 
-        OC Autopilot calls this every few seconds while its Agent works, so a stop
+        A hosting computer calls this every few seconds while its Agent works, so a stop
         takes effect at once.  Renewal is written at most once per report interval.
         """
 
@@ -886,7 +888,8 @@ class WorkLeaseApplication:
             "task_status": task.get("status"),
         }
 
-    def ask_human(self, lease: str, question: str, *, options: list[str] | None = None) -> dict:
+    def ask_human(self, lease: str, question: str, *, options: list[str] | None = None,
+                  kind: str = "question", tool: dict | None = None) -> dict:
         """Park the lease on a question only a person can answer.
 
         An answer the holder has not yet received is returned instead of asking
@@ -910,12 +913,22 @@ class WorkLeaseApplication:
                 "reason": "an earlier answer had not been read; read it before asking again",
                 "control": control_view(saved),
             }
+        asked_kind = str(kind or "question").strip().lower()
+        if asked_kind not in QUESTION_KINDS:
+            raise ValueError("kind must be question or permission")
         choices = [clean_text(value, 200) for value in (options or ())][:8]
         choices = [value for value in choices if value]
         asked = {
             "id": "q_" + secrets.token_hex(8), "text": text, "options": choices,
-            "asked_at": now,
+            "asked_at": now, "kind": asked_kind,
         }
+        if asked_kind == "permission":
+            # A hosting computer relays an Agent's request to run one tool. The
+            # answer is one of the fixed choices; the computer maps it back.
+            asked["options"] = list(PERMISSION_CHOICES)
+            detail = tool if isinstance(tool, dict) else {}
+            asked["tool"] = {"kind": clean_text(detail.get("kind"), 40) or "other",
+                             "title": clean_text(detail.get("title"), 300)}
         saved = self._save_lease({
             **held, "state": "waiting_human", "question": asked, "answer": None,
             "expires_at": later(now, self.settings.wait_seconds), "updated_at": now,
@@ -1107,6 +1120,8 @@ class WorkLeaseApplication:
             raise LeaseConflict("that question is no longer the open one")
         now = self._now()
         text = clean_text(answer, 4000, required=True, label="answer")
+        if asked.get("kind") == "permission" and text not in PERMISSION_CHOICES:
+            raise ValueError("answer a permission question with allow_once, allow_always or reject")
         saved = self._save_lease({
             **lease, "state": "active",
             "answer": {"question_id": asked["id"], "text": text,
@@ -1142,11 +1157,14 @@ class WorkLeaseApplication:
             seen = row.get("last_seen_at") or None
             views.append({
                 "agent_key": "connection-" + hashlib.sha256(client.encode("utf-8")).hexdigest()[:24],
-                "agent": agent_kind_from_client_name(row.get("client_name")), "client_id": client,
+                "agent": (clean_text(row.get("agent_kind"), 64)
+                          or agent_kind_from_client_name(row.get("client_name"))),
+                "client_id": client,
                 "label": clean_text(row.get("label"), 120) or "MCP Agent",
                 "projects": [],
                 **reachability({"wake_level": "human", "last_seen_at": seen}, now=now),
-                "registered": False,
+                # The person picking the kind on the consent page is enough.
+                "registered": bool(row.get("agent_kind")),
                 "connected_at": row.get("connected_at") or None,
             })
         return sorted(views, key=lambda item: (item["connected_at"] or "", item["agent_key"]))
@@ -1194,17 +1212,17 @@ class WorkLeaseApplication:
 
     @staticmethod
     def _machines(presences: list[dict], held: list[dict], *, now: str) -> list[dict]:
-        """OC Autopilot machines, derived from their Agents' presence; not an authority."""
+        """Hosting computers, derived from their Agents' presence; not an authority."""
 
         machines: dict[str, dict] = {}
         for row in presences:
             where = row.get("machine")
-            if not where or row.get("wake_level") != "resident":
+            if not where or row.get("wake_level") != "hosted":
                 continue
             entry = machines.setdefault(where, {
                 "machine": where, "label": row.get("machine_label") or where,
                 "online": False, "last_seen_at": None, "version": "",
-                "agents": [], "projects": [], "capacity": 0, "schedules": [], "held": [],
+                "agents": [], "projects": [], "capacity": 0, "held": [],
             })
             seen = row.get("last_seen_at")
             if seen and (entry["last_seen_at"] is None or seen > entry["last_seen_at"]):
@@ -1215,9 +1233,6 @@ class WorkLeaseApplication:
             entry["agents"].append(row["agent"])
             entry["projects"] = sorted(set(entry["projects"]) | set(row.get("projects") or ()))
             entry["capacity"] = max(entry["capacity"], int(row.get("capacity") or 1))
-            known = {item["id"] for item in entry["schedules"]}
-            entry["schedules"] += [item for item in row.get("schedules") or ()
-                                   if item.get("id") not in known]
         for lease in held:
             where = (lease.get("holder") or {}).get("machine")
             if where in machines:
@@ -1320,7 +1335,7 @@ class WorkLeaseApplication:
         return {"ok": True, "control": saved}
 
     def forget_machine(self, machine: str) -> dict:
-        """Remove an OC Autopilot machine from this person's view.
+        """Remove a hosting computer from this person's view.
 
         Its presence rows go away; the credentials it used are named in the
         answer so the caller can revoke them (Account owns credentials).  A
@@ -1342,7 +1357,7 @@ class WorkLeaseApplication:
         emit_change(self.changes, "work", f"principal://{principal}")
         if self.audit is not None:
             try:
-                self.audit({"action": "autopilot-machine-removed", "machine": where,
+                self.audit({"action": "hosting-machine-removed", "machine": where,
                             "actor": principal, "occurred_at": self._now()})
             except Exception:
                 pass
@@ -1353,28 +1368,6 @@ def _online(presence: dict, now: str) -> bool:
     seen = presence.get("last_seen_at")
     return bool(seen) and seconds_between(seen, now) <= HOSTED_ONLINE_SECONDS
 
-
-def _schedules(value: object) -> list[dict]:
-    """The schedules an Autopilot keeps locally, bounded and for display only."""
-
-    if value is not None and not isinstance(value, list):
-        raise ValueError("schedules must be a list")
-    rows = []
-    for raw in list(value or ())[:20]:
-        if not isinstance(raw, dict):
-            continue
-        identifier = clean_text(raw.get("id"), 64)
-        if not identifier:
-            continue
-        rows.append({
-            "id": identifier, "project": clean_text(raw.get("project"), 100),
-            "title": clean_text(raw.get("title"), 200),
-            "agent": clean_text(raw.get("agent"), 64),
-            "every": clean_text(raw.get("every"), 64),
-            "last_run_at": clean_text(raw.get("last_run_at"), 40) or None,
-            "next_run_at": clean_text(raw.get("next_run_at"), 40) or None,
-        })
-    return rows
 
 
 __all__ = ["LeaseAttention", "LeaseStore", "HOSTED_ONLINE_SECONDS", "TENANT_SCOPE",

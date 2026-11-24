@@ -50,8 +50,11 @@ from .sources.application import (
     EVENT_NOTICE_PRODUCER, ContentOutgressApplication, EventNotice, InformationApplication,
 )
 from .router.api import AutomationActor
+from .schedules.adapters import SqlScheduleRepository
+from .schedules.application import PRODUCER_ID as SCHEDULES_PRODUCER, ScheduleApplication
 from .router.application import (
-    AutomationApplication, LeaseReader, RouterConnections, RouterWakeGate, WorkWriter,
+    AutomationApplication, LeaseReader, RouterConnections, RouterPushGate, RouterWakeGate,
+    WorkWriter,
 )
 
 
@@ -72,6 +75,32 @@ class Automation:
     router: AutomationApplication | None = None
     #: Set by :meth:`attach_reports` (``ReportsAPI``).
     reports: ResidentApplication | None = None
+    #: The person's schedules; built with the Router, which settles them.
+    schedule_repository: SqlScheduleRepository | None = None
+    schedules: ScheduleApplication | None = None
+    #: Browser pushes held while a router is on duty (``release_deferred_push``).
+    push_gate: RouterPushGate | None = None
+    message_repository: ObjectDbMessageRepository | None = None
+
+    def release_deferred_push(self) -> int:
+        """Run by the serving process's dispatch sweeper; never by a request."""
+
+        if self.push_gate is None or self.message_repository is None:
+            return 0
+        messages, router = self.message_repository, self.router_repository
+
+        def still_waiting(message: dict) -> bool:
+            current = messages.get(str(message.get("message_id") or ""))
+            if current is None or current.get("state") != "open":
+                return False
+            recipient = str(current.get("recipient_ref") or "")
+            disposition = messages.disposition(current["message_id"], recipient) or {}
+            if disposition.get("state") == "acknowledged":
+                return False
+            decided = router.decisions_for_messages(recipient, [current["ref"]])
+            return not decided.get(current["ref"])
+
+        return self.push_gate.release_due(still_waiting)
 
     def message_sink(self, producer_id: str,
                      recipient: Literal["caller"] | None = None) -> MessageSink:
@@ -113,8 +142,31 @@ class Automation:
                       actor: Callable[[], AutomationActor],
                       readers: Mapping[str, Callable[[str, int], dict]],
                       connections: Callable[[], list[dict]],
-                      changes: ChangePublisher | None = None) -> AutomationApplication:
-        """Build the Router over this Inbox; it reads Messages only through it."""
+                      changes: ChangePublisher | None = None,
+                      directory: Callable[[], list[dict]] = lambda: [],
+                      ) -> AutomationApplication:
+        """Build the Router over this Inbox; it reads Messages only through it.
+
+        Schedules are built here too: they make Tasks through the same Work
+        port and are settled by the Router's check-in and the person's reads.
+        """
+        from oc_app.platform.change_emission import emit_change
+        from .router.domain import principal_ref
+
+        def author() -> dict:
+            who = actor()
+            return ({"kind": "router" if who.kind == "agent" else "person",
+                     "label": who.label or ""})
+
+        if self.schedule_repository is not None:
+            self.schedules = ScheduleApplication(
+                repository=self.schedule_repository, work=work,
+                sink=lambda: self.message_sink(SCHEDULES_PRODUCER, "caller"),
+                principal=lambda: principal_ref(actor().principal_id),
+                author=author, clock=self.clock,
+                changed=lambda outcome: emit_change(
+                    changes, "automation", principal_ref(actor().principal_id), outcome=outcome),
+            )
         self.router = AutomationApplication(
             repository=self.router_repository,
             messages=self.inbox,
@@ -127,6 +179,8 @@ class Automation:
             readers=readers,
             connections=connections,
             changes=changes,
+            schedules=self.schedules,
+            directory=directory,
         )
         return self.router
 
@@ -202,8 +256,10 @@ def assemble_automation(*, relational, clock: Callable[[], str],
     )
     agents = (configured_agent_notification_publisher(clock=clock)
               if agent_notifications is None else agent_notifications)
+    push_gate = RouterPushGate(publisher.publish, router_repository, clock)
     fanout = NotificationFanout((
-        publisher.publish,
+        # While a router is on duty it gets the first look; the push waits.
+        push_gate.publish,
         # While a router is on duty it is rung once, not once per Message.
         RouterWakeGate(agents.publish, router_repository, clock).publish,
     ))
@@ -211,8 +267,9 @@ def assemble_automation(*, relational, clock: Callable[[], str],
         notification_repository, publisher,
         actor=lambda: NotificationActor(caller_id(), caller_founder()), clock=clock,
     )
+    message_repository = ObjectDbMessageRepository(factory=relational)
     inbox = MessageApplication(
-        repository=ObjectDbMessageRepository(factory=relational),
+        repository=message_repository,
         actor=lambda: MessageActor(principal_id=caller_id()),
         clock=clock,
         principal_exists=principal_exists,
@@ -237,6 +294,8 @@ def assemble_automation(*, relational, clock: Callable[[], str],
     return Automation(
         inbox=inbox, router_repository=router_repository, clock=clock,
         delivery=delivery, fanout=fanout, sources=sources,
+        schedule_repository=SqlScheduleRepository(factory=relational),
+        push_gate=push_gate, message_repository=message_repository,
     )
 
 

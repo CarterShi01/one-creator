@@ -132,6 +132,14 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/automation/definition/restore", "automation_api", "restore_definition", 201),
     ApiRoute("POST", "/v1/automation/work/confirm", "automation_api", "confirm_work"),
     ApiRoute("GET", "/v1/automation/task-origin", "automation_api", "task_origin"),
+    ApiRoute("POST", "/v1/automation/seat/intent", "automation_api", "set_seat_intent"),
+    ApiRoute("GET", "/v1/automation/schedules", "automation_api", "list_schedules"),
+    ApiRoute("GET", "/v1/automation/schedule", "automation_api", "get_schedule"),
+    ApiRoute("POST", "/v1/automation/schedule", "automation_api", "save_schedule"),
+    ApiRoute("POST", "/v1/automation/schedule/state", "automation_api", "set_schedule_state"),
+    ApiRoute("POST", "/v1/automation/schedule/remove", "automation_api", "remove_schedule"),
+    ApiRoute("POST", "/v1/automation/schedule/run-now", "automation_api", "run_schedule_now"),
+    ApiRoute("POST", "/v1/automation/schedule/answer", "automation_api", "answer_schedule"),
     ApiRoute("GET", "/v1/storage/health", "storage_health_api", "storage_health"),
 )
 

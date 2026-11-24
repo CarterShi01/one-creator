@@ -1,9 +1,8 @@
 import type { DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest } from "@oc/contract/work-dispatch";
 import {
-  agentSetupInstruction, autopilotSetup, createAutopilotRegistration, dispatchOverview, forgetAutopilotMachine,
+  agentSetupInstruction, createHostingRegistration, dispatchOverview, forgetHostingMachine, hostingSetup,
   setDispatchPause,
 } from "./views/dispatch";
-import { apiClient } from "./api-client";
 import { deploymentAddresses, operationReader } from "./views/client";
 import { accessCredentials, revokeCredential } from "./views/routes";
 
@@ -14,10 +13,10 @@ export const agentApi = {
   pause: (request: DispatchPauseRequest): Promise<DispatchPauseReceipt> => setDispatchPause(operationReader(), request),
   /** How to connect an Agent, from the selected OC's own setup contract. */
   setupInstruction: (signal?: AbortSignal) => agentSetupInstruction(operationReader(), signal),
-  /** How to install OC Autopilot on a machine where Code Agents run (ADR 0155). */
-  autopilotSetup: async (signal?: AbortSignal) => autopilotSetup(operationReader(), (await deploymentAddresses()).publicOrigin, signal),
-  /** A one-time install code for "Add machine"; spent by the install command. */
-  createAutopilotRegistration: () => createAutopilotRegistration(operationReader()),
+  /** How a computer without a desktop joins hosting (托管), from this OC's setup contract. */
+  hostingSetup: async (signal?: AbortSignal) => hostingSetup(operationReader(), (await deploymentAddresses()).publicOrigin, signal),
+  /** A one-time install code for "添加没有桌面的电脑"; spent by the install command. */
+  createHostingRegistration: () => createHostingRegistration(operationReader()),
   /** Every credential of this person; `allowedAccess` turns it into the 已允许 list. */
   access: (_signal?: AbortSignal) => accessCredentials(operationReader()),
   /** End one device session or older program key at once. */
@@ -28,14 +27,17 @@ export const agentApi = {
   /** The name this person sees for one Agent; an empty name goes back to the one it registered. */
   rename: (clientId: string, name: string): Promise<{ readonly ok: boolean; readonly label: string }> =>
     operationReader().account("/v1/account/agents/rename", "POST", { client_id: clientId, name }) as Promise<{ readonly ok: boolean; readonly label: string }>,
-  /** Remove a machine: forget it in Work, then revoke the credential it used. */
-  removeAutopilotMachine: async (machine: string) => {
-    const client = apiClient.forOperation();
-    const result = await forgetAutopilotMachine(operationReader(), machine);
+  /**
+   * Remove a hosting computer: forget it in Work, then revoke the credential it
+   * used through the account route for one credential
+   * (`DELETE /v1/account/credentials/hand/<label>`).
+   */
+  removeHostingMachine: async (machine: string) => {
+    const result = await forgetHostingMachine(operationReader(), machine);
     const revocations = await Promise.allSettled(result.credential_labels.map((label) =>
-      client.request(`/v1/account/hands/hand/${encodeURIComponent(label)}`, { method: "DELETE" })));
+      revokeCredential(operationReader(), "hand", label)));
     if (revocations.some((entry) => entry.status === "rejected")) {
-      throw new Error("机器已移除，但部分访问授权未能撤销。请在程序访问页检查并重试撤销。");
+      throw new Error("电脑已移除，但它的访问授权没能全部撤销。请到 Agent › 已允许 里检查并撤销。");
     }
     return result;
   },

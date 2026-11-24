@@ -107,18 +107,18 @@ test("downloads never depend on signing in; signing in only changes where a visi
   assert.doesNotMatch(main, /showSaveFilePicker|createWritable|parallel download/i);
 });
 
-test("public and recovery edge configs serve only exact native OC and Autopilot files", async () => {
+test("public and recovery edge configs serve only exact native OC and hosting files", async () => {
   for (const filename of ["contextoctopus.unified.nginx.conf", "contextoctopus.fallback.nginx.conf"]) {
     const nginx = await readFile(new URL(`../operations/${filename}`, import.meta.url), "utf8");
     assert.match(nginx, /location = \/downloads\/catalog\.json/);
     assert.match(nginx, /location = \/downloads\/release\.json/);
     assert.match(nginx, /location = \/downloads\/release\.json\.sig/);
     assert.match(nginx, /location \^~ \/downloads\/ \{\s*return 404;/);
-    assert.match(nginx, /location = \/autopilot\/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?contextoctopus-autopilot\/current\/install\.sh;/);
-    assert.match(nginx, /location = \/autopilot\/release\.json \{[\s\S]*?contextoctopus-autopilot\/current\/release\.json;/);
-    assert.match(nginx, /location ~ \^\/autopilot\/\(oc-autopilot-[\s\S]*?-linux-\(\?:x86_64\|arm64\)[\s\S]*?\.tar\\\.xz/);
-    assert.match(nginx, /location \/autopilot\/ \{ return 404; \}/);
-    assert.doesNotMatch(nginx, /oc-autopilot-[^\n]*\.tar\\\.gz/);
+    assert.match(nginx, /location = \/hosting\/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?contextoctopus-hosting\/current\/install\.sh;/);
+    assert.match(nginx, /location = \/hosting\/release\.json \{[\s\S]*?contextoctopus-hosting\/current\/release\.json;/);
+    assert.match(nginx, /location ~ \^\/hosting\/\(oc-hosting-[\s\S]*?-\(\?:windows-x86_64\|macos-arm64\|linux-\(\?:x86_64\|arm64\)\)\\.tar\\\.xz/);
+    assert.match(nginx, /location \/hosting\/ \{ return 404; \}/);
+    assert.doesNotMatch(nginx, /oc-hosting-[^\n]*\.tar\\\.gz/);
     assert.doesNotMatch(nginx, /_oc_preview_download_check/);
     for (const artifact of release.artifacts) {
       const url = `/downloads/oc/${release.version}/${artifact.filename}`;
@@ -178,13 +178,13 @@ test("the temporary preview gate protects browser routes without entering machin
   assert.match(nginx, /location ~ \^\/api\/instances\/\[A-Za-z0-9\._~-\]\+\/activation\$ \{\s*auth_request off;/);
   assert.match(nginx, /location = \/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?alias \/var\/www\/contextoctopus\/current\/install\.sh;/);
   assert.match(nginx, /location = \/server\/catalog\.json \{\s*auth_request off;[\s\S]*?alias \/var\/www\/contextoctopus\/current\/server\/catalog\.json;/);
-  assert.match(nginx, /location = \/autopilot\/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?contextoctopus-autopilot\/current\/install\.sh;/);
-  assert.match(nginx, /location = \/autopilot\/release\.json \{\s*auth_request off;[\s\S]*?contextoctopus-autopilot\/current\/release\.json;/);
+  assert.match(nginx, /location = \/hosting\/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?contextoctopus-hosting\/current\/install\.sh;/);
+  assert.match(nginx, /location = \/hosting\/release\.json \{\s*auth_request off;[\s\S]*?contextoctopus-hosting\/current\/release\.json;/);
   assert.match(nginx, /location = \/downloads\/catalog\.json \{\s*auth_request off;/);
   assert.match(nginx, /location = \/downloads\/release\.json \{\s*auth_request off;/);
   assert.match(nginx, /location = \/downloads\/release\.json\.sig \{\s*auth_request off;/);
-  assert.match(nginx, /location ~ \^\/autopilot\/\(oc-autopilot-[\s\S]*?-linux-\(\?:x86_64\|arm64\)[\s\S]*?\.tar\\\.xz/);
-  assert.match(nginx, /location \/autopilot\/ \{ return 404; \}/);
+  assert.match(nginx, /location ~ \^\/hosting\/\(oc-hosting-[\s\S]*?-\(\?:windows-x86_64\|macos-arm64\|linux-\(\?:x86_64\|arm64\)\)\\.tar\\\.xz/);
+  assert.match(nginx, /location \/hosting\/ \{ return 404; \}/);
   assert.match(nginx, /X-Robots-Tag "noindex, nofollow, noarchive"/);
 
   assert.match(compose, /OC_PREVIEW_ACCESS_CODE_SHA256: \$\{OC_PREVIEW_ACCESS_CODE_SHA256:-\}/);

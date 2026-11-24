@@ -36,17 +36,20 @@ function idleLabel(agent: DispatchAgent): string {
 }
 
 function takesWork(agent: DispatchAgent): string {
-  if (agent.wake_level !== "resident") return "有活时你提醒它";
+  if (agent.wake_level !== "hosted") return "有活时你提醒它";
   return agent.state === "on_call" ? "它自己来领" : "托管暂停，有活时你提醒它";
 }
 
-/** The sentence an unregistered Agent needs to tell OC what it is. */
-const REGISTER_SENTENCE = "请调用 OC 的 work/claim/register-agent 登记你自己。";
+/** Directory id → the name every page shows (agent-setup/4). */
+function useKindNames(): ReadonlyMap<string, string> {
+  const setup = useQuery(agentQueries.setupInstruction());
+  return new Map((setup.data?.directory ?? []).map((row) => [row.id, row.name] as const));
+}
 
-function kindLabel(agent: DispatchAgent): string {
-  // An unregistered Agent's kind comes from its OAuth client name, else 种类未知 (05-F9).
-  if (!unregistered(agent)) return agent.agent;
-  return agent.agent && agent.agent !== "unknown" ? `尚未登记 · ${agent.agent}` : "尚未登记 · 种类未知";
+/** The Agent's kind by its directory name; a kind OC does not know reads 其他 Agent. */
+function kindLabel(agent: DispatchAgent, names: ReadonlyMap<string, string>): string {
+  const kind = agent.agent && agent.agent !== "unknown" ? agent.agent : "";
+  return (kind && names.get(kind)) || (kind && !unregistered(agent) ? kind : "其他 Agent");
 }
 
 function belongs(session: AgentSession, agent: DispatchAgent): boolean {
@@ -73,12 +76,12 @@ function CopyText({ value, label }: { readonly value: string | null; readonly la
 function ConnectSteps({ onDone }: { readonly onDone: () => void }) {
   const setup = useQuery(agentQueries.setupInstruction());
   return <section className="oc-agent-connect" aria-label="接入 Agent"><h2>让 Agent 接入 OC</h2>
-    <p>接入只有两样东西：一个 MCP 地址，和你在浏览器里同意一次。不需要在 Agent 那台机器上安装 OC，OC 也不发现、不安装、不启动 Agent。</p>
+    <p>接入只有两样东西：一句话或一条命令，和你在浏览器里同意一次。不需要在 Agent 那台机器上安装 OC。</p>
     {setup.isPending ? <p role="status">正在读取所选 OC 的地址…</p> : null}
     {setup.data ? <>
       {setup.data.commands.map((command) => <section key={command.id} className="oc-agent-setup-command" data-agent={command.id}>
         <h3>{command.label}</h3>
-        <CopyText value={command.lines.join("\n")} label="复制命令" />
+        {command.lines.length ? <CopyText value={command.lines.join("\n")} label="复制命令" /> : null}
         <p>{command.then}</p>
       </section>)}
       <section className="oc-agent-setup-command" data-agent="other">
@@ -86,14 +89,9 @@ function ConnectSteps({ onDone }: { readonly onDone: () => void }) {
         <p>把这句话发给它，它会自己完成连接：</p>
         <CopyText value={setup.data.instruction} label="复制给 Agent" />
       </section>
-      <section className="oc-agent-setup-command" data-agent="after-connect">
-        <h3>连接成功后</h3>
-        <p>再把这句话发给 Agent，让它完成登记；以后 OC 会按你的账号权限实时决定它能访问哪些项目。</p>
-        <CopyText value={setup.data.afterConnect} label="复制登记指引" />
-      </section>
       <a href={setup.data.setupUrl}>查看完整接入说明</a>
     </> : setup.isPending ? null : <CopyText value={null} label="复制命令" />}
-    <p>你同意之后，这个 Agent 会先出现在「已连接」里；完成登记后，它才会按你的账号权限访问项目。</p>
+    <p>在浏览器的同意页上选好它是哪个 Agent，以及让它干活还是当你的中控；同意之后它就出现在「已连接」里，按你的账号权限访问项目。</p>
     <button type="button" onClick={onDone}>完成</button>
   </section>;
 }
@@ -147,19 +145,19 @@ function AgentCard({ agent, sessions, onOpen }: {
   readonly agent: DispatchAgent; readonly sessions: readonly AgentSession[]; readonly onOpen: () => void;
 }) {
   const pending = unregistered(agent);
+  const names = useKindNames();
   return <article className="oc-agent-card" data-agent-row={agent.agent_key} data-state={agent.state} data-registered={pending ? "false" : undefined}>
     <header>
       <button type="button" className="oc-agent-card__title" onClick={onOpen}>
         <i aria-hidden>{(agent.label || agent.agent).slice(0, 1).toUpperCase()}</i>
-        <span><strong>{agent.label || agent.agent}</strong><small>{kindLabel(agent)}</small></span>
+        <span><strong>{agent.label || agent.agent}</strong><small>{kindLabel(agent, names)}</small></span>
       </button>
       <span className="oc-agent-chip" data-state={agent.state}>{pending ? "已连接" : reachabilityLabel(agent.state)}</span>
     </header>
-    {pending ? <p className="oc-agent-card__note">你已经允许它连接。它还没有告诉 OC 自己是哪一种 Agent。</p> : null}
     <dl>
       <div><dt>所在电脑</dt><dd>{agent.machine_label ?? agent.machine ?? "—"}</dd></div>
       <div><dt>最近调用</dt><dd>{idleLabel(agent)}</dd></div>
-      <div><dt>领任务</dt><dd>{pending ? "尚未登记" : takesWork(agent)}</dd></div>
+      <div><dt>领任务</dt><dd>{takesWork(agent)}</dd></div>
       <div><dt>会话</dt><dd>{sessionCount(sessions)}</dd></div>
     </dl>
   </article>;
@@ -212,6 +210,7 @@ function AgentObject({ agent, sessions, pending, onDisconnect, note }: {
     queryFn: ({ signal }) => agentKnowledgeApi.selfDescription(clientId, signal),
   });
   const waiting = unregistered(agent);
+  const names = useKindNames();
   const [confirming, setConfirming] = useState(false);
   return <article className="oc-agent-object" aria-labelledby="agent-object-title">
     <header className="oc-agent-object__head">
@@ -221,16 +220,14 @@ function AgentObject({ agent, sessions, pending, onDisconnect, note }: {
         <span className="oc-agent-chip" data-state={agent.state}>{waiting ? "已连接" : reachabilityLabel(agent.state)}</span>
       </div>
       <dl className="oc-agent-facts">
-        <div><dt>种类</dt><dd>{kindLabel(agent)}</dd></div>
+        <div><dt>种类</dt><dd>{kindLabel(agent, names)}</dd></div>
         <div><dt>所在电脑</dt><dd>{agent.machine_label ?? agent.machine ?? "—"}</dd></div>
         <div><dt>最近调用</dt><dd>{idleLabel(agent)}</dd></div>
-        <div><dt>领任务</dt><dd>{waiting ? "尚未登记" : takesWork(agent)}</dd></div>
+        <div><dt>领任务</dt><dd>{takesWork(agent)}</dd></div>
         {waiting ? <div><dt>允许连接</dt><dd>{instantLabel(agent.connected_at)}</dd></div>
           : <div><dt>服务的项目</dt><dd>{agent.projects.length ? agent.projects.join("、") : "全部可见项目"}</dd></div>}
       </dl>
       {waiting ? <div className="oc-resource-muted">
-        <p>它还没有登记自己，所以 OC 不知道它是哪一种 Agent。把这句话发给它，这里就会补全：</p>
-        <CopyText value={REGISTER_SENTENCE} label="复制给 Agent" />
         {confirming
           ? <p>断开后它的访问立即失效，你的其他 Agent 和设备不受影响。
             <button type="button" className="danger" onClick={onDisconnect}>确认断开</button>
@@ -238,7 +235,7 @@ function AgentObject({ agent, sessions, pending, onDisconnect, note }: {
           : <p>不想让它再连接 OC？<button type="button" onClick={() => setConfirming(true)}>断开</button></p>}
         {note ? <p role="alert">{note}</p> : null}
       </div>
-        : <p className="oc-resource-muted">{agent.wake_level === "resident"
+        : <p className="oc-resource-muted">{agent.wake_level === "hosted"
           ? (agent.state === "on_call" ? "它所在的电脑正在托管，有任务时会自己领取并推进。" : "它所在的电脑当前没有在托管；恢复之前，任务需要你来推进。")
           : "有任务要它做时，在这个 Agent 里说“去 OC 领任务”。OC 不会叫醒它，它也不需要为 OC 设置定时任务。"}</p>}
     </header>
@@ -370,7 +367,7 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     </nav>
     : <>
       <header className="oc-agent-head"><h1 tabIndex={-1} data-restoration-key="surface-title">Agent</h1>
-        <span>{dispatch.data ? `${agents.length} 个 Agent 连着你的 OC${agents.some(unregistered) ? ` · 其中 ${agents.filter(unregistered).length} 个尚未登记` : ""}` : ""}</span></header>
+        <span>{dispatch.data ? `${agents.length} 个 Agent 连着你的 OC` : ""}</span></header>
       {tabs}
       {connect ? <><ConnectSteps onDone={() => onNavigate(CONNECTED_HREF)} /><AllowedList agents={agents} /></> : cards}
     </>;

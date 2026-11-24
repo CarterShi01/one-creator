@@ -114,7 +114,7 @@ def main() -> int:
             assert b"--agent" not in setup and b"oc.ps1" not in setup
             # After connecting, the guide tells the Agent how to take work;
             # it never offers managed execution.
-            assert b'id="dispatch"' in setup and b"work/claim/register-agent" in setup
+            assert b'id="dispatch"' in setup and b"automation/router" in setup
             assert b"--managed" not in setup and b"oc agent" not in setup
             redirect = _request(base + "/setup-redirect.js").read()
             assert b'"https://oc.enjoyapier.cloud"' in redirect

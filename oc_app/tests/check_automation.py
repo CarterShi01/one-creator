@@ -74,6 +74,9 @@ COMPONENT_IMPORTS: dict[str, frozenset[str]] = {
     "sources": frozenset(),
     # Reports checks result refs through a closure ``assembly`` injects.
     "reports": frozenset(),
+    # Schedules make Tasks and Messages through ports ``assembly`` injects; the
+    # Router reaches Schedules the same way, so neither imports the other.
+    "schedules": frozenset(),
 }
 
 

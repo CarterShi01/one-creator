@@ -1,0 +1,8 @@
+{
+  "schema": "oc.hosting-adapter-pins/1",
+  "note": "The ACP adapters the component carries for directory rows with launch.kind adapter. They are fetched once on the controlled build machine (npm, exact version, with their dependencies) into one folder per name with an adapter.json {schema: oc.hosting-adapter/1, name, version, entry}, and that folder is passed as OC_HOSTING_ADAPTERS. Versions are filled in by step 0 after the adapters run against real Agents; an empty version is not pinned and is refused by the release build.",
+  "adapters": [
+    {"name": "claude-agent-acp", "package": "@zed-industries/claude-code-acp", "version": ""},
+    {"name": "codex-acp", "package": "@zed-industries/codex-acp", "version": ""}
+  ]
+}

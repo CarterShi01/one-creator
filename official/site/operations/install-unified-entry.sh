@@ -167,9 +167,9 @@ server_catalog_status=''
 releases_status=''
 registry_status=''
 native_bytes_status=''
-autopilot_installer=''
-autopilot_manifest=''
-autopilot_archive_status=''
+hosting_installer=''
+hosting_manifest=''
+hosting_archive_status=''
 desktop_release_status=''
 desktop_signature_status=''
 
@@ -187,25 +187,25 @@ smoke_once() {
   native_bytes_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/downloads/oc/security-hold/probe.zip)" || return 1
   desktop_release_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/downloads/release.json)" || return 1
   desktop_signature_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/downloads/release.json.sig)" || return 1
-  autopilot_installer="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/autopilot/install.sh)" || return 1
-  autopilot_manifest="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/autopilot/release.json)" || return 1
-  autopilot_archive="$(node -e 'const fs=require("node:fs"),v=JSON.parse(fs.readFileSync(0,"utf8")); const a=v.artifacts?.["linux-x86_64"]; if(v.schema!=="oc.autopilot-native-publication/2" || a?.protection?.proprietary_native!==true || !a.file) process.exit(1); process.stdout.write(a.file)' <<<"$autopilot_manifest")" || return 1
-  [[ "$autopilot_archive" =~ ^oc-autopilot-[0-9A-Za-z.-]+-linux-x86_64\.tar\.xz$ ]] || return 1
-  autopilot_archive_status="$(curl --silent --show-error --max-time 20 --range 0-0 --output /dev/null --write-out '%{http_code}' "https://oc.enjoyapier.cloud/autopilot/$autopilot_archive")" || return 1
+  hosting_installer="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/hosting/install.sh)" || return 1
+  hosting_manifest="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/hosting/release.json)" || return 1
+  hosting_archive="$(node -e 'const fs=require("node:fs"),v=JSON.parse(fs.readFileSync(0,"utf8")); const a=v.artifacts?.["linux-x86_64"]; if(v.schema!=="oc.hosting-native-publication/1" || a?.protection?.proprietary_native!==true || !a.file) process.exit(1); process.stdout.write(a.file)' <<<"$hosting_manifest")" || return 1
+  [[ "$hosting_archive" =~ ^oc-hosting-[0-9A-Za-z.-]+-linux-x86_64\.tar\.xz$ ]] || return 1
+  hosting_archive_status="$(curl --silent --show-error --max-time 20 --range 0-0 --output /dev/null --write-out '%{http_code}' "https://oc.enjoyapier.cloud/hosting/$hosting_archive")" || return 1
 
   grep -Fq 'Keep the work.' <<<"$homepage" || return 1
   grep -Fq 'OC / private preview' <<<"$anonymous_homepage" || return 1
   grep -Fq '<title>My OC · ContextOctopus</title>' <<<"$app" || return 1
   [[ "$retired_native_auth" == "308 https://oc.enjoyapier.cloud/account" ]] || return 1
   grep -Fq 'name="oc-build-revision"' <<<"$deep_link" || return 1
-  grep -Fq '#!/usr/bin/env bash' <<<"$autopilot_installer" || return 1
-  grep -Fq 'python/bin/python3' <<<"$autopilot_installer" || return 1
-  grep -Fq 'oc.autopilot-native-publication/2' <<<"$autopilot_manifest" || return 1
-  grep -Fq '"proprietary_native": true' <<<"$autopilot_manifest" || return 1
+  grep -Fq '#!/usr/bin/env bash' <<<"$hosting_installer" || return 1
+  grep -Fq 'python/bin/python3' <<<"$hosting_installer" || return 1
+  grep -Fq 'oc.hosting-native-publication/1' <<<"$hosting_manifest" || return 1
+  grep -Fq '"proprietary_native": true' <<<"$hosting_manifest" || return 1
   [[ "$privacy_status" == "200" && "$installer_status" == "200" && "$server_catalog_status" == "200"
     && "$releases_status" == "404" && "$registry_status" == "404" && "$native_bytes_status" == "404"
     && "$desktop_release_status" == "200" && "$desktop_signature_status" == "200"
-    && "$autopilot_archive_status" == "206" ]]
+    && "$hosting_archive_status" == "206" ]]
 }
 
 # `nginx -s reload` returns after signalling the master process. Existing
@@ -223,16 +223,16 @@ for attempt in $(seq 1 30); do
 done
 
 if [[ "$smoke_passed" -ne 1 ]]; then
-  printf 'unified entry smoke diagnostics: homepage=%s anonymous_gate=%s account=%s desktop_auth=%q deep_link=%s privacy=%q installer=%q server_catalog=%q releases=%q registry=%q native_bytes=%q desktop_release=%q desktop_signature=%q autopilot_installer=%s autopilot_manifest=%s autopilot_archive=%q\n' \
+  printf 'unified entry smoke diagnostics: homepage=%s anonymous_gate=%s account=%s desktop_auth=%q deep_link=%s privacy=%q installer=%q server_catalog=%q releases=%q registry=%q native_bytes=%q desktop_release=%q desktop_signature=%q hosting_installer=%s hosting_manifest=%s hosting_archive=%q\n' \
     "$(grep -Foc 'Keep the work.' <<<"$homepage")" \
     "$(grep -Foc 'OC / private preview' <<<"$anonymous_homepage")" \
     "$(grep -Foc '<title>My OC · ContextOctopus</title>' <<<"$app")" \
     "$retired_native_auth" \
     "$(grep -Foc 'name="oc-build-revision"' <<<"$deep_link")" \
     "$privacy_status" "$installer_status" "$server_catalog_status" "$releases_status" "$registry_status" "$native_bytes_status" "$desktop_release_status" "$desktop_signature_status" \
-    "$(grep -Foc '#!/usr/bin/env bash' <<<"$autopilot_installer")" \
-    "$(grep -Foc 'oc.autopilot-native-publication/2' <<<"$autopilot_manifest")" \
-    "$autopilot_archive_status" >&2
+    "$(grep -Foc '#!/usr/bin/env bash' <<<"$hosting_installer")" \
+    "$(grep -Foc 'oc.hosting-native-publication/1' <<<"$hosting_manifest")" \
+    "$hosting_archive_status" >&2
   false
 fi
 ROLLBACK_REQUIRED=0

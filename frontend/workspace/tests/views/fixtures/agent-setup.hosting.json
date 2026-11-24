@@ -1,0 +1,433 @@
+{
+ "schema_version": "oc.agent-setup/4",
+ "product": "ContextOctopus",
+ "oc_origin": "https://oc.example.test",
+ "setup_url": "https://oc.example.test/setup",
+ "contract_url": "https://oc.example.test/api/setup",
+ "connect": {
+  "schema": "oc.agent-connect/1",
+  "preferred": "direct_mcp",
+  "summary": "Connecting an Agent is one MCP endpoint and one browser consent. No OC Client, local OC or control channel is involved.",
+  "steps": [
+   "Add https://oc.example.test/mcp to this Agent as a streamable-http MCP server named oc (direct_mcp.clients has the exact command for known Agents).",
+   "Start the Agent's MCP sign-in. The person allows it once in the browser and picks, on that page, which Agent this is and whether it works or keeps watch as their router; nothing is copied by hand."
+  ],
+  "not_needed": [
+   "OC Client",
+   "a local OC",
+   "a separate hosting product",
+   "a bearer token",
+   "a scheduled task or hook (for a worker Agent)"
+  ]
+ },
+ "direct_mcp": {
+  "schema": "oc.direct-mcp-setup/1",
+  "preferred": true,
+  "endpoint": "https://oc.example.test/mcp",
+  "transport": "streamable-http",
+  "authorization": "oauth-authorization-code-pkce",
+  "browser_confirmation": true,
+  "clients": [
+   {
+    "id": "claude",
+    "label": "Claude Code",
+    "connection_name": "oc",
+    "add_command": "claude mcp add --transport http oc https://oc.example.test/mcp",
+    "login_command": "",
+    "lines": [
+     "claude mcp add --transport http oc https://oc.example.test/mcp"
+    ],
+    "then": "然后在 Claude Code 里输入 /mcp，选择 oc，在浏览器里同意一次。"
+   },
+   {
+    "id": "codex",
+    "label": "Codex",
+    "connection_name": "oc",
+    "add_command": "codex mcp add oc --url https://oc.example.test/mcp",
+    "login_command": "codex mcp login oc",
+    "lines": [
+     "codex mcp add oc --url https://oc.example.test/mcp",
+     "codex mcp login oc"
+    ],
+    "then": "第二行会打开浏览器，在里面同意一次。"
+   },
+   {
+    "id": "openclaw",
+    "label": "OpenClaw",
+    "connection_name": "oc",
+    "add_command": "openclaw mcp set oc '{\"url\":\"https://oc.example.test/mcp\",\"transport\":\"streamable-http\",\"auth\":\"oauth\"}'",
+    "login_command": "openclaw mcp login oc",
+    "lines": [
+     "openclaw mcp set oc '{\"url\":\"https://oc.example.test/mcp\",\"transport\":\"streamable-http\",\"auth\":\"oauth\"}'",
+     "openclaw mcp login oc"
+    ],
+    "then": "第二行会给出一个登录链接，在浏览器里打开并同意一次。"
+   },
+   {
+    "id": "hermes",
+    "label": "Hermes",
+    "connection_name": "oc",
+    "add_command": "",
+    "login_command": "",
+    "lines": [],
+    "then": "在 ~/.hermes/config.yaml 的 mcp_servers 下加入 oc：url 为 https://oc.example.test/mcp，auth 为 oauth；然后运行 hermes mcp login oc，在浏览器里同意一次。"
+   }
+  ],
+  "instruction": "请把你自己接入我的 OC：把 https://oc.example.test/mcp 添加为名为 oc 的 MCP 服务（streamable-http），然后发起它的 MCP 登录，我会在浏览器里同意一次，并在同意页选好你是哪个 Agent。不要向我要密码或 token；做不到的步骤如实告诉我。完整说明在 https://oc.example.test/setup 。",
+  "generic": "Add the endpoint as a streamable-http MCP server named oc and start the Agent's own MCP sign-in. An unauthenticated request answers 401 with WWW-Authenticate; OAuth metadata is at /.well-known/oauth-authorization-server."
+ },
+ "dispatch": {
+  "schema": "oc.agent-dispatch/2",
+  "role": "work/claim",
+  "tools": {
+   "register": "work/claim/register-agent",
+   "next": "work/claim/next-task",
+   "report": "work/claim/report-progress",
+   "ask": "work/claim/ask-human",
+   "submit": "work/claim/submit-task",
+   "release": "work/claim/release-task"
+  },
+  "when": "Only when your person tells you to take work from OC. Do not create a scheduled task, a hook or any other way of waking yourself for OC.",
+  "instruction": "Open OC through its connector, enter work/claim and call next-task with your agent id; then do what the returned Task asks. If nothing is returned, say so and stop."
+ },
+ "hosting": {
+  "schema": "oc.hosting-setup/1",
+  "label": "托管",
+  "meaning": "Hosting runs on the computer where your Code Agents are signed in: it takes hosted Tasks from this OC, starts those Agents over the Agent Client Protocol and keeps them working until the Task is accepted. On a desktop it is part of the OC application.",
+  "install_url": "https://official.example/hosting/install.sh",
+  "install_command": "curl -fsSL https://official.example/hosting/install.sh | sh -s -- --oc https://oc.example.test --token {token}",
+  "registration_path": "/v1/account/hosting/registrations",
+  "connect_command": "oc-hosting connect https://oc.example.test",
+  "project_command": "oc-hosting project add <project> <folder>",
+  "requirements": [
+   "Linux x86_64 or arm64 for a computer without a desktop",
+   "At least one supported Code Agent installed and signed in on that machine"
+  ],
+  "agents": [
+   {
+    "id": "claude",
+    "label": "Claude Code"
+   },
+   {
+    "id": "codex",
+    "label": "Codex"
+   },
+   {
+    "id": "opencode",
+    "label": "OpenCode"
+   },
+   {
+    "id": "gemini",
+    "label": "Gemini CLI"
+   },
+   {
+    "id": "cursor",
+    "label": "Cursor"
+   },
+   {
+    "id": "copilot",
+    "label": "GitHub Copilot"
+   },
+   {
+    "id": "qwen",
+    "label": "Qwen Code"
+   },
+   {
+    "id": "kimi",
+    "label": "Kimi"
+   },
+   {
+    "id": "goose",
+    "label": "Goose"
+   },
+   {
+    "id": "kiro",
+    "label": "Kiro"
+   }
+  ],
+  "agent": "hosting",
+  "wake": "hosted"
+ },
+ "router": {
+  "schema": "oc.router-setup/1",
+  "role": "automation/router",
+  "first": "check-in",
+  "every_seconds": 300,
+  "recurring": "Create a recurring job on your own side that runs every 5 minutes: check in through automation/router and clear its inbox. OC never calls the router with content; items it has not seen after 10 minutes go to the person.",
+  "agents": [
+   {
+    "id": "openclaw",
+    "label": "OpenClaw",
+    "recipe": "用 openclaw automations 建一个每 5 分钟运行一次的任务，内容是：用 OC 的 automation/router 签到并处理收件箱。"
+   },
+   {
+    "id": "hermes",
+    "label": "Hermes",
+    "recipe": "在对话里输入：/cron add \"every 5m\" \"用 OC 的 automation/router 签到并处理收件箱\""
+   }
+  ]
+ },
+ "directory": [
+  {
+   "id": "claude",
+   "name": "Claude Code",
+   "verified": false,
+   "roles": [
+    "hosting"
+   ],
+   "connect": {
+    "lines": [
+     "claude mcp add --transport http oc https://oc.example.test/mcp"
+    ],
+    "then": "然后在 Claude Code 里输入 /mcp，选择 oc，在浏览器里同意一次。"
+   },
+   "hosting": {
+    "install_hint": "npm install -g @anthropic-ai/claude-code",
+    "login_hint": "claude /login"
+   },
+   "resident": null
+  },
+  {
+   "id": "codex",
+   "name": "Codex",
+   "verified": false,
+   "roles": [
+    "hosting"
+   ],
+   "connect": {
+    "lines": [
+     "codex mcp add oc --url https://oc.example.test/mcp",
+     "codex mcp login oc"
+    ],
+    "then": "第二行会打开浏览器，在里面同意一次。"
+   },
+   "hosting": {
+    "install_hint": "npm install -g @openai/codex",
+    "login_hint": "codex login"
+   },
+   "resident": null
+  },
+  {
+   "id": "opencode",
+   "name": "OpenCode",
+   "verified": false,
+   "roles": [
+    "hosting"
+   ],
+   "connect": null,
+   "hosting": {
+    "install_hint": "npm install -g opencode-ai",
+    "login_hint": "opencode auth login"
+   },
+   "resident": null
+  },
+  {
+   "id": "gemini",
+   "name": "Gemini CLI",
+   "verified": false,
+   "roles": [
+    "hosting"
+   ],
+   "connect": null,
+   "hosting": {
+    "install_hint": "npm install -g @google/gemini-cli",
+    "login_hint": "gemini"
+   },
+   "resident": null
+  },
+  {
+   "id": "cursor",
+   "name": "Cursor",
+   "verified": false,
+   "roles": [
+    "hosting"
+   ],
+   "connect": null,
+   "hosting": {
+    "install_hint": "curl https://cursor.com/install -fsS | bash",
+    "login_hint": "agent login"
+   },
+   "resident": null
+  },
+  {
+   "id": "copilot",
+   "name": "GitHub Copilot",
+   "verified": false,
+   "roles": [
+    "hosting"
+   ],
+   "connect": null,
+   "hosting": {
+    "install_hint": "npm install -g @github/copilot",
+    "login_hint": "copilot /login"
+   },
+   "resident": null
+  },
+  {
+   "id": "qwen",
+   "name": "Qwen Code",
+   "verified": false,
+   "roles": [
+    "hosting"
+   ],
+   "connect": null,
+   "hosting": {
+    "install_hint": "npm install -g @qwen-code/qwen-code",
+    "login_hint": "qwen"
+   },
+   "resident": null
+  },
+  {
+   "id": "kimi",
+   "name": "Kimi",
+   "verified": false,
+   "roles": [
+    "hosting"
+   ],
+   "connect": null,
+   "hosting": {
+    "install_hint": "uv tool install kimi-cli",
+    "login_hint": "kimi"
+   },
+   "resident": null
+  },
+  {
+   "id": "goose",
+   "name": "Goose",
+   "verified": false,
+   "roles": [
+    "hosting"
+   ],
+   "connect": null,
+   "hosting": {
+    "install_hint": "curl -fsSL https://github.com/block/goose/releases/download/stable/download_cli.sh | bash",
+    "login_hint": "goose configure"
+   },
+   "resident": null
+  },
+  {
+   "id": "kiro",
+   "name": "Kiro",
+   "verified": false,
+   "roles": [
+    "hosting"
+   ],
+   "connect": null,
+   "hosting": {
+    "install_hint": "curl -fsSL https://cli.kiro.dev/install | bash",
+    "login_hint": "kiro-cli login"
+   },
+   "resident": null
+  },
+  {
+   "id": "openclaw",
+   "name": "OpenClaw",
+   "verified": false,
+   "roles": [
+    "router"
+   ],
+   "connect": {
+    "lines": [
+     "openclaw mcp set oc '{\"url\":\"https://oc.example.test/mcp\",\"transport\":\"streamable-http\",\"auth\":\"oauth\"}'",
+     "openclaw mcp login oc"
+    ],
+    "then": "第二行会给出一个登录链接，在浏览器里打开并同意一次。"
+   },
+   "hosting": null,
+   "resident": {
+    "schedule_recipe": "用 openclaw automations 建一个每 5 分钟运行一次的任务，内容是：用 OC 的 automation/router 签到并处理收件箱。",
+    "wake": "openclaw-hooks"
+   }
+  },
+  {
+   "id": "hermes",
+   "name": "Hermes",
+   "verified": false,
+   "roles": [
+    "router"
+   ],
+   "connect": {
+    "lines": [],
+    "then": "在 ~/.hermes/config.yaml 的 mcp_servers 下加入 oc：url 为 https://oc.example.test/mcp，auth 为 oauth；然后运行 hermes mcp login oc，在浏览器里同意一次。"
+   },
+   "hosting": null,
+   "resident": {
+    "schedule_recipe": "在对话里输入：/cron add \"every 5m\" \"用 OC 的 automation/router 签到并处理收件箱\"",
+    "wake": "hermes-webhook"
+   }
+  }
+ ],
+ "agents": [
+  {
+   "name": "claude",
+   "label": "Claude Code",
+   "mcp": "supported"
+  },
+  {
+   "name": "codex",
+   "label": "Codex",
+   "mcp": "supported"
+  },
+  {
+   "name": "opencode",
+   "label": "OpenCode",
+   "mcp": "supported"
+  },
+  {
+   "name": "gemini",
+   "label": "Gemini CLI",
+   "mcp": "supported"
+  },
+  {
+   "name": "cursor",
+   "label": "Cursor",
+   "mcp": "supported"
+  },
+  {
+   "name": "copilot",
+   "label": "GitHub Copilot",
+   "mcp": "supported"
+  },
+  {
+   "name": "qwen",
+   "label": "Qwen Code",
+   "mcp": "supported"
+  },
+  {
+   "name": "kimi",
+   "label": "Kimi",
+   "mcp": "supported"
+  },
+  {
+   "name": "goose",
+   "label": "Goose",
+   "mcp": "supported"
+  },
+  {
+   "name": "kiro",
+   "label": "Kiro",
+   "mcp": "supported"
+  },
+  {
+   "name": "openclaw",
+   "label": "OpenClaw",
+   "mcp": "supported"
+  },
+  {
+   "name": "hermes",
+   "label": "Hermes",
+   "mcp": "supported"
+  }
+ ],
+ "consent": {
+  "mcp": {
+   "required": true,
+   "scope": "Configure this Agent's scoped OC MCP access"
+  }
+ },
+ "limitations": [
+  "MCP access and browser identity are separate permissions.",
+  "OC's server does not install, launch, wake or control any Agent; an Agent takes work when its person tells it to.",
+  "Taking work without a person is hosting: the OC application on the Agent's computer starts it."
+ ]
+}

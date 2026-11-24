@@ -1,21 +1,23 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
-import type { HubMessage, WaitingOn } from "@oc/contract/automation";
+import type { Answerable, AutomationOverview, HubMessage, WaitingOn } from "@oc/contract/automation";
 import { F1AttentionWorklist } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import { ComboBox, VirtualList } from "@/ui/primitives";
-import { hubApi, hubQueries, instantLabel, invalidateAfterReceipt, messageTarget, queryKeys } from "@/query";
+import { hubApi, hubQueries, instantLabel, invalidateAfterReceipt, messageTarget, queryKeys, taskDetailHref, taskProjectLabel } from "@/query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { messageDispositionMutation } from "@/query/message.mutations";
 import { ModuleActions } from "../actions";
 import { NotificationSetup } from "./notification-setup";
-import { decisionSentence, priorityLabel, waitingLabel } from "./hub-labels";
+import { AnswerButtons, permissionAsk } from "./answer-buttons";
+import { schedulesHref } from "./start-strip";
+import { agoLabel, decisionSentence, priorityLabel, waitingLabel } from "./hub-labels";
 import "./hub-surface.css";
 
 const FILTERS: readonly { readonly value: string; readonly label: string }[] = [
   { value: "you", label: "等你" }, { value: "router", label: "等中控" },
-  { value: "work", label: "执行中" }, { value: "done", label: "已结束" }, { value: "all", label: "全部" },
+  { value: "work", label: "在做" }, { value: "done", label: "已结束" }, { value: "all", label: "全部" },
 ];
 
 export function messagesHref(patch: { readonly f?: string; readonly kind?: string; readonly msg?: string }): string {
@@ -24,6 +26,24 @@ export function messagesHref(patch: { readonly f?: string; readonly kind?: strin
   if (patch.kind) params.set("tag", patch.kind);
   if (patch.msg) params.set("msg", patch.msg);
   return `/cockpit?${params}`;
+}
+
+/** 来自定时「…」→ 任务「…」→ 这个问题: where a waiting thing came from, each part a link. */
+function Chain({ answer, onNavigate }: { readonly answer: Answerable | undefined; readonly onNavigate: (href: string) => void }) {
+  const schedules = useQuery({ ...hubQueries.schedules(), enabled: answer?.kind === "schedule" });
+  if (!answer) return null;
+  const go = (href: string) => (event: { preventDefault: () => void }) => { event.preventDefault(); onNavigate(href); };
+  const parts: ReactNode[] = [];
+  if (answer.kind === "schedule") {
+    const schedule = schedules.data?.schedules.find((row) => row.schedule_id === answer.schedule_id);
+    const href = schedulesHref({ sel: answer.schedule_id });
+    parts.push(<a key="schedule" href={href} onClick={go(href)}>来自定时「{schedule?.name ?? answer.schedule_id}」</a>);
+  } else {
+    const href = taskDetailHref(answer.task_id);
+    parts.push(<a key="task" href={href} onClick={go(href)}>{taskProjectLabel(answer.project)} · 任务 #{answer.task_id}</a>);
+  }
+  parts.push(<span key="this">这个{answer.kind === "schedule" ? "提醒" : "问题"}</span>);
+  return <p className="oc-hub-chain">{parts.flatMap((part, index) => index ? [<i key={`arrow-${index}`} aria-hidden="true">→</i>, part] : [part])}</p>;
 }
 
 function Detail({ item, onNavigate }: { readonly item: HubMessage | undefined; readonly onNavigate: (href: string) => void }) {
@@ -37,6 +57,22 @@ function Detail({ item, onNavigate }: { readonly item: HubMessage | undefined; r
   if (!item) return <aside className="oc-m6-message-detail"><h2>选一条消息</h2><p>这里会显示发生了什么、该做什么，以及它被怎样处理过。</p></aside>;
   const view = full.data ?? item;
   const message = view.message;
+  const answer = view.answer ?? item.answer;
+  const go = (href: string) => (event: { preventDefault: () => void }) => { event.preventDefault(); onNavigate(href); };
+  if (answer?.kind === "permission") {
+    // A permission shows only who asks, on which task, and what it wants to do: never the session.
+    const taskHref = taskDetailHref(answer.task_id);
+    return <aside className="oc-m6-message-detail" data-severity={message.priority}>
+      <span>权限确认 · {waitingLabel[view.waiting_on]}</span>
+      <h2>{permissionAsk(answer)}{answer.tool ? ` ${answer.tool.title}` : ""}</h2>
+      <dl>
+        <div><dt>Agent</dt><dd>{answer.holder || answer.agent}</dd></div>
+        <div><dt>任务</dt><dd><a href={taskHref} onClick={go(taskHref)}>{taskProjectLabel(answer.project)} · 任务 #{answer.task_id}</a></dd></div>
+        {answer.tool ? <div><dt>想做什么</dt><dd>{answer.tool.kind} · <code>{answer.tool.title}</code></dd></div> : null}
+      </dl>
+      <AnswerButtons answer={answer} />
+    </aside>;
+  }
   const target = messageTarget(message);
   const decisions = view.decisions ?? (view.decision ? [view.decision] : []);
   const pending = decisions.find((decision) => decision.confirm === "pending");
@@ -45,6 +81,8 @@ function Detail({ item, onNavigate }: { readonly item: HubMessage | undefined; r
   return <aside className="oc-m6-message-detail" data-severity={message.priority}>
     <span>{view.type.name} · {waitingLabel[view.waiting_on]}</span>
     <h2>{message.summary}</h2>
+    <Chain answer={answer} onNavigate={onNavigate} />
+    {answer ? <AnswerButtons answer={answer} /> : null}
     {message.instruction ? <section><strong>该做什么</strong><p>{message.instruction}</p></section> : null}
     {message.completion_policy === "source" && view.waiting_on !== "done"
       ? <p>这件事要在它所在的地方办完才算结束。标记已读不会让它消失。</p> : null}
@@ -71,6 +109,18 @@ function Detail({ item, onNavigate }: { readonly item: HubMessage | undefined; r
   </aside>;
 }
 
+/** The empty list says what is true right now, including where the router stands. */
+function emptyState(filter: string, overview: AutomationOverview | undefined): { readonly title: string; readonly detail: string } {
+  if (filter !== "you") return { title: "这里没有消息", detail: "换一个筛选条件看看。" };
+  const health = overview?.health;
+  const detail = !overview ? "Agent 需要你决定或回答时，会出现在这里。"
+    : health === "on" || health === "slow" ? (overview.counts.router ? `中控正在值守，另有 ${overview.counts.router} 件在它那里。` : "中控正在值守。")
+      : health === "paused" ? "值守已暂停：所有事都会直接出现在这里。"
+        : health === "none" ? "没有中控：所有事都会直接出现在这里。"
+          : "中控现在没有在值守：所有事都会直接出现在这里。";
+  return { title: "现在没有等你的事。", detail };
+}
+
 /** 自动化 › 消息: everything that arrived, and for each one who it is waiting for. */
 export function MessagesSurface({ route, navigation, onNavigate, showBrowserPushSetup }: {
   readonly route: RouteSnapshot;
@@ -88,22 +138,23 @@ export function MessagesSurface({ route, navigation, onNavigate, showBrowserPush
   const selected = route.params.msg ? rows.find((item) => item.message.message_id === route.params.msg) : undefined;
   const types = overview.data?.definition.types ?? [];
   const totals = overview.data?.counts;
-  const row = (item: HubMessage) => <button key={item.message.message_id} type="button" className="oc-message-row"
-    data-severity={item.message.priority} data-waiting={item.waiting_on}
-    aria-current={selected?.message.message_id === item.message.message_id || undefined}
-    onClick={() => onNavigate(messagesHref({ f: filter, kind, msg: item.message.message_id }))}>
-    <i aria-hidden="true" data-unread={item.effective_disposition === "unread" || undefined} />
-    <div><small>{item.type.name} · {priorityLabel[item.message.priority]}</small><strong>{item.message.summary}</strong>
-      <p>{item.decision ? decisionSentence(item.decision) : item.message.instruction}</p></div>
-    <em data-waiting={item.waiting_on}>{waitingLabel[item.waiting_on as WaitingOn]}</em>
-  </button>;
-  const empty = filter === "you"
-    ? { title: "现在没有需要你处理的事", detail: "Agent 需要你决定或回答时，会出现在这里。" }
-    : { title: "这里没有消息", detail: "换一个筛选条件看看。" };
+  const row = (item: HubMessage) => <div key={item.message.message_id} className="oc-message-item" data-answerable={item.answer ? item.answer.kind : undefined}>
+    <button type="button" className="oc-message-row"
+      data-severity={item.message.priority} data-waiting={item.waiting_on}
+      aria-current={selected?.message.message_id === item.message.message_id || undefined}
+      onClick={() => onNavigate(messagesHref({ f: filter, kind, msg: item.message.message_id }))}>
+      <i aria-hidden="true" data-unread={item.effective_disposition === "unread" || undefined} />
+      <div><small>{item.type.name} · {priorityLabel[item.message.priority]} · {agoLabel(item.message.received_at)}</small><strong>{item.message.summary}</strong>
+        {item.answer ? null : <p>{item.decision ? decisionSentence(item.decision) : item.message.instruction}</p>}</div>
+      <em data-waiting={item.waiting_on}>{waitingLabel[item.waiting_on as WaitingOn]}</em>
+    </button>
+    {item.answer ? <AnswerButtons answer={item.answer} compact /> : null}
+  </div>;
+  const empty = emptyState(filter, overview.data);
   return <F1AttentionWorklist label="消息" state="normal"
     route={{ canonicalHref: messagesHref({ f: filter, kind }), detailParam: "msg", selectionActive: Boolean(route.params.msg), restorationKey: "hub-messages-title" }}
     identity={<IdentityBand title="消息"
-      meta={<span>{totals ? `${totals.you} 条等你 · ${totals.router} 条等中控 · ${totals.work} 条执行中` : "每条消息都写明在等谁"}</span>}
+      meta={<span>{totals ? `${totals.you} 件等你 · ${totals.router} 件等中控 · ${totals.work} 件在做` : "每条消息都写明在等谁"}</span>}
       actions={<ModuleActions module="automation" />} />}
     tertiaryNavigation={navigation}
     toolbar={<div className="oc-m6-today-toolbar">

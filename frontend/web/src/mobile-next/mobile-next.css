@@ -86,3 +86,13 @@
 #root:has(.oc-mobile-next) { display: flex; height: 100dvh; flex-direction: column; overflow: hidden; }
 #root:has(.oc-mobile-next) > .oc-cache-status { flex: none; }
 #root .oc-mobile-next { flex: 1; height: 0; min-height: 0; }
+
+/* In-list answers (automation 5.8): a permission, a question or a due schedule, answered in one tap. */
+.oc-mobile-next__answer { display: grid; gap: var(--oc-space-2); }
+.oc-mobile-next__answer p { margin: 0; color: var(--oc-color-steel); overflow-wrap: anywhere; }
+.oc-mobile-next__answer code { color: var(--oc-color-graphite); }
+.oc-mobile-next__answer > div, .oc-mobile-next__answer form { display: flex; flex-wrap: wrap; gap: var(--oc-space-2); }
+.oc-mobile-next__answer button { min-height: 44px; padding: 0 var(--oc-space-4); border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-medium); color: var(--oc-color-graphite); background: var(--oc-color-instrument); font: 600 .875rem/1 var(--oc-font-body); }
+.oc-mobile-next__answer .oc-mobile-next__primary { border-color: var(--oc-color-trace); color: var(--oc-color-on-trace); background: var(--oc-color-trace); }
+.oc-mobile-next__answer input { flex: 1 1 12rem; min-height: 44px; }
+.oc-mobile-next__answer button:disabled { opacity: .5; }

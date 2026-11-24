@@ -216,12 +216,6 @@
       "surface": "agent.connections"
     },
     {
-      "id": "agent-autopilot",
-      "input": "/?v=agent&agent_view=autopilot",
-      "canonical": "/?v=automation&automation_view=running",
-      "surface": "automation.running"
-    },
-    {
       "id": "retired-agent-knowledge-run",
       "input": "/?v=agent&agent_view=knowledge&agent=codex&run=rrun_0123456789abcdef0123456789abcdef",
       "canonical": "/?v=agent",

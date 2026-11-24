@@ -10,6 +10,8 @@
     "host/lib/device-auth.cjs": { "win32": 1, "darwin": 1, "other": "Device label prefix: oc-win / oc-mac." },
     "host/lib/diagnostics.cjs": { "win32": 1, "darwin": 1, "other": "Both are accepted values of the logged system." },
     "host/lib/global-shortcut.cjs": { "win32": 0, "darwin": 2, "other": "CommandOrControl is Command on macOS; the refusal names Cmd there and Ctrl elsewhere." },
+    "host/lib/hosting.cjs": { "win32": 1, "darwin": 1,
+      "other": "Opening an Agent's login in a terminal: Windows starts a new cmd window, macOS asks Terminal through osascript, Linux uses the first of x-terminal-emulator, gnome-terminal, konsole, xterm. Unverified on real machines." },
     "host/lib/interactive-acceptance.cjs": { "win32": 3, "darwin": 1,
       "other": "Release-lab evidence: Zone.Identifier on Windows, com.apple.quarantine on macOS. The macOS lane is closed in CI." },
     "host/lib/window-colors.cjs": { "win32": 2, "darwin": 0, "other": "Windows also colours its title bar overlay (the strip with the window buttons) in the palette; macOS and Linux have no overlay, only the window background follows the palette." },
@@ -44,7 +46,7 @@
     "host/scripts/package-validated-mac.cjs": "macOS only and obsolete: reuses a 0.2.0 native payload that no current release can use."
   },
   "deferred": [
-    "Field Lab for macOS: observation and steward-run upgrade scripts (windows-field-observe.ps1, windows-field-upgrade.ps1) and the receiving side in autopilot/oc_autopilot/field_report.py. Needs a Mac station first.",
+    "Field Lab for macOS: observation and steward-run upgrade scripts (windows-field-observe.ps1, windows-field-upgrade.ps1) and the receiving side in hosting/oc_hosting/field_report.py. Needs a Mac station first.",
     "scripts/local-update: rehearsal of the stable-channel electron-updater path on an installed build, Windows only.",
     "CI: the macOS lanes of the four desktop release workflows are closed (commit b694616f)."
   ]

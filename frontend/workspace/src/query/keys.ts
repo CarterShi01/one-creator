@@ -50,6 +50,8 @@ export const queryKeys = {
     message: (ref: string) => ["hub", "message", ref] as const,
     definitions: () => ["hub", "definitions"] as const,
     taskOrigin: (taskRef: string) => ["hub", "task-origin", taskRef] as const,
+    schedules: () => ["hub", "schedules"] as const,
+    schedule: (id: string) => ["hub", "schedule", id] as const,
   },
   automation: {
     all: ["automation"] as const,
@@ -64,7 +66,7 @@ export const queryKeys = {
     projectDispatch: (project: string) => ["agent", "dispatch", "project", project] as const,
     setupInstruction: () => ["agent", "setup-instruction"] as const,
     access: () => ["agent", "access"] as const,
-    autopilotSetup: () => ["agent", "autopilot-setup"] as const,
+    hostingSetup: () => ["agent", "hosting-setup"] as const,
     knowledge: () => ["agent", "knowledge"] as const,
     reconciliation: (runRef: string) => ["agent", "knowledge", "run", runRef] as const,
     sessions: (clientId = "") => ["agent", "sessions", clientId] as const,

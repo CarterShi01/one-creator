@@ -3,8 +3,8 @@
 Connecting an Agent is one MCP endpoint and one browser consent. After that an
 Agent takes work when its person tells it to: there is no wake level to
 choose, no scheduled check to set up and no notification channel to configure.
-Taking work without a person is what OC Autopilot is for, a separate product
-installed on the Agent's machine.
+Taking work without a person is hosting: the OC application on the Agent's
+computer starts the Agent itself.
 """
 from __future__ import annotations
 

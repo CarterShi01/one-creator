@@ -31,7 +31,7 @@ from oc_app.tests.check_automation import Leases, Work
 INBOX_TOOLS = tuple(f"automation/inbox/{name}" for name in (
     "list-messages", "get-message", "mark-message-read", "snooze-message", "acknowledge-message"))
 ROUTER_TOOLS = ("check-in", "inbox", "decide", "open-work", "status", "relay-answer", "control",
-                "recall", "definition")
+                "recall", "definition", "schedules", "set-schedule", "start-schedule")
 
 
 class Tokens(TokenVerifier):

@@ -24,6 +24,13 @@ export const hubQueries = {
   definitions: () => queryOptions({
     queryKey: queryKeys.hub.definitions(), queryFn: ({ signal }) => hubApi.definitions(signal), staleTime: 10_000,
   }),
+  schedules: () => queryOptions({
+    queryKey: queryKeys.hub.schedules(), queryFn: ({ signal }) => hubApi.schedules(signal), ...live,
+  }),
+  schedule: (id: string) => queryOptions({
+    queryKey: queryKeys.hub.schedule(id), queryFn: ({ signal }) => hubApi.schedule(id, signal),
+    enabled: Boolean(id), staleTime: 3_000,
+  }),
   taskOrigin: (taskRef: string) => queryOptions({
     queryKey: queryKeys.hub.taskOrigin(taskRef), queryFn: ({ signal }) => hubApi.taskOrigin(taskRef, signal),
     enabled: Boolean(taskRef), staleTime: 10_000,

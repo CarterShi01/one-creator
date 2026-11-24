@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "oc-hosting"
+dynamic = ["version"]
+description = "OC hosting: starts the Agents on this computer over ACP and keeps them working on OC Tasks"
+requires-python = ">=3.12"
+license = { text = "Proprietary" }
+# Standard library only. The controlled release build compiles it into the
+# protected native runtime; this project metadata is only an internal build input.
+dependencies = []
+
+[project.scripts]
+oc-hosting = "oc_hosting.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["oc_hosting*"]
+
+[tool.setuptools.package-data]
+oc_hosting = ["catalog.json"]
+
+[tool.setuptools.dynamic]
+version = { attr = "oc_hosting.__version__" }

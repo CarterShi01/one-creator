@@ -10,9 +10,14 @@
 // in its private state. The page never sees that credential or the one-time
 // code that buys it.
 //
-// The component ships inside the application (resources/hosting). When a build
-// does not carry it for this system, hosting reports itself unavailable and
-// nothing else in the application changes.
+// The component ships inside every desktop build (resources/hosting); the
+// release gate refuses a build without it. Only a system or architecture the
+// client does not support reports hosting unavailable.
+//
+// What the page shows about the running component comes only from what the
+// component says: `oc-hosting run` writes one JSON line per state change on its
+// standard output ({"event":"state","state":"starting|ready|degraded|stopping",
+// "reason":...}). Nothing is inferred from timers.
 
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -27,8 +32,13 @@ const STOP_GRACE_MS = 20_000;
 const RESTART_DELAYS_MS = [2_000, 5_000, 15_000, 60_000];
 const RESTART_WINDOW_MS = 10 * 60_000;
 const PROJECT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
-const AGENT_KINDS = new Set(["claude", "codex", "cursor", "opencode", "qwen", "kimi", "kiro", "goose",
-  "antigravity", "pi", "copilot"]);
+/** Agent ids come from the Agent directory the component carries; it checks them. */
+const AGENT_ID = /^[a-z][a-z0-9-]{0,63}$/;
+const CONFIRM_LEVELS = new Set(["ask", "project-files", "never"]);
+const COMPONENT_STATES = new Set(["starting", "ready", "degraded", "stopping"]);
+const DEGRADED_REASONS = new Set(["no-agent-ready", "no-project-folder", "oc-unreachable", "disk-low", "daily-cap-reached"]);
+/** A login command is shown and run as typed; only plain words may reach a terminal. */
+const LOGIN_WORD = /^[A-Za-z0-9][A-Za-z0-9._/:=-]{0,63}$|^\/[A-Za-z0-9._-]{1,63}$/;
 
 /** Why hosting did not do what was asked; the interface words each one. */
 const FAILURES = Object.freeze({
@@ -42,6 +52,8 @@ const FAILURES = Object.freeze({
   invalid_project: "这个文件夹不能用于托管。请选一个具体的项目文件夹，不要选整个磁盘或主目录。",
   invalid_request: "托管设置无效。",
   busy: "托管正在处理上一个操作，请稍候。",
+  no_login_command: "这个 Agent 没有可以在终端里运行的登录命令。",
+  terminal_failed: "没能打开终端，请自己打开一个终端运行登录命令。",
 });
 
 function failure(code, cause) {
@@ -98,10 +110,53 @@ function hostingCommand({ packaged, resourcesPath, environment = process.env, ex
   };
 }
 
+/** Quote one word for a POSIX shell. */
+function shellWord(word) {
+  return /^[A-Za-z0-9._/:=-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
+}
+
+/**
+ * How to open the system terminal running *argv* (a login command from the
+ * Agent directory), or null when this system has no terminal OC knows.
+ */
+function terminalLaunch(argv, { platform = process.platform, which = () => null } = {}) {
+  if (!Array.isArray(argv) || !argv.length || argv.length > 8 || argv.some((word) => typeof word !== "string" || !LOGIN_WORD.test(word))) return null;
+  if (platform === "win32") {
+    // `start` opens a new console window; `/k` keeps it open after the command.
+    return { file: "cmd.exe", args: ["/d", "/c", "start", "", "cmd.exe", "/k", ...argv] };
+  }
+  const line = argv.map(shellWord).join(" ");
+  if (platform === "darwin") {
+    const script = line.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+    return { file: "osascript", args: ["-e", `tell application "Terminal" to do script "${script}"`, "-e", 'tell application "Terminal" to activate'] };
+  }
+  for (const terminal of ["x-terminal-emulator", "gnome-terminal", "konsole", "xterm"]) {
+    const found = which(terminal);
+    if (!found) continue;
+    return terminal === "gnome-terminal" ? { file: found, args: ["--", ...argv] } : { file: found, args: ["-e", ...argv] };
+  }
+  return null;
+}
+
+/** The XDG autostart entry that starts OC when the person signs in (Linux). */
+function linuxAutostart({ enabled, home = os.homedir(), executable, fsModule = fs, environment = process.env }) {
+  const folder = path.join(environment.XDG_CONFIG_HOME || path.join(home, ".config"), "autostart");
+  const file = path.join(folder, "oc-hosting.desktop");
+  if (!enabled) { fsModule.rmSync(file, { force: true }); return file; }
+  const exec = String(environment.APPIMAGE || executable);
+  if (!exec || /[\n"`$\\]/.test(exec)) throw failure("invalid_request");
+  fsModule.mkdirSync(folder, { recursive: true });
+  fsModule.writeFileSync(file, ["[Desktop Entry]", "Type=Application", "Name=OC",
+    `Exec="${exec}"`, "X-GNOME-Autostart-enabled=true", "NoDisplay=false", ""].join("\n"));
+  return file;
+}
+
 function createHosting({
   command, stateRoot, getConnection, requestToken, removeMachine = async () => {},
   spawnProcess = spawn, onChange = () => {}, log = () => {}, label = machineLabel(),
   now = Date.now, schedule = setTimeout, cancel = clearTimeout, environment = process.env,
+  nodePath = process.execPath, openTerminal = async () => { throw failure("terminal_failed"); },
+  setAutostart = async () => {},
 }) {
   const home = path.join(stateRoot, "hosting");
   const intentFile = path.join(home, "application.json");
@@ -110,6 +165,8 @@ function createHosting({
   let snapshot = null;
   let agents = null;
   let error = null;
+  /** The last state line the running component wrote, or null when none is running. */
+  let reported = null;
   let busy = false;
   let restartTimer = null;
   let restarts = [];
@@ -132,7 +189,9 @@ function createHosting({
   }
 
   function environmentFor() {
-    const env = { ...environment, ...command.env, OC_AUTOPILOT_HOME: home, PYTHONUTF8: "1" };
+    // The bundled adapters run on this application's own Node runtime (ELECTRON_RUN_AS_NODE).
+    const env = { ...environment, ...command.env, OC_HOSTING_HOME: home, OC_HOSTING_NODE: nodePath, PYTHONUTF8: "1" };
+    if (!env.OC_HOSTING_ROOT && command.cwd) env.OC_HOSTING_ROOT = command.cwd;
     // A person's own Python settings must not reconfigure the bundled component.
     for (const name of ["PYTHONHOME", "PYTHONPATH", "PYTHONSTARTUP", "VIRTUAL_ENV"]) {
       if (!(name in command.env)) delete env[name];
@@ -191,14 +250,26 @@ function createHosting({
       machineLabel: snapshot?.machine_label ?? label,
       projects: snapshot?.projects ?? {},
       allowedAgents: snapshot?.allowed_agents ?? [],
-      fullAccess: snapshot?.full_access === true,
+      confirm: CONFIRM_LEVELS.has(snapshot?.confirm) ? snapshot.confirm : "project-files",
+      autostart: snapshot?.autostart === true,
       concurrency: snapshot?.concurrency ?? 1,
       holds: snapshot?.holds ?? [],
       tasksToday: snapshot?.budgets?.tasks_started ?? 0,
       taskLimit: snapshot?.budgets?.max_tasks_per_day ?? null,
-      agents: agents?.agents ?? null,
+      agents: Array.isArray(agents?.agents) ? agents.agents.map(agentView) : null,
       engineReady: agents ? agents.engine_ready === true : null,
+      // Only what the running component reported; null when it is not running.
+      status: child && reported ? reported.state : null,
+      degradedReason: child && reported?.state === "degraded" ? reported.reason : null,
       error,
+    };
+  }
+  function agentView(row) {
+    return {
+      id: String(row.id), label: String(row.name ?? row.id), state: String(row.state ?? "unknown"),
+      allowed: row.allowed !== false, checkedAt: typeof row.checked_at === "string" ? row.checked_at : null,
+      installHint: typeof row.install_hint === "string" ? row.install_hint : "",
+      loginHint: typeof row.login_hint === "string" ? row.login_hint : "",
     };
   }
   function changed() { try { onChange(view()); } catch { /* an observer cannot break hosting */ } }
@@ -221,10 +292,11 @@ function createHosting({
     clearRestart();
     phase = "starting";
     error = null;
+    reported = null;
     let processHandle;
     try {
       processHandle = spawnProcess(command.file, [...command.args, "run", "--owned"], {
-        cwd: command.cwd, env: environmentFor(), stdio: ["pipe", "ignore", "ignore"], windowsHide: true, shell: false,
+        cwd: command.cwd, env: environmentFor(), stdio: ["pipe", "pipe", "ignore"], windowsHide: true, shell: false,
       });
     } catch {
       phase = "error"; error = "start_failed"; record("start", "failed", "start_failed"); changed();
@@ -234,12 +306,21 @@ function createHosting({
     record("start", "ok");
     processHandle.stdin.on("error", () => {});
     processHandle.on("error", () => { /* reported by exit */ });
-    // The component has no "ready" message; a process that is still there
-    // after its start-up checks is running.
-    const settle = schedule(() => { if (child === processHandle) { phase = "on"; changed(); void refresh(); } }, 1_500);
+    let pending = "";
+    processHandle.stdout?.setEncoding?.("utf8");
+    processHandle.stdout?.on("data", (chunk) => {
+      pending += chunk;
+      if (pending.length > 64 * 1024) pending = pending.slice(-4096);
+      let at;
+      while ((at = pending.indexOf("\n")) >= 0) {
+        const line = pending.slice(0, at).trim();
+        pending = pending.slice(at + 1);
+        if (child === processHandle) stateLine(line);
+      }
+    });
     processHandle.on("exit", () => {
-      cancel(settle);
       if (child !== processHandle) return;
+      reported = null;
       child = null;
       const wanted = intent().wanted && !stopping;
       record("exit", wanted ? "failed" : "ok", wanted ? "start_failed" : null);
@@ -258,6 +339,30 @@ function createHosting({
         RESTART_DELAYS_MS[restarts.length - 1]);
     });
     changed();
+  }
+
+  /** One line from the running component; anything that is not a state line is ignored. */
+  function stateLine(line) {
+    let value;
+    try { value = JSON.parse(line); } catch { return; }
+    if (!value || value.event !== "state" || !COMPONENT_STATES.has(value.state)) return;
+    const reason = value.state === "degraded" && DEGRADED_REASONS.has(value.reason) ? value.reason : null;
+    reported = { state: value.state, reason };
+    if (value.state === "ready" || value.state === "degraded") phase = "on";
+    else if (value.state === "stopping") phase = "stopping";
+    record("state", value.state, reason);
+    changed();
+    if (value.state !== "stopping") void refresh();
+  }
+
+  /** Which Agents are ready here; asked automatically when hosting is turned on. */
+  async function probeAgents() {
+    try {
+      agents = await control({ action: "agents" }, AGENTS_TIMEOUT_MS);
+      snapshot = agents;
+    } catch (problem) { error = problem.code ?? "component_failed"; }
+    changed();
+    return view();
   }
 
   /** Close the owner channel: the component hands its Tasks back and exits. */
@@ -315,6 +420,8 @@ function createHosting({
         restarts = [];
         remember(true, connection.origin);
         launch();
+        // The person sees which Agents are ready without pressing anything.
+        void probeAgents();
         return view();
       });
     },
@@ -371,25 +478,33 @@ function createHosting({
 
     configure(settings) {
       return exclusive(async () => {
-        const allowed = ["fullAccess", "concurrency", "allowedAgents"];
+        const allowed = ["confirm", "concurrency", "allowedAgents", "autostart"];
         if (!settings || typeof settings !== "object" || Array.isArray(settings) || !Object.keys(settings).length
             || Object.keys(settings).some((key) => !allowed.includes(key))) throw failure("invalid_request");
         const request = {};
-        if ("fullAccess" in settings) {
-          if (typeof settings.fullAccess !== "boolean") throw failure("invalid_request");
-          request.full_access = settings.fullAccess;
+        if ("confirm" in settings) {
+          if (!CONFIRM_LEVELS.has(settings.confirm)) throw failure("invalid_request");
+          request.confirm = settings.confirm;
+        }
+        if ("autostart" in settings) {
+          if (typeof settings.autostart !== "boolean") throw failure("invalid_request");
+          request.autostart = settings.autostart;
         }
         if ("concurrency" in settings) {
           if (!Number.isInteger(settings.concurrency) || settings.concurrency < 1 || settings.concurrency > 8) throw failure("invalid_request");
           request.concurrency = settings.concurrency;
         }
         if ("allowedAgents" in settings) {
-          if (!Array.isArray(settings.allowedAgents) || settings.allowedAgents.some((agent) => !AGENT_KINDS.has(agent))) throw failure("invalid_request");
+          if (!Array.isArray(settings.allowedAgents) || settings.allowedAgents.length > 64
+              || settings.allowedAgents.some((agent) => typeof agent !== "string" || !AGENT_ID.test(agent))) throw failure("invalid_request");
           request.allowed_agents = settings.allowedAgents;
         }
         snapshot = await control({ action: "configure", settings: request });
+        if ("autostart" in request) {
+          try { await setAutostart(request.autostart); } catch (cause) { throw failure("component_failed", cause); }
+        }
         // Limits are read when hosting starts; apply them now if it is running.
-        if (child) { await halt(); launch(); }
+        if (child && Object.keys(request).some((key) => key !== "autostart")) { await halt(); launch(); }
         changed();
         return view();
       });
@@ -405,6 +520,20 @@ function createHosting({
       });
     },
 
+    /** Open the system terminal with this Agent's login command from the directory. */
+    openLogin(agentId) {
+      return exclusive(async () => {
+        if (typeof agentId !== "string" || !AGENT_ID.test(agentId)) throw failure("invalid_request");
+        const row = (agents?.agents ?? []).find((item) => item.id === agentId);
+        const argv = Array.isArray(row?.login_command) ? row.login_command : [];
+        if (!argv.length) throw failure("no_login_command");
+        try { await openTerminal(argv); }
+        catch (cause) { throw cause?.code && Object.hasOwn(FAILURES, cause.code) ? cause : failure("terminal_failed", cause); }
+        record("login", "opened");
+        return view();
+      });
+    },
+
     /** At application start: hosting the person left on comes back by itself. */
     async resume() {
       if (!command) return view();
@@ -412,7 +541,10 @@ function createHosting({
       const connection = getConnection();
       const wanted = intent();
       if (wanted.wanted && connection?.origin && connection.signedIn && wanted.origin === connection.origin
-          && snapshot?.enabled && snapshot.oc_url === connection.origin) launch();
+          && snapshot?.enabled && snapshot.oc_url === connection.origin) {
+        launch();
+        if (!agents) void probeAgents();
+      }
       return view();
     },
 
@@ -432,4 +564,6 @@ function createHosting({
   };
 }
 
-module.exports = { FAILURES, MANIFEST_SCHEMA, RESTART_DELAYS_MS, createHosting, hostingCommand, machineLabel };
+module.exports = {
+  FAILURES, MANIFEST_SCHEMA, RESTART_DELAYS_MS, createHosting, hostingCommand, linuxAutostart, machineLabel, terminalLaunch,
+};

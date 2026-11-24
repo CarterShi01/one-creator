@@ -23,7 +23,8 @@ def sweep_interval_seconds(settings: Any) -> int:
 
 
 def start_dispatch_sweeper(lease_api: Any, *, interval: float | None = None,
-                           stop: threading.Event | None = None) -> threading.Thread:
+                           stop: threading.Event | None = None,
+                           automation: Any | None = None) -> threading.Thread:
     """Start the background sweeper for one serving process."""
 
     settings = lease_api.settings
@@ -37,6 +38,12 @@ def start_dispatch_sweeper(lease_api: Any, *, interval: float | None = None,
             except Exception:
                 # The next round tries again; a failed sweep changes no state.
                 _LOG.exception("Work dispatch sweep failed")
+            if automation is not None:
+                try:
+                    # Pushes held while a router was on duty, now owed to the person.
+                    automation.release_deferred_push()
+                except Exception:
+                    _LOG.exception("Releasing held pushes failed")
 
     thread = threading.Thread(target=loop, name="oc-work-dispatch-sweeper", daemon=True)
     thread.start()

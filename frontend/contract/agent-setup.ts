@@ -20,13 +20,14 @@ export interface AgentDispatchContract {
 }
 
 /**
- * OC Autopilot (ADR 0155): a separate product, only for automating Agents,
- * installed on the machine where Code Agents run. Downloaded from the official
- * site, never from this OC. `install_command` contains the literal `{token}`:
- * a one-time code a signed-in person gets from `registration_path`.
+ * Hosting (托管): the OC application on the computer where the person's Agents
+ * are signed in takes hosted Tasks and starts those Agents. On a desktop it is
+ * part of the application; a computer without a desktop installs the same
+ * component with `install_command`, which contains the literal `{token}`: a
+ * one-time code a signed-in person gets from `registration_path`.
  */
-export interface AutopilotSetup {
-  product: "OC Autopilot";
+export interface HostingSetup {
+  schema: "oc.hosting-setup/1";
   label: string;
   meaning: string;
   install_url: string | null;
@@ -36,17 +37,41 @@ export interface AutopilotSetup {
   project_command: string;
   requirements: string[];
   agents: Array<{ id: string; label: string }>;
+  agent: "hosting";
+  wake: "hosted";
+}
+
+/** What an Agent that keeps watch as the person's router (中控) does in addition. */
+export interface RouterSetup {
+  schema: "oc.router-setup/1";
+  role: string;
+  first: string;
+  every_seconds: number;
+  recurring: string;
+  agents: Array<{ id: string; label: string; recipe: string }>;
+}
+
+/** One row of the Agent directory, as pages render it. Pages never branch on `id`. */
+export interface DirectoryAgent {
+  id: string;
+  name: string;
+  verified: boolean;
+  roles: Array<"hosting" | "router">;
+  connect: { lines: string[]; then: string } | null;
+  hosting: { install_hint: string; login_hint: string } | null;
+  resident: { schedule_recipe: string; wake?: string } | null;
 }
 
 /** One Agent whose own MCP sign-in is known: the lines a person runs, then what they do. */
 export interface DirectMcpClient {
-  id: "claude" | "codex";
+  /** A directory id, e.g. claude, codex, openclaw, hermes. */
+  id: string;
   label: string;
   connection_name: "oc";
+  /** "" when the Agent is connected by editing its own configuration (see `then`). */
   add_command: string;
   login_command: string;
-  completion: string;
-  /** What a person runs in a terminal (servers before agent-setup/3: derived from the commands). */
+  /** What a person runs in a terminal; may be empty. */
   lines: string[];
   /** What the person does next, in the words every OC page shows. */
   then: string;
@@ -69,7 +94,6 @@ export interface DirectMcpSetup {
   clients: DirectMcpClient[];
   /** Absent from servers that listed only Codex. */
   generic?: string;
-  after_connect?: { tool: typeof REGISTER_AGENT_TOOL; instruction: string };
   /** The sentence a person gives any other MCP Agent; the server's words (agent-setup/3). */
   instruction: string;
 }
@@ -85,7 +109,9 @@ export interface AgentConnectSteps {
 /**
  * Anonymous connect instructions; never an admission or workload credential.
  * The optional command-line Client's `software`, `platforms`, enroll commands
- * and `authorization` (sent by servers before agent-setup/3) are dropped.
+ * and `authorization` (sent by servers before agent-setup/3) are dropped, as
+ * are the retired separate-product hosting section and `direct_mcp.after_connect`
+ * (the person names the Agent's kind and role on the consent page since /4).
  */
 export interface AgentSetupContract {
   schema_version: "oc.agent-setup/1";
@@ -96,7 +122,9 @@ export interface AgentSetupContract {
   connect?: AgentConnectSteps;
   direct_mcp?: DirectMcpSetup;
   dispatch?: AgentDispatchContract;
-  autopilot?: AutopilotSetup;
+  hosting?: HostingSetup;
+  router?: RouterSetup;
+  directory?: DirectoryAgent[];
   agents: Array<{ name: string; label: string; mcp: "supported" }>;
   consent: { mcp: { required: true; scope: string } };
   limitations: string[];
@@ -105,8 +133,7 @@ export interface AgentSetupContract {
 /** The sentence older servers did not send; built from the same two facts. */
 function fallbackInstruction(origin: string): string {
   return `请把你自己接入我的 OC：把 ${origin}/mcp 添加为名为 oc 的 MCP 服务（streamable-http），`
-    + "然后发起它的 MCP 登录，我会在浏览器里同意一次。"
-    + `连接成功后调用一次 ${REGISTER_AGENT_TOOL} 登记你自己。`
+    + "然后发起它的 MCP 登录，我会在浏览器里同意一次，并在同意页选好你是哪个 Agent。"
     + `不要向我要密码或 token；做不到的步骤如实告诉我。完整说明在 ${origin}/setup 。`;
 }
 
@@ -132,36 +159,33 @@ function directMcp(value: unknown, origin: string): DirectMcpSetup | undefined {
       || row.transport !== "streamable-http"
       || row.authorization !== "oauth-authorization-code-pkce"
       || row.browser_confirmation !== true || !Array.isArray(row.clients)
-      || row.clients.length < 1 || row.clients.length > 4) invalid();
-  // Only the exact commands for this endpoint are accepted: a page never shows
-  // a command a server made up.
-  const known: Record<DirectMcpClient["id"], { label: string; add: string; login: string; lines: string[]; then: string }> = {
-    claude: { label: "Claude Code", add: `claude mcp add --transport http oc ${endpoint}`, login: "/mcp",
-      lines: [`claude mcp add --transport http oc ${endpoint}`], then: "然后在 Claude Code 里输入 /mcp，选择 oc，在浏览器里同意一次。" },
-    codex: { label: "Codex", add: `codex mcp add oc --url ${endpoint}`, login: "codex mcp login oc",
-      lines: [`codex mcp add oc --url ${endpoint}`, "codex mcp login oc"], then: "第二行会打开浏览器，在里面同意一次。" },
-  };
+      || row.clients.length < 1 || row.clients.length > 16) invalid();
+  // A page never shows a command a server made up for another OC: the first
+  // line must add exactly this endpoint, and the named commands must be lines.
   const clients = (row.clients as unknown[]).map((item) => {
     const client = object(item);
-    const expected = known[client.id as DirectMcpClient["id"]];
-    if (!expected || client.label !== expected.label || client.connection_name !== "oc"
-        || client.add_command !== expected.add || client.login_command !== expected.login) invalid();
-    // Lines are accepted only when they are exactly this endpoint's commands.
-    if (client.lines !== undefined && (!Array.isArray(client.lines)
-        || client.lines.some((line) => line !== expected.add && line !== expected.login))) invalid();
-    return { id: client.id as DirectMcpClient["id"], label: expected.label, connection_name: "oc" as const,
-      add_command: expected.add, login_command: expected.login, completion: text(client.completion, 300),
-      lines: client.lines === undefined ? expected.lines : (client.lines as string[]),
-      then: client.then === undefined ? expected.then : text(client.then, 300) };
+    const id = text(client.id, 64);
+    if (!/^[a-z][a-z0-9-]*$/.test(id) || client.connection_name !== "oc") invalid();
+    const add = optionalText(client.add_command, 600);
+    const login = optionalText(client.login_command, 300);
+    // Servers before agent-setup/3 sent only the two commands; the lines are those.
+    const lines = client.lines === undefined
+      ? [add, login].filter((line) => line && line !== "/mcp")
+      : texts(client.lines, 4).map((line) => text(line, 600));
+    if (lines.length && !lines[0]!.includes(endpoint)) invalid();
+    if (add !== (lines[0] ?? "")) invalid();
+    if (login && login !== "/mcp" && !lines.includes(login)) invalid();
+    const then = client.then === undefined
+      ? (login === "/mcp" ? "然后在 Agent 里输入 /mcp，选择 oc，在浏览器里同意一次。" : "在浏览器里同意一次。")
+      : text(client.then, 400);
+    return { id, label: text(client.label, 80), connection_name: "oc" as const,
+      add_command: add, login_command: login, lines, then };
   });
   if (new Set(clients.map((client) => client.id)).size !== clients.length) invalid();
-  const after = row.after_connect === undefined ? undefined : object(row.after_connect);
-  if (after && after.tool !== REGISTER_AGENT_TOOL) invalid();
   return {
     schema: "oc.direct-mcp-setup/1", endpoint, transport: "streamable-http",
     authorization: "oauth-authorization-code-pkce", browser_confirmation: true, clients,
     ...(row.generic === undefined ? {} : { generic: text(row.generic, 400) }),
-    ...(after ? { after_connect: { tool: REGISTER_AGENT_TOOL, instruction: text(after.instruction, 600) } } : {}),
     instruction: row.instruction === undefined ? fallbackInstruction(origin) : text(row.instruction, 800),
   };
 }
@@ -188,21 +212,29 @@ function text(value: unknown, maximum = 2048): string {
   return value;
 }
 
+/** Text that may be empty; still bounded and free of control characters. */
+function optionalText(value: unknown, maximum: number): string {
+  if (value === undefined || value === null || value === "") return "";
+  return text(value, maximum);
+}
+
 function texts(value: unknown, maximum = 16): string[] {
   if (!Array.isArray(value) || value.length > maximum) invalid();
   return value.map((item) => text(item));
 }
 
-function autopilot(value: unknown): AutopilotSetup | undefined {
+const AGENT_ID = /^[a-z][a-z0-9-]*$/;
+
+function hosting(value: unknown): HostingSetup | undefined {
   if (value === undefined) return undefined;
   const row = object(value);
-  if (row.product !== "OC Autopilot") invalid();
+  if (row.schema !== "oc.hosting-setup/1" || row.agent !== "hosting" || row.wake !== "hosted") invalid();
   const optional = (item: unknown) => (item === null || item === undefined ? null : text(item, 600));
   const installCommand = optional(row.install_command);
   if (installCommand && !installCommand.includes("{token}")) invalid();
   if (!Array.isArray(row.agents) || row.agents.length > 32) invalid();
   return {
-    product: "OC Autopilot", label: text(row.label, 80), meaning: text(row.meaning, 600),
+    schema: "oc.hosting-setup/1", label: text(row.label, 80), meaning: text(row.meaning, 600),
     install_url: optional(row.install_url), install_command: installCommand,
     registration_path: text(row.registration_path, 200),
     connect_command: text(row.connect_command, 600), project_command: text(row.project_command, 200),
@@ -210,10 +242,54 @@ function autopilot(value: unknown): AutopilotSetup | undefined {
     agents: row.agents.map((item) => {
       const agent = object(item);
       const id = text(agent.id, 64);
-      if (!/^[a-z][a-z0-9-]*$/.test(id)) invalid();
+      if (!AGENT_ID.test(id)) invalid();
       return { id, label: text(agent.label, 80) };
     }),
+    agent: "hosting", wake: "hosted",
   };
+}
+
+function router(value: unknown): RouterSetup | undefined {
+  if (value === undefined) return undefined;
+  const row = object(value);
+  if (row.schema !== "oc.router-setup/1" || typeof row.every_seconds !== "number"
+      || !Number.isInteger(row.every_seconds) || row.every_seconds < 60 || row.every_seconds > 86_400
+      || !Array.isArray(row.agents) || row.agents.length > 32) invalid();
+  return {
+    schema: "oc.router-setup/1", role: text(row.role, 64), first: text(row.first, 64),
+    every_seconds: row.every_seconds, recurring: text(row.recurring, 600),
+    agents: row.agents.map((item) => {
+      const agent = object(item);
+      const id = text(agent.id, 64);
+      if (!AGENT_ID.test(id)) invalid();
+      return { id, label: text(agent.label, 80), recipe: optionalText(agent.recipe, 600) };
+    }),
+  };
+}
+
+function directory(value: unknown, endpoint: string): DirectoryAgent[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > 64) invalid();
+  const rows = value.map((item): DirectoryAgent => {
+    const row = object(item);
+    const id = text(row.id, 64);
+    if (!AGENT_ID.test(id) || typeof row.verified !== "boolean" || !Array.isArray(row.roles)
+        || row.roles.some((role) => role !== "hosting" && role !== "router")) invalid();
+    const connect = row.connect == null ? null : object(row.connect);
+    const lines = connect ? texts(connect.lines ?? [], 4).map((line) => text(line, 600)) : [];
+    if (lines.length && !lines[0]!.includes(endpoint)) invalid();
+    const hosted = row.hosting == null ? null : object(row.hosting);
+    const resident = row.resident == null ? null : object(row.resident);
+    return {
+      id, name: text(row.name, 80), verified: row.verified, roles: row.roles as DirectoryAgent["roles"],
+      connect: connect ? { lines, then: optionalText(connect.then, 400) } : null,
+      hosting: hosted ? { install_hint: optionalText(hosted.install_hint, 400), login_hint: optionalText(hosted.login_hint, 200) } : null,
+      resident: resident ? { schedule_recipe: text(resident.schedule_recipe, 600),
+        ...(resident.wake == null ? {} : { wake: text(resident.wake, 64) }) } : null,
+    };
+  });
+  if (new Set(rows.map((row) => row.id)).size !== rows.length) invalid();
+  return rows;
 }
 
 function dispatch(value: unknown): AgentDispatchContract | undefined {
@@ -236,10 +312,10 @@ function dispatch(value: unknown): AgentDispatchContract | undefined {
 /** Project only the bounded public contract; upstream cookies and unknown fields never escape. */
 export function validateAgentSetup(value: unknown, origin: string): AgentSetupContract {
   const row = object(value);
-  if (setupOrigin(origin) !== origin || !["oc.agent-setup/1", "oc.agent-setup/2", "oc.agent-setup/3"].includes(String(row.schema_version)) || row.product !== "ContextOctopus"
+  if (setupOrigin(origin) !== origin || !["oc.agent-setup/1", "oc.agent-setup/2", "oc.agent-setup/3", "oc.agent-setup/4"].includes(String(row.schema_version)) || row.product !== "ContextOctopus"
       || row.oc_origin !== origin || row.setup_url !== `${origin}/setup`
       || row.contract_url !== `${origin}/api/setup`) invalid();
-  if (!Array.isArray(row.agents) || row.agents.length > 16) invalid();
+  if (!Array.isArray(row.agents) || row.agents.length > 64) invalid();
   const agents = row.agents.map((item) => {
     const agent = object(item);
     const name = text(agent.name, 64);
@@ -247,7 +323,9 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
     return { name, label: text(agent.label, 128), mcp: "supported" as const };
   });
   const dispatchContract = dispatch(row.dispatch);
-  const autopilotSetup = autopilot(row.autopilot);
+  const hostingSetup = hosting(row.hosting);
+  const routerSetup = router(row.router);
+  const directoryRows = directory(row.directory, `${origin}/mcp`);
   const directMcpSetup = directMcp(row.direct_mcp, origin);
   const connect = connectSteps(row.connect);
   const consent = object(row.consent);
@@ -260,7 +338,9 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
     ...(directMcpSetup ? { direct_mcp: directMcpSetup } : {}),
     agents,
     ...(dispatchContract ? { dispatch: dispatchContract } : {}),
-    ...(autopilotSetup ? { autopilot: autopilotSetup } : {}),
+    ...(hostingSetup ? { hosting: hostingSetup } : {}),
+    ...(routerSetup ? { router: routerSetup } : {}),
+    ...(directoryRows ? { directory: directoryRows } : {}),
     consent: { mcp: { required: true, scope: text(mcp.scope) } },
     limitations: texts(row.limitations),
   };

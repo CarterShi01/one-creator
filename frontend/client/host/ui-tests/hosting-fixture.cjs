@@ -6,11 +6,11 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const home = process.env.OC_AUTOPILOT_HOME;
+const home = process.env.OC_HOSTING_HOME;
 if (!home) process.exit(2);
 const stateFile = path.join(home, "ui-fixture.json");
 const initial = {
-  enabled: false, oc_url: null, projects: {}, full_access: false, concurrency: 1,
+  enabled: false, oc_url: null, projects: {}, confirm: "project-files", autostart: false, concurrency: 1,
   allowed_agents: [], machine: "machine://electron-fixture", machine_label: "Electron fixture",
 };
 
@@ -25,8 +25,14 @@ function writeState(state) {
 }
 
 if (process.argv.slice(2).join(" ") === "run --owned") {
+  // The real component reports its state line by line on stdout.
+  process.stdout.write(`${JSON.stringify({ event: "state", state: "starting", reason: null })}\n`);
+  process.stdout.write(`${JSON.stringify({ event: "state", state: "ready", reason: null })}\n`);
   process.stdin.resume();
-  process.stdin.on("end", () => process.exit(0));
+  process.stdin.on("end", () => {
+    process.stdout.write(`${JSON.stringify({ event: "state", state: "stopping", reason: null })}\n`);
+    process.exit(0);
+  });
 } else if (process.argv.at(-1) === "hosting") {
   let raw = "";
   process.stdin.setEncoding("utf8");
@@ -51,7 +57,9 @@ if (process.argv.slice(2).join(" ") === "run --owned") {
     }
     writeState(state);
     const agents = request.action === "agents"
-      ? { engine_ready: true, agents: [{ id: "claude", label: "Claude Code", state: "ready", allowed: true }] }
+      ? { engine_ready: true, agents: [{ id: "claude", name: "Claude Code", state: "ready", allowed: true,
+        checked_at: "2026-11-24T08:00:00Z", install_hint: "npm install -g @anthropic-ai/claude-code",
+        login_hint: "claude /login", login_command: ["claude", "/login"] }] }
       : {};
     process.stdout.write(JSON.stringify({
       ok: true, schema: "oc.hosting/1", ...state, ...agents, holds: [],

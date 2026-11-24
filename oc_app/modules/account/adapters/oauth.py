@@ -341,6 +341,25 @@ def rename_client(client_id: str, *, owner: str, name: str) -> dict:
     return {"ok": True, "client_id": key, "label": label or str(client.get("client_name") or "")}
 
 
+def set_client_agent(client_id: str, *, agent: str) -> dict:
+    """The Agent kind the person picked for this client on the consent page."""
+    key = str(client_id or "")
+    kind = str(agent or "").strip().lower()
+    if len(kind) > 64 or any(not (char.isalnum() or char == "-") for char in kind):
+        raise ValueError("invalid_agent_kind")
+    with current().transaction():
+        rows = _client_rows()
+        client = next((row for row in rows if row.get("client_id") == key), None)
+        if client is None or client.get("revoked"):
+            return {"ok": False, "error": "not_found"}
+        if kind:
+            client["agent_kind"] = kind
+        else:
+            client.pop("agent_kind", None)
+        current().save("oc_account_oauth_client", rows)
+    return {"ok": True, "client_id": key, "agent_kind": kind}
+
+
 def revoke_token(token: str) -> None:
     """Revoke access/refresh material without revealing whether it existed."""
     raw = str(token or "")

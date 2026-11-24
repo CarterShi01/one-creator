@@ -119,14 +119,14 @@ assert(nginx.includes("location = /install.sh {") && nginx.includes("auth_reques
   && nginx.includes("location = /server/catalog.json {")
   && nginx.includes("alias /var/www/contextoctopus/current/server/catalog.json;"),
 "credential-free Linux acquisition is not wired to the verified site publication");
-assert(nginx.includes("location = /autopilot/install.sh {")
-  && nginx.includes("alias /var/www/contextoctopus-autopilot/current/install.sh;")
-  && nginx.includes("location = /autopilot/release.json {")
+assert(nginx.includes("location = /hosting/install.sh {")
+  && nginx.includes("alias /var/www/contextoctopus-hosting/current/install.sh;")
+  && nginx.includes("location = /hosting/release.json {")
   && nginx.includes("-linux-(?:x86_64|arm64)\\.tar\\.xz")
-  && nginx.includes("location ^~ /autopilot/.incoming { return 404; }")
-  && nginx.includes("location /autopilot/ { return 404; }")
+  && nginx.includes("location ^~ /hosting/.incoming { return 404; }")
+  && nginx.includes("location /hosting/ { return 404; }")
   && !nginx.includes(".tar\\.gz"),
-"native OC Autopilot acquisition is not exact, credential-free and fail-closed");
+"native hosting component acquisition is not exact, credential-free and fail-closed");
 assert(nginx.includes("location = /v2 { return 404; }")
   && nginx.includes("location ^~ /v2/ { return 404; }"), "held product package namespace falls through to the website");
 for (const artifact of edgeRelease.artifacts) {

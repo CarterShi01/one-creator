@@ -138,6 +138,9 @@ NEW_TOOL_FIXTURE_IDS = {
     "automation/router/control": "review-fixture-router-control",
     "automation/router/recall": "review-fixture-router-recall",
     "automation/router/definition": "review-fixture-router-definition",
+    "automation/router/schedules": "review-fixture-router-schedules",
+    "automation/router/set-schedule": "review-fixture-router-set-schedule",
+    "automation/router/start-schedule": "review-fixture-router-start-schedule",
     "agent/read-self-description": "review-fixture-agent-read-self-description",
     "agent/write-self-description": "review-fixture-agent-write-self-description",
     "agent/list-sessions": "review-fixture-reconciliation-list-sessions",
@@ -277,8 +280,8 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertEqual(result.pending_instruction_reviews, ())
         self.assertEqual(len(result.lowered.literal_inventory), 137)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 250)
-        self.assertEqual(len(bridge.execution), 113)
+        self.assertEqual(len(result.plan.definition.nodes), 253)
+        self.assertEqual(len(bridge.execution), 116)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -315,7 +318,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 113)
+        self.assertEqual(len(bridge.execution), 116)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)

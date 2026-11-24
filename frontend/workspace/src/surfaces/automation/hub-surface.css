@@ -160,3 +160,54 @@
   .oc-hub-types fieldset { grid-template-columns: 1fr; }
   .oc-hub-types fieldset > small { grid-column: auto; }
 }
+
+/* ---- 起步条 (5.2) ---- */
+.oc-hub-start { display: flex; align-items: center; gap: var(--oc-space-3); padding: var(--oc-space-2) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-line); background: var(--oc-color-workspace); }
+.oc-hub-start ol { display: flex; flex: 1; flex-wrap: wrap; gap: var(--oc-space-2) var(--oc-space-6); margin: 0; padding: 0; list-style: none; }
+.oc-hub-start a { display: inline-flex; align-items: center; gap: var(--oc-space-2); color: var(--oc-color-steel); font-size: var(--oc-font-size-body); text-decoration: none; }
+.oc-hub-start a:hover { color: var(--oc-color-graphite); text-decoration: underline; }
+.oc-hub-start i { width: 8px; height: 8px; border: 1px solid var(--oc-color-line-strong); border-radius: 50%; }
+.oc-hub-start li[data-done] a { color: var(--oc-color-graphite); }
+.oc-hub-start li[data-done] i { border-color: var(--oc-color-success); background: var(--oc-color-success); }
+.oc-hub-start li[data-emphasis] a { color: var(--oc-color-trace); font-weight: 600; }
+.oc-hub-start li[data-emphasis] i { border-color: var(--oc-color-trace); }
+
+/* ---- 在列表里就能答 (5.4) ---- */
+.oc-message-item { border-bottom: 1px solid var(--oc-color-line); }
+.oc-m6-attention-list .oc-message-item > .oc-message-row { border-bottom: 0; }
+.oc-hub-answer { display: grid; gap: var(--oc-space-2); }
+.oc-hub-answer[data-compact] { padding: 0 var(--oc-space-5) var(--oc-space-4) calc(var(--oc-space-5) + 8px + var(--oc-space-3)); }
+.oc-hub-answer__tool { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--oc-space-2); margin: 0; color: var(--oc-color-steel); }
+.oc-hub-answer__tool code { padding: 1px var(--oc-space-2); border-radius: var(--oc-radius-small); color: var(--oc-color-graphite); background: var(--oc-color-canvas); overflow-wrap: anywhere; }
+.oc-hub-answer__buttons, .oc-hub-answer__write { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oc-space-2); }
+.oc-hub-answer__write input { flex: 1 1 16rem; }
+.oc-hub-answer p[role="alert"] { margin: 0; color: var(--oc-color-critical); }
+.oc-hub-chain { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oc-space-2); margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
+.oc-hub-chain a { color: var(--oc-color-trace); }
+.oc-hub-chain i { font-style: normal; }
+
+/* ---- 中控 (5.3) ---- */
+.oc-hub-connect, .oc-hub-change { display: grid; gap: var(--oc-space-4); }
+.oc-hub-field { display: grid; gap: var(--oc-space-2); }
+.oc-hub-field > span { color: var(--oc-color-graphite); font-weight: 600; }
+.oc-hub-field > select { justify-self: start; min-width: 14rem; }
+.oc-hub-sentence { align-items: flex-start; }
+.oc-hub-sentence > p { min-width: 0; flex: 1; margin: 0; color: var(--oc-color-graphite) !important; font-size: var(--oc-font-size-body); line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
+.oc-hub-status__line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--oc-space-2) var(--oc-space-4); color: var(--oc-color-graphite) !important; }
+.oc-hub-status__line > i { width: 9px; height: 9px; border-radius: 50%; background: var(--oc-color-line-strong); }
+.oc-hub-status__line[data-health="on"] > i { background: var(--oc-color-success); }
+.oc-hub-status__line[data-health="slow"] > i, .oc-hub-status__line[data-health="waiting"] > i { background: var(--oc-color-attention); }
+.oc-hub-status__line[data-health="absent"] > i { background: var(--oc-color-critical); }
+.oc-hub-status__line > small { margin-left: auto; }
+.oc-hub-status[data-health="slow"] { border-color: var(--oc-color-attention-line); }
+.oc-hub-status__row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--oc-space-4); }
+.oc-hub-fix { display: grid; gap: var(--oc-space-2); }
+.oc-hub-confirm-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oc-space-2); }
+.oc-hub-confirm-row > p { flex: 1 1 18rem; }
+.oc-hub-fold { display: grid; gap: var(--oc-space-4); }
+.oc-hub-fold > summary { color: var(--oc-color-graphite); font-weight: 600; cursor: pointer; }
+.oc-hub-fold[open] > summary { margin-bottom: var(--oc-space-4); }
+.oc-hub-router button[data-variant="primary"] { border-color: var(--oc-color-trace); color: var(--oc-color-on-trace); background: var(--oc-color-trace); }
+.oc-hub-router button[data-variant="primary"]:hover:not(:disabled) { color: var(--oc-color-on-trace); background: var(--oc-color-trace-strong); }
+.oc-hub-router button[data-variant="danger"] { color: var(--oc-color-critical); }
+.oc-hub-router button[data-variant="quiet"] { border-color: transparent; color: var(--oc-color-steel); background: transparent; }
