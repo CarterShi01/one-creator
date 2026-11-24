@@ -23,6 +23,10 @@ import { initializeResourceChanges } from "@/query/resource-changes";
 import { navigateClient } from "./router";
 import { initializeCommands } from "@/app/workspace/commands";
 import { initializeClientConnection } from "@/query/client-connection";
+import { installAppearance } from "@/design/appearance";
+
+// The palette goes on <html> before anything renders.
+installAppearance();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("OC client root element is missing");

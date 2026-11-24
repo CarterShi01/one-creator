@@ -1,4 +1,5 @@
 export const PREFERENCES_SCHEMA_VERSION = 1;
+/** Unused since 2026-11: the palette is a device setting in design/appearance.ts. Kept because it is persisted. */
 export type ThemePreference = "system" | "light" | "dark";
 export type DensityPreference = "comfortable" | "compact";
 

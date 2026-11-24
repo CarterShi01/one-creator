@@ -63,8 +63,8 @@ test("the splitter resizes by keyboard and touch input gets stacked panels rathe
   } finally { await touch.close(); }
 });
 
-for (const theme of ["light", "dark"]) {
-  test(`shared dialog semantics and contrast pass axe in ${theme} mode`, async ({ page }) => {
+for (const theme of ["paper", "cool", "ink", "abyss"]) {
+  test(`shared dialog semantics and contrast pass axe with the ${theme} palette`, async ({ page }) => {
     await page.goto("/ui-contract/primitives.html");
     await page.evaluate((value) => { document.documentElement.dataset.ocTheme = value; }, theme);
     await page.getByRole("button", { name: "打开对话框" }).click();

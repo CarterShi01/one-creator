@@ -79,7 +79,7 @@ export const ThousandItemIndex: Story = {
 };
 
 export const DenseOperationsDark: Story = {
-  render: () => <div data-oc-theme="dark" style={{ minHeight: "100vh" }}><F5DenseOperations
+  render: () => <div data-oc-theme="abyss" style={{ minHeight: "100vh" }}><F5DenseOperations
     label="基础设施健康"
     state="partial"
     route={{ canonicalHref: "/cockpit?v=system&system=health", restorationKey: "health-table" }}

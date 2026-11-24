@@ -14,6 +14,10 @@ import { QueryCacheStatus } from "@/app/chrome/QueryCacheStatus";
 import { initializeResourceChanges } from "@/query/resource-changes";
 import { initializeClientConnection } from "@/query/client-connection";
 import { updateConnectionState } from "@/query/connection-state";
+import { installAppearance } from "@/design/appearance";
+
+// The palette goes on <html> before anything renders.
+installAppearance();
 
 const root = document.getElementById("root");
 
