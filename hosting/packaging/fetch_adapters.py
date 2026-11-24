@@ -23,6 +23,21 @@ PINS = Path(__file__).resolve().parents[1] / "adapters.json"
 SCHEMA = "oc.hosting-adapter/1"
 
 
+def _remove_path(path: Path) -> None:
+    """Remove one declared prune target, including a symlink or regular file."""
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.is_dir():
+        shutil.rmtree(path)
+
+
+def _remove_dangling_symlinks(folder: Path) -> None:
+    """Do not let npm bin links outlive the dependency they expose."""
+    for path in folder.rglob("*"):
+        if path.is_symlink() and not path.exists():
+            path.unlink()
+
+
 def fetch(out: Path, npm: str = "npm") -> dict[str, str]:
     pins = json.loads(PINS.read_text(encoding="utf-8"))["adapters"]
     versions = {}
@@ -43,7 +58,8 @@ def fetch(out: Path, npm: str = "npm") -> dict[str, str]:
             target = PurePosixPath(relative)
             if target.is_absolute() or ".." in target.parts:
                 raise SystemExit(f"unsafe prune path {relative}")
-            shutil.rmtree(folder / target, ignore_errors=True)
+            _remove_path(folder / target)
+        _remove_dangling_symlinks(folder)
         entry = PurePosixPath(pin["entry"])
         if entry.is_absolute() or ".." in entry.parts or not (folder / entry).is_file():
             raise SystemExit(f"{pin['name']}: entry {entry} is missing after install")

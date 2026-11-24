@@ -28,6 +28,7 @@ from deployment.official.hosting_bundle import (
     write_launchers,
 )
 from deployment.official.hosting_release import HostingReleaseError, seal, verify
+from hosting.packaging.fetch_adapters import _remove_dangling_symlinks, _remove_path
 
 
 class HostingReleaseTest(unittest.TestCase):
@@ -228,6 +229,27 @@ class HostingBundleStageTest(unittest.TestCase):
 
 
 class AdapterStageTest(unittest.TestCase):
+    def test_adapter_pruning_removes_files_directories_and_dangling_npm_links(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            dependency = root / "node_modules/@openai"
+            dependency.mkdir(parents=True)
+            (dependency / "payload").write_text("agent", encoding="utf-8")
+            bin_dir = root / "node_modules/.bin"
+            bin_dir.mkdir(parents=True)
+            link = bin_dir / "codex"
+            link.symlink_to("../@openai/codex/bin/codex.js")
+            regular = root / "remove-me"
+            regular.write_text("temporary", encoding="utf-8")
+
+            _remove_path(dependency)
+            _remove_path(regular)
+            _remove_dangling_symlinks(root)
+
+            self.assertFalse(dependency.exists())
+            self.assertFalse(regular.exists())
+            self.assertFalse(link.is_symlink())
+
     def _fetched(self, root: Path, versions: dict[str, str]) -> Path:
         source = root / "fetched"
         for name, version in versions.items():
