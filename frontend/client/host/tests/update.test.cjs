@@ -198,14 +198,16 @@ test("a verified installed version becomes an immutable rollback transaction", a
   assert.equal(updater.status().phase, "error");
 });
 
-test("the Client stays up until the detached update worker proves it took over", async (context) => {
+test("the Client stays up until the independent Windows worker proves it took over", async (context) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-update-handoff-"));
   context.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const plan = {
-    file: "powershell.exe", args: ["fixture"],
+    file: "powershell.exe", args: ["C:\\Users\\50% & Name\\probe.ps1"],
     handoffPath: path.join(root, "handoff.json"), handoffNonce: "a".repeat(64),
     stdoutPath: path.join(root, "stdout.log"), stderrPath: path.join(root, "stderr.log"),
   };
+  let command;
+  let arguments_;
   let options;
   let unref = false;
   const child = new EventEmitter();
@@ -214,26 +216,37 @@ test("the Client stays up until the detached update worker proves it took over",
     unref() { unref = true; },
     kill() { this.killed = true; },
   });
-  const spawnProcess = (_file, _args, value) => {
+  const spawnProcess = (file, args, value) => {
+    command = file;
+    arguments_ = args;
     options = value;
     process.nextTick(() => child.emit("spawn"));
     setTimeout(() => fs.writeFileSync(plan.handoffPath, JSON.stringify({
-      schema: "oc.windows-update-handoff/1", nonce: plan.handoffNonce,
+      schema: "oc.windows-update-handoff/1", nonce: "b".repeat(64),
       pid: 9999, observed_at: "2026-11-24T04:00:00Z",
     })), 10);
+    setTimeout(() => { child.exitCode = 0; }, 40);
     setTimeout(() => fs.writeFileSync(plan.handoffPath, JSON.stringify({
       schema: "oc.windows-update-handoff/1", nonce: plan.handoffNonce,
-      pid: 4321, observed_at: "2026-11-24T04:00:01Z",
+      pid: 9999, observed_at: "2026-11-24T04:00:01Z",
     })), 150);
     return child;
   };
   assert.equal(await launchUpdateWorker(plan, { spawnProcess, timeoutMs: 500 }), child);
+  assert.equal(command, "cmd.exe");
+  assert.deepEqual(arguments_, ["/d", "/s", "/v:off", "/c",
+    "start \"\" /b \"%OC_UPDATE_WORKER_FILE%\" \"%OC_UPDATE_WORKER_ARG_0%\""]);
+  assert.equal(options.env.OC_UPDATE_WORKER_FILE, "powershell.exe");
+  assert.equal(options.env.OC_UPDATE_WORKER_ARG_0, "C:\\Users\\50% & Name\\probe.ps1");
+  assert.equal(arguments_.at(-1).includes("50%"), false,
+    "dynamic paths must stay out of the cmd command language");
   assert.deepEqual(options.stdio.slice(0, 1), ["ignore"]);
-  assert.equal(options.detached, true);
+  assert.equal(options.detached, false);
   assert.equal(options.windowsHide, true);
   assert.equal(unref, true);
   assert.equal(child.killed, false);
-  assert.equal(updateHandoff(plan.handoffPath, plan.handoffNonce).pid, 4321);
+  assert.equal(updateHandoff(plan.handoffPath, plan.handoffNonce).pid, 9999,
+    "the authenticated worker PID differs from the short-lived cmd bootstrap PID");
   assert.equal(updateHandoff(plan.handoffPath, "b".repeat(64)), null,
     "a stale or forged handoff must never make the Client exit");
 });
@@ -272,7 +285,7 @@ test("a worker that exits before handoff leaves the old Client in control", asyn
     setTimeout(() => { child.exitCode = 7; }, 10);
     return child;
   };
-  await assert.rejects(launchUpdateWorker(plan, { spawnProcess, timeoutMs: 500 }), /代码 7/);
+  await assert.rejects(launchUpdateWorker(plan, { spawnProcess, timeoutMs: 500 }), /启动器失败（代码 7）/);
   assert.equal(child.killed, false, "an already exited worker needs no termination");
   assert.equal(fs.existsSync(plan.handoffPath), false);
 });

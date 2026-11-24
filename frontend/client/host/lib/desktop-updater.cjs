@@ -68,10 +68,13 @@ async function waitForUpdateHandoff(plan, child, { timeoutMs = 60_000, intervalM
   const deadline = Date.now() + timeoutMs;
   while (Date.now() <= deadline) {
     const handoff = updateHandoff(plan.handoffPath, plan.handoffNonce);
-    if (handoff && Number.isInteger(child.pid) && handoff.pid === child.pid) return handoff;
-    if (child.exitCode !== null) {
+    if (handoff) return handoff;
+    // The Windows bootstrap exits after starting PowerShell, so exit 0 is not
+    // the worker's result. Only a failed bootstrap can close the gate early;
+    // the nonce-bound handoff is the worker's authority.
+    if (child.exitCode !== null && child.exitCode !== 0) {
       throw new UpdateError("updater_handoff_failed",
-        `更新程序在接管前退出（代码 ${child.exitCode}）。旧版 OC 仍在运行；诊断记录已保存在更新事务中。`);
+        `更新程序启动器失败（代码 ${child.exitCode}）。旧版 OC 仍在运行；诊断记录已保存在更新事务中。`);
     }
     await delay(intervalMs);
   }
@@ -94,14 +97,28 @@ async function launchUpdateWorker(plan, { spawnProcess = spawn, timeoutMs = 60_0
     child.unref();
     return child;
   }
+  // Node 24's detached Windows PowerShell launch can return exit code 0
+  // without executing even the first script statement. cmd.exe `start /b`
+  // supplies the independent process boundary instead. Keep every dynamic
+  // value out of the command language: cmd expands fixed environment variable
+  // references once, inside quotes, before starting the worker.
+  const workerEnvironment = { ...process.env, OC_UPDATE_WORKER_FILE: plan.file };
+  const workerArguments = plan.args.map((value, index) => {
+    const name = `OC_UPDATE_WORKER_ARG_${index}`;
+    workerEnvironment[name] = value;
+    return `"%${name}%"`;
+  });
+  const bootstrapArguments = ["/d", "/s", "/v:off", "/c",
+    [`start "" /b "%OC_UPDATE_WORKER_FILE%"`, ...workerArguments].join(" ")];
   let stdout;
   let stderr;
   let child;
   try {
     stdout = fs.openSync(plan.stdoutPath, "a", 0o600);
     stderr = fs.openSync(plan.stderrPath, "a", 0o600);
-    child = spawnProcess(plan.file, plan.args, {
-      detached: true, windowsHide: true, stdio: ["ignore", stdout, stderr],
+    child = spawnProcess("cmd.exe", bootstrapArguments, {
+      detached: false, windowsHide: true, stdio: ["ignore", stdout, stderr],
+      env: workerEnvironment,
     });
     await new Promise((resolve, reject) => {
       child.once("spawn", resolve);
