@@ -40,7 +40,7 @@
     {
       "id": "account-access",
       "title": "账号准入与成员访问",
-      "paths": ["oc_app/modules/account/**", "oc_app/http_api/session/**", "oc_app/http_api/account.py", "frontend/web/src/app/**"],
+      "paths": ["oc_app/modules/account/**", "oc_app/http_api/session/**", "oc_app/http_api/account.py", "oc_app/tests/check_account_http_session.py", "frontend/web/src/app/**"],
       "journeys": ["J01", "J09"],
       "review_journeys": []
     },

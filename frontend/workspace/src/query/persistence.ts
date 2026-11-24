@@ -11,7 +11,10 @@ import { recordDiagnostic } from "../platform/diagnostics";
 import { connectionState, updateConnectionState } from "./connection-state";
 import { clearPrivateViewStorage } from "../state/persistence/storage";
 
-export const QUERY_CACHE_VERSION = "oc.workspace-query/1";
+// v2 retires caches written by Clients that could persist an unavailable
+// Project authority as a successful empty index. Account, device and center
+// placement live outside this derived cache and remain untouched on upgrade.
+export const QUERY_CACHE_VERSION = "oc.workspace-query/2";
 const problem = "离线缓存暂不可用，联网内容仍可使用。";
 let clearCurrent: (() => Promise<void>) | null = null;
 let stopCurrent: (() => void) | null = null;

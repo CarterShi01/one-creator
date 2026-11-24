@@ -34,6 +34,7 @@ const { createDesktopSettings } = require("./lib/desktop-settings.cjs");
 const { createGlobalShortcut } = require("./lib/global-shortcut.cjs");
 const { createDesktopNotifications } = require("./lib/desktop-notifications.cjs");
 const { createUpdater, prepareUpdateRuntime, restoreUpdateRuntime } = require("./lib/updater.cjs");
+const { createRuntimeOperationGate } = require("./lib/runtime-operation.cjs");
 const packageMetadata = require("./package.json");
 
 protocol.registerSchemesAsPrivileged([{
@@ -64,7 +65,7 @@ let windowState;
 let windowIdentity = null;
 let windowSaveTimer;
 let tray;
-let busy = false;
+const runtimeOperations = createRuntimeOperationGate();
 let quitting = false;
 /** False until the interface can be served; macOS may activate the application before that. */
 let interfaceReady = false;
@@ -263,33 +264,33 @@ function rememberState(state) {
 }
 
 async function invoke(action, input = {}, operationId = operationContext.getStore() ?? null) {
-  if (busy) throw new Error("另一项 OC 操作仍在进行，请等待它结束后再检查状态。");
-  busy = true;
-  const started = Date.now();
-  log("host", { event: "runtime-start", command: action }, operationId);
-  try {
-    const command = testMode && process.env.OC_DESKTOP_TEST_RUNTIME
-      ? { file: process.execPath, args: [process.env.OC_DESKTOP_TEST_RUNTIME] }
-      : runtimeCommand({
-        packaged: app.isPackaged, resourcesPath: process.resourcesPath,
-        python: app.isPackaged ? undefined : process.env.OC_DESKTOP_PYTHON || "python3",
-      });
-    if (testMode) process.env.ELECTRON_RUN_AS_NODE = "1";
-    let result;
+  return runtimeOperations.run(action, async () => {
+    const started = Date.now();
+    log("host", { event: "runtime-start", command: action }, operationId);
     try {
-      result = await invokeRuntime(command, {
-        action, input, stateRoot: testMode ? path.join(app.getPath("userData"), "connection") : data.root,
-      });
-    } finally { if (testMode) delete process.env.ELECTRON_RUN_AS_NODE; }
-    if (result.state) rememberState(result.state);
-    else if ("phase" in result) rememberState(result);
-    notify("oc:connection-state", lastState);
-    log("host", { event: "runtime-end", command: action, durationMs: Date.now() - started }, operationId);
-    return result;
-  } catch (error) {
-    log("error", { event: "runtime-failed", command: action, error: error.name, durationMs: Date.now() - started }, operationId);
-    throw error;
-  } finally { busy = false; }
+      const command = testMode && process.env.OC_DESKTOP_TEST_RUNTIME
+        ? { file: process.execPath, args: [process.env.OC_DESKTOP_TEST_RUNTIME] }
+        : runtimeCommand({
+          packaged: app.isPackaged, resourcesPath: process.resourcesPath,
+          python: app.isPackaged ? undefined : process.env.OC_DESKTOP_PYTHON || "python3",
+        });
+      if (testMode) process.env.ELECTRON_RUN_AS_NODE = "1";
+      let result;
+      try {
+        result = await invokeRuntime(command, {
+          action, input, stateRoot: testMode ? path.join(app.getPath("userData"), "connection") : data.root,
+        });
+      } finally { if (testMode) delete process.env.ELECTRON_RUN_AS_NODE; }
+      if (result.state) rememberState(result.state);
+      else if ("phase" in result) rememberState(result);
+      notify("oc:connection-state", lastState);
+      log("host", { event: "runtime-end", command: action, durationMs: Date.now() - started }, operationId);
+      return result;
+    } catch (error) {
+      log("error", { event: "runtime-failed", command: action, error: error.name, durationMs: Date.now() - started }, operationId);
+      throw error;
+    }
+  });
 }
 
 const credentials = createCredentialStore({
@@ -648,7 +649,7 @@ async function closeWindow(event, all = false) {
   if (intent === "close") return;
   event.preventDefault();
   if (intent === "hide") { hideToDock(window); return; }
-  if (busy) { await ask({ message: "OC 操作仍在进行，请完成后再退出。" }); return; }
+  if (runtimeOperations.busy) { await ask({ message: "OC 操作仍在进行，请完成后再退出。" }); return; }
   if (hosting.state().running) {
     // Closing the window is not a wish to stop hosting: OC stays in the tray.
     if (!all) { try { background(); } catch (error) { dialog.showErrorBox("无法转入后台", error.message); } return; }
@@ -1121,7 +1122,7 @@ else {
       void desktopUpdater.check().catch(() => { /* The update panel reports a bounded error. */ });
     }
     statusTimer = setInterval(() => {
-      if (![...windows.values()].some((window) => window.isVisible()) || busy || !lastState.viewerOnly) return;
+      if (![...windows.values()].some((window) => window.isVisible()) || runtimeOperations.busy || !lastState.viewerOnly) return;
       void invoke("status").catch(() => {
         notify("oc:connection-state", { ...lastState, phase: "error" });
       });

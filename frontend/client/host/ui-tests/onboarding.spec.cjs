@@ -41,6 +41,21 @@ async function firstScreen(app, page) {
   expect(await app.evaluate(() => globalThis.openedExternal)).toEqual([]);
 }
 
+test("overlapping startup checks share one status read without an internal IPC banner", async ({}, info) => {
+  const { app, page } = await launch(info.outputPath("overlapping-startup-status"), {
+    OC_DESKTOP_FIXTURE_DELAY_STATUS: "1",
+  });
+  try {
+    await firstScreen(app, page);
+    await expect(page.locator("#feedback")).not.toHaveAttribute("data-error", "true");
+    await expect(page.locator("body")).not.toContainText("oc:invoke");
+    const saved = JSON.parse(fs.readFileSync(
+      path.join(info.outputPath("overlapping-startup-status"), "connection", "fixture.json"), "utf8",
+    ));
+    expect(saved.history.filter((action) => action === "status")).toHaveLength(1);
+  } finally { await app.close(); }
+});
+
 /** 连接我的 OC › 输入一个 OC 地址. */
 async function joinByAddress(page, origin) {
   await page.locator("#choose-join").click();

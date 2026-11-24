@@ -57,6 +57,14 @@ export async function spaceIndexPage(reader: OcReader, principal: ViewPrincipal,
     throw rejected(400, "invalid_space_index_query");
   }
   const value = await readAuthorityResources(reader, principal, ["projects"]);
+  const projectSource = value.sources.projects;
+  // The collection is an authority index: an unavailable Project source is
+  // not evidence that this person has zero Projects.  Rejecting keeps the
+  // query retryable and prevents a transient 401/timeout/503 from becoming a
+  // durable, misleading empty state in the desktop cache.
+  if (!projectSource?.ok) {
+    throw rejected(503, "project_source_unavailable", projectSource?.error ?? "not_found");
+  }
   const page = spacePageOf(value);
   const sourceRows = page.projects.flatMap((group) => group.projects);
   const rows = sourceRows.filter((row) => {

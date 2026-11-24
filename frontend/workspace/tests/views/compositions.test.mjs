@@ -38,6 +38,13 @@ test("space index filters by tag and orders by slug in one read", async () => {
   await assert.rejects(spaceIndexPage(reader, founder, { kind: "roles" }), (error) => error.status === 400);
 });
 
+test("an unavailable Project authority is retryable, never a successful zero-Project page", async () => {
+  const unavailable = Object.assign(new Error("upstream unavailable"), { status: 503 });
+  const reader = fakeReader({ "/v1/projects": unavailable });
+  await assert.rejects(spaceIndexPage(reader, founder, { kind: "projects" }), (error) =>
+    error.status === 503 && error.retryable === true && /project_source_unavailable/.test(error.message));
+});
+
 test("project resource page counts board totals", async () => {
   const reader = fakeReader({
     "/v1/projects": projects,

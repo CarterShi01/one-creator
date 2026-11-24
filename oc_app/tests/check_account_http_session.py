@@ -16,7 +16,10 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
-from oc_app.modules.account.adapters import session_tokens, users
+from contexture import Principal
+from contexture.core.principal import bound as bind_principal
+
+from oc_app.modules.account.adapters import credentials, session_tokens, users
 from oc_app.modules.account.adapters.session_tokens import issue, verify
 from oc_app.tests.account_sql_fixture import account_store, bind
 from oc_app.tests.content_fixture import content_fixture
@@ -118,10 +121,27 @@ def _http_contract(directory: str) -> None:
                                    account_session_secret=SECRET)
     for user_id in ("owner-b", "member-b"):
         services.access_admin_api.reconcile_account(services.account_api.get_account(user_id))
+    # A desktop app_session must resolve the Account's live Authorization
+    # membership, not merely authenticate and return a syntactically valid
+    # empty list.  Creating the Project through the real application boundary
+    # provisions its Project scope and owner membership as production does.
+    with bind_principal(Principal(
+        subject="owner-b",
+        claims={"account_epoch": 1, "credential_kind": "account_session"},
+    )):
+        services.project_api.upsert_project(
+            slug="windows-field-lab",
+            title="Windows field lab",
+            description="Desktop app-session authorization fixture.",
+            tags=["category:test"],
+        )
     with bind(store):
         token = issue(users.get("owner-b"), secret=SECRET, ttl_seconds=3600)
         member_token = issue(users.get("member-b"), secret=SECRET, ttl_seconds=3600)
         leaving = issue(users.get("owner-b"), secret=SECRET, ttl_seconds=3600)
+        app_session = credentials.issue(
+            "owner-b-windows-client", owner="owner-b", engine="client", kind="app_session",
+        )["token"]
     del services
     writer = store.factory.connect()
     writer.close()  # no keeper: HTTP starts after the last managed writer closes
@@ -168,6 +188,12 @@ def _http_contract(directory: str) -> None:
         assert status == 401, "the old anonymous Panel sign-in handoff is gone (06-F26)"
         status, body = _request(base + "/v1/account/self", token=token)
         assert status == 200 and body["account"]["id"] == "owner-b"
+        status, body = _request(base + "/v1/me", token=app_session)
+        assert status == 200 and body["principal"]["id"] == "owner-b", body
+        assert body["principal"]["projects"] == ["windows-field-lab"], body
+        status, body = _request(base + "/v1/projects", token=app_session)
+        assert status == 200, body
+        assert [row["slug"] for row in body.get("projects") or ()] == ["windows-field-lab"], body
 
         # OC Autopilot (ADR 0155): a signed-in person gets a one-time install code;
         # the install command spends it once for this machine's MCP credential.

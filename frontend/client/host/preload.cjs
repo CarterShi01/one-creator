@@ -5,13 +5,16 @@
 // crosses this boundary.
 
 const { contextBridge, ipcRenderer } = require("electron");
+const { userFacingIpcError } = require("./lib/ipc-error.cjs");
 let connectionEpoch = null;
 ipcRenderer.on("oc:query-cache", (_event, value) => {
   if (Number.isSafeInteger(value?.epoch) && value.epoch >= 0) connectionEpoch = value.epoch;
 });
 
 async function invokeNative(channel, value, operationId = null, epoch = connectionEpoch) {
-  const result = await ipcRenderer.invoke(channel, value, operationId, epoch);
+  let result;
+  try { result = await ipcRenderer.invoke(channel, value, operationId, epoch); }
+  catch (error) { throw userFacingIpcError(error); }
   if (Number.isSafeInteger(result?.connectionEpoch) && result.connectionEpoch >= 0) connectionEpoch = result.connectionEpoch;
   return result;
 }
