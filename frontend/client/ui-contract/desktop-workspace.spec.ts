@@ -222,7 +222,7 @@ test("an Agent's 归档方案 is approved from Review with the existing shared a
   await page.goto(desktop("/cockpit?v=agent&agent=agent-claude-studio"), { waitUntil: "domcontentloaded" });
   const card = page.locator('.oc-resource-review[data-kind="plan"]');
   await expect(card).toContainText("DP 复盘会话");
-  await card.getByRole("button", { name: "Accept" }).click();
+  await card.getByRole("button", { name: "同意" }).click();
   await expect(page.locator(".oc-agent-sessions li").first()).toContainText("已归档");
   await expect(page).toHaveURL(/surface=desktop|v=agent&agent=agent-claude-studio/);
   await screenshot(page, "1440-agent-session-archived");

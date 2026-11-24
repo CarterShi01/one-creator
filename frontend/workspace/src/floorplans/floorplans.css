@@ -43,7 +43,7 @@
   text-decoration: none;
 }
 .oc-floorplan__back svg { fill: none; stroke: currentcolor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
-.oc-floorplan__back:hover { color: var(--oc-color-graphite); background: var(--oc-color-trace-soft); }
+.oc-floorplan__back:hover { color: var(--oc-color-graphite); background: var(--oc-color-chip); }
 .oc-floorplan__back:active { color: var(--oc-color-trace); transform: translateX(-1px); }
 .oc-floorplan[data-has-route-exit="true"] .oc-identity-band { padding-left: var(--oc-space-3); border-bottom: 0; }
 .oc-floorplan__identity:empty,

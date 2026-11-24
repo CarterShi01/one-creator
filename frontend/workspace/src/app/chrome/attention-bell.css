@@ -1,7 +1,7 @@
 /* ---- the bell: what waits for the person, from anywhere ---- */
-.oc-attention-bell { position: relative; display: inline-grid; width: 36px; height: 36px; margin-inline: 4px 10px; place-items: center; border: 0; border-radius: var(--oc-radius-medium); color: var(--oc-color-steel); background: transparent; cursor: pointer; }
-.oc-attention-bell:hover, .oc-attention-bell[aria-expanded="true"] { color: var(--oc-color-graphite); background: var(--oc-color-trace-soft); }
-.oc-attention-bell .oc-attention-mark { position: absolute; top: 2px; right: 0; margin: 0; }
+.oc-attention-bell { position: relative; display: inline-grid; width: 30px; min-height: 30px; height: 30px; padding: 0; margin-inline: 2px 6px; place-items: center; border: 0; border-radius: var(--oc-radius-medium); color: var(--oc-color-steel); background: transparent; cursor: pointer; }
+.oc-attention-bell:hover, .oc-attention-bell[aria-expanded="true"] { border: 0; color: var(--oc-color-graphite); background: var(--oc-color-chip); }
+.oc-attention-bell .oc-attention-mark { position: absolute; top: 0; right: -3px; margin: 0; }
 .oc-attention-panel { display: grid; width: min(24rem, calc(100vw - 2rem)); max-height: min(70dvh, 32rem); grid-template-rows: auto minmax(0, 1fr) auto; }
 .oc-attention-panel > header, .oc-attention-panel > footer { padding: var(--oc-space-3) var(--oc-space-4); }
 .oc-attention-panel > header { border-bottom: 1px solid var(--oc-color-line); font: 600 var(--oc-font-size-body)/1.3 var(--oc-font-body); }
@@ -9,7 +9,7 @@
 .oc-attention-panel > footer a { color: var(--oc-color-trace); font-size: var(--oc-font-size-body); text-decoration: none; }
 .oc-attention-panel ul { margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .oc-attention-panel li a { display: grid; gap: 2px; padding: var(--oc-space-3) var(--oc-space-4); border-bottom: 1px solid var(--oc-color-line); color: inherit; text-decoration: none; }
-.oc-attention-panel li a:hover { background: var(--oc-color-trace-soft); }
+.oc-attention-panel li a:hover { background: var(--oc-color-workspace); }
 .oc-attention-panel li small { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
 .oc-attention-panel li strong { font: 600 var(--oc-font-size-body)/1.4 var(--oc-font-body); }
 .oc-attention-panel > p { margin: 0; padding: var(--oc-space-6) var(--oc-space-4); color: var(--oc-color-steel); text-align: center; }

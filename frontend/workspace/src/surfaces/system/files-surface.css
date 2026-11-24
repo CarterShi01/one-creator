@@ -17,7 +17,7 @@
 .oc-files-empty button { margin-left: var(--oc-space-2); }
 .oc-files-hint { margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
 .oc-files-lock { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: var(--oc-color-attention); font: .6875rem/1.3 var(--oc-font-data); }
-p.oc-files-lock { padding: 6px 8px; border-left: 3px solid var(--oc-color-attention); background: color-mix(in srgb, var(--oc-color-attention) 8%, transparent); font-size: var(--oc-font-size-meta); }
+p.oc-files-lock { padding: 6px 8px; border: 1px solid var(--oc-color-attention-line); border-radius: var(--oc-radius-large); background: color-mix(in srgb, var(--oc-color-attention) 8%, transparent); font-size: var(--oc-font-size-meta); }
 .oc-files-table-wrap { min-width: 0; overflow-x: auto; }
 .oc-files-table { width: 100%; border-collapse: collapse; font-size: var(--oc-font-size-body); }
 .oc-files-table th, .oc-files-table td { padding: 7px 8px; border-bottom: 1px solid var(--oc-color-line); text-align: left; white-space: nowrap; }
@@ -52,7 +52,7 @@ p.oc-files-lock { padding: 6px 8px; border-left: 3px solid var(--oc-color-attent
 .oc-files-counts dt { color: var(--oc-color-steel); font-size: var(--oc-font-size-utility); }
 .oc-files-counts dd { margin: 2px 0 0; font: 600 var(--oc-font-size-reading)/1.2 var(--oc-font-data); }
 .oc-files-refused ul { display: grid; gap: 4px; margin: var(--oc-space-2) 0 0; padding: 0; list-style: none; }
-.oc-files-refused li { display: grid; gap: 2px; padding: 6px 8px; border-left: 3px solid var(--oc-color-critical); font-size: var(--oc-font-size-meta); }
+.oc-files-refused li { display: grid; gap: 2px; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--oc-color-critical) 35%, var(--oc-color-line)); border-radius: var(--oc-radius-large); font-size: var(--oc-font-size-meta); }
 .oc-files-refused li code { overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .oc-files-main { padding: var(--oc-space-3); }

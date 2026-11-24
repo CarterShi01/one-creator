@@ -4,10 +4,12 @@
 .oc-project-collection > header h1 { margin: 0; font-size: var(--oc-font-size-title); outline: none; }
 .oc-project-collection > header > span { color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
 .oc-project-collection > header input { width: min(18rem, 100%); margin-left: auto; }
+/* A tag: quiet chip, small radius. */
 .oc-project-chip {
-  padding: 1px 9px; border: 1px solid var(--oc-color-line); border-radius: 12px;
-  color: var(--oc-color-trace-strong); background: var(--oc-color-trace-soft); font: inherit; font-size: var(--oc-font-size-meta); cursor: pointer;
+  min-height: 0; padding: 1px 7px; border: 0; border-radius: var(--oc-radius-small);
+  color: var(--oc-color-steel); background: var(--oc-color-chip); font: inherit; font-size: var(--oc-font-size-meta); font-weight: 400; cursor: pointer;
 }
+.oc-project-chip:hover { border: 0; color: var(--oc-color-graphite); background: var(--oc-color-selected); }
 .oc-project-list {
   margin: 0; padding: 0; list-style: none; border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large);
   background: var(--oc-color-instrument);
@@ -18,18 +20,17 @@
   padding: 12px var(--oc-space-4) 12px calc(var(--oc-space-4) + var(--depth, 0) * 28px);
   border: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer;
 }
-.oc-project-list button:hover { background: color-mix(in srgb, var(--oc-color-trace-soft) 55%, var(--oc-color-instrument)); }
+.oc-project-list button:hover { background: var(--oc-color-workspace); }
 .oc-project-list button:focus-visible { outline: 2px solid var(--oc-color-focus); outline-offset: -2px; }
 .oc-project-list__name { display: flex; gap: var(--oc-space-2); align-items: center; }
 .oc-project-list__name > span[aria-hidden] { color: var(--oc-color-steel); }
 .oc-project-list__purpose { grid-column: 1; color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
 .oc-project-list__status {
-  grid-column: 2; grid-row: 1 / span 2; padding: 2px 10px; border-radius: 12px; font-size: var(--oc-font-size-meta); white-space: nowrap;
-  color: var(--oc-color-success); background: color-mix(in srgb, var(--oc-color-success) 12%, var(--oc-color-instrument));
+  grid-column: 2; grid-row: 1 / span 2; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: var(--oc-font-size-meta); font-weight: 400; white-space: nowrap;
+  --oc-status-dot: var(--oc-color-success); color: var(--oc-color-steel);
 }
-.oc-project-list__status[data-status="paused"], .oc-project-list__status[data-status="archived"] {
-  color: var(--oc-color-steel); background: color-mix(in srgb, var(--oc-color-steel) 7%, var(--oc-color-instrument));
-}
+.oc-project-list__status::before { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--oc-status-dot, var(--oc-color-line-strong)); content: ""; }
+.oc-project-list__status[data-status="paused"], .oc-project-list__status[data-status="archived"] { --oc-status-dot: var(--oc-color-line-strong); }
 .oc-project-state { display: grid; gap: var(--oc-space-2); justify-items: start; padding: var(--oc-space-5); }
 
 .oc-project-narrow { display: grid; gap: var(--oc-space-2); }
@@ -55,8 +56,8 @@
   border: 0; border-radius: var(--oc-radius-medium); color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer;
 }
 .oc-project-pages__row > span[aria-hidden] { width: 10px; color: var(--oc-color-steel); }
-.oc-project-pages__row:hover { background: color-mix(in srgb, var(--oc-color-trace-soft) 55%, transparent); }
-.oc-project-pages__row[aria-current="true"] { color: var(--oc-color-trace-strong); background: var(--oc-color-trace-soft); font-weight: 600; }
+.oc-project-pages__row:hover { background: var(--oc-color-workspace); }
+.oc-project-pages__row[aria-current="true"] { color: var(--oc-color-graphite); background: var(--oc-color-selected); font-weight: 600; }
 .oc-project-pages__row:focus-visible { outline: 2px solid var(--oc-color-focus); outline-offset: -2px; }
 .oc-project-pages__note { padding: 4px 8px 4px calc(8px + var(--depth, 0) * 16px); color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
 .oc-project-pages__add { justify-self: start; font-size: var(--oc-font-size-body); }

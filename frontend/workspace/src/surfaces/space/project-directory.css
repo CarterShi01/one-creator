@@ -10,7 +10,7 @@
 .oc-project-tree__all:hover,
 .oc-project-tree__all:focus-visible { background: var(--oc-color-trace-soft); }
 .oc-project-tree__row[aria-current="true"],
-.oc-project-tree__all[aria-current="true"] { background: var(--oc-color-trace-soft); box-shadow: inset 3px 0 var(--oc-color-trace); }
+.oc-project-tree__all[aria-current="true"] { background: var(--oc-color-selected); }
 .oc-project-tree__glyph { grid-row: 1 / 3; color: var(--oc-color-trace); font: .8125rem/1 var(--oc-font-data); }
 .oc-project-tree strong { min-width: 0; overflow: hidden; font-size: var(--oc-font-size-body); text-overflow: ellipsis; white-space: nowrap; }
 .oc-project-tree small { min-width: 0; overflow: hidden; color: var(--oc-color-steel); font: .6875rem/1.2 var(--oc-font-data); text-overflow: ellipsis; white-space: nowrap; }

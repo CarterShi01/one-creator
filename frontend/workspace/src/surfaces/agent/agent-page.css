@@ -5,9 +5,10 @@
 .oc-agent-cards { margin-top: var(--oc-space-4); }
 .oc-agent-card__title i, .oc-agent-object__title i, .oc-agent-list i {
   display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: var(--oc-radius-medium);
-  color: var(--oc-color-instrument); background: var(--oc-color-graphite); font-style: normal; font-size: var(--oc-font-size-body);
+  color: var(--oc-color-steel); background: var(--oc-color-chip); font-style: normal; font-size: var(--oc-font-size-body); font-weight: 600;
 }
-.oc-resource-page .oc-agent-card__title i { width: 32px; height: 32px; }
+/* One neutral tile for every Agent; its state is the dot and word beside it, not the tile's colour. */
+.oc-resource-page .oc-agent-card .oc-agent-card__title i { width: 32px; height: 32px; background: var(--oc-color-chip); }
 .oc-agent-card__title > span { display: grid; gap: 1px; }
 .oc-agent-card__title small { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); font-weight: 400; }
 .oc-agent-connect { display: grid; gap: var(--oc-space-3); max-width: 46rem; margin-top: var(--oc-space-4); }
@@ -22,7 +23,7 @@
   border-radius: var(--oc-radius-medium); color: inherit; background: transparent; font: inherit; font-size: var(--oc-font-size-body); text-align: left; cursor: pointer;
 }
 .oc-agent-list button:first-child { color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
-.oc-agent-list button[aria-current="true"] { border-color: var(--oc-color-line); color: var(--oc-color-trace-strong); background: var(--oc-color-instrument); font-weight: 600; }
+.oc-agent-list button[aria-current="true"] { border-color: var(--oc-color-line); color: var(--oc-color-graphite); background: var(--oc-color-instrument); font-weight: 600; }
 .oc-agent-list i { width: 24px; height: 24px; font-size: var(--oc-font-size-meta); }
 
 .oc-agent-object { display: grid; align-content: start; }
@@ -49,12 +50,11 @@
 .oc-agent-sessions li > div { display: grid; gap: 2px; }
 .oc-agent-sessions strong { font-size: var(--oc-font-size-body); }
 .oc-agent-sessions small, .oc-agent-sessions span { color: var(--oc-color-steel); }
-.oc-agent-sessions .oc-agent-status {
-  padding: 2px 10px; border-radius: 12px; color: var(--oc-color-steel);
-  background: color-mix(in srgb, var(--oc-color-steel) 7%, var(--oc-color-instrument));
-}
-.oc-agent-sessions .oc-agent-status[data-tone="waiting"] { color: var(--oc-color-attention); background: color-mix(in srgb, var(--oc-color-attention) 12%, var(--oc-color-instrument)); }
-.oc-agent-sessions .oc-agent-status[data-tone="done"] { color: var(--oc-color-success); background: color-mix(in srgb, var(--oc-color-success) 12%, var(--oc-color-instrument)); }
+/* Status: a dot and a word. */
+.oc-agent-sessions .oc-agent-status { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: var(--oc-font-size-meta); font-weight: 400; white-space: nowrap; color: var(--oc-color-steel); }
+.oc-agent-sessions .oc-agent-status::before { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--oc-status-dot, var(--oc-color-line-strong)); content: ""; }
+.oc-agent-sessions .oc-agent-status[data-tone="waiting"] { --oc-status-dot: var(--oc-color-attention); color: var(--oc-color-attention); }
+.oc-agent-sessions .oc-agent-status[data-tone="done"] { --oc-status-dot: var(--oc-color-success); }
 @media (max-width: 900px) {
   .oc-agent-sessions li { grid-template-columns: minmax(0, 1fr) auto; }
 }

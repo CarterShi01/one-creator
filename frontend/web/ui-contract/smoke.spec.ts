@@ -425,7 +425,7 @@ test("M8 Team lists its members by group and decides a draft in Review through t
   await page.getByRole("searchbox", { name: "搜索成员" }).fill("");
   const card = page.locator('.oc-resource-review[data-kind="draft"]');
   await expect(card).toContainText("跨来源读取缺少拒绝态证据。");
-  await card.getByRole("button", { name: "Accept" }).click();
+  await card.getByRole("button", { name: "同意" }).click();
   await expect.poll(() => decisions).toEqual([{ draft_id: "draft-m8", decision: "approve", note: "" }]);
   // Retired Role-tree and Skill/Tool links land on the team.
   await page.goto("/cockpit?v=team&team_view=tools");
@@ -595,7 +595,7 @@ test("M9 an Agent shows its sessions and self-description, and its 归档方案 
   await expect(card).toContainText("想把「DP 复盘会话」归入「algorithm_practice」：1 页。");
   await card.getByRole("button", { name: "看方案" }).click();
   await expect(card).toContainText("写入项目资料：沉淀明确选择的 Agent 上下文");
-  await card.getByRole("button", { name: "Accept" }).click();
+  await card.getByRole("button", { name: "同意" }).click();
   await expect(sessions.locator("li").first()).toContainText("已归档");
   await expect(card).toHaveCount(0);
   expect(decisions).toHaveLength(1);
@@ -866,7 +866,9 @@ test("M10 mobile network loss is explicit and offline shell is fail-closed", asy
   await expect(page.locator(".oc-cache-status [role='alert']")).toContainText("离线");
   expect(writes).toBe(0);
   await context.setOffline(false);
-  await expect(status).not.toContainText("当前离线");
+  // Back online the banner goes away; freshness is a quiet word in the header again.
+  await expect(status.filter({ hasText: "当前离线" })).toHaveCount(0);
+  await expect(page.locator(".oc-sync-status").filter({ hasText: "离线" })).toHaveCount(0);
   await page.goto("/offline.html");
   await expect(page.getByRole("heading", { name: "暂时无法连接 Workspace" })).toBeVisible();
   await expect(page.getByText(/已打开的工作面可以继续查看上次读取的内容/)).toBeVisible();

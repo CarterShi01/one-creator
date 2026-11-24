@@ -111,7 +111,7 @@
 .oc-pattern-empty { max-width: 36rem; margin: auto; padding: var(--oc-space-12); color: var(--oc-color-steel); text-align: center; }
 
 
-.oc-unsupported-handoff { display: grid; max-width: 48rem; gap: var(--oc-space-3); margin: auto; padding: var(--oc-space-12) var(--oc-page-gutter); border-left: 3px solid var(--oc-color-attention); }
+.oc-unsupported-handoff { display: grid; max-width: 48rem; gap: var(--oc-space-3); margin: auto; padding: var(--oc-space-12) var(--oc-page-gutter); border: 1px solid var(--oc-color-attention-line); border-radius: var(--oc-radius-large); }
 .oc-unsupported-handoff p { margin: 0; color: var(--oc-color-attention); font-size: var(--oc-font-size-meta); font-weight: 600; }
 .oc-unsupported-handoff h1 { margin: 0; font-family: var(--oc-font-display); }
 .oc-unsupported-handoff span { color: var(--oc-color-steel); }
@@ -122,7 +122,7 @@
 .oc-mobile-frame > main { padding-bottom: 64px; }
 .oc-mobile-frame > nav { position: fixed; z-index: 5; right: var(--oc-safe-right); bottom: var(--oc-safe-bottom); left: var(--oc-safe-left); display: grid; min-height: 56px; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--oc-color-line-strong); background: var(--oc-color-instrument); }
 .oc-mobile-frame > nav a { display: grid; min-width: 44px; place-items: center; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); text-decoration: none; }
-.oc-mobile-frame > nav a[aria-current="page"] { color: var(--oc-color-trace); box-shadow: inset 0 3px var(--oc-color-trace); }
+.oc-mobile-frame > nav a[aria-current="page"] { color: var(--oc-color-graphite); box-shadow: inset 0 3px var(--oc-color-trace); }
 
 @media (max-width: 1023px) {
   .oc-context-trace ol { display: flex; overflow: auto; padding: var(--oc-space-2) var(--oc-page-gutter); }
@@ -174,7 +174,7 @@
   cursor: pointer;
 }
 .oc-accessible-tree__row > [role="treeitem"]:hover { background: color-mix(in srgb, var(--oc-color-trace) 7%, transparent); }
-.oc-accessible-tree__row > [role="treeitem"][aria-selected="true"] { color: var(--oc-color-trace); background: var(--oc-color-trace-soft); }
+.oc-accessible-tree__row > [role="treeitem"][aria-selected="true"] { color: var(--oc-color-graphite); background: var(--oc-color-selected); }
 .oc-accessible-tree__label { display: grid; min-width: 0; }
 .oc-accessible-tree__label strong,
 .oc-accessible-tree__label small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -184,8 +184,8 @@
 /* Shared version history (Team governance, space Files). */
 .oc-history { display: grid; gap: var(--oc-space-2); min-width: 0; }
 .oc-history__list { display: grid; gap: var(--oc-space-2); margin: 0; padding: 0; list-style: none; }
-.oc-history__item { display: grid; gap: var(--oc-space-1); min-width: 0; padding: var(--oc-space-3); border: 1px solid var(--oc-color-line); border-left: 3px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); }
-.oc-history__item[aria-current="true"] { border-left-color: var(--oc-color-trace); }
+.oc-history__item { display: grid; gap: var(--oc-space-1); min-width: 0; padding: var(--oc-space-3); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large); background: var(--oc-color-workspace); }
+.oc-history__item[aria-current="true"] { border-color: var(--oc-color-line-strong); background: var(--oc-color-selected); }
 .oc-history__item > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; }
 .oc-history__item > header span, .oc-history__item > header code, .oc-history__item > small { color: var(--oc-color-steel); font: .6875rem/1.4 var(--oc-font-data); overflow-wrap: anywhere; }
 .oc-history__title { min-width: 0; font-size: var(--oc-font-size-meta); line-height: 1.5; overflow-wrap: anywhere; }
@@ -226,11 +226,11 @@
 .oc-accessible-tree__toggle:hover { border: 0; background: color-mix(in srgb, var(--oc-color-steel) 12%, transparent); }
 .oc-accessible-tree__row > [role="treeitem"] { border: 0; }
 .oc-accessible-tree__row > [role="treeitem"]:hover { border: 0; }
-.oc-history__item { border-radius: var(--oc-radius-medium); border-left-width: 1px; }
-.oc-history__item[aria-current="true"] { border-color: var(--oc-color-trace); }
+.oc-history__item[aria-current="true"] { border-color: var(--oc-color-graphite); }
 .oc-history__actions button, .oc-history__actions a { min-height: 28px; font-size: var(--oc-font-size-meta); }
 
 /* One mark for "something here needs you": a count, or a plain dot for an unseen change. */
-.oc-attention-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; margin-left: 6px; border-radius: 999px; font: 600 var(--oc-font-size-utility)/1 var(--oc-font-data); }
-.oc-attention-mark[data-kind="count"] { min-width: 18px; height: 18px; padding: 0 5px; color: var(--oc-color-on-count); background: var(--oc-color-count); }
-.oc-attention-mark[data-kind="dot"] { width: 7px; height: 7px; background: var(--oc-color-trace); }
+.oc-attention-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; margin-left: 6px; border-radius: var(--oc-radius-small); font: 600 var(--oc-font-size-utility)/1 var(--oc-font-data); font-variant-numeric: tabular-nums; }
+.oc-attention-mark[data-kind="count"] { min-width: 16px; height: 16px; padding: 0 4px; color: var(--oc-color-on-count); background: var(--oc-color-count); }
+/* An unseen change is quieter than something waiting: a small dot in the text colour. */
+.oc-attention-mark[data-kind="dot"] { width: 6px; height: 6px; border-radius: 50%; background: var(--oc-color-steel); }

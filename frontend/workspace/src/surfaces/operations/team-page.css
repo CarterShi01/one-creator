@@ -22,7 +22,7 @@
 }
 .oc-team-groups[data-narrow] button { padding: 6px 8px; border-color: transparent; border-radius: var(--oc-radius-medium); background: transparent; font-size: var(--oc-font-size-body); }
 .oc-team-groups button:hover { border-color: color-mix(in srgb, var(--oc-color-trace) 30%, var(--oc-color-line)); }
-.oc-team-groups button[aria-current="true"] { border-color: var(--oc-color-line); color: var(--oc-color-trace-strong); background: var(--oc-color-instrument); }
+.oc-team-groups button[aria-current="true"] { border-color: var(--oc-color-line); color: var(--oc-color-graphite); background: var(--oc-color-instrument); }
 .oc-team-groups button span { color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
 .oc-team-groups button strong { font-weight: 600; }
 
@@ -30,12 +30,10 @@
 .oc-team-object__head { display: grid; gap: var(--oc-space-3); padding: var(--oc-space-5) var(--oc-space-6) var(--oc-space-4); border-bottom: 1px solid var(--oc-color-line); }
 .oc-team-object__title { display: flex; gap: var(--oc-space-3); align-items: center; }
 .oc-team-object__title h1 { margin: 0; font-size: var(--oc-font-size-display); outline: none; }
-.oc-team-chip {
-  padding: 2px 10px; border-radius: 12px; font-size: var(--oc-font-size-meta);
-  color: var(--oc-color-trace-strong); background: var(--oc-color-trace-soft);
-}
-.oc-team-chip[data-group="builtin"] { color: var(--oc-color-steel); background: color-mix(in srgb, var(--oc-color-steel) 7%, var(--oc-color-instrument)); }
-.oc-team-chip[data-group="candidate"] { color: var(--oc-color-attention); background: color-mix(in srgb, var(--oc-color-attention) 12%, var(--oc-color-instrument)); }
+.oc-team-chip { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: var(--oc-font-size-meta); font-weight: 400; white-space: nowrap; --oc-status-dot: var(--oc-color-success); color: var(--oc-color-steel); }
+.oc-team-chip::before { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--oc-status-dot, var(--oc-color-line-strong)); content: ""; }
+.oc-team-chip[data-group="builtin"] { --oc-status-dot: var(--oc-color-line-strong); }
+.oc-team-chip[data-group="candidate"] { --oc-status-dot: var(--oc-color-attention); color: var(--oc-color-attention); }
 .oc-team-facts { display: flex; flex-wrap: wrap; gap: var(--oc-space-3) var(--oc-space-6); margin: 0; font-size: var(--oc-font-size-body); }
 .oc-team-facts > div { max-width: 28rem; }
 .oc-team-facts dt { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }

@@ -215,7 +215,7 @@ function EditForm({ member, onDone }: { readonly member: Member; readonly onDone
       onDone("已提交草案，在右侧 Review 里决定。");
     }, (reason: unknown) => { setError(failure(reason, "草案没有提交，请重试。")); setBusy(false); });
   }}>
-    <p>改动不会马上生效：提交后成为一份草案，你在 Review 里 Accept 后才生效。</p>
+    <p>改动不会马上生效：提交后成为一份草案，你在右侧「等你决定」里同意后才生效。</p>
     <label>职责<input required maxLength={400} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
     <label>正文<textarea required rows={14} value={instructions} onChange={(event) => setInstructions(event.target.value)}
       placeholder="在什么情况下、怎么做、为什么" /></label>
