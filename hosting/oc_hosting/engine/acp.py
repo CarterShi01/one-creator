@@ -321,6 +321,10 @@ class _Session:
         self.last = ""
         self.request: dict | None = None
         self.request_rpc_id = None
+        #: Further permission requests that arrived while one was pending. An
+        #: Agent may run tools in parallel and ask for several at once; each is
+        #: answered in turn, never dropped (a dropped one leaves the Agent waiting).
+        self.waiting_requests: deque[tuple[object, dict]] = deque()
         self.turn_open = False
         self.queue: deque[str] = deque()
         self.stopping = False
@@ -390,6 +394,10 @@ class AcpEngine:
                 with self._lock:
                     if session.stopping:
                         connection.respond(request_id, acp.permission_cancelled())
+                        return
+                    if session.request is not None:
+                        session.waiting_requests.append(
+                            (request_id, acp.permission_request(request_id, params)))
                         return
                     session.request = acp.permission_request(request_id, params)
                     session.request_rpc_id = request_id
@@ -619,7 +627,11 @@ class AcpEngine:
             rpc_id = session.request_rpc_id
             valid = {option["id"] for option in session.request.get("options") or ()}
             session.request, session.request_rpc_id = None, None
-            session.status = RUNNING if session.turn_open else IDLE
+            if session.waiting_requests:
+                session.request_rpc_id, session.request = session.waiting_requests.popleft()
+                session.status = WAITING_INPUT
+            else:
+                session.status = RUNNING if session.turn_open else IDLE
             session.updates += 1
         result = (acp.permission_selected(choice) if choice and choice in valid
                   else acp.permission_cancelled())
@@ -633,12 +645,14 @@ class AcpEngine:
         with self._lock:
             session.stopping = True
             pending, session.request = session.request_rpc_id, None
+            queued = [rpc for rpc, _request in session.waiting_requests]
+            session.waiting_requests.clear()
             session.status = GONE
         connection = session.connection
         if connection is None:
             return
-        if pending is not None:
-            connection.respond(pending, acp.permission_cancelled())
+        for rpc in ([pending] if pending is not None else []) + queued:
+            connection.respond(rpc, acp.permission_cancelled())
         if session.session_id:
             try:
                 connection.notify(acp.SESSION_CANCEL, acp.cancel_params(session.session_id))

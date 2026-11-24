@@ -32,7 +32,7 @@ from . import __version__, prompts
 from .config import Config
 from .engine.base import (FAILED, GONE, IDLE, NEEDS_AUTH, WAITING_INPUT, Engine, EngineError,
                           SessionSpec)
-from .engine.acp_protocol import option_for
+from .engine.acp_protocol import is_oc_tool, option_for
 from .oc import LeaseClient, OCError
 from .state import Hold, State
 
@@ -66,7 +66,7 @@ def _inside(path: str, folder: str) -> bool:
 def auto_answer(level: str, request: dict, workspace: str) -> bool:
     """Whether the local confirmation level lets this request go ahead without the person."""
 
-    if level == "never":
+    if level == "never" or is_oc_tool(request):
         return True
     if level != "project-files":
         return False

@@ -92,7 +92,13 @@ Date: 2026-11-24 · 分支 `feat/automation-two-lines` · 决策 [ADR 0171](../a
 | 真实适配器：`@zed-industries/claude-agent-acp@0.23.1`、`@agentclientprotocol/codex-acp@2.10.0`，用 `acp_protocol.py` 的形状发 `initialize` 与 `session/new` | 两者都接受；协议版本 1；都声明支持 HTTP MCP 与载入会话；Claude 带请求头的 HTTP MCP 会话建成；Codex 未登录时 `session/new` 回 `-32000 Authentication required`；Claude 未登录时 `session/new` 成功、第一次 `session/prompt` 回 `-32000`（不调用模型） |
 | 真实适配器 + `AcpEngine.probe`（PATH 上放会失败的替身 `claude`、`codex`） | 引擎用客户端的 Node 启动两个适配器，并把用户的可执行文件经 `CLAUDE_CODE_EXECUTABLE` / `CODEX_PATH` 交给适配器；替身失败时报告「launch-failed」 |
 
-没跑：真实 Agent、真实适配器、Electron 真机、受保护的原生构建、`official/site/scripts/test-edge.mjs`（要 Docker）。
+**真实 Agent 全链路（开发机 Linux arm64，已登录的 Claude Code）**：`hosting/tests/real_agent_chain.py claude`——
+真实 OC MCP → 托管驱动器 → ACP 引擎 → `claude-agent-acp` → 本机 `claude`。一个托管任务 49 秒完成并提交，`hello.txt` 内容正确；
+确认档位「每次都问我」下，人只被问了两次（写文件、跑命令），在 OC 里回答后送回 Agent。跑这条链时发现并修掉两个缺陷：
+（1）Agent 调用 OC 自己的 MCP 工具（Claude 记作 `mcp__oc__*`）也被当成权限问题去问人——现在一律放行，OC 对每次调用自己做校验；
+（2）Agent 并行调用两个工具时会同时发来两个权限请求，引擎只留最后一个，第一个永远没人答，会话卡住直到 10 分钟后重开——现在排队逐个回答。
+
+没跑：Codex（本机没装）、其他 Agent、Electron 真机、Windows 与 Mac、受保护的原生构建、`official/site/scripts/test-edge.mjs`（要 Docker）。
 
 ## 四、测试机清单
 
@@ -100,10 +106,10 @@ Date: 2026-11-24 · 分支 `feat/automation-two-lines` · 决策 [ADR 0171](../a
 
 | # | 检查 | 依据 |
 | --- | --- | --- |
-| H1 | 第 0 步 A 组：用 `tools/spikes/acp/` 的探测脚本核对 `hosting/oc_hosting/engine/acp_protocol.py` 的每个形状（`auth_required` 的错误码与出现时机、HTTP MCP 的 `headers` 格式、stdio 服务器是否省略 `type`、工具调用 `kind` 与 `locations` 的取值、`allow_always` 是否写进 Agent 的全局设置）；不一致就改这一个文件 | 托管子任务的 11 条待验证 |
+| H1 | Claude 已在真机上核对（见三）。其余 Agent 照做——第 0 步 A 组：用 `tools/spikes/acp/` 的探测脚本核对 `hosting/oc_hosting/engine/acp_protocol.py` 的每个形状（`auth_required` 的错误码与出现时机、HTTP MCP 的 `headers` 格式、stdio 服务器是否省略 `type`、工具调用 `kind` 与 `locations` 的取值、`allow_always` 是否写进 Agent 的全局设置）；不一致就改这一个文件 | 托管子任务的 11 条待验证 |
 | H2 | 已钉版（见三）。还要：在 `ELECTRON_RUN_AS_NODE` 下跑两个适配器；运行时不联网下载；Windows 上 `CLAUDE_CODE_EXECUTABLE` / `CODEX_PATH` 指向 npm 的 `.cmd` 垫片能否启动，不能就改为解析到真实入口 | 详细设计 2.6 |
 | H3 | 核实 `hands/adapters/directory.json` 每一条的启动命令、探测名、安装与登录命令，并把核实过的改成 `verified: true` | 目录 12 条全部未核实 |
-| H4 | Claude 订阅能否经适配器使用（第 0 步 A3）；不能则只给 Claude 换通道 | 最大风险 |
+| H4 | 技术上可行：开发机上用订阅登录的 Claude Code 经适配器完成了真实任务。还要核对 Anthropic 当前条款是否允许这样用、用量记在哪里（第 0 步 A3） | 最大风险 |
 | H5 | Windows：`.cmd` 垫片的 `cmd /d /s /c` 包装、UTF-8；打开终端登录；开机自启后托管自动恢复 | — |
 | H6 | 用真实客户端在 Windows 与 Mac 上走一遍：开启 → Agent 就绪列表 → 选文件夹 → 完成 → 建一个托管任务 → 权限确认出现在消息里 → 允许一次 → 任务提交 | 执行页与消息页 |
 | H7 | 每个 Agent 的「检查」会开一个从不发提示的空会话来判断是否要登录：确认不花钱、留下的历史可以接受。已知：Claude 适配器不声明登录方式、未登录也能建会话，所以「检查」显示就绪，第一个任务时才得到 `-32000` 并转为「需要登录」、任务交回 | 托管子任务第 4 条 |

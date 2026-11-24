@@ -138,6 +138,20 @@ class AcpEngineTest(EngineCase):
         with self.assertRaises(Exception):
             engine.answer(ref, request["id"], "yes")
 
+    def test_parallel_permission_requests_are_each_answered(self):
+        engine = self.engine()
+        with self.mode(mode="parallel"):
+            ref = engine.open(self.spec())
+            titles = []
+            for _ in range(2):
+                waiting = wait_for(lambda: engine.state(ref).status == WAITING_INPUT
+                                   and engine.state(ref).request["title"] not in titles
+                                   and engine.state(ref))
+                titles.append(waiting.request["title"])
+                engine.answer(ref, waiting.request["id"], "yes")
+            wait_for(lambda: engine.state(ref).status == IDLE)
+        self.assertEqual(sorted(titles), ["Write a.txt", "Write b.txt"])
+
     def test_auth_required_is_a_failure_that_says_needs_auth(self):
         engine = self.engine()
         with self.mode(mode="auth"):
@@ -335,3 +349,11 @@ class InstalledAgentPointerTests(unittest.TestCase):
             missing = {"node": "/usr/bin/node"}.get
             with self.assertRaises(engine_acp._LaunchError):
                 engine_acp.launch_command(row, missing, _Path(root))
+
+
+class OcToolPermissionTests(unittest.TestCase):
+    def test_calls_to_oc_itself_never_reach_the_person(self):
+        from oc_hosting.driver import auto_answer
+        oc_call = {"kind": "other", "title": "mcp__oc__contexture_invoke", "locations": []}
+        self.assertTrue(auto_answer("ask", oc_call, "/work"))
+        self.assertFalse(auto_answer("ask", {"kind": "other", "title": "mcp__github__push"}, "/work"))

@@ -7,6 +7,8 @@ Behaviour is chosen with environment variables:
     ``normal``     every prompt sends two updates and ends with ``end_turn``;
     ``permission`` the first prompt asks ``session/request_permission`` and
                    ends after the answer (the chosen option id is echoed in an update);
+    ``parallel``   the first prompt asks two permissions at once (two tools in
+                   parallel) and ends only after both are answered;
     ``auth``       ``session/new`` and ``session/load`` fail with ``auth_required``;
     ``exit``       the process exits in the middle of the first prompt;
     ``hang``       prompts never end (until ``session/cancel``).
@@ -76,6 +78,24 @@ def prompt(request_id, params: dict, first: list) -> None:
         update(session, {"sessionUpdate": "tool_call_update", "toolCallId": "call-1",
                          "status": "completed", "title": f"answered {outcome.get('optionId') or outcome.get('outcome')}"})
         send({"id": request_id, "result": {"stopReason": "cancelled" if outcome.get("outcome") == "cancelled" else "end_turn"}})
+        return
+    if MODE == "parallel" and first[0]:
+        first[0] = False
+        asked = []
+        for title in ("Write a.txt", "Write b.txt"):
+            number = next(_ids)
+            _waiting[number] = {"done": threading.Event()}
+            asked.append(number)
+            send({"id": number, "method": "session/request_permission", "params": {
+                "sessionId": session,
+                "toolCall": {"toolCallId": f"call-{number}", "title": title, "kind": "edit",
+                             "locations": [{"path": os.path.join(os.getcwd(), title[6:])}]},
+                "options": [{"optionId": "yes", "name": "Allow", "kind": "allow_once"},
+                            {"optionId": "no", "name": "Reject", "kind": "reject_once"}]}})
+        for number in asked:
+            _waiting[number]["done"].wait()
+            _waiting.pop(number)
+        send({"id": request_id, "result": {"stopReason": "end_turn"}})
         return
     first[0] = False
     update(session, {"sessionUpdate": "tool_call", "toolCallId": "call-2", "title": "Read file",

@@ -214,3 +214,15 @@ def option_for(options: list[dict], choice: str) -> str | None:
 
 
 __all__ = [name for name in dir() if not name.startswith("_")]
+
+
+#: How Agents name a tool of the MCP server hosting attaches as ``oc``. Calls to
+#: OC itself are the Task's own work channel and OC checks each one, so they
+#: are never put to the person. Claude Code names them ``mcp__oc__<tool>``
+#: (seen 2026-11-24 with claude-agent-acp 0.23.1); other Agents: step 0.
+OC_TOOL_TITLE_PREFIXES = ("mcp__oc__",)
+
+
+def is_oc_tool(request: dict) -> bool:
+    title = str(request.get("title") or "")
+    return title.startswith(OC_TOOL_TITLE_PREFIXES)
