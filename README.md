@@ -1,5 +1,67 @@
 # OC 客户端：调性与 taste 优化方案（评审用）
 
+## 实施结果（2026-11-24，分支 `feat/client-taste`）
+
+这一节是**真实代码**跑出来的截图（不是样机），数据是仓库测试用的假数据。分支在本地，未推送、未合入 master。
+交接文档 `docs/briefs/client-taste-handoff.md` 写了与方案不同的地方和测试机要在真机上看的清单。
+
+**项目（暖白，默认）**
+
+![项目](img/result/project.png)
+
+**同一页，四套色调**
+
+![项目 · 四套色调](img/result/grid-project.png)
+
+**功能区：鼠标停在给 Agent 的动作上，下方浮出将要复制的原句；点击后变成「已复制」**
+
+![悬停](img/result/hover.png)
+
+![已复制](img/result/copied.png)
+
+**窗口变窄：直接操作先只显示图标，再收进「…」；给 Agent 的动作始终带名字**
+
+![窄窗口](img/result/narrow.png)
+
+**外观设置（系统 › 设置 › 外观；也可以 Ctrl K 输入「色调」）**
+
+![外观 · 暖白](img/result/appearance.png)
+
+![外观 · 暖黑](img/result/appearance-ink.png)
+
+**Agent**
+
+![Agent](img/result/agent.png)
+
+![Agent · 四套色调](img/result/grid-agent.png)
+
+**工作（依赖图）**
+
+![工作](img/result/work.png)
+
+![工作 · 四套色调](img/result/grid-work.png)
+
+**自动化 › 消息**
+
+![消息](img/result/messages.png)
+
+![消息 · 四套色调](img/result/grid-messages.png)
+
+**项目未打开页面时的空状态**
+
+![空状态](img/result/project-empty.png)
+
+**首次启动与连接**（只改样式，文案和流程没动）
+
+![首次启动](img/result/firstrun-choose.png)
+
+![连接我的 OC](img/result/firstrun-remote.png)
+
+---
+
+以下是实施前的评审材料。
+
+
 基于 master `6c12a99a2`（OC 0.5.0）的客户端代码。这个分支只有说明和图片，看完可以删除。
 
 - 「现状」的图是用仓库自带的 UI 合同测试和假数据，从当前代码实际跑出来的。
