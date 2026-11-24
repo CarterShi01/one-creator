@@ -22,25 +22,27 @@ export const quietAttentionFixture = {
 export function setupContractV3(origin: string) {
   const endpoint = `${origin}/mcp`;
   return {
-    schema_version: "oc.agent-setup/3", product: "ContextOctopus", oc_origin: origin,
+    schema_version: "oc.agent-setup/4", product: "ContextOctopus", oc_origin: origin,
     setup_url: `${origin}/setup`, contract_url: `${origin}/api/setup`,
     connect: { schema: "oc.agent-connect/1", preferred: "direct_mcp",
       summary: "Connecting an Agent is one MCP endpoint and one browser consent.",
-      steps: [`Add ${endpoint} to this Agent as a streamable-http MCP server named oc.`, "Start the Agent's MCP sign-in.", "Call work/claim/register-agent once."],
+      steps: [`Add ${endpoint} to this Agent as a streamable-http MCP server named oc.`, "Start the Agent's MCP sign-in; the person picks its kind and role on the consent page."],
       not_needed: ["OC Client", "a local OC", "a bearer token"] },
     direct_mcp: { schema: "oc.direct-mcp-setup/1", preferred: true, endpoint, transport: "streamable-http",
       authorization: "oauth-authorization-code-pkce", browser_confirmation: true,
       clients: [
         { id: "claude", label: "Claude Code", connection_name: "oc", add_command: `claude mcp add --transport http oc ${endpoint}`,
-          login_command: "/mcp", completion: "Run /mcp inside Claude Code and authenticate in the browser",
+          login_command: "",
           lines: [`claude mcp add --transport http oc ${endpoint}`], then: "然后在 Claude Code 里输入 /mcp，选择 oc，在浏览器里同意一次。" },
         { id: "codex", label: "Codex", connection_name: "oc", add_command: `codex mcp add oc --url ${endpoint}`,
-          login_command: "codex mcp login oc", completion: "codex mcp list reports OAuth",
+          login_command: "codex mcp login oc",
           lines: [`codex mcp add oc --url ${endpoint}`, "codex mcp login oc"], then: "第二行会打开浏览器，在里面同意一次。" },
+        { id: "hermes", label: "Hermes", connection_name: "oc", add_command: "", login_command: "", lines: [],
+          then: `在 Hermes 的配置里加入 oc：url 为 ${endpoint}，然后运行 hermes mcp login oc。` },
       ],
-      instruction: `请把你自己接入我的 OC：把 ${endpoint} 添加为名为 oc 的 MCP 服务（streamable-http），然后发起它的 MCP 登录，我会在浏览器里同意一次。连接成功后调用一次 work/claim/register-agent 登记你自己。不要向我要密码或 token；做不到的步骤如实告诉我。完整说明在 ${origin}/setup 。`,
+      instruction: `请把你自己接入我的 OC：把 ${endpoint} 添加为名为 oc 的 MCP 服务（streamable-http），然后发起它的 MCP 登录，我会在浏览器里同意一次，并在同意页选好你是哪个 Agent。不要向我要密码或 token；做不到的步骤如实告诉我。完整说明在 ${origin}/setup 。`,
       generic: "Add the endpoint as a streamable-http MCP server named oc and start the Agent's own MCP sign-in.",
-      after_connect: { tool: "work/claim/register-agent", instruction: "Call register-agent once." } },
+    },
     dispatch: { schema: "oc.agent-dispatch/2", role: "work/claim",
       tools: { register: "work/claim/register-agent", next: "work/claim/next-task", report: "work/claim/report-progress",
         ask: "work/claim/ask-human", submit: "work/claim/submit-task", release: "work/claim/release-task" },
@@ -519,12 +521,13 @@ export const m9DispatchFixture = {
   held: [m9LeaseFixture],
   agents: [
     { agent_key: "agent-claude-studio", agent: "claude", label: "Claude Code · Singapore 2",
-      projects: ["algorithm_practice"], state: "on_call", wake_level: "resident",
+      projects: ["algorithm_practice"], state: "on_call", wake_level: "hosted",
       last_seen_at: "2026-09-04T13:40:00+08:00", idle_seconds: 1200, registered: true, client_id: "oc-hand-claude" },
     { agent_key: "agent-codex-laptop", agent: "codex", label: "Codex",
       projects: [], state: "needs_reminder", wake_level: "human",
       last_seen_at: null, idle_seconds: null, registered: true, client_id: "oc-hand-codex" },
   ],
+  machines: [] as unknown[],
   settings: { lease_seconds: 900, report_every_seconds: 300, unclaimed_after_seconds: 3600 },
   observed_at: "2026-09-04T14:00:00+08:00",
 };
@@ -660,15 +663,29 @@ export async function mockM6TodayApi(page: Page) {
   const modules = () => ({ ...quietModules, system: { waiting: 1, unseen: 0 }, project: { waiting: 0, unseen: 1 } });
   await page.route("**/v1/attention", (route) => route.fulfill({ json: {
     ...quietAttentionFixture, items: [hubMessage()], waiting: 1, modules: modules() } }));
+  let intent: { agent: string; expires_at: string } | null = null;
   await page.route("**/v1/automation/overview", (route) => route.fulfill({ json: {
-    ok: true, schema: "oc.automation-overview/1", seat,
-    health: seat ? (seat.state === "paused" ? "paused" : "waiting") : "none", definition,
+    ok: true, schema: "oc.automation-overview/2", seat,
+    health: seat ? (seat.state === "paused" ? "paused" : "waiting") : "none",
+    interval_seconds: null, expected_interval_seconds: 300, definition,
     counts: { you: 1, router: 0, work: 0, unseen: 1 }, modules: modules(),
     candidates: [
       { client_id: "oc-hand-muse", label: "Muse", agent: "muse", last_seen_at: "2026-09-01T20:50:00+08:00", is_router: seat?.client_id === "oc-hand-muse" },
       { client_id: "oc-hand-studio-mac", label: "studio-mac", agent: "codex", last_seen_at: null, is_router: false },
     ],
-    sentence: "请用 OC 的 automation/router 开始替我值守。", observed_at: "2026-09-01T21:00:00+08:00" } }));
+    agents: [{ id: "openclaw", name: "OpenClaw", verified: false }, { id: "hermes", name: "Hermes", verified: false }, { id: "other", name: "其他 Agent", verified: false }],
+    sentence: "请把你自己接入我的 OC 并替我值守。① 把 {endpoint} 添加为名为 oc 的 MCP 服务。",
+    duty_sentence: "请用 OC 的 automation/router 替我值守：先签到（check-in）。",
+    fix_sentence: "用 OC 的 automation/router 签到，并确认每 5 分钟回来一次的定时还在运行。",
+    intent, recent: [], observed_at: "2026-09-01T21:00:00+08:00" } }));
+  await page.route("**/v1/automation/seat/intent", (route) => {
+    const agent = (route.request().postDataJSON() as { agent: string }).agent;
+    intent = { agent, expires_at: "2026-09-01T21:30:00+08:00" };
+    return route.fulfill({ json: { ok: true, intent, sentence: `请把你自己接入我的 OC 并替我值守（${agent}）。① 把 {endpoint} 添加为名为 oc 的 MCP 服务。` } });
+  });
+  await page.route("**/v1/automation/schedules", (route) => route.fulfill({ json: {
+    ok: true, schema: "oc.automation-schedules/1", schedules: [], missed_last_day: 0,
+    hosting_online: false, router: seat ? "waiting" : "none", observed_at: "2026-09-01T21:00:00+08:00" } }));
   await page.route("**/v1/automation/messages?*", (route) => {
     const filter = new URL(route.request().url()).searchParams.get("filter") ?? "you";
     const messages = filter === "you" || filter === "all" || filter === "open" ? [hubMessage()] : [];

@@ -84,8 +84,8 @@ docs/core-zone-firewall-baseline.local.md
 # Local Playwright CLI session snapshots and console logs.
 /.playwright-cli/
 
-# Omnigent's wrapped Codex harness keeps each live session's private CODEX_HOME
-# beside its workspace and removes it when the session stops. It contains
+# A wrapped Codex harness (the retired engine) kept each live session's private
+# CODEX_HOME beside its workspace and removed it when the session stopped. It contains
 # authentication symlinks and runtime databases, so it must never enter Git.
 /.codex-tmp/
 

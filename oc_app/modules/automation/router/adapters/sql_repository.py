@@ -47,6 +47,17 @@ CREATE INDEX ix_automation_decision_time
   ON automation_decision(principal_ref, created_at);
 """
 
+#: "The next connection this person allows becomes the router": written when
+#: the person copies the router sentence, read once on the consent page.
+#: Appended to the single migration tail (``oc_app.bootstrap.retired_schemas``).
+SEAT_INTENT_SQL = """
+CREATE TABLE IF NOT EXISTS automation_seat_intent (
+  principal_ref TEXT PRIMARY KEY,
+  expires_at    TEXT NOT NULL,
+  doc           TEXT NOT NULL CHECK(json_valid(doc))
+);
+"""
+
 #: Tables of the automation OC used to run itself (task sessions, attempts,
 #: runners, lanes, per-project policy). Nothing has read them since Omnigent and
 #: Prefect left on 2026-11-10, and the owner allowed their rows to go.
@@ -83,6 +94,14 @@ class SqlAutomationRepository(SQLiteRepository):
             ).fetchone()
         return json.loads(row["doc"]) if row is not None else None
 
+    def seats_with_deferred(self) -> list[dict]:
+        with self._read() as connection:
+            rows = connection.execute(
+                "SELECT doc FROM automation_seat WHERE json_array_length("
+                "coalesce(json_extract(doc,'$.deferred_push'),'[]'))>0",
+            ).fetchall()
+        return [json.loads(row["doc"]) for row in rows]
+
     def seat_for_client(self, principal_ref: str, client_id: str) -> dict | None:
         seat = self.seat(principal_ref)
         return seat if seat and client_id and seat.get("client_id") == client_id else None
@@ -113,6 +132,29 @@ class SqlAutomationRepository(SQLiteRepository):
                 "DELETE FROM automation_seat WHERE principal_ref=?", (principal_ref,),
             ).rowcount
         return count == 1
+
+    # ----------------------------------------------------------- seat intent
+    def intent(self, principal_ref: str) -> dict | None:
+        with self._read() as connection:
+            row = connection.execute(
+                "SELECT doc FROM automation_seat_intent WHERE principal_ref=?", (principal_ref,),
+            ).fetchone()
+        return json.loads(row["doc"]) if row is not None else None
+
+    def save_intent(self, intent: dict) -> dict:
+        with self._write() as connection:
+            connection.execute(
+                "INSERT INTO automation_seat_intent(principal_ref,expires_at,doc) VALUES(?,?,?) "
+                "ON CONFLICT(principal_ref) DO UPDATE SET expires_at=excluded.expires_at,"
+                "doc=excluded.doc",
+                (intent["principal_ref"], intent["expires_at"], _json(intent)),
+            )
+        return intent
+
+    def clear_intent(self, principal_ref: str) -> None:
+        with self._write() as connection:
+            connection.execute("DELETE FROM automation_seat_intent WHERE principal_ref=?",
+                               (principal_ref,))
 
     # ------------------------------------------------------------ definition
     def definition(self, principal_ref: str, version: int | None = None) -> dict | None:

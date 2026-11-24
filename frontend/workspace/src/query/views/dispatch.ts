@@ -9,7 +9,7 @@ import type {
   DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest,
   Lease, LeaseControlAction, LeaseReceipt, TaskLeaseView,
 } from "@oc/contract/work-dispatch";
-import { setupOrigin, validateAgentSetup, type AutopilotSetup } from "@oc/contract/agent-setup";
+import { setupOrigin, validateAgentSetup, type DirectoryAgent, type HostingSetup, type RouterSetup } from "@oc/contract/agent-setup";
 import { rejected, type OcReader } from "./reader";
 
 const PROJECT = /^[A-Za-z0-9._~-]{1,128}$/;
@@ -112,7 +112,7 @@ export function reachabilityLabel(state: DispatchOverview["agents"][number]["sta
 
 /** One Agent whose own MCP sign-in is known: the lines a person runs in its terminal. */
 export interface AgentConnectCommand {
-  readonly id: "claude" | "codex";
+  readonly id: string;
   readonly label: string;
   readonly lines: readonly string[];
   /** What the person does after the lines, in the Agent itself. */
@@ -124,7 +124,9 @@ export interface AgentSetupInstruction {
   readonly mcpUrl: string;
   readonly commands: readonly AgentConnectCommand[];
   readonly instruction: string;
-  readonly afterConnect: string;
+  /** The Agent directory (agent-setup/4); empty from older servers. */
+  readonly directory: readonly DirectoryAgent[];
+  readonly router: RouterSetup | null;
 }
 
 /**
@@ -145,13 +147,13 @@ export async function agentSetupInstruction(reader: OcReader, signal?: AbortSign
     mcpUrl: direct.endpoint,
     commands: direct.clients.map((client) => ({ id: client.id, label: client.label, lines: client.lines, then: client.then })),
     instruction: direct.instruction,
-    afterConnect: direct.after_connect?.instruction
-      ?? "请调用 OC 的 work/claim/register-agent 登记你自己，projects 留空。",
+    directory: contract.directory ?? [],
+    router: contract.router ?? null,
   };
 }
 
 
-/** Machines where OC Autopilot can run Tasks now, optionally for one Project. */
+/** Hosting computers that can run Tasks now, optionally for one Project. */
 export function unattendedMachines(overview: DispatchOverview | undefined, project?: string | null): DispatchOverview["machines"] {
   return (overview?.machines ?? []).filter((machine) => machine.online
     && (!project || machine.projects.length === 0 || machine.projects.includes(project)));
@@ -180,12 +182,12 @@ export function instantLabel(value: string | null | undefined): string {
 }
 
 
-/** The OC Autopilot section of this OC's public setup contract, or null when it has none. */
-export async function autopilotSetup(reader: OcReader, publicOrigin: string, signal?: AbortSignal): Promise<AutopilotSetup | null> {
+/** The hosting section of this OC's public setup contract, or null when it has none. */
+export async function hostingSetup(reader: OcReader, publicOrigin: string, signal?: AbortSignal): Promise<HostingSetup | null> {
   const origin = setupOrigin(publicOrigin.replace(/\/+$/, "/"));
   if (!origin) return null;
   try {
-    return validateAgentSetup(await reader.get("/api/setup", signal), origin).autopilot ?? null;
+    return validateAgentSetup(await reader.get("/api/setup", signal), origin).hosting ?? null;
   } catch {
     return null;
   }
@@ -193,17 +195,17 @@ export async function autopilotSetup(reader: OcReader, publicOrigin: string, sig
 
 
 /** The install command with this registration's one-time code filled in. */
-export function autopilotInstallCommand(setup: AutopilotSetup | null | undefined, token: string): string | null {
+export function hostingInstallCommand(setup: HostingSetup | null | undefined, token: string): string | null {
   if (!setup?.install_command || !/^oc_bootstrap_[A-Za-z0-9_-]{20,}$/.test(token)) return null;
   return setup.install_command.replace("{token}", token);
 }
 
-/** A signed-in person asks OC for a one-time OC Autopilot install code. */
-export function createAutopilotRegistration(reader: OcReader): Promise<{ readonly token: string; readonly expires_in: number }> {
-  return reader.post("/v1/account/autopilot/registrations", {}) as Promise<{ readonly token: string; readonly expires_in: number }>;
+/** A signed-in person asks OC for a one-time hosting install code. */
+export function createHostingRegistration(reader: OcReader): Promise<{ readonly token: string; readonly expires_in: number }> {
+  return reader.post("/v1/account/hosting/registrations", {}) as Promise<{ readonly token: string; readonly expires_in: number }>;
 }
 
 /** Forget a machine in Work; the answer names the credentials to revoke in Account. */
-export function forgetAutopilotMachine(reader: OcReader, machine: string): Promise<{ readonly credential_labels: readonly string[] }> {
+export function forgetHostingMachine(reader: OcReader, machine: string): Promise<{ readonly credential_labels: readonly string[] }> {
   return reader.post("/v1/work/machines/remove", { machine }) as Promise<{ readonly credential_labels: readonly string[] }>;
 }

@@ -76,6 +76,13 @@ from .access_administration import ProjectAccessAdministration, TenantAccessAdmi
 from .runtime_profile import selected_runtime_profile
 
 
+
+def _agent_directory() -> list[dict]:
+    """The Agent directory as pages render it; the endpoint is filled in by the page."""
+
+    from hands.adapters.directory import public_directory
+    return public_directory("{endpoint}")
+
 class ApplicationServices:
     """The in-process OC application graph.
 
@@ -358,6 +365,7 @@ class ApplicationServices:
             readers={"work": self._recall_task, "project": self._recall_project},
             connections=self.agent.roster.router_candidates,
             changes=self.resource_changes,
+            directory=_agent_directory,
         )
         self.plan_api = PlanAccess.from_environment()
         self.instance_address_api = InstanceAddress.from_environment(

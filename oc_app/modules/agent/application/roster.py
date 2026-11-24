@@ -100,6 +100,9 @@ class AgentRoster:
             entry["label"] = renamed or str(registered.get("client_name") or "")
             # The registered client name tells the roster the Agent's kind (05-F9).
             entry["client_name"] = str(registered.get("client_name") or "")
+            # The kind the person picked on the consent page wins over any guess.
+            if registered.get("agent_kind"):
+                entry["agent_kind"] = str(registered["agent_kind"])
             if renamed:
                 entry["display_name"] = renamed
         return list(latest.values())
@@ -114,8 +117,11 @@ class AgentRoster:
                 continue
             client = (str(row.get("oauth_client_id") or "") if kind == "oauth_mcp"
                       else f"oc-{kind}-{row.get('label')}")
-            rows.append({"client_id": client, "label": str(row.get("label") or ""),
-                         "agent": str(row.get("engine") or ""),
+            registered = (self.clients.get_client(client) or {}) if kind == "oauth_mcp" else {}
+            label = str(registered.get("display_name") or registered.get("client_name")
+                        or row.get("label") or "")
+            rows.append({"client_id": client, "label": label,
+                         "agent": str(registered.get("agent_kind") or row.get("engine") or ""),
                          "last_seen_at": row.get("last_seen")})
         return rows
 

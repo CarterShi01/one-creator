@@ -133,6 +133,9 @@ class OAuthHttpApplication:
     issuer: str
     resource: str
     registration_throttle: LoginThrottle = field(default_factory=LoginThrottle)
+    #: Automation's consent hooks: ``consent_choices`` and ``bind_at_consent``.
+    #: ``None`` keeps the plain allow / deny page.
+    consent: Any = None
 
     @property
     def enabled(self) -> bool:
@@ -299,7 +302,8 @@ class OAuthHttpApplication:
             await _redirect(send, "/v1/auth/start?" + urlencode({"return_to": return_to}))
             return
         if method == "GET":
-            await self._consent(send, params, str(client.get("client_name") or "MCP client"))
+            await self._consent(send, params, str(client.get("client_name") or "MCP client"),
+                                self._choices(principal.subject, client))
             return
         headers = _headers(scope)
         origin = headers.get("origin")
@@ -328,23 +332,73 @@ class OAuthHttpApplication:
                 "error": "temporarily_unavailable", "state": params["state"],
             }))
             return
+        self._remember_choice(principal.subject, params, client)
         await _redirect(send, _with_query(params["redirect_uri"], {
             "code": grant["code"], "state": params["state"],
         }))
 
-    async def _consent(self, send: Any, params: dict[str, str], client_name: str) -> None:
+    def _choices(self, owner: str, client: dict) -> dict | None:
+        if self.consent is None:
+            return None
+        try:
+            return self.consent.consent_choices(owner, str(client.get("client_name") or ""))
+        except Exception:
+            return None  # the page still offers allow / deny
+
+    def _remember_choice(self, owner: str, params: dict[str, str], client: dict) -> None:
+        """Keep what the person picked: the Agent's kind, and whether it is their router."""
+
+        agent = str(params.get("agent_kind") or "").strip().lower()
+        role = str(params.get("role") or "work").strip().lower()
+        if agent == "other":
+            agent = ""
+        try:
+            setter = getattr(self.store, "set_client_agent", None)
+            if setter is not None and agent:
+                setter(params["client_id"], agent=agent)
+            if self.consent is not None:
+                self.consent.bind_at_consent(
+                    owner, params["client_id"], str(client.get("client_name") or ""),
+                    agent, role)
+        except Exception:
+            # The authorization stands; the person can still pick the role in OC.
+            pass
+
+    async def _consent(self, send: Any, params: dict[str, str], client_name: str,
+                       choices: dict | None = None) -> None:
         hidden = "".join(
             f'<input type="hidden" name="{html.escape(key)}" value="{html.escape(value)}">'
-            for key, value in params.items()
+            for key, value in params.items() if key not in {"agent_kind", "role"}
         )
+        extra = ""
+        if choices:
+            picked = str(choices.get("agent") or "")
+            options = "".join(
+                f'<option value="{html.escape(row["id"])}"'
+                f'{" selected" if row["id"] == picked else ""}>{html.escape(row["name"])}</option>'
+                for row in choices.get("agents") or []
+            ) + f'<option value="other"{"" if picked else " selected"}>其他 Agent</option>'
+            router = bool(choices.get("router_preselected"))
+            current = str(choices.get("current_router") or "")
+            replaces = (f"<br><small>会替换现在的中控 {html.escape(current)}。</small>"
+                        if current else "")
+            extra = (
+                '<p><label>这是哪个 Agent <select name="agent_kind">' + options + "</select></label></p>"
+                "<fieldset><legend>让它做什么</legend>"
+                f'<p><label><input type="radio" name="role" value="work"{"" if router else " checked"}> '
+                "干活</label><br><small>可以读写你有权限的项目，在你让它去时领任务。</small></p>"
+                f'<p><label><input type="radio" name="role" value="router"{" checked" if router else ""}> '
+                "当我的中控</label><br><small>只能读消息、派活、转达你的回答和查看进度；"
+                f"打不开你的项目和资料。</small>{replaces}</p></fieldset>"
+            )
         body = (
             "<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
             "<title>授权访问 OC</title><main><h1>授权访问 OC</h1>"
             f"<p><strong>{html.escape(client_name)}</strong> 请求通过 MCP 访问你的 OC。</p>"
             "<p>它只能使用 <code>oc:mcp</code>，具体数据权限仍由你的 OC Account 实时控制。</p>"
-            f'<form method="post" action="/oauth/authorize">{hidden}'
-            '<button name="decision" value="approve" type="submit">允许</button> '
+            f'<form method="post" action="/oauth/authorize">{hidden}{extra}'
+            '<button name="decision" value="approve" type="submit">同意</button> '
             '<button name="decision" value="deny" type="submit">拒绝</button></form>'
             "</main></html>"
         ).encode()

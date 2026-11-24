@@ -57,11 +57,6 @@
   .oc-dispatch-lease dl, .oc-dispatch-project { grid-template-columns: 1fr; gap: .4rem; }
 }
 
-/* OC Autopilot: add-machine steps and the copyable install command. */
-.oc-autopilot-steps { display: grid; gap: var(--oc-space-2, 8px); padding-left: 1.2em; }
-.oc-autopilot-command { display: flex; gap: var(--oc-space-2, 8px); align-items: flex-start; flex-wrap: wrap; }
-.oc-autopilot-command code { flex: 1 1 320px; overflow-wrap: anywhere; white-space: pre-wrap; }
-.oc-autopilot-ready { font-weight: 600; }
 
 /* Tone: cards on the canvas, pills for state, one type scale. */
 .oc-agent-state { gap: var(--oc-space-2); justify-items: center; color: var(--oc-color-steel); }
@@ -110,11 +105,6 @@
 .oc-dispatch-project > span:last-child:not(:has(a)) { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
 .oc-agent-warning { border: 1px solid color-mix(in srgb, var(--oc-color-attention) 35%, var(--oc-color-line)); border-radius: var(--oc-radius-medium); font-size: var(--oc-font-size-body); }
 .oc-agent-copy code { border-radius: var(--oc-radius-small); font-size: var(--oc-font-size-meta); }
-.oc-autopilot-steps { margin: 0; padding: var(--oc-space-4) var(--oc-space-4) var(--oc-space-4) calc(var(--oc-space-4) + 1.4em); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large); color: var(--oc-color-graphite); background: var(--oc-color-instrument); font-size: var(--oc-font-size-body); line-height: 1.65; }
-.oc-autopilot-steps li > p { margin: var(--oc-space-2) 0 0; color: var(--oc-color-steel); }
-.oc-autopilot-steps li > button { display: flex; margin-top: var(--oc-space-2); }
-.oc-autopilot-command { margin-top: var(--oc-space-2); }
-.oc-autopilot-command code { padding: var(--oc-space-2) var(--oc-space-3); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-medium); background: var(--oc-color-canvas); font-size: var(--oc-font-size-meta); line-height: 1.6; }
 .oc-dispatch-group > header > button { margin-left: auto; }
 .oc-dispatch-group > small { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
 

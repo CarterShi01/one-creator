@@ -57,11 +57,11 @@ export interface ProjectTask {
     mode: TaskExecutionMode;
     hand: string | null;
     materials_committed?: boolean;
-    /** OC Autopilot runs it on one of the person's machines (ADR 0155). */
+    /** 托管: a hosting computer of the person runs it. */
     unattended?: boolean;
-    /** The machine an Autopilot Task must run on; null means any. */
+    /** The computer a hosted Task must run on; null means any. */
     machine?: string | null;
-    /** The Agent kind an Autopilot Task must run with; null means any ready Agent. */
+    /** The Agent kind a hosted Task must run with; null means any ready Agent. */
     agent?: string | null;
   };
   revision: string;
@@ -136,7 +136,7 @@ export type TaskMutationRequest =
       required_capabilities?: string[]; brief?: string; spec?: AffairSpec;
       /** Open the automatic Task to any Agent serving the Project instead of a Team Profile. */
       use_project_default_agent?: true;
-      /** Run the automatic Task on OC Autopilot, optionally on one machine and with one Agent. */
+      /** Run the automatic Task on a hosting computer (托管), optionally on one computer and with one Agent. */
       unattended?: true; machine?: string; agent?: string }
   | { action: "move"; task_id: string; status: "todo" | "running" | "blocked" | "done";
       expected_revision?: string }

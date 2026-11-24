@@ -10,6 +10,7 @@ import re
 import shlex
 from urllib.parse import urlsplit
 
+from hands.adapters.directory import hosting_agents, public_directory
 from hands.adapters.entrypoints import dispatch_contract
 
 
@@ -24,18 +25,10 @@ def setup_origin(value: str) -> str:
     return value.rstrip("/")
 
 
-#: Agent kinds OC knows by name, with their display labels.
-_AGENTS = (("claude", "Claude Code"), ("codex", "Codex"), ("pi", "Pi"),
-           ("copilot", "GitHub Copilot"), ("mcp", "Generic MCP"))
+def hosting_agent_rows() -> list[tuple[str, str]]:
+    """Agents a hosting computer can start, from the Agent directory."""
 
-
-#: Agents OC Autopilot can drive through its local Omnigent (native CLIs), and
-#: GitHub Copilot through its SDK once the person enables it on that machine.
-AUTOPILOT_AGENTS = (
-    ("claude", "Claude Code"), ("codex", "Codex"), ("cursor", "Cursor"), ("opencode", "OpenCode"),
-    ("qwen", "Qwen Code"), ("kimi", "Kimi"), ("kiro", "Kiro"), ("goose", "Goose"),
-    ("antigravity", "Antigravity"), ("pi", "Pi"), ("copilot", "GitHub Copilot"),
-)
+    return [(row["id"], row["name"]) for row in hosting_agents()]
 
 
 #: The Tool an Agent calls once after connecting so the person sees it by name.
@@ -61,31 +54,17 @@ def direct_mcp_section(origin: str) -> dict:
         "browser_confirmation": True,
         # ``lines`` are what a person runs in a terminal and ``then`` is what they
         # do next, in the words every OC page shows (06-F7 / 08-A2).
-        "clients": [{
-            "id": "claude", "label": "Claude Code", "connection_name": "oc",
-            "add_command": f"claude mcp add --transport http oc {endpoint}",
-            "login_command": "/mcp",
-            "completion": (
-                "Run /mcp inside Claude Code, choose oc and authenticate in the browser; "
-                "a new Claude Code session can then read one OC object"
-            ),
-            "lines": [f"claude mcp add --transport http oc {endpoint}"],
-            "then": "然后在 Claude Code 里输入 /mcp，选择 oc，在浏览器里同意一次。",
-        }, {
-            "id": "codex", "label": "Codex", "connection_name": "oc",
-            "add_command": f"codex mcp add oc --url {endpoint}",
-            "login_command": "codex mcp login oc",
-            "completion": (
-                "codex mcp list reports OAuth and a new Codex session can read one OC object"
-            ),
-            "lines": [f"codex mcp add oc --url {endpoint}", "codex mcp login oc"],
-            "then": "第二行会打开浏览器，在里面同意一次。",
-        }],
+        "clients": [
+            {"id": row["id"], "label": row["name"], "connection_name": "oc",
+             "add_command": (row["connect"]["lines"] or [""])[0],
+             "login_command": (row["connect"]["lines"][1:] or [""])[0],
+             "lines": row["connect"]["lines"], "then": row["connect"]["then"]}
+            for row in public_directory(endpoint) if row["connect"]
+        ],
         # The sentence a person gives any other Agent that speaks MCP.
         "instruction": (
             f"请把你自己接入我的 OC：把 {endpoint} 添加为名为 oc 的 MCP 服务（streamable-http），"
-            "然后发起它的 MCP 登录，我会在浏览器里同意一次。"
-            f"连接成功后调用一次 {REGISTER_TOOL} 登记你自己。"
+            "然后发起它的 MCP 登录，我会在浏览器里同意一次，并在同意页选好你是哪个 Agent。"
             f"不要向我要密码或 token；做不到的步骤如实告诉我。完整说明在 {origin}/setup 。"
         ),
         # Any other Agent that speaks MCP OAuth: add the endpoint as a
@@ -93,13 +72,8 @@ def direct_mcp_section(origin: str) -> dict:
         "generic": ("Add the endpoint as a streamable-http MCP server named oc and start the "
                     "Agent's own MCP sign-in. An unauthenticated request answers 401 with "
                     "WWW-Authenticate; OAuth metadata is at /.well-known/oauth-authorization-server."),
-        "after_connect": {
-            "tool": REGISTER_TOOL,
-            "instruction": (
-                f"请调用 OC 的 {REGISTER_TOOL} 登记你自己：agent 填你的类型（例如 claude 或 codex），"
-                "projects 留空，让 OC 按当前账号的项目权限实时决定你可以服务哪些项目。"
-            ),
-        },
+        # No "after_connect" step: the person picks the Agent's kind and role on
+        # the consent page.
     }
 
 
@@ -115,23 +89,43 @@ def connect_section(origin: str) -> dict:
         "steps": [
             f"Add {endpoint} to this Agent as a streamable-http MCP server named oc "
             "(direct_mcp.clients has the exact command for known Agents).",
-            "Start the Agent's MCP sign-in. The person allows it once in the browser; "
-            "nothing is copied by hand.",
-            f"Call {REGISTER_TOOL} once so the person sees this Agent by kind.",
+            "Start the Agent's MCP sign-in. The person allows it once in the browser and "
+            "picks, on that page, which Agent this is and whether it works or keeps watch "
+            "as their router; nothing is copied by hand.",
         ],
-        "not_needed": ["OC Client", "a local OC", "OC Autopilot", "a bearer token",
-                       "a scheduled task or hook"],
+        # A worker never schedules itself for OC. The router is the one exception:
+        # see ``router``.
+        "not_needed": ["OC Client", "a local OC", "a separate hosting product", "a bearer token",
+                       "a scheduled task or hook (for a worker Agent)"],
     }
 
 
-def autopilot_section(origin: str, official_origin: str | None = None) -> dict:
-    """How a developer installs OC Autopilot on a machine where their Code Agents run.
+def router_section() -> dict:
+    """What an Agent that keeps watch as the person's router does in addition."""
 
-    OC Autopilot is a separate product (ADR 0155), needed only to automate
-    Agents; connecting an Agent over MCP never needs it.  It is downloaded
-    from the official site, never from this OC.  ``install_command`` carries
-    the literal ``{token}``: a one-time code a signed-in person gets from
-    ``registration_path``.
+    return {
+        "schema": "oc.router-setup/1",
+        "role": "automation/router",
+        "first": "check-in",
+        "every_seconds": 300,
+        "recurring": ("Create a recurring job on your own side that runs every 5 minutes: "
+                      "check in through automation/router and clear its inbox. OC never calls "
+                      "the router with content; items it has not seen after 10 minutes go to "
+                      "the person."),
+        "agents": [{"id": row["id"], "label": row["name"],
+                    "recipe": (row["resident"] or {}).get("schedule_recipe", "")}
+                   for row in public_directory("{endpoint}") if row["resident"]],
+    }
+
+
+def hosting_section(origin: str, official_origin: str | None = None) -> dict:
+    """How hosting reaches a computer without a desktop.
+
+    On a desktop, hosting is part of the OC application and needs no install.
+    A server without a desktop installs the same hosting component with one
+    command from the official site, never from this OC. ``install_command``
+    carries the literal ``{token}``: a one-time code a signed-in person gets
+    from ``registration_path``.
     """
     official = (official_origin if official_origin is not None
                 else os.environ.get("OC_OFFICIAL_HOME_ORIGIN", "")).strip().rstrip("/")
@@ -139,25 +133,25 @@ def autopilot_section(origin: str, official_origin: str | None = None) -> dict:
         official = setup_origin(official) if official else ""
     except ValueError:
         official = ""
-    install_url = f"{official}/autopilot/install.sh" if official else None
+    install_url = f"{official}/hosting/install.sh" if official else None
     return {
-        "schema": "oc.autopilot-setup/1",
-        "product": "OC Autopilot",
-        "label": "OC 自动驾驶",
-        "meaning": ("Only for automating Agents: runs on the machine where your Code Agents are "
-                    "signed in, takes Autopilot Tasks from this OC and keeps the Agent working "
-                    "until the Task is accepted."),
+        "schema": "oc.hosting-setup/1",
+        "label": "托管",
+        "meaning": ("Hosting runs on the computer where your Code Agents are signed in: it takes "
+                    "hosted Tasks from this OC, starts those Agents over the Agent Client "
+                    "Protocol and keeps them working until the Task is accepted. On a desktop "
+                    "it is part of the OC application."),
         "install_url": install_url,
         "install_command": (f"curl -fsSL {shlex.quote(install_url)} | sh -s -- --oc "
                             f"{shlex.quote(origin)} --token {{token}}") if install_url else None,
-        "registration_path": "/v1/account/autopilot/registrations",
-        "connect_command": f"oc-autopilot connect {shlex.quote(origin)}",
-        "project_command": "oc-autopilot project add <project> <folder>",
-        "requirements": ["Linux x86_64 or arm64",
+        "registration_path": "/v1/account/hosting/registrations",
+        "connect_command": f"oc-hosting connect {shlex.quote(origin)}",
+        "project_command": "oc-hosting project add <project> <folder>",
+        "requirements": ["Linux x86_64 or arm64 for a computer without a desktop",
                          "At least one supported Code Agent installed and signed in on that machine"],
-        "agents": [{"id": agent, "label": label} for agent, label in AUTOPILOT_AGENTS],
-        "agent": "autopilot",
-        "wake": "resident",
+        "agents": [{"id": agent, "label": label} for agent, label in hosting_agent_rows()],
+        "agent": "hosting",
+        "wake": "hosted",
     }
 
 
@@ -172,15 +166,18 @@ def setup_contract(origin: str) -> dict:
     """
     origin = setup_origin(origin)
     return {
-        "schema_version": "oc.agent-setup/3", "product": "ContextOctopus", "oc_origin": origin,
+        "schema_version": "oc.agent-setup/4", "product": "ContextOctopus", "oc_origin": origin,
         "setup_url": origin + "/setup", "contract_url": origin + "/api/setup",
         "connect": connect_section(origin),
         "direct_mcp": direct_mcp_section(origin),
         "dispatch": dispatch_contract(),
-        "autopilot": autopilot_section(origin),
-        "agents": [{"name": name, "label": label, "mcp": "supported"} for name, label in _AGENTS],
+        "hosting": hosting_section(origin),
+        "router": router_section(),
+        "directory": public_directory(origin + "/mcp"),
+        "agents": [{"name": row["id"], "label": row["name"], "mcp": "supported"}
+                   for row in public_directory(origin + "/mcp")],
         "consent": {"mcp": {"required": True, "scope": "Configure this Agent's scoped OC MCP access"}},
         "limitations": ["MCP access and browser identity are separate permissions.",
-                        "OC does not install, launch, wake or control any Agent; an Agent takes work when its person tells it to.",
-                        "Taking work without a person is OC Autopilot, a separate product on the Agent's machine."],
+                        "OC's server does not install, launch, wake or control any Agent; an Agent takes work when its person tells it to.",
+                        "Taking work without a person is hosting: the OC application on the Agent's computer starts it."],
     }

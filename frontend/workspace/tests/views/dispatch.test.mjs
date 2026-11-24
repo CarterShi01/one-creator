@@ -70,7 +70,7 @@ test("Task refs, links and reachability labels", () => {
   assert.equal(taskDetailHref("42", null), "/cockpit?v=work&work_view=dag&task=42&sel=42");
   assert.equal(taskProjectLabel(null), "无项目");
   assert.equal(taskProjectLabel("one-creator"), "one-creator");
-  // Two cases only: an online OC Autopilot takes work by itself; any other Agent is told by its person.
+  // Two cases only: an online hosting computer takes work by itself; any other Agent is told by its person.
   assert.equal(reachabilityLabel("on_call"), "自动领取 · 托管中");
   assert.equal(reachabilityLabel("needs_reminder"), "由你提醒");
 });
@@ -79,19 +79,21 @@ test("the setup instruction is the server's contract, rendered as it is", async 
   const origin = "https://selected.example.test";
   const endpoint = `${origin}/mcp`;
   const contract = {
-    schema_version: "oc.agent-setup/3", product: "ContextOctopus", oc_origin: origin,
+    schema_version: "oc.agent-setup/4", product: "ContextOctopus", oc_origin: origin,
     setup_url: `${origin}/setup`, contract_url: `${origin}/api/setup`,
     direct_mcp: {
       schema: "oc.direct-mcp-setup/1", endpoint, transport: "streamable-http",
       authorization: "oauth-authorization-code-pkce", browser_confirmation: true,
       clients: [
         { id: "claude", label: "Claude Code", connection_name: "oc", add_command: `claude mcp add --transport http oc ${endpoint}`,
-          login_command: "/mcp", completion: "done", lines: [`claude mcp add --transport http oc ${endpoint}`], then: "服务端的下一步" },
+          login_command: "", lines: [`claude mcp add --transport http oc ${endpoint}`], then: "服务端的下一步" },
         { id: "codex", label: "Codex", connection_name: "oc", add_command: `codex mcp add oc --url ${endpoint}`,
-          login_command: "codex mcp login oc", completion: "done" },
+          login_command: "codex mcp login oc", lines: [`codex mcp add oc --url ${endpoint}`, "codex mcp login oc"],
+          then: "第二行会打开浏览器，在里面同意一次。" },
+        { id: "hermes", label: "Hermes", connection_name: "oc", add_command: "", login_command: "", lines: [],
+          then: `在 Hermes 的配置里加入 ${endpoint}，然后登录。` },
       ],
       instruction: "服务端给的那句话",
-      after_connect: { tool: "work/claim/register-agent", instruction: "服务端给的登记指引" },
     },
     agents: [], consent: { mcp: { required: true, scope: "oc:mcp" } }, limitations: [],
   };
@@ -101,10 +103,11 @@ test("the setup instruction is the server's contract, rendered as it is", async 
   assert.equal(setup.setupUrl, `${origin}/setup`);
   assert.equal(setup.mcpUrl, endpoint);
   assert.equal(setup.instruction, "服务端给的那句话");
-  assert.equal(setup.afterConnect, "服务端给的登记指引");
+  assert.equal("afterConnect" in setup, false);
   assert.deepEqual(setup.commands.map((command) => [command.id, command.lines, command.then]), [
     ["claude", [`claude mcp add --transport http oc ${endpoint}`], "服务端的下一步"],
     ["codex", [`codex mcp add oc --url ${endpoint}`, "codex mcp login oc"], "第二行会打开浏览器，在里面同意一次。"],
+    ["hermes", [], `在 Hermes 的配置里加入 ${endpoint}，然后登录。`],
   ]);
   // A command the server made up for this endpoint is refused, never shown.
   const forged = structuredClone(contract);

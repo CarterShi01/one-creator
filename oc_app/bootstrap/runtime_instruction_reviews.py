@@ -117,7 +117,7 @@ _PINS = {
     "automation/sources": "3898697a2fb4e772f6b61a93166137b57e30d177c7c324a4ea6ef1054c2b8d76",
     "automation": "fd18a8ad88595f481675bece746259202bced3a4121af9afc174d69bdbafb52c",
     "automation/inbox": "ef81630e98311e3a9da03a571ae697d19cc80ebd7a8f61fcc51f5acc97d0ab63",
-    "automation/router": "878a016ecb6a20e3cdf6cba2264a93b1d0babc6764af53f61a6308e21d2f64c8",
+    "automation/router": "d2bb9021f409e3318235e869d8cbfbbeb851fc94cf3f2ca4e48f070abb11c7f6",
     "account": "ee4d5cb1466545bbaa43fddf23836a4a062f1b630a7c6f7a7fcf3a6b7ef37c5f",
     "automation/reports": "afb1a1686676f4700cf5ee64f48ace3e30e87c147a90845da3d9d7017ac7795f",
     "automation/reports/providers": "707e71cc0d5a85d5f8a83dffb4af06b6e0bc23d3a5c04132411837b554777f17",

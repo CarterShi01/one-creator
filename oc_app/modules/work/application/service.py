@@ -1018,7 +1018,7 @@ class WorkApplication:
             current = selected.get("execution") or {}
             target_mode = str(execution_mode or current.get("mode") or "manual").strip().lower()
             if target_mode != "automatic" and unattended is None and machine is None and agent is None:
-                # Switching to manual drops Autopilot instead of refusing.
+                # Switching to manual drops hosting instead of refusing.
                 on, where, kind = False, None, None
             else:
                 on = bool(current.get("unattended")) if unattended is None else unattended
@@ -1609,16 +1609,16 @@ class WorkApplication:
     @staticmethod
     def _unattended_metadata(mode: str, unattended: object, machine: object,
                              agent: object) -> dict:
-        """OC Autopilot runs an automatic Task unattended (ADR 0155); manual Tasks never do."""
+        """A hosting computer runs an automatic Task unattended; manual Tasks never do."""
 
         if unattended is not None and not isinstance(unattended, bool):
             raise ValueError("unattended must be true or false")
         on = bool(unattended)
         where, kind = machine_value(machine), agent_value(agent)
         if mode != "automatic" and on:
-            raise ValueError("Autopilot requires an automatic Task")
+            raise ValueError("hosting requires an automatic Task")
         if not on and (where or kind):
-            raise ValueError("a machine or Agent can only be chosen for an Autopilot Task")
+            raise ValueError("a machine or Agent can only be chosen for a hosted Task")
         return {"oc_unattended": "1" if on else "", "oc_machine": where, "oc_agent": kind}
 
     def _execution_metadata(self, project: str | None, **values: object) -> dict:

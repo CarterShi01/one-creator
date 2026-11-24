@@ -15,11 +15,11 @@ const path = require("node:path");
 const { createHosting } = require("../lib/hosting.cjs");
 
 const repository = path.resolve(__dirname, "..", "..", "..", "..");
-const component = path.join(repository, "autopilot");
+const component = path.join(repository, "hosting");
 const python = [process.env.OC_DESKTOP_PYTHON, path.join(repository, ".venv", "bin", "python"), "python3"]
   .find((candidate) => {
     if (!candidate) return false;
-    try { execFileSync(candidate, ["-c", "import oc_autopilot.hosting"], { cwd: component, stdio: "ignore" }); return true; }
+    try { execFileSync(candidate, ["-c", "import oc_hosting.hosting"], { cwd: component, stdio: "ignore" }); return true; }
     catch { return false; }
   });
 
@@ -34,9 +34,9 @@ function fakeOc() {
     request.on("end", () => {
       seen.push({ method: request.method, url: request.url, authorization: request.headers.authorization, body });
       const answer = (status, value) => { response.writeHead(status, { "content-type": "application/json" }); response.end(JSON.stringify(value)); };
-      if (request.method === "POST" && request.url === "/v1/account/autopilot/register") {
+      if (request.method === "POST" && request.url === "/v1/account/hosting/register") {
         if (request.headers.authorization !== `Bearer ${CODE}`) return answer(401, { error: "unauthorized" });
-        return answer(201, { ok: true, token: MACHINE_CREDENTIAL, label: "laptop-autopilot",
+        return answer(201, { ok: true, token: MACHINE_CREDENTIAL, label: "laptop-hosting",
           principal_ref: "principal://alice", machine_ref: JSON.parse(body).machine_ref });
       }
       return answer(404, { error: "not_found" });
@@ -52,10 +52,16 @@ test("the native host and the real component agree on registration, folders, lim
   fs.mkdirSync(project, { recursive: true });
   const launched = [];
   const { spawn } = require("node:child_process");
+  // One Agent that is not installed here, so probing starts nothing on this computer.
+  const catalog = path.join(stateRoot, "catalog.json");
+  fs.writeFileSync(catalog, JSON.stringify({ schema: "oc.agent-catalog/1", agents: [{ id: "nowhere", name: "Nowhere",
+    hosting: { detect: ["oc-test-no-such-agent"], launch: { kind: "cli", command: ["oc-test-no-such-agent", "acp"] },
+      install_hint: "install it", login_hint: ["oc-test-no-such-agent", "login"] } }] }));
+  const environment = { ...process.env, OC_HOSTING_CATALOG: catalog };
   const removed = [];
   const hosting = createHosting({
-    command: { file: python, args: ["-m", "oc_autopilot"], cwd: component, env: {} },
-    stateRoot, label: "Integration Laptop",
+    command: { file: python, args: ["-m", "oc_hosting"], cwd: component, env: {} },
+    stateRoot, label: "Integration Laptop", environment,
     getConnection: () => ({ origin: oc.origin, signedIn: true }),
     requestToken: async () => CODE,
     removeMachine: async (machine) => { removed.push(machine); },
@@ -75,7 +81,15 @@ test("the native host and the real component agree on registration, folders, lim
     assert.equal((await hosting.refresh()).enabled, false);
     const on = await hosting.enable();
     assert.deepEqual({ enabled: on.enabled, machineLabel: on.machineLabel }, { enabled: true, machineLabel: "Integration Laptop" });
-    assert.deepEqual(launched, [["-m", "oc_autopilot", "run", "--owned"]]);
+    assert.deepEqual(launched, [["-m", "oc_hosting", "run", "--owned"]]);
+    // The Agents are checked right away, one row per hosting entry of the directory.
+    const checked = await new Promise((resolve) => {
+      const wait = () => (hosting.state().agents ? resolve(hosting.state()) : setTimeout(wait, 50));
+      wait();
+    });
+    assert.deepEqual(checked.agents.map((row) => [row.id, row.state, row.loginHint, row.installHint]),
+      [["nowhere", "not-installed", "oc-test-no-such-agent login", "install it"]]);
+    assert.equal(typeof checked.agents[0].checkedAt, "string");
     // The component registered with the code it was handed on its input...
     assert.equal(oc.seen.length, 1);
     assert.deepEqual(JSON.parse(oc.seen[0].body), { machine_ref: "machine://integration-laptop", machine_label: "Integration Laptop" });
@@ -90,9 +104,10 @@ test("the native host and the real component agree on registration, folders, lim
     assert.deepEqual(mapped.projects, { demo: fs.realpathSync(project) });
     await assert.rejects(hosting.addProject("demo", path.join(stateRoot, "missing")), (error) => error.code === "invalid_project");
     await assert.rejects(hosting.addProject("home", os.homedir()), (error) => error.code === "invalid_project");
-    const limited = await hosting.configure({ concurrency: 2, fullAccess: true, allowedAgents: ["claude"] });
-    assert.deepEqual({ concurrency: limited.concurrency, fullAccess: limited.fullAccess, allowedAgents: limited.allowedAgents },
-      { concurrency: 2, fullAccess: true, allowedAgents: ["claude"] });
+    const limited = await hosting.configure({ concurrency: 2, confirm: "never", autostart: true, allowedAgents: ["nowhere"] });
+    assert.deepEqual({ concurrency: limited.concurrency, confirm: limited.confirm, autostart: limited.autostart,
+      allowedAgents: limited.allowedAgents }, { concurrency: 2, confirm: "never", autostart: true, allowedAgents: ["nowhere"] });
+    await assert.rejects(hosting.configure({ allowedAgents: ["not-in-the-directory"] }), (error) => error.code === "invalid_request");
     assert.deepEqual((await hosting.removeProject("demo")).projects, {});
 
     const gone = await hosting.remove();
@@ -101,7 +116,7 @@ test("the native host and the real component agree on registration, folders, lim
     assert.equal(fs.existsSync(credential), false);
     // A spent code is refused in the component's own closed vocabulary.
     const refused = createHosting({
-      command: { file: python, args: ["-m", "oc_autopilot"], cwd: component, env: {} }, stateRoot,
+      command: { file: python, args: ["-m", "oc_hosting"], cwd: component, env: {} }, stateRoot, environment,
       getConnection: () => ({ origin: oc.origin, signedIn: true }), requestToken: async () => "oc_bootstrap_already-spent-code-0",
       spawnProcess: spawn,
     });

@@ -202,23 +202,30 @@ function writeRuntime(directory, manifest) {
 }
 
 function writeHosting(directory) {
-  for (const part of ["bin", "python", "product", path.join("envs", "core")]) {
+  for (const part of ["bin", "python", "product", path.join("adapters", "claude-agent-acp", "dist")]) {
     fs.mkdirSync(path.join(directory, part), { recursive: true });
   }
-  fs.writeFileSync(path.join(directory, "bin", "oc-autopilot"), "#!/bin/sh\n", { mode: 0o755 });
+  fs.writeFileSync(path.join(directory, "bin", "oc-hosting"), "#!/bin/sh\n", { mode: 0o755 });
+  fs.writeFileSync(path.join(directory, "catalog.json"), JSON.stringify({ schema: "oc.agent-catalog/1", agents: [
+    { id: "claude", hosting: { launch: { kind: "adapter", adapter: "claude-agent-acp" } } },
+    { id: "opencode", hosting: { launch: { kind: "cli", command: ["opencode", "acp"] } } }, { id: "hermes", hosting: null }] }));
+  fs.writeFileSync(path.join(directory, "adapters", "claude-agent-acp", "dist", "index.js"), "");
+  fs.writeFileSync(path.join(directory, "adapters", "claude-agent-acp", "adapter.json"), JSON.stringify({
+    schema: "oc.hosting-adapter/1", name: "claude-agent-acp", version: "1.2.3", entry: "dist/index.js" }));
   const library = Buffer.from("native hosting library");
   const sha256 = require("node:crypto").createHash("sha256").update(library).digest("hex");
   fs.writeFileSync(path.join(directory, "product", "_oc_native.so"), library);
   fs.writeFileSync(path.join(directory, "product", "product-protection.json"), JSON.stringify({
     schema: "contextoctopus.product-protection/1", library: { file: "_oc_native.so", sha256 },
-    modules: { "oc_autopilot/hosting.py": { tier: "native" } },
+    modules: { "oc_hosting/hosting.py": { tier: "native" } },
   }));
   fs.writeFileSync(path.join(directory, "runtime.json"), JSON.stringify({
-    schema: "oc.autopilot-native-bundle/1", source_revision: `abcdefabcdef${"0".repeat(28)}`,
+    schema: "oc.hosting-native-bundle/1", source_revision: `abcdefabcdef${"0".repeat(28)}`,
     platform: "linux-x86_64", protection: { library: { file: "_oc_native.so", sha256 } },
+    adapters: { "claude-agent-acp": "1.2.3" },
   }));
   fs.writeFileSync(path.join(directory, "hosting.json"), JSON.stringify({
-    schema: "oc.client-hosting/1", file: "bin/oc-autopilot", args: [], env: {},
+    schema: "oc.client-hosting/1", file: "bin/oc-hosting", args: [], env: {},
   }));
 }
 
@@ -286,4 +293,37 @@ test("a staged hosting component is revision-bound, protected and source-free", 
     fs.appendFileSync(path.join(directory, "product", "_oc_native.so"), "changed");
     assert.throws(() => releaseGate.verifyHostingComponent(directory, release, "linux"), /does not match/);
   } finally { fs.rmSync(root, { recursive: true }); }
+});
+
+test("hosting carries every adapter its Agent directory launches, at the version it was built with", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-hosting-adapter-test-"));
+  try {
+    const directory = path.join(root, "hosting");
+    writeHosting(directory);
+    const release = { release_id: "1.2.3-abcdefabcdef" };
+    assert.equal(releaseGate.verifyHostingComponent(directory, release, "linux", "linux-x86_64").platform, "linux-x86_64");
+    assert.throws(() => releaseGate.verifyHostingComponent(directory, release, "linux", "linux-arm64"), /bound to this release/);
+    const adapter = path.join(directory, "adapters", "claude-agent-acp", "adapter.json");
+    const value = JSON.parse(fs.readFileSync(adapter, "utf8"));
+    fs.writeFileSync(adapter, JSON.stringify({ ...value, version: "9.9.9" }));
+    assert.throws(() => releaseGate.verifyHostingComponent(directory, release, "linux"), /pinned/);
+    fs.writeFileSync(adapter, JSON.stringify({ ...value, entry: "../../escape.js" }));
+    assert.throws(() => releaseGate.verifyHostingComponent(directory, release, "linux"), /unsafe path/);
+    fs.rmSync(path.join(directory, "adapters"), { recursive: true });
+    assert.throws(() => releaseGate.verifyHostingComponent(directory, release, "linux"), /incomplete: adapters/);
+    fs.rmSync(path.join(directory, "catalog.json"));
+    fs.mkdirSync(path.join(directory, "adapters"));
+    assert.throws(() => releaseGate.verifyHostingComponent(directory, release, "linux"), /Agent directory/);
+  } finally { fs.rmSync(root, { recursive: true }); }
+});
+
+test("every supported desktop target must carry hosting; others need not", () => {
+  assert.equal(releaseGate.hostingTarget("win32", 1), "windows-x86_64");
+  assert.equal(releaseGate.hostingTarget("darwin", "arm64"), "macos-arm64");
+  assert.equal(releaseGate.hostingTarget("linux", 3), "linux-arm64");
+  assert.equal(releaseGate.hostingTarget("linux", "x64"), "linux-x86_64");
+  assert.equal(releaseGate.hostingTarget("darwin", "x64"), null);
+  const gate = fs.readFileSync(path.join(__dirname, "..", "scripts", "release-gate.cjs"), "utf8");
+  assert.match(gate, /requires the hosting component/);
+  assert.doesNotMatch(gate, /optional until/);
 });

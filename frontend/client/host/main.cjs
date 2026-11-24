@@ -19,7 +19,7 @@ const { createCredentialStore } = require("./lib/credential-store.cjs");
 const { createDeviceAuth, deviceLabel } = require("./lib/device-auth.cjs");
 const { createDesktopUpdater } = require("./lib/mac-updater.cjs");
 const { launchUpdateWorker } = require("./lib/desktop-updater.cjs");
-const { createHosting, hostingCommand } = require("./lib/hosting.cjs");
+const { createHosting, hostingCommand, linuxAutostart, terminalLaunch } = require("./lib/hosting.cjs");
 const { createDiagnostics, diagnosticOperationId } = require("./lib/diagnostics.cjs");
 const { createDiagnosticRequest, createDiagnosticFetch } = require("./lib/diagnostic-request.cjs");
 const { createQueryPersistence } = require("./lib/query-persistence.cjs");
@@ -376,7 +376,7 @@ const hosting = createHosting({
   stateRoot: testMode ? path.join(app.getPath("userData"), "connection") : data.root,
   getConnection: () => (currentOrigin
     ? { origin: currentOrigin, signedIn: Boolean(credentials.get(currentOrigin)?.token) } : null),
-  requestToken: async () => (await ownRequest("/v1/account/autopilot/registrations", "POST", {})).token,
+  requestToken: async () => (await ownRequest("/v1/account/hosting/registrations", "POST", {})).token,
   removeMachine: async (machine) => {
     const answer = await ownRequest("/v1/work/machines/remove", "POST", { machine });
     for (const label of Array.isArray(answer.credential_labels) ? answer.credential_labels.slice(0, 16) : []) {
@@ -385,7 +385,36 @@ const hosting = createHosting({
   },
   onChange: (state) => notify("oc:hosting-state", state),
   log: (entry) => log("host", entry),
+  // The bundled ACP adapters run on this executable as Node (ELECTRON_RUN_AS_NODE).
+  nodePath: process.execPath,
+  // An Agent's login runs in the person's own terminal; OC never sees vendor credentials.
+  openTerminal: async (argv) => {
+    const launch = terminalLaunch(argv, { platform: process.platform, which: whichExecutable });
+    if (!launch) throw Object.assign(new Error("no terminal"), { code: "terminal_failed" });
+    await new Promise((resolve, reject) => {
+      const child = require("node:child_process").spawn(launch.file, launch.args, {
+        detached: true, stdio: "ignore", windowsHide: false, shell: false,
+      });
+      child.once("error", reject);
+      child.once("spawn", () => { child.unref(); resolve(); });
+    });
+  },
+  // 开机后自动托管: the system starts OC when the person signs in; hosting left on resumes.
+  setAutostart: async (enabled) => {
+    if (process.platform === "linux") linuxAutostart({ enabled, executable: process.execPath });
+    else app.setLoginItemSettings({ openAtLogin: enabled, openAsHidden: enabled });
+  },
 });
+
+/** The first match for *name* on PATH, or null (used to find a terminal on Linux). */
+function whichExecutable(name) {
+  for (const folder of String(process.env.PATH || "").split(path.delimiter)) {
+    if (!folder) continue;
+    const candidate = path.join(folder, name);
+    try { fs.accessSync(candidate, fs.constants.X_OK); return candidate; } catch { /* keep looking */ }
+  }
+  return null;
+}
 
 function compatibility(force = false) {
   const origin = currentOrigin;
@@ -1038,6 +1067,7 @@ else {
       if (value.action === "disable") return attempt(() => hosting.disable());
       if (value.action === "remove") return attempt(() => hosting.remove());
       if (value.action === "detect-agents") return attempt(() => hosting.detectAgents());
+      if (value.action === "open-login") return attempt(() => hosting.openLogin(input));
       if (value.action === "configure") return attempt(() => hosting.configure(input));
       if (value.action === "remove-project") return attempt(() => hosting.removeProject(input));
       if (value.action === "add-project") {

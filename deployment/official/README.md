@@ -10,8 +10,8 @@ The temporary preview code protects only the human-facing website. Exact
 machine acquisition endpoints are intentionally credential-free now so the
 product already uses its commercial end-state protocol. `install.sh` downloads
 the immutable Linux runtime directly over HTTPS and verifies its signed release,
-exact size and SHA-256; it never asks for the preview code. Autopilot uses the
-same model. The Windows preview is still explicitly unsigned and must remain on
+exact size and SHA-256; it never asks for the preview code. The hosting
+component uses the same model. The Windows preview is still explicitly unsigned and must remain on
 the `dev-preview` channel; release candidates and stable builds require
 Authenticode. macOS stays unavailable until its platform gates pass. The public
 site ships no JavaScript source maps.
@@ -130,25 +130,25 @@ gate later does not require a product or installer change.
 `.github/workflows/release.yml` is source verification only and has no release
 authority.
 
-## Independent OC Autopilot acquisition
+## Hosting component acquisition
 
-OC Autopilot is an optional user-level program for developer Agent machines;
-it is not part of the center runtime. Its only customer acquisition origin is
-`https://oc.enjoyapier.cloud/autopilot/`. The first source-bearing prototype was
-never releasable. The live publication is now built by the controlled protected
-pipeline: it produces one self-contained artifact per supported
-OS/architecture, compiles all
-product-owned Autopilot and modified Omnigent Python into native code, includes
-no recoverable `.py`, `.pyx`, generated C, object, wheel or source archive, and
-pass the same source-bound receipt and tamper gates as the OC runtime. The
-customer package must include its pinned Python runtime and open-source runtime
-dependencies so that installation never fetches Python, PyPI, GitHub, GHCR or
-a container image.
+The hosting component (`hosting/`, CLI `oc-hosting`) is part of every desktop
+client build: `frontend/client/host/scripts/build-runtime.cjs` stages the
+platform's verified component into `resources/hosting`, and the release gate
+refuses a desktop build without it. The same signed archives are published at
+`https://oc.enjoyapier.cloud/hosting/` for the desktop release build and for
+computers without a desktop (Linux, `install.sh`). `build-hosting-release.sh`
+builds one self-contained archive per platform (`windows-x86_64`,
+`macos-arm64`, `linux-x86_64`, `linux-arm64`) with
+`hosting_bundle.py`: a pinned Python, the component compiled entirely into one
+native library, the Agent directory and the pinned ACP adapters taken from the
+pre-fetched folder named by `OC_HOSTING_ADAPTERS` (pins in
+`hosting/adapters.json`). Nothing is fetched when a person turns hosting on.
 
 The exact installer, signed manifest and immutable archives are machine
 acquisition endpoints and therefore use `auth_request off`. They never request
-or receive the website preview credential. The selected center OC's single-use
-machine registration code is the only Autopilot onboarding credential; the
+or receive the website preview credential. The single-use registration code
+the person's OC issues is the only hosting onboarding credential; the
 official website never sees it. The publisher refuses source-bearing candidates
 before upload, and Nginx exposes only the exact files named by the protected
 publication.

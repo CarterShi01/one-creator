@@ -2,7 +2,7 @@ import { fallbackPoll } from "@/query/resource-changes";
 import { useQuery } from "@tanstack/react-query";
 import type { ProjectTask } from "@oc/contract/task";
 import type { Lease, LeaseEvent, TaskLeaseView } from "@oc/contract/work-dispatch";
-import { instantLabel, leaseStateLabel, workQueries } from "@/query";
+import { hubQueries, instantLabel, leaseStateLabel, workQueries } from "@/query";
 
 const eventLabel: Readonly<Record<LeaseEvent["kind"], string>> = {
   claimed: "领取", progress: "进展", asked: "提问", answered: "回答", control: "指令",
@@ -21,6 +21,17 @@ function closeLabel(lease: Lease): string {
   return `${leaseStateLabel[lease.state]} · ${lease.close.detail || lease.close.reason}${lease.close.exhausted ? "（重试次数已用完）" : ""}`;
 }
 
+/** Where the Task came from: a schedule, or the router acting on the person's words. */
+function TaskOrigin({ taskRef }: { readonly taskRef: string }) {
+  const origin = useQuery({ ...hubQueries.taskOrigin(taskRef), retry: false });
+  const schedule = origin.data?.schedule;
+  if (schedule) return <p className="oc-m5-lease-origin">来自定时「{schedule.name}」· {schedule.when}</p>;
+  const made = origin.data?.decisions.find((decision) => decision.outcome === "open_work");
+  if (!made) return null;
+  const who = made.actor.kind === "router" ? "中控" : made.actor.kind === "person" ? "你" : made.actor.label || "Agent";
+  return <p className="oc-m5-lease-origin">{made.actor.kind === "person" ? "你建的" : `${who}按你的话建的`}{made.quote ? `：「${made.quote}」` : ""}</p>;
+}
+
 export function LeasePanel({ task }: { readonly task: ProjectTask }) {
   const query = useQuery({
     ...workQueries.lease(task.id),
@@ -33,6 +44,7 @@ export function LeasePanel({ task }: { readonly task: ProjectTask }) {
   const earlier = (view?.attempts ?? []).filter((row) => row.lease_id !== lease?.lease_id);
   return <section className="oc-m5-lease" aria-label="Agent 执行">
     <header><span>AGENT 执行</span><strong>{lease ? leaseStateLabel[lease.state] : "未被领取"}</strong></header>
+    <TaskOrigin taskRef={task.ref} />
     {query.isPending ? <p>正在读取执行记录…</p> : (query.isError && query.data === undefined) ? <p role="alert">{query.error instanceof Error ? query.error.message : "执行记录不可达"}</p> : <>
       {lease ? <>
         <dl className="oc-m5-lease-facts">
@@ -54,7 +66,7 @@ export function LeasePanel({ task }: { readonly task: ProjectTask }) {
           <strong>Agent 在等你回答</strong>{lease.question.text}<small>在右侧「等你决定」里回答 · 提问于 {instantLabel(lease.question.asked_at)}</small></p> : null}
       </> : <p className="oc-m5-lease-empty">尚未被任何 Agent 领取。{task.execution.mode === "automatic"
         ? (task.status === "done" || task.status === "archived" ? ""
-          : task.execution.unattended ? "Task 可以开始后，在线的托管电脑会在几秒内领走并开工。"
+          : task.execution.unattended ? "Task 可以开始后，托管的电脑会在几秒内领走并开工。"
           : task.project ? "Task 可以开始后，服务这个项目的 Agent 会来领取。" : "Task 可以开始后，已接入的 Agent 会来领取。")
         : `在你的 Agent 里说“去做 OC 的 Task #${task.id}”，它就会领取这个 Task。`}</p>}
       {view?.timeline.length ? <details className="oc-m5-lease-timeline" open={Boolean(lease)}><summary>进展时间线 · {view.timeline.length} 条</summary>

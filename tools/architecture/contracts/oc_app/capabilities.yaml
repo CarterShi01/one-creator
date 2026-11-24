@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 113
+  expected_tool_count: 116
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -50,7 +50,7 @@ policy_exceptions:
     scope: authenticated principal plus exact selector and target
     approval: exact plan digest for owner writes
     audit: append-only plan and operation receipts; the run turns terminal only at a decision
-  - refs: [automation/router/check-in, automation/router/inbox, automation/router/decide, automation/router/open-work, automation/router/status, automation/router/relay-answer, automation/router/control, automation/router/recall, automation/router/definition]
+  - refs: [automation/router/check-in, automation/router/inbox, automation/router/decide, automation/router/open-work, automation/router/status, automation/router/relay-answer, automation/router/control, automation/router/recall, automation/router/definition, automation/router/schedules, automation/router/set-schedule, automation/router/start-schedule]
     scope: the one Agent connection its owner named as their router; every other connection is refused
     approval: none for reads; open-work, relay-answer and control quote the person and obey the saved definition
     audit: append-only decision record naming the connection and the definition version
@@ -102,6 +102,9 @@ tools:
   - {ref: automation/router/open-work, read_only: false}
   - {ref: automation/router/recall, read_only: true}
   - {ref: automation/router/relay-answer, read_only: false}
+  - {ref: automation/router/schedules, read_only: true}
+  - {ref: automation/router/set-schedule, read_only: false}
+  - {ref: automation/router/start-schedule, read_only: false}
   - {ref: automation/router/status, read_only: true}
   - {ref: automation/sources/get-event, read_only: true}
   - {ref: automation/sources/ingest-event, read_only: false}

@@ -101,5 +101,5 @@ test("Refresh reads message authority and removes resolved lease waits", async (
   resolved = true;
   await page.getByRole("button", { name: "刷新", exact: true }).click();
   await expect(page.getByRole("link", { name: "去回答问题", exact: true })).toHaveCount(0);
-  await expect(page.getByText("现在没有需要你处理的事")).toBeVisible();
+  await expect(page.getByText("现在没有等你的事。")).toBeVisible();
 });

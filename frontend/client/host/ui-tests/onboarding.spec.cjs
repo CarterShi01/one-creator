@@ -92,7 +92,7 @@ function fakeServer() {
       return json(200, { ok: true, token, label: "oc-fixture", account_id: "alice" });
     }
     if (url.pathname === "/v1/auth/client/revoke") { server.revoked = request.headers.authorization; return json(200, { ok: true }); }
-    if (url.pathname === "/v1/account/autopilot/registrations" && request.method === "POST") {
+    if (url.pathname === "/v1/account/hosting/registrations" && request.method === "POST") {
       server.registrations = (server.registrations ?? 0) + 1;
       server.registrationAuthorization = request.headers.authorization;
       return json(201, { ok: true, token: hostingToken });

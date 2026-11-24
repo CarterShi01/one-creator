@@ -152,3 +152,4 @@
 | [0168](0168-agents-connect-by-oauth-and-oc-calls-no-model.md) | Agent 只经 OAuth 接入并可按 client 断开；OC 不调用模型；系统页签只有文件、设置、诊断 | ✅ accepted | 2026-11-22 | founder, architect |  |
 | [0169](0169-modules-follow-the-entries-ten-modules-six-mcp-roots.md) | 收拢之后的模块边界：十个业务模块，六个 MCP 根；自动化是一个模块五个组件，别的模块只经 MessageSink 写消息 | ✅ accepted | 2026-11-23 | founder, architect |  |
 | [0170](0170-appearance-is-a-device-setting-four-palettes-paper-by-default.md) | 客户端外观是设备设置：四套色调，默认暖白；一个字族、六档字号、两档字重 | ✅ accepted | 2026-11-24 | founder, architect |  |
+| [0171](0171-automation-has-two-lines-hosting-drives-over-acp-router-pulls-over-mcp.md) | 自动化分两条线：托管经 ACP 驾驶本机 Agent，中控经 MCP 自己来取；定时是 OC 里的数据，只在有人来取时结算 | ✅ accepted | 2026-11-24 | founder, architect |  |

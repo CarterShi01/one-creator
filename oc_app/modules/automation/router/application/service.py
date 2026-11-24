@@ -16,13 +16,22 @@ from oc_app.platform.change_emission import emit_change
 
 from ..api import AutomationActor, AutomationConflict
 from ..domain import (
-    DAILY_WORK_LIMIT, UNCLASSIFIED, canonical_decision, canonical_definition, canonical_seat,
-    default_definition, later, parse_time, principal_ref, seat_health, text, type_by_id,
-    type_for, waiting_on,
+    DAILY_WORK_LIMIT, EXPECTED_INTERVAL_SECONDS, UNCLASSIFIED, canonical_decision,
+    canonical_definition, canonical_seat, check_in_interval, default_definition, later,
+    parse_time, principal_ref, record_check_in, seat_health, text, type_by_id, type_for,
+    waiting_on,
 )
-from .ports import AutomationRepository, LeaseReader, MessageReader, WorkWriter
+from .ports import AutomationRepository, LeaseReader, MessageReader, Schedules, WorkWriter
 
 _CLOSED_TASK = frozenset({"done", "archived"})
+#: How long "the next connection you allow becomes the router" stays meant.
+SEAT_INTENT_SECONDS = 30 * 60
+#: What a person tells a router that is slow or has stopped coming.
+DUTY_FIX_SENTENCE = ("用 OC 的 automation/router 签到，并确认每 5 分钟回来一次的定时还在运行；"
+                     "如果间隔比 5 分钟长，请改成 5 分钟。")
+#: The fixed answers of a permission question, with the words pages show.
+PERMISSION_LABELS = {"allow_once": "允许一次", "allow_always": "这个任务里始终允许",
+                     "reject": "拒绝"}
 #: Modules a Message type may belong to; anything else lands on Automation.
 _MODULES = ("project", "work", "team", "agent", "system", "automation")
 
@@ -48,6 +57,12 @@ class AutomationApplication:
     #: The person's Agent connections: ``{client_id, label, agent, last_seen_at}``.
     connections: Callable[[], list[dict]] = lambda: []
     changes: object | None = None
+    #: The Schedules component; ``None`` in tests that do not need it.
+    schedules: Schedules | None = None
+    #: The person's view of the Agent directory: ``public_directory(endpoint)`` rows.
+    directory: Callable[[], list[dict]] = lambda: []
+    #: This OC's MCP endpoint, for the sentence a person gives an Agent.
+    endpoint: Callable[[], str] = lambda: ""
 
     # ------------------------------------------------------------------ helpers
     def _now(self) -> str:
@@ -115,6 +130,7 @@ class AutomationApplication:
             principal, [view["message"]["ref"] for view in views],
         )
         task_state: dict[str, bool] = {}
+        questions = self._open_questions(views)
         result = []
         for view in views:
             message = view["message"]
@@ -139,10 +155,59 @@ class AutomationApplication:
                            and view["effective_disposition"] == "unread" and waits == "done"),
                 "decision": latest,
             }
+            answer = self._answerable(message, questions)
+            if answer is not None and waits == "you":
+                item["answer"] = answer
             if with_history:
                 item["decisions"] = history
             result.append(item)
         return result
+
+    def _open_questions(self, views: list[dict]) -> dict[str, dict]:
+        """Open lease questions by lease ref, read only when a waiting Message needs one."""
+
+        if not any(view["message"].get("message_type") == "work.lease.waiting" for view in views):
+            return {}
+        try:
+            held = self.leases.dispatch_status().get("held") or []
+        except (PermissionError, KeyError, ValueError):
+            return {}
+        return {f"task://lease/{lease['lease_id']}": lease for lease in held
+                if lease.get("state") == "waiting_human" and lease.get("question")}
+
+    @staticmethod
+    def _answerable(message: dict, questions: dict[str, dict]) -> dict | None:
+        """What a person can answer right in the list: a question, a permission, a due schedule."""
+
+        kind = message.get("message_type")
+        if kind == "work.lease.waiting":
+            lease = next((questions[ref] for ref in message.get("subject_refs") or []
+                          if ref in questions), None)
+            if lease is None:
+                return None
+            asked = lease["question"]
+            permission = asked.get("kind") == "permission"
+            return {
+                "kind": "permission" if permission else "question",
+                "task_id": str(lease["task_id"]), "project": lease.get("project"),
+                "question_id": asked["id"], "text": asked.get("text") or "",
+                "holder": (lease.get("holder") or {}).get("label") or "",
+                "agent": (lease.get("holder") or {}).get("agent") or "",
+                "tool": asked.get("tool"),
+                "options": ([{"id": key, "label": PERMISSION_LABELS[key]}
+                             for key in asked.get("options") or () if key in PERMISSION_LABELS]
+                            if permission else
+                            [{"id": option, "label": option} for option in asked.get("options") or ()]),
+            }
+        if kind == "automation.schedule.due":
+            subject = next((ref for ref in message.get("subject_refs") or []
+                            if ref.startswith("automation://schedule/")), "")
+            schedule_id, _, slot = subject.removeprefix("automation://schedule/").partition("/")
+            if not schedule_id or not slot:
+                return None
+            return {"kind": "schedule", "schedule_id": schedule_id, "slot": slot,
+                    "options": [{"id": "run", "label": "现在做"}, {"id": "skip", "label": "这次跳过"}]}
+        return None
 
     def _module(self, message_type: str) -> str:
         selected = str(self.module_of(message_type) or "automation")
@@ -163,9 +228,21 @@ class AutomationApplication:
         return {"totals": totals, "modules": modules}
 
     # ------------------------------------------------------------- person: read
+    def settle_schedules(self, by: str) -> dict:
+        """Settle the caller's due schedules; never fails the request it rides on."""
+
+        if self.schedules is None:
+            return {"ok": True, "settled": []}
+        try:
+            return self.schedules.settle(by)
+        except (PermissionError, KeyError, ValueError):
+            return {"ok": False, "settled": []}
+
     def attention(self) -> dict:
         """What waits for this person, and where the unseen changes are."""
 
+        if self.actor().kind == "person":
+            self.settle_schedules("person")
         items = self._enrich(self._open_messages())
         counts = self._counts(items)
         return {
@@ -181,14 +258,116 @@ class AutomationApplication:
         seat = self.repository.seat(principal)
         counts = self._counts(self._enrich(self._open_messages()))
         return {
-            "ok": True, "schema": "oc.automation-overview/1",
+            "ok": True, "schema": "oc.automation-overview/2",
             "seat": seat, "health": seat_health(seat, now=now),
+            "interval_seconds": check_in_interval(seat),
+            "expected_interval_seconds": EXPECTED_INTERVAL_SECONDS,
             "definition": self._definition(principal),
             "counts": counts["totals"], "modules": counts["modules"],
             "candidates": self._candidates(seat),
-            "sentence": "请用 OC 的 automation/router 开始替我值守。",
+            "agents": self._router_agents(),
+            "sentence": self.router_sentence(""),
+            "duty_sentence": self.duty_sentence(seat.get("agent") if seat else ""),
+            "fix_sentence": DUTY_FIX_SENTENCE,
+            "intent": self._live_intent(principal, now),
+            "recent": self.repository.recent_decisions(principal, limit=20),
             "observed_at": now,
         }
+
+    # ------------------------------------------------- person: connecting one
+    def _router_agents(self) -> list[dict]:
+        """Directory rows that can keep watch, then "other" for any MCP Agent."""
+
+        rows = [{"id": row["id"], "name": row["name"], "verified": row["verified"]}
+                for row in self.directory() if "router" in row["roles"]]
+        return [*rows, {"id": "other", "name": "其他 Agent", "verified": False}]
+
+    def router_sentence(self, agent: str) -> str:
+        """The one sentence that connects an Agent and puts it on duty."""
+
+        endpoint = self.endpoint() or "{endpoint}"
+        row = next((item for item in self.directory() if item["id"] == agent), None)
+        connect = (row or {}).get("connect") or {}
+        if connect.get("lines"):
+            step_one = ("① 运行：" + "；".join(connect["lines"]) + "。" + str(connect.get("then") or ""))
+        elif connect.get("then"):
+            step_one = "① " + str(connect["then"])
+        else:
+            step_one = (f"① 把 {endpoint} 添加为名为 oc 的 MCP 服务（streamable-http），"
+                        "然后发起它的登录，我会在浏览器里同意。")
+        recipe = ((row or {}).get("resident") or {}).get("schedule_recipe") or (
+            "给你自己建一个每 5 分钟运行一次的定时任务，内容是：用 OC 的 automation/router 签到并处理收件箱。")
+        return ("请把你自己接入我的 OC 并替我值守。" + step_one +
+                " ② 连上后打开 automation/router，先签到（check-in），再按它的说明处理收件箱。"
+                " ③ " + recipe +
+                " 不要向我要密码或 token；哪一步做不到，如实告诉我是哪一步。")
+
+    def duty_sentence(self, agent: str) -> str:
+        """For an Agent that is already connected: go on duty and keep coming back."""
+
+        row = next((item for item in self.directory() if item["id"] == agent), None)
+        recipe = ((row or {}).get("resident") or {}).get("schedule_recipe") or (
+            "给你自己建一个每 5 分钟运行一次的定时任务，内容是：用 OC 的 automation/router 签到并处理收件箱。")
+        return ("请用 OC 的 automation/router 替我值守：先签到（check-in），再按它的说明处理收件箱。"
+                + recipe)
+
+    def _live_intent(self, principal: str, now: str) -> dict | None:
+        intent = self.repository.intent(principal)
+        if intent is None or str(intent.get("expires_at") or "") <= now:
+            return None
+        return intent
+
+    def set_seat_intent(self, agent: str = "") -> dict:
+        """The person copied the router sentence: the next connection they allow may be the router."""
+
+        self._person()
+        principal = self._principal()
+        now = self._now()
+        selected = str(agent or "").strip().lower()[:64]
+        intent = self.repository.save_intent({
+            "principal_ref": principal, "agent": selected, "created_at": now,
+            "expires_at": later(now, SEAT_INTENT_SECONDS),
+        })
+        return {"ok": True, "intent": intent, "sentence": self.router_sentence(selected)}
+
+    def consent_choices(self, principal_id: str, client_name: str) -> dict:
+        """What the consent page offers for one connection: which Agent, and which role."""
+
+        principal = principal_ref(principal_id)
+        now = self._now()
+        intent = self._live_intent(principal, now)
+        seat = self.repository.seat(principal)
+        name = str(client_name or "").lower()
+        guess = next((row["id"] for row in self.directory()
+                      if row["id"] in name or row["name"].lower() in name), "")
+        return {
+            "agents": [{"id": row["id"], "name": row["name"]} for row in self.directory()],
+            "agent": (intent or {}).get("agent") or guess,
+            "router_preselected": intent is not None,
+            "current_router": (seat or {}).get("label") or "",
+        }
+
+    def bind_at_consent(self, principal_id: str, client_id: str, client_name: str,
+                        agent: str, role: str) -> dict:
+        """The person allowed a connection on the consent page and chose its role.
+
+        Called only by the consent form, which has already proved the signed-in
+        person; this is the one place a seat is set without the Automation page.
+        """
+
+        principal = principal_ref(principal_id)
+        now = self._now()
+        self.repository.clear_intent(principal)
+        if str(role or "").strip().lower() != "router":
+            return {"ok": True, "changed": False, "seat": self.repository.seat(principal)}
+        previous = self.repository.seat(principal)
+        seat = canonical_seat(
+            {"client_id": client_id, "label": client_name, "agent": agent, "state": "on"},
+            principal=principal, now=now, previous=previous,
+        )
+        saved = self.repository.save_seat(seat)
+        emit_change(self.changes, "automation", principal, outcome={"changed": True})
+        return {"ok": True, "changed": True, "seat": saved}
 
     def _candidates(self, seat: dict | None) -> list[dict]:
         """Connections this person could name as the router."""
@@ -265,8 +444,15 @@ class AutomationApplication:
 
     def task_origin(self, task_ref: str) -> dict:
         ref = text(task_ref, "task_ref", 200, required=True)
+        schedule = None
+        if self.schedules is not None:
+            try:
+                schedule = self.schedules.origin_of(ref)
+            except (PermissionError, KeyError, ValueError):
+                schedule = None
         return {"ok": True, "task_ref": ref,
-                "decisions": self.repository.decisions_for_task(self._principal(), ref)}
+                "decisions": self.repository.decisions_for_task(self._principal(), ref),
+                "schedule": schedule}
 
     # ------------------------------------------------------------- person: seat
     def _person(self) -> AutomationActor:
@@ -376,10 +562,8 @@ class AutomationApplication:
     def check_in(self) -> dict:
         actor, seat = self._router()
         now = self._now()
-        updated = {**seat, "last_check_in_at": now, "updated_at": now,
-                   "label": actor.label or seat["label"],
-                   "revision": int(seat["revision"]) + 1}
-        saved = self.repository.save_seat(updated)
+        saved = self.repository.save_seat(record_check_in(seat, now=now, label=actor.label or ""))
+        self.settle_schedules("router")
         principal = self._principal()
         definition = self._definition(principal)
         counts = self._counts(self._enrich(self._open_messages()))
@@ -388,6 +572,8 @@ class AutomationApplication:
             "ok": True, "paused": saved["state"] == "paused",
             "definition_version": definition["version"], "autonomy": definition["autonomy"],
             "counts": counts["totals"], "checked_in_at": now,
+            "expected_interval_seconds": EXPECTED_INTERVAL_SECONDS,
+            "measured_interval_seconds": check_in_interval(saved),
             "next": "Call inbox, then decide every item it returns." if counts["totals"]["router"]
                     else "Nothing is waiting for you. Check in again later.",
         }
@@ -417,6 +603,9 @@ class AutomationApplication:
             "instruction": message["instruction"][:400],
             "refs": [*message["subject_refs"], *message["evidence_refs"]][:8],
             "occurred_at": message["occurred_at"],
+            # A due "ask me first" schedule: answer it with start-schedule.
+            **({"schedule": {key: item["answer"][key] for key in ("schedule_id", "slot")}}
+               if (item.get("answer") or {}).get("kind") == "schedule" else {}),
         }
 
     def decide(self, decisions: list[dict]) -> dict:
@@ -580,6 +769,104 @@ class AutomationApplication:
     def _task_id(task: str) -> str:
         value = str(task or "").strip()
         return task_id_from_ref(value) if value.startswith("work://") else value.lstrip("#")
+
+    # --------------------------------------------------------- router: schedules
+    def _need_schedules(self) -> Schedules:
+        if self.schedules is None:
+            raise RuntimeError("schedules are not available on this OC")
+        return self.schedules
+
+    def router_schedules(self) -> dict:
+        self._router()
+        rows = self._need_schedules().list_schedules()["schedules"]
+        return {"ok": True, "schedules": [
+            {key: row.get(key) for key in ("schedule_id", "name", "what", "when", "mode", "state",
+                                          "project", "next_due_at", "last_run")}
+            for row in rows]}
+
+    def router_set_schedule(self, action: str, quote: str, schedule_id: str = "",
+                            name: str = "", what: str = "", trigger: dict | None = None,
+                            timezone: str = "", mode: str = "run", project: str = "",
+                            acceptance: list[str] | None = None) -> dict:
+        actor, seat = self._router()
+        said = text(quote, "quote", 1000, required=True)
+        selected = str(action or "").strip().lower()
+        schedules = self._need_schedules()
+        if selected == "save":
+            result = schedules.save_schedule(
+                schedule_id=schedule_id, name=name, what=what, trigger=trigger,
+                timezone=timezone, mode=mode, project=project, acceptance=acceptance or [])
+            note = f"按你的话{'改了' if schedule_id else '建了'}定时「{result['schedule']['name']}」"
+        elif selected in {"pause", "resume"}:
+            result = schedules.set_state(schedule_id, "paused" if selected == "pause" else "on")
+            note = f"按你的话{'暂停' if selected == 'pause' else '恢复'}了一条定时"
+        elif selected == "remove":
+            result = schedules.remove_schedule(schedule_id)
+            note = "按你的话删除了一条定时"
+        else:
+            raise ValueError("action must be save, pause, resume or remove")
+        principal = self._principal()
+        self.repository.add_decision(canonical_decision(
+            {"outcome": "record", "note": note, "strength": "explicit", "quote": said},
+            principal=principal, actor=self._actor_record(actor, seat),
+            definition_version=self._definition(principal)["version"], now=self._now(),
+        ))
+        return result
+
+    def start_schedule(self, schedule_id: str, slot: str, approve: bool = True,
+                       quote: str = "") -> dict:
+        """Answer a due "ask me first" schedule: the person here, or the router quoting them."""
+
+        actor = self.actor()
+        if actor.kind == "agent":
+            _actor, _seat = self._router()
+            text(quote, "quote", 1000, required=True)
+        return self._need_schedules().start_asked(schedule_id, slot, bool(approve))
+
+    # ------------------------------------------------------------ person: schedules
+    def list_schedules(self) -> dict:
+        self._person()
+        schedules = self._need_schedules()
+        result = schedules.list_schedules()
+        hosting = []
+        try:
+            hosting = self.leases.dispatch_status().get("machines") or []
+        except (PermissionError, KeyError, ValueError):
+            pass
+        seat = self.repository.seat(self._principal())
+        return {**result, "hosting_online": any(row.get("online") for row in hosting),
+                "router": seat_health(seat, now=self._now())}
+
+    def get_schedule(self, schedule_id: str) -> dict:
+        self._person()
+        return self._need_schedules().get_schedule(schedule_id)
+
+    def save_schedule(self, schedule_id: str = "", name: str = "", what: str = "",
+                      trigger: dict | None = None, timezone: str = "", mode: str = "run",
+                      project: str = "", agent: str = "", machine: str = "",
+                      acceptance: list[str] | None = None,
+                      expected_revision: int | None = None) -> dict:
+        self._person()
+        return self._need_schedules().save_schedule(
+            schedule_id=schedule_id, name=name, what=what, trigger=trigger, timezone=timezone,
+            mode=mode, project=project, agent=agent, machine=machine, acceptance=acceptance,
+            expected_revision=expected_revision)
+
+    def set_schedule_state(self, schedule_id: str, state: str) -> dict:
+        self._person()
+        return self._need_schedules().set_state(schedule_id, state)
+
+    def remove_schedule(self, schedule_id: str) -> dict:
+        self._person()
+        return self._need_schedules().remove_schedule(schedule_id)
+
+    def run_schedule_now(self, schedule_id: str) -> dict:
+        self._person()
+        return self._need_schedules().run_now(schedule_id)
+
+    def answer_schedule(self, schedule_id: str, slot: str, approve: bool = True) -> dict:
+        self._person()
+        return self.start_schedule(schedule_id, slot, approve)
 
     def recall(self, ref: str, byte_budget: int = 4000) -> dict:
         """Follow one reference: a short summary and the references next to it."""

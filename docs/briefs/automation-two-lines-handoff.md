@@ -1,0 +1,121 @@
+# 自动化两条线：实现交接（给部署测试机）
+
+Date: 2026-11-24 · 分支 `feat/automation-two-lines` · 决策 [ADR 0171](../adr/0171-automation-has-two-lines-hosting-drives-over-acp-router-pulls-over-mcp.md)
+
+设计：[概要](automation-two-lines-design.md)、[详细设计](automation-two-lines-detailed-design.md)。
+第 0 步（真实 Agent 验证）的清单仍在 [第 0 步交接](automation-two-lines-step0-handoff.md)，本次实现**没有**等第 0 步：
+创始人要求直接落地，所以凡是依赖真实 Agent 的事实（ACP 消息形状、各 Agent 的启动命令、计费、Windows 启动方式）
+都按官方文档实现，标为待测试机核实。本文第四节是测试机要跑的完整清单，第 0 步清单并入其中。
+
+## 一、做了什么
+
+### 服务端（`oc_app/`、`hands/`、`distribution/`）
+
+| 内容 | 位置 |
+| --- | --- |
+| Agent 目录：一份数据给出托管启动方式、接入命令、能否当中控与定时配方；12 条，全部 `verified: false` | `hands/adapters/directory.json`、`directory.py` |
+| 接入合同升 `oc.agent-setup/4`：`autopilot` 段改为 `hosting`，新增 `router`、`directory`；`direct_mcp.after_connect` 删除；客户端命令由目录生成 | `distribution/bundle/setup.py`；公开 `/setup` 页同步改 |
+| 租约改名：`wake="resident"` → `hosted`；`register-agent` 去掉 `schedules`；机器视图不再带定时 | `oc_app/modules/work/**`、`capabilities/work/claim.py` |
+| `ask-human` 加 `kind="permission"` 与 `tool`；权限问题的选项固定为 `allow_once / allow_always / reject`，回答只能是其一 | `work/application/leases.py` |
+| 登记路由改名 `/v1/account/hosting/registrations`、`/register`，凭据标签 `hosting-reg-*` / `*-hosting` | `http_api/account.py`、`public_surface.py` |
+| 中控：签到历史与间隔、健康六态（加「来得慢」）、复制那句话时记意向、同意页绑定席位、值守时延后推送 | `automation/router/**`、`http_api/oauth.py` |
+| 同意页：「这是哪个 Agent」与「干活 / 当我的中控」；所选种类记在 OAuth 客户端上，名册用它 | `http_api/oauth.py`、`account/adapters/oauth.py`、`agent/application/roster.py` |
+| 定时组件：两张表、四种时间、在 `next-task`（带 machine）、`check-in`、`GET /v1/attention` 里结算 | `automation/schedules/**` |
+| 中控工具 `schedules`、`set-schedule`、`start-schedule`（改定时必须带原话）；角色说明要求每 5 分钟签到 | `capabilities/automation/router.py` |
+| 消息条目带 `answer`：提问、权限确认、到点的「先问我」 | `router/application/service.py` |
+| 人用路由 +8：`seat/intent`、`schedules`、`schedule`、`schedule/state|remove|run-now|answer` | `http_api/routes.py` |
+| 迁移尾追加 `automation.v2`（只建三张新表） | `bootstrap/retired_schemas.py` |
+| 重新生成：图种子 253 节点、角色地图、能力清单；契约 116 个工具；指令审阅 pin | `oc_app/runtime/graph-seed.runtime.json` 等 |
+
+### 托管组件与桌面客户端（`hosting/`、`frontend/client/host/`、`deployment/`、`official/site/`）
+
+| 内容 | 位置 |
+| --- | --- |
+| 改名 `autopilot/` → `hosting/`、`oc_autopilot` → `oc_hosting`、命令 `oc-hosting`；发布脚本改为 `deployment/official/hosting_*` | 全包 |
+| 删除 Omnigent（钉版、补丁、依赖锁、引擎、构建步骤）、本地定时、Codex 固定模型、Copilot SDK 路径、`full_access` | — |
+| ACP 引擎：标准库 JSON-RPC over stdio，一个会话一个子进程；全部消息形状集中在 `engine/acp_protocol.py` | `engine/acp.py` |
+| stdio→HTTP 的 MCP 转发器 `oc-hosting mcp-bridge`，给不接受 HTTP MCP 的 Agent | `mcp_bridge.py` |
+| 目录副本 `oc_hosting/catalog.json`（测试保证与 `hands/adapters/directory.json` 一致）；适配器钉版 `hosting/adapters.json`（版本空着，发布构建拒绝空钉版，等第 0 步填） | — |
+| 驱动器：三档确认（`ask` / `project-files` 默认 / `never`）经 `ask-human kind=permission` 问人；等确认不算停滞；需要登录时交回而不是重开；状态变化即汇报；提示词改英文 | `driver.py`、`prompts.py` |
+| 状态行：`run` 写 `starting / ready / degraded / stopping` 与闭集原因；`agents` 动作按目录逐行报告 | `hosting.py`、`cli.py` |
+| 客户端：只显示组件报告的状态（1.5 秒计时器删除）；开启时自动检查 Agent；`openLogin` 打开系统终端；开机自启；页面合同 | `lib/hosting.cjs`、`main.cjs`、`preload.cjs`、`workspace/src/platform/hosting.ts` |
+| 打包：Windows x64、macOS arm64、Linux x64/arm64 的桌面构建**必须**带托管组件、两个适配器与目录，缺了发布门禁失败 | `scripts/stage-hosting.cjs`、`build-runtime.cjs`、`release-gate.cjs`、`electron-builder.config.cjs` |
+| 官网下载路径改为 `/hosting/`，四个平台的 `oc-hosting-*` 包 | `official/site/**` |
+
+### 前端（`frontend/workspace`、`frontend/web`、`frontend/contract`）
+
+| 内容 | 位置 |
+| --- | --- |
+| 接入合同 v4 的严格校验（`hosting`、`router`、`directory`）；`resident` → `hosted`；机器不再带定时；租约问题带 `kind` 与 `tool` | `contract/agent-setup.ts`、`work-dispatch.ts`、`automation.ts` |
+| 起步条 | `surfaces/automation/start-strip.tsx` |
+| 中控页：Agent 选择器 + 一句话（点之前就看得见）+ 已接入的 Agent；值守状态一行（含间隔）、三个数、暂停与更多；说明书和「它最近做了什么」折叠；各状态修法 | `router-surface.tsx` |
+| 消息页：新筛选词；列表行内回答（权限确认、提问、到点的定时）；详情串起 来自定时 → 任务 → 问题；如实的空状态 | `messages-surface.tsx`、`answer-buttons.tsx` |
+| 执行页：这台电脑一块里走完开启两步；常态一行；六种故障各一个修法；设置三档确认与开机自启；其他电脑；任务三态 | `machines.tsx`、`running-surface.tsx` |
+| 定时页：OC 的定时 + 四行表单 + 空状态三个例子 + 详情最近 10 次 + 页顶提示；另列「Agent 那边的定时」（只读） | `schedules-surface.tsx` |
+| 连带：新建任务选项「交给托管的电脑 / 我自己安排」；任务页显示来源（来自定时「…」或中控按你的话建的）；Agent 页接入去掉登记；手机「等你」行内回答；界面上不再有「自动驾驶」 | `work/`、`agent/`、mobile |
+| 修掉一个已知缺陷：移除托管电脑时撤销凭据走 `DELETE /v1/account/credentials/hand/<label>`（原来调了不存在的路由） | `query/agent.api.ts` |
+
+## 二、与设计稿的差异
+
+| 设计稿 | 实际 | 原因 |
+| --- | --- | --- |
+| 3.4：中控 11 个工具 | 12 个，多一个 `start-schedule` | 中控要能代用户回答「先问我」的定时，且必须带原话；用 `decide` 表达不了 |
+| 4.1：`automation_seat_intent` 未列 | 意向单独一张表，归 router | 同意页在请求上下文之外读它 |
+| 3.3：「超过 10 分钟未处理 → 推送」由派发清扫顺带 | 照此实现；延后的推送记在席位文档里（最多 200 条） | 不新增循环 |
+| 2.5：`ask-human` 的 `kind` | 另加 `tool` 参数 | 消息里要显示工具种类与标题 |
+| 5.3：复制时记意向 | 在中控页**选中**一个 Agent 时就调用 `seat/intent` | 针对某个 Agent 的那句话由这个接口生成；意向 30 分钟后自动失效，无副作用 |
+| 5.6：定时操作在功能区 | 页面上的普通按钮 | 自动化模块的动作目录里还没有直接动作；之后可补 |
+| 5.5：「调整上限」 | 只打开设置 | 桥接的 `configure` 没有每日上限这一项（上限只在命令行改） |
+| 改名「不留别名」 | 旧链接 `agent_view=autopilot` 不再跳转；组件不再读旧的 `oc.autopilot-*` 配置 | 按所有者规则，现有数据都是测试数据 |
+| 2.6：适配器版本 | 钉版文件已建，版本空着，发布构建会拒绝 | 包名与版本要第 0 步在真机上定 |
+
+## 三、开发机上跑过的检查
+
+开发机：Linux arm64，无 root、无 Electron、无真实 Agent。
+
+| 命令 | 结果 |
+| --- | --- |
+| `oc_app/tests` 全部 124 个模块（`.venv/bin/python -m oc_app.tests.<name>`） | 只剩 `test_runtime_instruction_reviews_native` 失败，属已知基线（需要 `OC_RUNTIME_REVIEW_NATIVE_STORAGE`） |
+| 新增 `check_automation_schedules` | 通过：时间规则、定时结算幂等与错过、先问我、暂停恢复、来得慢、同意页绑定、延后推送 |
+| 新增 `check_oauth_consent_roles` | 通过 |
+| `check_work_hosting`（原 `check_work_autopilot`） | 通过，含权限问题 |
+| `distribution.tests.selftest_single_facade_bootstrap` | 通过 |
+| `cd hosting && .venv/bin/python -m unittest discover -s tests` | 72 个，1 个跳过（需要 OC 在路径上） |
+| `PYTHONPATH=.:hosting:hosting/tests .venv/bin/python -m unittest hosting.tests.test_e2e_real_oc` | 通过：真实 OC MCP + 假 ACP Agent，含权限确认经 `ask-human` 回答后送回 Agent |
+| `.venv/bin/python -m unittest deployment.tests.test_hosting_release` | 9 个通过 |
+| `frontend/client/host`：`node --test tests/*.test.cjs` | 205 通过、11 失败；同样 11 个在改动前的树上也失败，与本次无关 |
+| `official/site`：`node --test tests/entry.test.mjs` | 10 通过 |
+| `frontend/workspace`：`npx tsc -b`、`npm test` | 干净；126 通过 |
+| `frontend/web`：`npx tsc -b`、`check:migration`、脚本测试 | 通过 |
+| Playwright：web 的 smoke / agent-adapters / layout（自动化与 Agent 相关）、a11y 的自动化页、human-wait-message、core、mobile-independent；客户端 hosting.spec | 通过 |
+| Playwright：`mobile-pwa.spec.ts` | 超时，未在 master 上对照，**不确定是否本次引起**，测试机请对照 |
+
+没跑：真实 Agent、真实适配器、Electron 真机、受保护的原生构建、`official/site/scripts/test-edge.mjs`（要 Docker）。
+
+## 四、测试机清单
+
+先做 [第 0 步](automation-two-lines-step0-handoff.md)（用 Codex 在测试部署机上），它的报告决定下面几项怎么修。
+
+| # | 检查 | 依据 |
+| --- | --- | --- |
+| H1 | 第 0 步 A 组：用 `tools/spikes/acp/` 的探测脚本核对 `hosting/oc_hosting/engine/acp_protocol.py` 的每个形状（`auth_required` 的错误码与出现时机、HTTP MCP 的 `headers` 格式、stdio 服务器是否省略 `type`、工具调用 `kind` 与 `locations` 的取值、`allow_always` 是否写进 Agent 的全局设置）；不一致就改这一个文件 | 托管子任务的 11 条待验证 |
+| H2 | 填 `hosting/adapters.json`：两个适配器的真实 npm 包名、版本、入口；在 `ELECTRON_RUN_AS_NODE` 下能跑；运行时不联网下载 | 详细设计 2.6 |
+| H3 | 核实 `hands/adapters/directory.json` 每一条的启动命令、探测名、安装与登录命令，并把核实过的改成 `verified: true` | 目录 12 条全部未核实 |
+| H4 | Claude 订阅能否经适配器使用（第 0 步 A3）；不能则只给 Claude 换通道 | 最大风险 |
+| H5 | Windows：`.cmd` 垫片的 `cmd /d /s /c` 包装、UTF-8；打开终端登录；开机自启后托管自动恢复 | — |
+| H6 | 用真实客户端在 Windows 与 Mac 上走一遍：开启 → Agent 就绪列表 → 选文件夹 → 完成 → 建一个托管任务 → 权限确认出现在消息里 → 允许一次 → 任务提交 | 执行页与消息页 |
+| H7 | 每个 Agent 的「检查」会开一个从不发提示的空会话来判断是否要登录：确认不花钱、留下的历史可以接受 | 托管子任务第 4 条 |
+| H8 | 第 0 步 B 组：OpenClaw 与 Hermes 按新流程接入（中控页选 Agent → 复制一句话 → 粘贴 → 同意页选「当我的中控」），计动作数；跑 2 小时看间隔与「来得慢」 | 中控页 |
+| H9 | 中控值守时：非紧急消息不推送，10 分钟没处理才推；中控暂停时立即补推 | 延后推送 |
+| H10 | 定时：在定时页建一条每 15 分钟、一条先问我；开着托管时准点出任务；关掉托管与中控、只打开 OC 时才结算；错过的格子显示「当时没有人来取」 | 定时 |
+| H11 | 发布：三个桌面平台的构建都带 `resources/hosting`，缺了门禁失败；体积 | 2.6 |
+| H12 | `mobile-pwa.spec.ts` 在 master 与本分支上各跑一次，确认超时是否本次引起 | 三 |
+| H13 | Hermes（测试用中控）与 OC 一起升级 | 中控工具增加了三个 |
+
+## 五、改这一块时要记住
+
+- 新迁移追加到 `oc_app/bootstrap/retired_schemas.py` 的 `RETIRED_DROPS`（唯一的迁移尾）；本次是 `automation.v2`，只建表。
+- 加减 MCP 工具后：`tools/architecture/generate_graph_seed.py --write`、`generate_mcp_role_map.py`、`tools/distribution/compile_capability_manifest.py`、
+  `capabilities.yaml` 的工具数与列表、`wire-baseline.json`、`runtime_instruction_reviews.py` 的 pin，以及各测试里的计数（253 节点、116 工具、91 条人用路由）。
+- `hands/adapters/directory.json` 改了要同步 `hosting/oc_hosting/catalog.json`（测试会提醒）。
+- 页面只按目录声明的字段渲染，不要按 Agent 的 id 写分支。

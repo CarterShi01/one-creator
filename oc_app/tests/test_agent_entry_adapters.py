@@ -72,12 +72,20 @@ class AgentClaimContractTests(unittest.TestCase):
         for retired in ("capability_tiers", "entry_targets"):
             self.assertNotIn(retired, contract)
         self.assertTrue(all(set(row) <= {"name", "label", "mcp"} for row in contract["agents"]))
-        self.assertNotRegex(json.dumps({key: value for key, value in contract.items() if key != "autopilot"}),
+        self.assertNotRegex(json.dumps({key: value for key, value in contract.items()
+                                        if key not in {"hosting", "router", "directory"}}),
                             r"heartbeat|wake_level|wake_levels|notified|provider-message")
-        # OC Autopilot is the only thing that takes work by itself.
-        self.assertEqual(WAKE_LEVELS, ("resident", "human"))
-        self.assertEqual([wake_level(value) for value in ("resident", "heartbeat", "provider", "", None)],
-                         ["resident", "human", "human", "human", "human"])
+        # A hosting computer is the only thing that takes work by itself; the
+        # router keeps watch with its own recurring job, described separately.
+        self.assertEqual(WAKE_LEVELS, ("hosted", "human"))
+        self.assertEqual([wake_level(value) for value in ("hosted", "resident", "heartbeat", "", None)],
+                         ["hosted", "human", "human", "human", "human"])
+        self.assertEqual(contract["schema_version"], "oc.agent-setup/4")
+        self.assertEqual(contract["router"]["every_seconds"], 300)
+        self.assertNotIn("autopilot", contract)
+        ids = {row["id"] for row in contract["directory"]}
+        self.assertLessEqual({"claude", "codex", "openclaw", "hermes"}, ids)
+        self.assertEqual(contract["hosting"]["wake"], "hosted")
 
     def test_public_setup_exposes_no_credentials_and_no_managed_entry(self):
         contract = setup_contract("https://oc.example.test")

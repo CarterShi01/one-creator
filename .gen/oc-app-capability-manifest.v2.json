@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:fb14db71ec25ddd32982de69ae98610e5afc31ac2924ad220d4a091ca7d6db15",
+  "content_digest": "sha256:86b74f737f86fb332bbdaed7d9377ab60634b02bf6e68a0ca6e4ff12461763e0",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -346,6 +346,30 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/automation/router/relay-answer",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "automation/router/schedules",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/automation/router/schedules",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "automation/router/set-schedule",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/automation/router/set-schedule",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "automation/router/start-schedule",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/automation/router/start-schedule",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -947,5 +971,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:5a77aa8068410939bf363c12742bfc9b6c9af3ec968485c1b6f9194264f7db97"
+  "source_revision": "sha256:06bfd4aafa7519c46023ca13273f5b3b01c75aa6f9b38e3729163cab1eb1141a"
 }

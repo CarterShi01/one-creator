@@ -793,7 +793,7 @@ def _load_state(root):
     saved = _json(_private_read(path))
     empty = _empty_state()
     if isinstance(saved, dict) and ("executionEnabled" in saved or "executionReceipt" in saved):
-        # State written before the Omnigent Host was removed. OC never owns or
+        # State written before the earlier execution host was removed. OC never owns or
         # stops an Agent runtime any more, so the old execution keys are
         # dropped as-is; whatever they recorded is left untouched outside OC.
         saved = {k: v for k, v in saved.items() if k not in {"executionEnabled", "executionReceipt"}}

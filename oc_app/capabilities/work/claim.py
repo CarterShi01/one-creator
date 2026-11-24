@@ -17,12 +17,11 @@ class RegisterAgent(Tool):
     async def invoke(self, agent: str, wake: str = "human",
                      projects: list[str] | None = None,
                      machine: str | None = None, machine_label: str | None = None,
-                     capacity: int | None = None, version: str | None = None,
-                     schedules: list[dict] | None = None) -> dict:
-        # ``wake`` is ``resident`` only for OC Autopilot, which also names its machine.
+                     capacity: int | None = None, version: str | None = None) -> dict:
+        # ``wake`` is ``hosted`` only for a hosting computer, which also names its machine.
         return services(self).work_lease_api.register_agent(
             agent, wake, projects=projects, machine=machine, machine_label=machine_label,
-            capacity=capacity, version=version, schedules=schedules,
+            capacity=capacity, version=version,
         )
 
 
@@ -35,6 +34,10 @@ class NextTask(Tool):
 
     async def invoke(self, agent: str, project: str | None = None,
                      machine: str | None = None, slot: int | None = None) -> dict:
+        if machine:
+            # A hosting computer asks every few seconds: the person's due schedules
+            # are settled here, so a schedule runs on time while hosting is on.
+            services(self).automation_api.settle_schedules("hosting")
         return services(self).work_lease_api.next_task(
             agent, project, machine=machine, slot=slot,
         )
@@ -84,8 +87,13 @@ class AskHuman(Tool):
         )
 
     async def invoke(self, lease: str, question: str,
-                     options: list[str] | None = None) -> dict:
-        return services(self).work_lease_api.ask_human(lease, question, options=options)
+                     options: list[str] | None = None, kind: str = "question",
+                     tool: dict | None = None) -> dict:
+        # ``kind="permission"`` is a hosting computer relaying an Agent's request to
+        # run a tool; ``tool`` names its kind and title, and ``options`` are
+        # allow_once / allow_always / reject.
+        return services(self).work_lease_api.ask_human(lease, question, options=options,
+                                                       kind=kind, tool=tool)
 
 
 class SubmitTask(Tool):

@@ -24,7 +24,7 @@ for (const viewport of [
     { name: "Home is Projects", path: "/", readyText: "全部项目" },
     { name: "Automation messages", path: "/cockpit?v=automation&automation_view=messages", readyText: "决定是否调整动态规划训练配比" },
     { name: "Automation message detail", path: "/cockpit?v=automation&automation_view=messages&msg=msg_0123456789abcdef01234567", readyText: "处理经过" },
-    { name: "Automation router", path: "/cockpit?v=automation", readyText: "三步设好中控" },
+    { name: "Automation router", path: "/cockpit?v=automation", readyText: "选一个 Agent" },
     { name: "machine link", path: "/link?request=ABCD-EFGH", readyText: "允许连接这台机器？" },
     { name: "M5 project", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
     { name: "M5 project work", path: "/cockpit?v=work&project=algorithm_practice", readyText: "DP 状态定义复盘" },
@@ -37,7 +37,7 @@ for (const viewport of [
     { name: "M8 Team directory", path: "/cockpit?v=team", readyText: "个内置" },
     { name: "M8 Team Object", path: "/cockpit?v=team&obj=role%3Aarchitect", readyText: "约束系统边界。" },
     { name: "M8 Architecture", path: "/cockpit?v=system&system=architecture", readyText: "Role 架构与运行边界" },
-    { name: "Automation running", path: "/cockpit?v=automation&automation_view=running", readyText: "algorithm_practice · Task #305" },
+    { name: "Automation running", path: "/cockpit?v=automation&automation_view=running", readyText: "algorithm_practice · 任务 #305" },
     { name: "Task lease", path: "/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305", readyText: "先复盘哪一道题？" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {

@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld("oc", Object.freeze({
     removeProject: (project, operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "remove-project", input: project }, operationId, epoch),
     configure: (settings, operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "configure", input: settings }, operationId, epoch),
     detectAgents: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "detect-agents" }, operationId, epoch),
+    openLogin: (agentId, operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "open-login", input: agentId }, operationId, epoch),
     observe: (callback) => listen("oc:hosting-state", callback),
   }),
   commands: Object.freeze({
