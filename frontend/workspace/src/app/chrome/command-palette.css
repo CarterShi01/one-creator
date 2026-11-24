@@ -3,12 +3,12 @@
 .oc-workspace-palette.oc-dialog { top: 64px; margin: 0; transform: translateX(-50%); }
 .oc-workspace-palette__body { display: flex; max-height: min(680px, calc(100dvh - 64px)); flex-direction: column; padding: var(--oc-space-4); }
 .oc-workspace-palette header { display: flex; align-items: center; justify-content: space-between; }
-.oc-workspace-palette h2 { margin: 0; font-size: .875rem; font-weight: 600; }
+.oc-workspace-palette h2 { margin: 0; font-size: var(--oc-font-size-body); font-weight: 600; }
 .oc-workspace-palette header button { min-height: 32px; padding-inline: var(--oc-space-2); border: 0; border-radius: var(--oc-radius-small); color: var(--oc-color-steel); background: var(--oc-color-workspace); cursor: pointer; }
 .oc-workspace-palette input { min-height: 42px; margin-block: var(--oc-space-3); padding-inline: var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-medium); color: var(--oc-color-graphite); background: var(--oc-color-workspace); font: inherit; }
 .oc-workspace-palette ul { min-height: 0; margin: 0; padding: var(--oc-space-1); overflow: auto; list-style: none; }
-.oc-workspace-palette li button { display: flex; width: 100%; min-height: 38px; align-items: center; justify-content: space-between; gap: var(--oc-space-3); padding: var(--oc-space-2) var(--oc-space-3); border: 0; border-radius: var(--oc-radius-medium); color: inherit; background: transparent; font: inherit; font-size: .8125rem; text-align: left; cursor: pointer; }
+.oc-workspace-palette li button { display: flex; width: 100%; min-height: 38px; align-items: center; justify-content: space-between; gap: var(--oc-space-3); padding: var(--oc-space-2) var(--oc-space-3); border: 0; border-radius: var(--oc-radius-medium); color: inherit; background: transparent; font: inherit; font-size: var(--oc-font-size-body); text-align: left; cursor: pointer; }
 .oc-workspace-palette li button[aria-selected="true"], .oc-workspace-palette li button:hover { color: var(--oc-color-trace); background: var(--oc-color-trace-soft); }
-.oc-workspace-palette li button span, .oc-workspace-palette footer { color: var(--oc-color-steel); font-size: .75rem; }
+.oc-workspace-palette li button span, .oc-workspace-palette footer { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
 .oc-workspace-palette footer { padding-top: var(--oc-space-3); }
 .oc-workspace-palette :is(button,input):focus-visible { outline: 2px solid var(--oc-color-focus); outline-offset: 2px; }

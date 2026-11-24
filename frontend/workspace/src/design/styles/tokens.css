@@ -36,8 +36,9 @@
   --oc-color-count: #23211d;
   --oc-color-on-count: #ffffff;
   --oc-color-focus: #006edb;
-  --oc-font-display: "Red Hat Display Variable", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
-  --oc-font-body: "Red Hat Text Variable", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+  /* One family for titles and text; the display name is kept for its callers. */
+  --oc-font-body: "Inter Variable", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+  --oc-font-display: var(--oc-font-body);
   /* Labels, counts and metadata read in the body face; only code is monospaced. */
   --oc-font-data: var(--oc-font-body);
   --oc-font-code: "Red Hat Mono Variable", "IBM Plex Mono", "SFMono-Regular", "Cascadia Code", Consolas, monospace;
@@ -58,7 +59,7 @@
   --oc-space-8: 32px;
   --oc-space-10: 40px;
   --oc-space-12: 48px;
-  --oc-control-size: 34px;
+  --oc-control-size: 28px;
   --oc-touch-target: 44px;
   --oc-page-gutter: clamp(18px, 2.4vw, 28px);
   --oc-reader-measure: 52rem;
@@ -71,7 +72,7 @@
   --oc-detail-pane-width: 360px;
   --oc-radius-small: 4px;
   --oc-radius-medium: 6px;
-  --oc-radius-large: 10px;
+  --oc-radius-large: 8px;
   /* Content is separated by lines; only floating layers cast a shadow. */
   --oc-elevation-surface: none;
   --oc-elevation-detail: 0 0 0 1px rgb(0 0 0 / 3%), 0 8px 24px rgb(40 30 10 / 13%), 0 2px 6px rgb(40 30 10 / 6%);
@@ -84,7 +85,7 @@
 }
 
 [data-oc-density="compact"] {
-  --oc-control-size: 30px;
+  --oc-control-size: 26px;
   --oc-page-gutter: clamp(12px, 2vw, 24px);
 }
 

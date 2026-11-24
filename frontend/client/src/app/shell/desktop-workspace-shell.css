@@ -19,19 +19,19 @@
 .oc-desktop-workspace__sidebar { display: grid; min-height: 0; grid-template-rows: 40px minmax(0, 1fr) auto; border-right: 1px solid var(--oc-color-line); background: var(--oc-color-workspace); }
 .oc-desktop-workspace__identity { display: flex; min-width: 0; align-items: center; gap: var(--oc-space-2); padding-inline: var(--oc-space-4); }
 .oc-desktop-workspace__identity > .oc-brand-mark { width: 22px; height: 22px; }
-.oc-desktop-workspace__identity > strong { overflow: hidden; font: 650 .9375rem/1 var(--oc-font-display); letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
+.oc-desktop-workspace__identity > strong { overflow: hidden; font: 600 var(--oc-font-size-reading)/1 var(--oc-font-display); text-overflow: ellipsis; white-space: nowrap; }
 .oc-desktop-workspace .oc-application-navigation { grid-template-rows: minmax(0, 1fr); background: transparent; }
 .oc-desktop-workspace__footer { display: grid; gap: 2px; padding: var(--oc-space-2); border-top: 1px solid var(--oc-color-line); }
 .oc-desktop-workspace__utilities { display: flex; align-items: center; gap: var(--oc-space-1); }
-.oc-desktop-workspace__utilities :is(a, button) { display: flex; border: 0; background: transparent; font-family: inherit; cursor: pointer; min-height: 32px; align-items: center; gap: var(--oc-space-2); padding-inline: var(--oc-space-2); border-radius: var(--oc-radius-medium); color: var(--oc-color-steel); text-decoration: none; font-size: .75rem; }
+.oc-desktop-workspace__utilities :is(a, button) { display: flex; border: 0; background: transparent; font-family: inherit; cursor: pointer; min-height: 32px; align-items: center; gap: var(--oc-space-2); padding-inline: var(--oc-space-2); border-radius: var(--oc-radius-medium); color: var(--oc-color-steel); text-decoration: none; font-size: var(--oc-font-size-meta); }
 .oc-desktop-workspace__utilities :is(a, button):first-child { flex: 1; }
 .oc-desktop-workspace__utilities :is(a, button) > .oc-icon { width: 18px; height: 18px; flex: none; }
-.oc-desktop-workspace__utilities :is(a, button) { font-size: .8125rem; font-weight: 500; }
+.oc-desktop-workspace__utilities :is(a, button) { font-size: var(--oc-font-size-body); font-weight: 400; }
 .oc-desktop-workspace__utilities :is(a, button):hover { color: var(--oc-color-graphite); background: var(--oc-color-instrument); }
 .oc-desktop-workspace__account { display: flex; min-width: 0; flex-shrink: 0; align-items: center; }
 .oc-desktop-workspace__account .oc-account-menu__trigger { min-height: 30px; height: 30px; grid-template-columns: 24px minmax(0, auto) 12px; gap: var(--oc-space-2); padding: 0 var(--oc-space-2) 0 3px; }
-.oc-desktop-workspace__account .oc-account-menu__trigger > b { width: 24px; height: 24px; font-size: .75rem; }
-.oc-desktop-workspace__account .oc-account-menu__trigger strong { max-width: 160px; font-size: .8125rem; }
+.oc-desktop-workspace__account .oc-account-menu__trigger > b { width: 24px; height: 24px; font-size: var(--oc-font-size-meta); }
+.oc-desktop-workspace__account .oc-account-menu__trigger strong { max-width: 160px; font-size: var(--oc-font-size-body); }
 /* The address stays in the control's accessible name; the header shows the name only. */
 .oc-desktop-workspace__account .oc-account-menu__trigger small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Both desktop systems use a hidden title bar. Keep their native controls clear
@@ -64,14 +64,14 @@ html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"][dat
 .oc-desktop-workspace__collapse { display: grid; width: 30px; min-height: 30px; height: 30px; padding: 0; flex-shrink: 0; place-items: center; border: 0; border-radius: var(--oc-radius-small); color: var(--oc-color-steel); background: transparent; cursor: pointer; }
 .oc-desktop-workspace__collapse svg { fill: none; stroke: currentcolor; stroke-width: 1.4; }
 .oc-desktop-workspace__collapse:hover { background: var(--oc-color-workspace); }
-.oc-desktop-workspace__breadcrumb { display: flex; min-width: 0; align-items: center; gap: var(--oc-space-2); overflow: hidden; color: var(--oc-color-steel); font-size: .8125rem; }
+.oc-desktop-workspace__breadcrumb { display: flex; min-width: 0; align-items: center; gap: var(--oc-space-2); overflow: hidden; color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
 .oc-desktop-workspace__breadcrumb > span { display: flex; min-width: 0; align-items: center; gap: var(--oc-space-2); white-space: nowrap; }
 .oc-desktop-workspace__breadcrumb i { color: var(--oc-color-line-strong); font-style: normal; }
 .oc-desktop-workspace__breadcrumb a { color: inherit; text-decoration: none; }
-.oc-desktop-workspace__breadcrumb strong { overflow: hidden; color: var(--oc-color-graphite); font-weight: 550; text-overflow: ellipsis; }
-.oc-desktop-workspace__jump { display: flex; min-height: 28px; height: 28px; flex-shrink: 0; align-items: center; gap: var(--oc-space-3); margin-left: auto; padding-inline: var(--oc-space-3); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-medium); color: var(--oc-color-steel); background: var(--oc-color-workspace); font: inherit; font-size: .8125rem; cursor: pointer; }
-.oc-desktop-workspace kbd { color: var(--oc-color-steel); font: 400 .6875rem/1.5 var(--oc-font-data); }
-.oc-desktop-workspace__offline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oc-space-3); padding: var(--oc-space-2) var(--oc-page-gutter); color: var(--oc-color-attention); background: color-mix(in srgb, var(--oc-color-attention) 8%, var(--oc-color-instrument)); font-size: .8125rem; }
+.oc-desktop-workspace__breadcrumb strong { overflow: hidden; color: var(--oc-color-graphite); font-weight: 600; text-overflow: ellipsis; }
+.oc-desktop-workspace__jump { display: flex; min-height: 28px; height: 28px; flex-shrink: 0; align-items: center; gap: var(--oc-space-3); margin-left: auto; padding-inline: var(--oc-space-3); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-medium); color: var(--oc-color-steel); background: var(--oc-color-workspace); font: inherit; font-size: var(--oc-font-size-body); cursor: pointer; }
+.oc-desktop-workspace kbd { color: var(--oc-color-steel); font: 400 var(--oc-font-size-utility)/1.5 var(--oc-font-data); }
+.oc-desktop-workspace__offline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oc-space-3); padding: var(--oc-space-2) var(--oc-page-gutter); color: var(--oc-color-attention); background: color-mix(in srgb, var(--oc-color-attention) 8%, var(--oc-color-instrument)); font-size: var(--oc-font-size-body); }
 .oc-desktop-workspace__offline :is(a, button) { color: inherit; border: 0; background: transparent; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
 .oc-desktop-workspace__canvas { min-width: 0; min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; container: oc-desktop-canvas / inline-size; }
 .oc-desktop-workspace .oc-next-surface { min-height: 100%; grid-template-rows: minmax(0, 1fr); }
@@ -84,10 +84,10 @@ html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"][dat
 .oc-desktop-workspace[data-active-navigation-visible="true"] .oc-page-tabs[data-navigation-level="domain"] { display: none; }
 .oc-desktop-workspace .oc-page-tabs ul { gap: var(--oc-space-5); }
 .oc-desktop-workspace .oc-page-tabs[data-navigation-level="view"] { --oc-page-tabs-height: 32px; background: var(--oc-color-workspace); }
-.oc-desktop-workspace .oc-page-tabs[data-navigation-level="view"] a { font-size: .75rem; }
+.oc-desktop-workspace .oc-page-tabs[data-navigation-level="view"] a { font-size: var(--oc-font-size-meta); }
 .oc-desktop-workspace .oc-floorplan__toolbar { min-height: 48px; }
 .oc-desktop-workspace :is(div, section, article)[tabindex="-1"]:focus-visible { outline: none; }
-.oc-desktop-workspace .oc-m8-ops h2 { font-size: 1.375rem; line-height: 1.35; }
+.oc-desktop-workspace .oc-m8-ops h2 { font-size: var(--oc-font-size-display); line-height: 1.35; }
 .oc-desktop-workspace :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--oc-color-focus); outline-offset: 2px; }
 
 @container oc-desktop-canvas (max-width: 900px) {

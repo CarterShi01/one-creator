@@ -6,7 +6,7 @@
   overflow-x: hidden;
   color: var(--oc-color-graphite);
   background: var(--oc-color-workspace);
-  font-size: .8125rem;
+  font-size: var(--oc-font-size-body);
 }
 .oc-application-navigation__scroll { min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-color: color-mix(in srgb, var(--oc-color-steel) 36%, transparent) transparent; scrollbar-width: thin; }
 .oc-application-navigation ul { margin: 0; padding: 0; list-style: none; }
@@ -21,7 +21,7 @@
   padding: 0 var(--oc-space-2);
   border-radius: var(--oc-radius-medium);
   color: var(--oc-color-graphite);
-  font-weight: 550;
+  font-weight: 600;
   text-decoration: none;
 }
 .oc-application-navigation__domain-row > a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -49,7 +49,7 @@
 .oc-application-navigation__domain-row > button:hover,
 .oc-application-navigation__section-row > button:hover { color: var(--oc-color-graphite); background: color-mix(in srgb, var(--oc-color-steel) 14%, transparent); }
 .oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row { background: color-mix(in srgb, var(--oc-color-steel) 12%, transparent); }
-.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row > a { font-weight: 650; }
+.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row > a { font-weight: 600; }
 .oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row .oc-icon { color: var(--oc-color-trace); }
 
 .oc-application-navigation__sections { display: grid; gap: 1px; margin: 2px 0 var(--oc-space-2) 21px !important; padding: 0 0 0 var(--oc-space-3) !important; border-left: 1px solid var(--oc-color-line); }
@@ -75,7 +75,7 @@
 .oc-application-navigation[data-collapsed="true"] .oc-application-navigation__domain-row > a { min-height: 40px; grid-template-columns: 1fr; justify-items: center; padding: 0; }
 .oc-application-navigation[data-collapsed="true"] .oc-application-navigation__domain-row > a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .oc-application-navigation__version { display: flex; min-height: 36px; align-items: center; padding: 0 var(--oc-space-4); border-top: 1px solid var(--oc-color-line); }
-.oc-application-navigation__version small { overflow: hidden; color: var(--oc-color-steel); font-size: .6875rem; text-overflow: ellipsis; white-space: nowrap; }
+.oc-application-navigation__version small { overflow: hidden; color: var(--oc-color-steel); font-size: var(--oc-font-size-utility); text-overflow: ellipsis; white-space: nowrap; }
 .oc-application-navigation[data-collapsed="true"] .oc-application-navigation__version { display: none; }
 @media (max-width: 767px) {
   .oc-application-navigation__domain-row > a { min-height: 44px; }
@@ -93,4 +93,4 @@
 .oc-application-navigation__section-row > .oc-attention-mark { margin: 0 6px 0 0; }
 /* Collapsed navigation shows icons only: the mark sits on the icon's corner. */
 .oc-application-navigation[data-collapsed] .oc-application-navigation__domain-row > .oc-attention-mark { position: absolute; top: 3px; left: 22px; margin: 0; pointer-events: none; }
-.oc-application-navigation[data-collapsed] .oc-attention-mark[data-kind="count"] { min-width: 14px; height: 14px; padding: 0 3px; font-size: .5625rem; }
+.oc-application-navigation[data-collapsed] .oc-attention-mark[data-kind="count"] { min-width: 14px; height: 14px; padding: 0 3px; font-size: var(--oc-font-size-utility); }

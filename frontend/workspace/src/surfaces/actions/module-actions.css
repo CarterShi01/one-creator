@@ -4,7 +4,7 @@
 .oc-module-actions__label { color: var(--oc-color-steel); font-size: var(--oc-font-size-utility); white-space: nowrap; }
 .oc-module-actions__button {
   padding: 4px 12px; border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-medium);
-  color: var(--oc-color-graphite); background: var(--oc-color-instrument); font: inherit; font-size: .8125rem; cursor: pointer; white-space: nowrap;
+  color: var(--oc-color-graphite); background: var(--oc-color-instrument); font: inherit; font-size: var(--oc-font-size-body); cursor: pointer; white-space: nowrap;
 }
 .oc-module-actions__button:hover, .oc-module-actions__button[aria-pressed="true"] {
   border-color: var(--oc-color-trace); color: var(--oc-color-trace-strong); background: var(--oc-color-trace-soft);
@@ -13,7 +13,7 @@
 .oc-module-actions__copied {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--oc-space-2); align-items: start;
   padding: var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-medium);
-  color: var(--oc-color-steel); background: var(--oc-color-instrument); font-size: .8125rem; text-align: left;
+  color: var(--oc-color-steel); background: var(--oc-color-instrument); font-size: var(--oc-font-size-body); text-align: left;
 }
 .oc-module-actions__copied > p { grid-column: 1 / -1; margin: 0; }
 .oc-module-actions__copied[data-failed="true"] > p { color: var(--oc-color-attention); }

@@ -1,19 +1,19 @@
 .oc-overlay { position: fixed; z-index: 100; inset: 0; background: color-mix(in srgb, var(--oc-brand-abyss) 42%, transparent); }
 .oc-dialog { position: fixed; z-index: 101; top: 50%; left: 50%; width: min(42rem, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: var(--oc-space-5); overflow: auto; transform: translate(-50%, -50%); border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-large); color: var(--oc-color-graphite); background: var(--oc-color-instrument); box-shadow: var(--oc-elevation-detail); }
 .oc-menu, .oc-popover { z-index: 110; min-width: 180px; max-width: min(32rem, calc(100vw - 24px)); max-height: var(--radix-popper-available-height, 70dvh); padding: var(--oc-space-2); overflow: auto; border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-medium); color: var(--oc-color-graphite); background: var(--oc-color-instrument); box-shadow: var(--oc-elevation-detail); }
-.oc-menu [role="menuitem"], .oc-combobox__option { display: flex; min-height: var(--oc-control-size); align-items: center; justify-content: space-between; gap: var(--oc-space-4); padding: var(--oc-space-2) var(--oc-space-3); border-radius: var(--oc-radius-small); cursor: default; outline: none; text-decoration: none; font-size: .8125rem; }
+.oc-menu [role="menuitem"], .oc-combobox__option { display: flex; min-height: var(--oc-control-size); align-items: center; justify-content: space-between; gap: var(--oc-space-4); padding: var(--oc-space-2) var(--oc-space-3); border-radius: var(--oc-radius-small); cursor: default; outline: none; text-decoration: none; font-size: var(--oc-font-size-body); }
 .oc-menu [data-highlighted] { color: var(--oc-color-graphite); background: var(--oc-color-trace-soft); }
 .oc-menu [data-disabled] { opacity: .5; pointer-events: none; }
-.oc-menu__header { display: grid; padding: var(--oc-space-3); margin-bottom: var(--oc-space-2); border-bottom: 1px solid var(--oc-color-line); font-size: .75rem; }
+.oc-menu__header { display: grid; padding: var(--oc-space-3); margin-bottom: var(--oc-space-2); border-bottom: 1px solid var(--oc-color-line); font-size: var(--oc-font-size-meta); }
 .oc-menu__header strong { overflow-wrap: anywhere; }
 .oc-menu.oc-account-menu__popover { position: relative; inset: auto; }
 .oc-combobox { display: inline-flex; min-width: 9rem; max-width: min(22rem, 100%); align-items: center; justify-content: space-between; gap: var(--oc-space-3); }
 .oc-combobox > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-split-stack { display: grid; min-width: 0; gap: var(--oc-space-4); }
 .oc-combobox__options { min-width: var(--radix-select-trigger-width); max-height: var(--radix-select-content-available-height); }
-.oc-tooltip { z-index: 120; max-width: 22rem; padding: var(--oc-space-2) var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-small); color: var(--oc-color-graphite); background: var(--oc-color-instrument); box-shadow: var(--oc-elevation-surface); font-size: .75rem; }
+.oc-tooltip { z-index: 120; max-width: 22rem; padding: var(--oc-space-2) var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-small); color: var(--oc-color-graphite); background: var(--oc-color-instrument); box-shadow: var(--oc-elevation-surface); font-size: var(--oc-font-size-meta); }
 .oc-tooltip__arrow { fill: var(--oc-color-instrument); }
-.oc-hover-card { z-index: 120; width: min(26rem, calc(100vw - 24px)); padding: var(--oc-space-3) var(--oc-space-4); border-radius: var(--oc-radius-large); color: var(--oc-color-canvas); background: var(--oc-color-graphite); box-shadow: var(--oc-elevation-detail); font-size: .8125rem; line-height: 1.55; }
+.oc-hover-card { z-index: 120; width: min(26rem, calc(100vw - 24px)); padding: var(--oc-space-3) var(--oc-space-4); border-radius: var(--oc-radius-large); color: var(--oc-color-canvas); background: var(--oc-color-graphite); box-shadow: var(--oc-elevation-detail); font-size: var(--oc-font-size-body); line-height: 1.55; }
 .oc-virtual-list { position: relative; height: min(65dvh, 44rem); min-height: 160px; overflow: auto; overflow-anchor: none; contain: strict; }
 .oc-virtual-list__space { position: relative; width: 100%; }
 .oc-virtual-list__item { position: absolute; top: 0; left: 0; width: 100%; }
