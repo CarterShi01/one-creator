@@ -6,6 +6,8 @@ use case invokes them, so Contexture check/list remain I/O-free.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from datetime import datetime, timezone
 import os
 from pathlib import Path
@@ -441,7 +443,9 @@ class ApplicationServices:
         principal = current_principal()
         if principal is None:
             return {}
-        claims = principal.claims if isinstance(principal.claims, dict) else {}
+        # Contexture freezes claims as a read-only mapping (mappingproxy), never a
+        # dict; reading them as a dict made every Agent look like the person.
+        claims = principal.claims if isinstance(principal.claims, Mapping) else {}
         return {
             "client_id": str(principal.client_id or ""),
             "label": str(claims.get("hand") or principal.client_id or ""),
