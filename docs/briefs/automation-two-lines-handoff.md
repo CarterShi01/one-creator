@@ -83,12 +83,14 @@ Date: 2026-11-24 · 分支 `feat/automation-two-lines` · 决策 [ADR 0171](../a
 | `cd hosting && .venv/bin/python -m unittest discover -s tests` | 72 个，1 个跳过（需要 OC 在路径上） |
 | `PYTHONPATH=.:hosting:hosting/tests .venv/bin/python -m unittest hosting.tests.test_e2e_real_oc` | 通过：真实 OC MCP + 假 ACP Agent，含权限确认经 `ask-human` 回答后送回 Agent |
 | `.venv/bin/python -m unittest deployment.tests.test_hosting_release` | 9 个通过 |
-| `frontend/client/host`：`node --test tests/*.test.cjs` | 205 通过、11 失败；同样 11 个在改动前的树上也失败，与本次无关 |
+| `frontend/client/host`：`node --test tests/*.test.cjs` | 206 通过、11 失败；在合并前的 master（`ede5b1116`）上逐个对照，失败的是同样 11 个，与本次无关 |
 | `official/site`：`node --test tests/entry.test.mjs` | 10 通过 |
 | `frontend/workspace`：`npx tsc -b`、`npm test` | 干净；126 通过 |
 | `frontend/web`：`npx tsc -b`、`check:migration`、脚本测试 | 通过 |
 | Playwright：web 的 smoke / agent-adapters / layout（自动化与 Agent 相关）、a11y 的自动化页、human-wait-message、core、mobile-independent；客户端 hosting.spec | 通过 |
-| Playwright：`mobile-pwa.spec.ts` | 超时，未在 master 上对照，**不确定是否本次引起**，测试机请对照 |
+| Playwright：`mobile-pwa.spec.ts`（`npm run test:pwa`，从当前源码重新构建） | 通过；之前的超时是环境问题 |
+| 真实适配器：`@zed-industries/claude-agent-acp@0.23.1`、`@agentclientprotocol/codex-acp@2.10.0`，用 `acp_protocol.py` 的形状发 `initialize` 与 `session/new` | 两者都接受；协议版本 1；都声明支持 HTTP MCP 与载入会话；Claude 带请求头的 HTTP MCP 会话建成；Codex 未登录时 `session/new` 回 `-32000 Authentication required`；Claude 未登录时 `session/new` 成功、第一次 `session/prompt` 回 `-32000`（不调用模型） |
+| 真实适配器 + `AcpEngine.probe`（PATH 上放会失败的替身 `claude`、`codex`） | 引擎用客户端的 Node 启动两个适配器，并把用户的可执行文件经 `CLAUDE_CODE_EXECUTABLE` / `CODEX_PATH` 交给适配器；替身失败时报告「launch-failed」 |
 
 没跑：真实 Agent、真实适配器、Electron 真机、受保护的原生构建、`official/site/scripts/test-edge.mjs`（要 Docker）。
 
@@ -99,18 +101,25 @@ Date: 2026-11-24 · 分支 `feat/automation-two-lines` · 决策 [ADR 0171](../a
 | # | 检查 | 依据 |
 | --- | --- | --- |
 | H1 | 第 0 步 A 组：用 `tools/spikes/acp/` 的探测脚本核对 `hosting/oc_hosting/engine/acp_protocol.py` 的每个形状（`auth_required` 的错误码与出现时机、HTTP MCP 的 `headers` 格式、stdio 服务器是否省略 `type`、工具调用 `kind` 与 `locations` 的取值、`allow_always` 是否写进 Agent 的全局设置）；不一致就改这一个文件 | 托管子任务的 11 条待验证 |
-| H2 | 填 `hosting/adapters.json`：两个适配器的真实 npm 包名、版本、入口；在 `ELECTRON_RUN_AS_NODE` 下能跑；运行时不联网下载 | 详细设计 2.6 |
+| H2 | 已钉版（见三）。还要：在 `ELECTRON_RUN_AS_NODE` 下跑两个适配器；运行时不联网下载；Windows 上 `CLAUDE_CODE_EXECUTABLE` / `CODEX_PATH` 指向 npm 的 `.cmd` 垫片能否启动，不能就改为解析到真实入口 | 详细设计 2.6 |
 | H3 | 核实 `hands/adapters/directory.json` 每一条的启动命令、探测名、安装与登录命令，并把核实过的改成 `verified: true` | 目录 12 条全部未核实 |
 | H4 | Claude 订阅能否经适配器使用（第 0 步 A3）；不能则只给 Claude 换通道 | 最大风险 |
 | H5 | Windows：`.cmd` 垫片的 `cmd /d /s /c` 包装、UTF-8；打开终端登录；开机自启后托管自动恢复 | — |
 | H6 | 用真实客户端在 Windows 与 Mac 上走一遍：开启 → Agent 就绪列表 → 选文件夹 → 完成 → 建一个托管任务 → 权限确认出现在消息里 → 允许一次 → 任务提交 | 执行页与消息页 |
-| H7 | 每个 Agent 的「检查」会开一个从不发提示的空会话来判断是否要登录：确认不花钱、留下的历史可以接受 | 托管子任务第 4 条 |
+| H7 | 每个 Agent 的「检查」会开一个从不发提示的空会话来判断是否要登录：确认不花钱、留下的历史可以接受。已知：Claude 适配器不声明登录方式、未登录也能建会话，所以「检查」显示就绪，第一个任务时才得到 `-32000` 并转为「需要登录」、任务交回 | 托管子任务第 4 条 |
 | H8 | 第 0 步 B 组：OpenClaw 与 Hermes 按新流程接入（中控页选 Agent → 复制一句话 → 粘贴 → 同意页选「当我的中控」），计动作数；跑 2 小时看间隔与「来得慢」 | 中控页 |
 | H9 | 中控值守时：非紧急消息不推送，10 分钟没处理才推；中控暂停时立即补推 | 延后推送 |
 | H10 | 定时：在定时页建一条每 15 分钟、一条先问我；开着托管时准点出任务；关掉托管与中控、只打开 OC 时才结算；错过的格子显示「当时没有人来取」 | 定时 |
 | H11 | 发布：三个桌面平台的构建都带 `resources/hosting`，缺了门禁失败；体积 | 2.6 |
 | H12 | `mobile-pwa.spec.ts` 在 master 与本分支上各跑一次，确认超时是否本次引起 | 三 |
 | H13 | Hermes（测试用中控）与 OC 一起升级 | 中控工具增加了三个 |
+
+## 适配器
+
+`hosting/adapters.json` 钉了两个适配器；`hosting/packaging/fetch_adapters.py --out <dir>` 在受控构建机上按钉版安装（不跑安装脚本），
+删掉 `prune` 列出的路径，写 `adapter.json`，产物交给 `OC_HOSTING_ADAPTERS`。Codex 适配器自带一份 Codex（422 MB），
+`prune` 把它删掉，靠 `CODEX_PATH` 用用户自己装的 Codex；删后 18 MB。Claude 适配器 85 MB，经 `CLAUDE_CODE_EXECUTABLE` 用用户的 Claude Code。
+目录行的 `hosting.launch.executable_env` 决定用哪个变量。
 
 ## 五、改这一块时要记住
 

@@ -1,8 +1,22 @@
 {
   "schema": "oc.hosting-adapter-pins/1",
-  "note": "The ACP adapters the component carries for directory rows with launch.kind adapter. They are fetched once on the controlled build machine (npm, exact version, with their dependencies) into one folder per name with an adapter.json {schema: oc.hosting-adapter/1, name, version, entry}, and that folder is passed as OC_HOSTING_ADAPTERS. Versions are filled in by step 0 after the adapters run against real Agents; an empty version is not pinned and is refused by the release build.",
+  "note": "The ACP adapters the component carries for directory rows with launch.kind adapter. hosting/packaging/fetch_adapters.py installs each pinned package (exact version, with its dependencies, no install scripts) into one folder per name, removes the paths listed in prune, and writes adapter.json {schema: oc.hosting-adapter/1, name, version, entry}; that folder is passed to the release build as OC_HOSTING_ADAPTERS. Pins were checked on 2026-11-24 by running initialize and session/new against both adapters; a run against a logged-in Agent is still a test-machine item.",
   "adapters": [
-    {"name": "claude-agent-acp", "package": "@zed-industries/claude-code-acp", "version": ""},
-    {"name": "codex-acp", "package": "@zed-industries/codex-acp", "version": ""}
+    {
+      "name": "claude-agent-acp",
+      "package": "@zed-industries/claude-agent-acp",
+      "version": "0.23.1",
+      "entry": "node_modules/@zed-industries/claude-agent-acp/dist/index.js",
+      "prune": []
+    },
+    {
+      "name": "codex-acp",
+      "package": "@agentclientprotocol/codex-acp",
+      "version": "2.10.0",
+      "entry": "node_modules/@agentclientprotocol/codex-acp/dist/index.js",
+      "prune": [
+        "node_modules/@openai"
+      ]
+    }
   ]
 }

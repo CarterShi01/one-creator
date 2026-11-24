@@ -311,3 +311,27 @@ class BridgeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InstalledAgentPointerTests(unittest.TestCase):
+    def test_adapter_is_pointed_at_the_installed_agent(self):
+        import json as _json
+        import tempfile as _tempfile
+        from pathlib import Path as _Path
+        from oc_hosting.engine import acp as engine_acp
+        with _tempfile.TemporaryDirectory() as root:
+            folder = _Path(root) / "adapters" / "codex-acp"
+            (folder / "dist").mkdir(parents=True)
+            (folder / "dist" / "index.js").write_text("", encoding="utf-8")
+            (folder / "adapter.json").write_text(_json.dumps({
+                "schema": "oc.hosting-adapter/1", "name": "codex-acp", "version": "1",
+                "entry": "dist/index.js"}), encoding="utf-8")
+            row = {"kind": "adapter", "adapter": "codex-acp", "command": [], "args": [],
+                   "detect": ["codex"], "executable_env": "CODEX_PATH"}
+            which = {"codex": "/usr/local/bin/codex", "node": "/usr/bin/node"}.get
+            argv, env = engine_acp.launch_command(row, which, _Path(root))
+            self.assertEqual(env["CODEX_PATH"], "/usr/local/bin/codex")
+            self.assertTrue(argv[-1].endswith("index.js"))
+            missing = {"node": "/usr/bin/node"}.get
+            with self.assertRaises(engine_acp._LaunchError):
+                engine_acp.launch_command(row, missing, _Path(root))

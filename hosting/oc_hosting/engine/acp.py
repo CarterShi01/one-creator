@@ -135,6 +135,13 @@ def launch_command(row: dict, which=shutil.which, root: Path | None = None) -> t
             raise _LaunchError(f"{row['command'][0]} is not on PATH")
         return [*prefix, *row["command"][1:], *row["args"]], {}
     node, env = node_command(which)
+    variable = row.get("executable_env")
+    if variable:
+        # Drive the Agent the person installed and signed in, not a bundled copy.
+        installed = next((found for name in row.get("detect") or () if (found := _resolve(name, which))), None)
+        if not installed:
+            raise _LaunchError(f"{row.get('detect')} is not on PATH")
+        env = {**env, variable: installed[-1]}
     return [*node, str(adapter_entry(row["adapter"], root)), *row["command"], *row["args"]], env
 
 

@@ -58,9 +58,13 @@ def _hosting_row(row: dict) -> dict | None:
     if kind == "adapter" and not _EXECUTABLE.fullmatch(adapter):
         raise CatalogError(f"{agent_id}.hosting.launch.adapter must name a bundled adapter")
     login = _strings(hosting.get("login_hint", []), f"{agent_id}.hosting.login_hint")
+    variable = str(launch.get("executable_env") or "")
+    if variable and not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", variable):
+        raise CatalogError(f"{agent_id}.hosting.launch.executable_env must name a variable")
     return {
         "id": agent_id, "name": str(row.get("name") or agent_id)[:80],
         "detect": detect, "kind": kind, "command": command, "args": args, "adapter": adapter,
+        "executable_env": variable,
         "install_hint": str(hosting.get("install_hint") or ""), "login_hint": login,
     }
 

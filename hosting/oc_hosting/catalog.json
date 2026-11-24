@@ -8,13 +8,26 @@
       "registry_id": "claude-agent",
       "verified": false,
       "hosting": {
-        "detect": ["claude"],
-        "launch": {"kind": "adapter", "adapter": "claude-agent-acp", "command": [], "args": []},
+        "detect": [
+          "claude"
+        ],
+        "launch": {
+          "kind": "adapter",
+          "adapter": "claude-agent-acp",
+          "command": [],
+          "args": [],
+          "executable_env": "CLAUDE_CODE_EXECUTABLE"
+        },
         "install_hint": "npm install -g @anthropic-ai/claude-code",
-        "login_hint": ["claude", "/login"]
+        "login_hint": [
+          "claude",
+          "/login"
+        ]
       },
       "connect": {
-        "lines": ["claude mcp add --transport http oc {endpoint}"],
+        "lines": [
+          "claude mcp add --transport http oc {endpoint}"
+        ],
         "then": "然后在 Claude Code 里输入 /mcp，选择 oc，在浏览器里同意一次。"
       },
       "resident": null
@@ -25,13 +38,27 @@
       "registry_id": "codex-acp",
       "verified": false,
       "hosting": {
-        "detect": ["codex"],
-        "launch": {"kind": "adapter", "adapter": "codex-acp", "command": [], "args": []},
+        "detect": [
+          "codex"
+        ],
+        "launch": {
+          "kind": "adapter",
+          "adapter": "codex-acp",
+          "command": [],
+          "args": [],
+          "executable_env": "CODEX_PATH"
+        },
         "install_hint": "npm install -g @openai/codex",
-        "login_hint": ["codex", "login"]
+        "login_hint": [
+          "codex",
+          "login"
+        ]
       },
       "connect": {
-        "lines": ["codex mcp add oc --url {endpoint}", "codex mcp login oc"],
+        "lines": [
+          "codex mcp add oc --url {endpoint}",
+          "codex mcp login oc"
+        ],
         "then": "第二行会打开浏览器，在里面同意一次。"
       },
       "resident": null
@@ -42,10 +69,23 @@
       "registry_id": "opencode",
       "verified": false,
       "hosting": {
-        "detect": ["opencode"],
-        "launch": {"kind": "cli", "command": ["opencode", "acp"], "args": []},
+        "detect": [
+          "opencode"
+        ],
+        "launch": {
+          "kind": "cli",
+          "command": [
+            "opencode",
+            "acp"
+          ],
+          "args": []
+        },
         "install_hint": "npm install -g opencode-ai",
-        "login_hint": ["opencode", "auth", "login"]
+        "login_hint": [
+          "opencode",
+          "auth",
+          "login"
+        ]
       },
       "connect": null,
       "resident": null
@@ -56,10 +96,21 @@
       "registry_id": "gemini",
       "verified": false,
       "hosting": {
-        "detect": ["gemini"],
-        "launch": {"kind": "cli", "command": ["gemini", "--experimental-acp"], "args": []},
+        "detect": [
+          "gemini"
+        ],
+        "launch": {
+          "kind": "cli",
+          "command": [
+            "gemini",
+            "--experimental-acp"
+          ],
+          "args": []
+        },
         "install_hint": "npm install -g @google/gemini-cli",
-        "login_hint": ["gemini"]
+        "login_hint": [
+          "gemini"
+        ]
       },
       "connect": null,
       "resident": null
@@ -70,10 +121,23 @@
       "registry_id": "cursor",
       "verified": false,
       "hosting": {
-        "detect": ["agent", "cursor-agent"],
-        "launch": {"kind": "cli", "command": ["agent", "acp"], "args": []},
+        "detect": [
+          "agent",
+          "cursor-agent"
+        ],
+        "launch": {
+          "kind": "cli",
+          "command": [
+            "agent",
+            "acp"
+          ],
+          "args": []
+        },
         "install_hint": "curl https://cursor.com/install -fsS | bash",
-        "login_hint": ["agent", "login"]
+        "login_hint": [
+          "agent",
+          "login"
+        ]
       },
       "connect": null,
       "resident": null
@@ -84,10 +148,22 @@
       "registry_id": "github-copilot",
       "verified": false,
       "hosting": {
-        "detect": ["copilot"],
-        "launch": {"kind": "cli", "command": ["copilot", "--acp"], "args": []},
+        "detect": [
+          "copilot"
+        ],
+        "launch": {
+          "kind": "cli",
+          "command": [
+            "copilot",
+            "--acp"
+          ],
+          "args": []
+        },
         "install_hint": "npm install -g @github/copilot",
-        "login_hint": ["copilot", "/login"]
+        "login_hint": [
+          "copilot",
+          "/login"
+        ]
       },
       "connect": null,
       "resident": null
@@ -98,10 +174,21 @@
       "registry_id": "qwen-code",
       "verified": false,
       "hosting": {
-        "detect": ["qwen"],
-        "launch": {"kind": "cli", "command": ["qwen", "--acp"], "args": []},
+        "detect": [
+          "qwen"
+        ],
+        "launch": {
+          "kind": "cli",
+          "command": [
+            "qwen",
+            "--acp"
+          ],
+          "args": []
+        },
         "install_hint": "npm install -g @qwen-code/qwen-code",
-        "login_hint": ["qwen"]
+        "login_hint": [
+          "qwen"
+        ]
       },
       "connect": null,
       "resident": null
@@ -112,10 +199,21 @@
       "registry_id": "kimi-code",
       "verified": false,
       "hosting": {
-        "detect": ["kimi"],
-        "launch": {"kind": "cli", "command": ["kimi", "acp"], "args": []},
+        "detect": [
+          "kimi"
+        ],
+        "launch": {
+          "kind": "cli",
+          "command": [
+            "kimi",
+            "acp"
+          ],
+          "args": []
+        },
         "install_hint": "uv tool install kimi-cli",
-        "login_hint": ["kimi"]
+        "login_hint": [
+          "kimi"
+        ]
       },
       "connect": null,
       "resident": null
@@ -126,10 +224,22 @@
       "registry_id": "goose",
       "verified": false,
       "hosting": {
-        "detect": ["goose"],
-        "launch": {"kind": "cli", "command": ["goose", "acp"], "args": []},
+        "detect": [
+          "goose"
+        ],
+        "launch": {
+          "kind": "cli",
+          "command": [
+            "goose",
+            "acp"
+          ],
+          "args": []
+        },
         "install_hint": "curl -fsSL https://github.com/block/goose/releases/download/stable/download_cli.sh | bash",
-        "login_hint": ["goose", "configure"]
+        "login_hint": [
+          "goose",
+          "configure"
+        ]
       },
       "connect": null,
       "resident": null
@@ -140,10 +250,22 @@
       "registry_id": "kiro-cli",
       "verified": false,
       "hosting": {
-        "detect": ["kiro-cli"],
-        "launch": {"kind": "cli", "command": ["kiro-cli", "acp"], "args": []},
+        "detect": [
+          "kiro-cli"
+        ],
+        "launch": {
+          "kind": "cli",
+          "command": [
+            "kiro-cli",
+            "acp"
+          ],
+          "args": []
+        },
         "install_hint": "curl -fsSL https://cli.kiro.dev/install | bash",
-        "login_hint": ["kiro-cli", "login"]
+        "login_hint": [
+          "kiro-cli",
+          "login"
+        ]
       },
       "connect": null,
       "resident": null

@@ -50,6 +50,10 @@ def _validate(row: dict) -> dict:
             raise ValueError(f"{agent_id}.hosting.launch.command is required for cli")
         if launch["kind"] == "adapter" and not _EXECUTABLE.fullmatch(str(launch.get("adapter") or "")):
             raise ValueError(f"{agent_id}.hosting.launch.adapter must name a bundled adapter")
+        # An adapter is pointed at the Agent the person installed, through this variable.
+        variable = launch.get("executable_env")
+        if variable is not None and not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", str(variable)):
+            raise ValueError(f"{agent_id}.hosting.launch.executable_env must name a variable")
         _strings(hosting.get("login_hint", []), f"{agent_id}.hosting.login_hint")
     connect = row.get("connect")
     if connect is not None:
