@@ -23,7 +23,7 @@ import { initializeResourceChanges } from "@/query/resource-changes";
 import { navigateClient } from "./router";
 import { initializeCommands } from "@/app/workspace/commands";
 import { initializeClientConnection } from "@/query/client-connection";
-import { installAppearance } from "@/design/appearance";
+import { installAppearance, observeTheme } from "@/design/appearance";
 
 // The palette goes on <html> before anything renders.
 installAppearance();
@@ -40,6 +40,18 @@ if (host?.platform === "darwin" && host.windowState) {
   };
   host.windowState.observe(apply);
   void host.windowState.read().then(apply, () => undefined);
+}
+
+if (host?.windowState?.setColors) {
+  // The window behind the page and the Windows window-button strip wear the palette too.
+  const setColors = host.windowState.setColors.bind(host.windowState);
+  const send = () => {
+    const css = getComputedStyle(document.documentElement);
+    const token = (name: string) => css.getPropertyValue(`--oc-color-${name}`).trim();
+    void setColors({ background: token("canvas"), header: token("instrument"), symbol: token("graphite") }).catch(() => undefined);
+  };
+  send();
+  observeTheme(send);
 }
 
 if (host) {
