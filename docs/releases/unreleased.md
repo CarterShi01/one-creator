@@ -6,7 +6,11 @@
 
 ## 你会看到的变化
 
-- **Windows 应用内升级恢复可用**：更新程序改由一个短生命周期的 Windows 启动器交接给独立 PowerShell worker；客户端只在收到随机 nonce 绑定的 worker PID 后退出。这样既避开 Node 24 在 Windows 11 上直接 detached 启动 PowerShell 时“退出码 0 但脚本未执行”的行为，又保证 worker 能在旧客户端退出后继续写收据、安装、回滚和重启。
+- **Windows 客户端可以可靠接管产品内升级**：修复 Windows 11 / Node 24 下更新程序以 detached 模式启动
+  PowerShell 时会“退出码为 0、但脚本一行未执行”的问题。客户端现在用固定的系统 `cmd.exe` 启动一个不随旧客户端退出的系统
+  PowerShell worker，并等待带随机 nonce、launcher PID 和 worker PID 的接管证明后才退出；事务同时保留父进程 launch、worker
+  stdout/stderr 和更新 receipt，耗时的安装包复核与任何 handoff 后失败都由 worker 负责恢复旧版客户端。真实 Windows 原生子进程
+  成为发布门禁，不再由假的 EventEmitter 代替。
 - **Windows 首屏和项目目录更可靠**：启动时同时发生的状态检查会共用一次本机读取，不再误报“另一项 OC 操作仍在进行”，界面也不会暴露 Electron
   内部通道名。项目权威暂时不可读时，项目页现在保留可重试的连接错误，不再把它持久化为“0 个项目”并诱导新建重复项目；0.5.2
   首次启动会淘汰受影响的旧版派生查询缓存，但不动账号登录、所选中心 OC 或任何项目资料。

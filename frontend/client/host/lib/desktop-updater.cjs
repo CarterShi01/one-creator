@@ -12,6 +12,30 @@ const {
 
 const execFileAsync = promisify(execFile);
 
+function windowsInboxExecutable(filename, environment = process.env,
+  regularFile = ownedRegularFile, platform = process.platform) {
+  if (platform !== "win32") return filename;
+  const root = environment.SystemRoot || environment.WINDIR;
+  if (typeof root !== "string" || !/^[A-Za-z]:[\\/]/.test(root)) {
+    throw new UpdateError("windows_launcher_unavailable", "Windows 系统目录无效，无法安全启动更新。");
+  }
+  const executable = filename === "powershell.exe"
+    ? path.win32.join(root, "System32", "WindowsPowerShell", "v1.0", filename)
+    : path.win32.join(root, "System32", filename);
+  if (/[\r\n"%&|<>()^!]/.test(executable) || !regularFile(executable)) {
+    throw new UpdateError("windows_launcher_unavailable", `Windows 系统 ${filename} 不可用，无法安全启动更新。`);
+  }
+  return executable;
+}
+
+function windowsPowerShellPath(environment = process.env, regularFile = ownedRegularFile, platform = process.platform) {
+  return windowsInboxExecutable("powershell.exe", environment, regularFile, platform);
+}
+
+function windowsCommandPath(environment = process.env, regularFile = ownedRegularFile, platform = process.platform) {
+  return windowsInboxExecutable("cmd.exe", environment, regularFile, platform);
+}
+
 function publicState(state) {
   const { artifact: _artifact, downloadedPath: _downloadedPath, ...visible } = state;
   return Object.freeze({ ...visible });
@@ -21,7 +45,7 @@ async function windowsSignature(filename) {
   const escaped = filename.replaceAll("'", "''");
   const command = "$module=Join-Path $PSHOME 'Modules\\Microsoft.PowerShell.Security\\Microsoft.PowerShell.Security.psd1'; "
     + `Import-Module -Name $module -ErrorAction Stop; (Get-AuthenticodeSignature -LiteralPath '${escaped}').Status.ToString()`;
-  const { stdout } = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], {
+  const { stdout } = await execFileAsync(windowsPowerShellPath(), ["-NoProfile", "-NonInteractive", "-Command", command], {
     windowsHide: true, timeout: 30_000, maxBuffer: 16_384,
   });
   return stdout.trim();
@@ -30,7 +54,7 @@ async function windowsSignature(filename) {
 async function windowsProductVersion(filename) {
   const escaped = filename.replaceAll("'", "''");
   const command = `(Get-Item -LiteralPath '${escaped}').VersionInfo.ProductVersion`;
-  const { stdout } = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], {
+  const { stdout } = await execFileAsync(windowsPowerShellPath(), ["-NoProfile", "-NonInteractive", "-Command", command], {
     windowsHide: true, timeout: 30_000, maxBuffer: 16_384,
   });
   return stdout.trim();
@@ -52,29 +76,44 @@ function ownedRegularFile(filename) {
   } catch { return false; }
 }
 
-function updateHandoff(filename, nonce) {
+function updateHandoff(filename, nonce, launcherPid = null) {
   try {
     if (!ownedRegularFile(filename)) return null;
     const value = JSON.parse(fs.readFileSync(filename, "utf8"));
-    if (!exactKeys(value, ["schema", "nonce", "pid", "observed_at"])
-        || value.schema !== "oc.windows-update-handoff/1" || value.nonce !== nonce
+    if (!exactKeys(value, ["schema", "nonce", "launcher_pid", "pid", "observed_at"])
+        || value.schema !== "oc.windows-update-handoff/2" || value.nonce !== nonce
+        || !Number.isInteger(value.launcher_pid) || value.launcher_pid < 1
+        || (Number.isInteger(launcherPid) && value.launcher_pid !== launcherPid)
         || !Number.isInteger(value.pid) || value.pid < 1
         || typeof value.observed_at !== "string" || !Number.isFinite(Date.parse(value.observed_at))) return null;
     return value;
   } catch { return null; }
 }
 
+function writeLaunchEvidence(plan, child) {
+  if (!plan.launchPath) return;
+  const value = {
+    schema: "oc.windows-update-launch/1", nonce: plan.handoffNonce, pid: child.pid,
+    observed_at: new Date().toISOString(), executable: plan.file,
+    argument_count: Array.isArray(plan.args) ? plan.args.length : 0,
+  };
+  const temporary = `${plan.launchPath}.partial-${process.pid}`;
+  try {
+    fs.writeFileSync(temporary, `${JSON.stringify(value)}\n`, { encoding: "utf8", mode: 0o600 });
+    fs.rmSync(plan.launchPath, { force: true });
+    fs.renameSync(temporary, plan.launchPath);
+  } finally { fs.rmSync(temporary, { force: true }); }
+}
+
 async function waitForUpdateHandoff(plan, child, { timeoutMs = 60_000, intervalMs = 100 } = {}) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() <= deadline) {
-    const handoff = updateHandoff(plan.handoffPath, plan.handoffNonce);
+    const handoff = updateHandoff(plan.handoffPath, plan.handoffNonce, child.pid);
     if (handoff) return handoff;
-    // The Windows bootstrap exits after starting PowerShell, so exit 0 is not
-    // the worker's result. Only a failed bootstrap can close the gate early;
-    // the nonce-bound handoff is the worker's authority.
-    if (child.exitCode !== null && child.exitCode !== 0) {
+    if (child.signalCode != null || (child.exitCode != null
+        && !(plan.launcherMayExit === true && child.exitCode === 0))) {
       throw new UpdateError("updater_handoff_failed",
-        `更新程序启动器失败（代码 ${child.exitCode}）。旧版 OC 仍在运行；诊断记录已保存在更新事务中。`);
+        `更新程序在接管前退出（代码 ${child.exitCode ?? child.signalCode}）。旧版 OC 仍在运行；诊断记录已保存在更新事务中。`);
     }
     await delay(intervalMs);
   }
@@ -97,33 +136,26 @@ async function launchUpdateWorker(plan, { spawnProcess = spawn, timeoutMs = 60_0
     child.unref();
     return child;
   }
-  // Node 24's detached Windows PowerShell launch can return exit code 0
-  // without executing even the first script statement. cmd.exe `start /b`
-  // supplies the independent process boundary instead. Keep every dynamic
-  // value out of the command language: cmd expands fixed environment variable
-  // references once, inside quotes, before starting the worker.
-  const workerEnvironment = { ...process.env, OC_UPDATE_WORKER_FILE: plan.file };
-  const workerArguments = plan.args.map((value, index) => {
-    const name = `OC_UPDATE_WORKER_ARG_${index}`;
-    workerEnvironment[name] = value;
-    return `"%${name}%"`;
-  });
-  const bootstrapArguments = ["/d", "/s", "/v:off", "/c",
-    [`start "" /b "%OC_UPDATE_WORKER_FILE%"`, ...workerArguments].join(" ")];
   let stdout;
   let stderr;
   let child;
   try {
     stdout = fs.openSync(plan.stdoutPath, "a", 0o600);
     stderr = fs.openSync(plan.stderrPath, "a", 0o600);
-    child = spawnProcess("cmd.exe", bootstrapArguments, {
-      detached: false, windowsHide: true, stdio: ["ignore", stdout, stderr],
-      env: workerEnvironment,
+    // Node 24 detached PowerShell can exit 0 without executing -File on
+    // current Windows 11, while an attached PowerShell dies with OC.exe. The
+    // attached cmd launcher uses `start /b` to create the independent worker.
+    child = spawnProcess(plan.file, plan.args, {
+      cwd: plan.cwd, detached: false, windowsHide: true, stdio: ["ignore", stdout, stderr],
     });
     await new Promise((resolve, reject) => {
       child.once("spawn", resolve);
       child.once("error", reject);
     });
+    writeLaunchEvidence(plan, child);
+  } catch (error) {
+    if (child?.exitCode === null && !child.killed) child.kill();
+    throw error;
   } finally {
     if (stdout !== undefined) fs.closeSync(stdout);
     if (stderr !== undefined) fs.closeSync(stderr);
@@ -179,6 +211,10 @@ class DesktopUpdater {
     this.executablePath = executablePath;
     this.verifySignature = verifySignature;
     this.inspectVersion = inspectVersion;
+    this.powershellPath = windowsPowerShellPath(process.env, ownedRegularFile,
+      platform === "win32" && process.platform === "win32" ? "win32" : process.platform);
+    this.commandPath = windowsCommandPath(process.env, ownedRegularFile,
+      platform === "win32" && process.platform === "win32" ? "win32" : process.platform);
     this.onChange = onChange;
     this.busy = false;
     this.state = {
@@ -350,8 +386,12 @@ class DesktopUpdater {
           || (rollbackSignature === "NotSigned" && this.state.channel !== "dev-preview")) {
         throw new UpdateError("rollback_identity", "当前版本的回滚安装包身份无效，请重新安装当前版本。");
       }
+      // One attempt owns one directory. Reusing a version-pair directory could
+      // let a delayed worker from a timed-out attempt observe a later attempt's
+      // JSON plan and write a handoff for work it did not launch.
+      const handoffNonce = randomBytes(32).toString("hex");
       const transaction = path.join(this.userData, "updates", "transactions",
-        `${this.currentVersion}-to-${this.state.availableVersion}`);
+        `${this.currentVersion}-to-${this.state.availableVersion}-${handoffNonce.slice(0, 12)}`);
       fs.mkdirSync(transaction, { recursive: true, mode: 0o700 });
       const transactionDetails = fs.lstatSync(transaction);
       if (!transactionDetails.isDirectory() || transactionDetails.isSymbolicLink()) {
@@ -381,30 +421,44 @@ class DesktopUpdater {
       }
       fs.rmSync(script, { force: true });
       fs.renameSync(temporaryScript, script);
-      const handoffNonce = randomBytes(32).toString("hex");
       const handoffPath = path.join(transaction, `handoff-${handoffNonce}.json`);
+      const launchPath = path.join(transaction, `launch-${handoffNonce}.json`);
       const stdoutPath = path.join(transaction, `worker-${handoffNonce}.stdout.log`);
       const stderrPath = path.join(transaction, `worker-${handoffNonce}.stderr.log`);
-      const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script,
-        "-Installer", this.state.downloadedPath, "-Sha256", this.state.artifact.sha256,
-        "-ExpectedAppVersion", this.state.availableVersion,
-        "-RollbackInstaller", rollback, "-RollbackSha256", baseline.value.sha256,
-        "-ExpectedRollbackAppVersion", this.currentVersion,
-        "-ExpectedRollbackRuntimeRelease", baseline.value.runtime_release,
-        "-InstallDirectory", installDirectory, "-StateRoot", stateRoot,
-        "-ParentPid", String(parentPid), "-ReceiptPath", receiptPath,
-        "-HandoffPath", handoffPath, "-HandoffNonce", handoffNonce];
       // The normal installed application owns its browser profile in
       // %APPDATA%\OC. Passing --oc-state-root after an update would move only
       // that first launch to <state>\browser-profile and make a retained
       // device login look lost. An explicitly isolated/custom installation is
       // the only one that must resume with that argument.
-      if (customStateRoot) args.push("-CustomStateRoot");
-      if (this.state.channel === "dev-preview") args.push("-AllowUnsignedPrivateCandidate");
-      if (rollbackSignature === "NotSigned") args.push("-AllowUnsignedPrivateRollback");
+      const workerPlan = {
+        schema: "oc.windows-client-update-plan/1",
+        installer: this.state.downloadedPath, sha256: this.state.artifact.sha256,
+        expected_app_version: this.state.availableVersion,
+        rollback_installer: rollback, rollback_sha256: baseline.value.sha256,
+        expected_rollback_app_version: this.currentVersion,
+        expected_rollback_runtime_release: baseline.value.runtime_release,
+        install_directory: installDirectory, state_root: stateRoot, parent_pid: parentPid,
+        receipt_path: receiptPath, handoff_path: handoffPath, handoff_nonce: handoffNonce,
+        launch_path: launchPath, custom_state_root: Boolean(customStateRoot),
+        allow_unsigned_private_candidate: this.state.channel === "dev-preview",
+        allow_unsigned_private_rollback: rollbackSignature === "NotSigned",
+        inject_post_install_health_failure: false,
+      };
+      const planPath = path.join(transaction, "update-plan.json");
+      const temporaryPlan = `${planPath}.partial-${process.pid}`;
+      fs.writeFileSync(temporaryPlan, `${JSON.stringify(workerPlan, null, 2)}\n`, { mode: 0o600 });
+      fs.rmSync(planPath, { force: true });
+      fs.renameSync(temporaryPlan, planPath);
+      const launcherPath = path.join(transaction, "launch-update.cmd");
+      const temporaryLauncher = `${launcherPath}.partial-${process.pid}`;
+      const launcher = `@echo off\r\nstart "" /b "${this.powershellPath}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0apply-update.ps1" -PlanPath "%~dp0update-plan.json"\r\nexit /b %errorlevel%\r\n`;
+      fs.writeFileSync(temporaryLauncher, launcher, { encoding: "ascii", mode: 0o600 });
+      fs.rmSync(launcherPath, { force: true });
+      fs.renameSync(temporaryLauncher, launcherPath);
       return {
-        file: "powershell.exe", args, version: this.state.availableVersion,
-        handoffPath, handoffNonce, stdoutPath, stderrPath,
+        file: this.commandPath, args: ["/d", "/s", "/c", "launch-update.cmd"], cwd: transaction,
+        version: this.state.availableVersion, launcherMayExit: true,
+        handoffPath, handoffNonce, launchPath, planPath, launcherPath, stdoutPath, stderrPath,
       };
     } catch (error) {
       this.set({ phase: "error", error: error instanceof Error ? error.message : "无法建立安全回滚事务。" });
@@ -415,5 +469,6 @@ class DesktopUpdater {
 
 module.exports = {
   DesktopUpdater, lastUpdateResult, launchUpdateWorker, ownedRegularFile, publicState,
-  updateHandoff, waitForUpdateHandoff, windowsProductVersion, windowsSignature,
+  updateHandoff, waitForUpdateHandoff, windowsCommandPath, windowsPowerShellPath,
+  windowsProductVersion, windowsSignature,
 };

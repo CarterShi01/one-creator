@@ -1,29 +1,10 @@
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory = $true)] [string] $Installer,
-  [Parameter(Mandatory = $true)] [ValidatePattern('^[a-fA-F0-9]{64}$')] [string] $Sha256,
-  [Parameter(Mandatory = $true)] [ValidatePattern('^\d+\.\d+\.\d+$')] [string] $ExpectedAppVersion,
-  [Parameter(Mandatory = $true)] [string] $RollbackInstaller,
-  [Parameter(Mandatory = $true)] [ValidatePattern('^[a-fA-F0-9]{64}$')] [string] $RollbackSha256,
-  [Parameter(Mandatory = $true)] [ValidatePattern('^\d+\.\d+\.\d+$')] [string] $ExpectedRollbackAppVersion,
-  [Parameter(Mandatory = $true)] [string] $ExpectedRollbackRuntimeRelease,
-  [Parameter(Mandatory = $true)] [string] $InstallDirectory,
-  [Parameter(Mandatory = $true)] [string] $StateRoot,
-  [Parameter(Mandatory = $true)] [ValidateRange(1, 2147483647)] [int] $ParentPid,
-  [Parameter(Mandatory = $true)] [string] $ReceiptPath,
-  [Parameter(Mandatory = $true)] [string] $HandoffPath,
-  [Parameter(Mandatory = $true)] [ValidatePattern('^[a-f0-9]{64}$')] [string] $HandoffNonce,
-  [switch] $CustomStateRoot,
-  [switch] $AllowUnsignedPrivateCandidate,
-  [switch] $AllowUnsignedPrivateRollback,
-  [switch] $InjectPostInstallHealthFailure
+  [Parameter(Mandatory = $true)] [string] $PlanPath
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-
-$securityModule = Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1'
-Import-Module -Name $securityModule -ErrorAction Stop
 
 function Full-LocalPath([string] $Value, [string] $Label) {
   if ($Value -notmatch '^[A-Za-z]:[\\/]') { throw "$Label must be an absolute local-drive path." }
@@ -66,13 +47,44 @@ function Write-Receipt($Receipt) {
   } finally { Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue }
 }
 
+function Assert-ExactProperties($Value, [string[]] $Expected, [string] $Label) {
+  if ($null -eq $Value) { throw "$Label is missing." }
+  $actualNames = @($Value.PSObject.Properties.Name | Sort-Object)
+  $expectedNames = @($Expected | Sort-Object)
+  if (($actualNames -join "`n") -ne ($expectedNames -join "`n")) {
+    throw "$Label has unexpected fields."
+  }
+}
+
+function Read-LaunchEvidence {
+  $deadline = (Get-Date).AddSeconds(10)
+  do {
+    if (Test-Path -LiteralPath $script:LaunchFile -PathType Leaf) {
+      $launch = Get-Content -LiteralPath $script:LaunchFile -Raw | ConvertFrom-Json
+      Assert-ExactProperties $launch @(
+        'schema', 'nonce', 'pid', 'observed_at', 'executable', 'argument_count'
+      ) 'Update launch evidence'
+      if ($launch.schema -ne 'oc.windows-update-launch/1' -or $launch.nonce -ne $HandoffNonce -or
+          [int64]$launch.pid -lt 1 -or [int64]$launch.pid -gt 2147483647 -or
+          [string]::IsNullOrWhiteSpace([string]$launch.observed_at)) {
+        throw 'Update launch evidence is invalid.'
+      }
+      return $launch
+    }
+    Start-Sleep -Milliseconds 50
+  } while ((Get-Date) -lt $deadline)
+  throw 'Update launch evidence was not written.'
+}
+
 function Write-Handoff {
+  $launch = Read-LaunchEvidence
   $parent = Split-Path -Parent $script:HandoffFile
   if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent | Out-Null }
   $temporary = "$($script:HandoffFile).partial-$([Guid]::NewGuid().ToString('N'))"
   $value = [ordered]@{
-    schema = 'oc.windows-update-handoff/1'
+    schema = 'oc.windows-update-handoff/2'
     nonce = $HandoffNonce
+    launcher_pid = [int]$launch.pid
     pid = $PID
     observed_at = (Get-Date).ToUniversalTime().ToString('o')
   }
@@ -308,17 +320,59 @@ function Resume-Installed([string] $Argument) {
     if ($status.mode -eq 'create') { $null = Invoke-Runtime $runtime 'start' }
   } catch { $runtimeFailure = $_.Exception.Message }
   $arguments = @($Argument)
-  if ($CustomStateRoot.IsPresent) {
+  if ($CustomStateRoot) {
     $arguments += ('"--oc-state-root={0}"' -f $script:StateDirectory)
   }
   Start-Process -FilePath (Join-Path $script:InstallRoot 'OC.exe') -ArgumentList $arguments
   if ($runtimeFailure) { throw "OC Client reopened, but its local runtime did not resume: $runtimeFailure" }
 }
 
+$planFile = Owned-File $PlanPath 'Update plan'
+$plan = Get-Content -LiteralPath $planFile -Raw | ConvertFrom-Json
+Assert-ExactProperties $plan @(
+  'schema', 'installer', 'sha256', 'expected_app_version', 'rollback_installer',
+  'rollback_sha256', 'expected_rollback_app_version', 'expected_rollback_runtime_release',
+  'install_directory', 'state_root', 'parent_pid', 'receipt_path', 'handoff_path',
+  'handoff_nonce', 'launch_path', 'custom_state_root', 'allow_unsigned_private_candidate',
+  'allow_unsigned_private_rollback', 'inject_post_install_health_failure'
+) 'Update plan'
+if ($plan.schema -ne 'oc.windows-client-update-plan/1' -or
+    [string]$plan.sha256 -notmatch '^[a-fA-F0-9]{64}$' -or
+    [string]$plan.rollback_sha256 -notmatch '^[a-fA-F0-9]{64}$' -or
+    [string]$plan.expected_app_version -notmatch '^\d+\.\d+\.\d+$' -or
+    [string]$plan.expected_rollback_app_version -notmatch '^\d+\.\d+\.\d+$' -or
+    [string]$plan.handoff_nonce -notmatch '^[a-f0-9]{64}$' -or
+    [int64]$plan.parent_pid -lt 1 -or [int64]$plan.parent_pid -gt 2147483647) {
+  throw 'Update plan identity is invalid.'
+}
+foreach ($name in @('custom_state_root', 'allow_unsigned_private_candidate',
+    'allow_unsigned_private_rollback', 'inject_post_install_health_failure')) {
+  if ($plan.$name -isnot [bool]) { throw "Update plan $name must be Boolean." }
+}
+$Installer = [string]$plan.installer
+$Sha256 = [string]$plan.sha256
+$ExpectedAppVersion = [string]$plan.expected_app_version
+$RollbackInstaller = [string]$plan.rollback_installer
+$RollbackSha256 = [string]$plan.rollback_sha256
+$ExpectedRollbackAppVersion = [string]$plan.expected_rollback_app_version
+$ExpectedRollbackRuntimeRelease = [string]$plan.expected_rollback_runtime_release
+$InstallDirectory = [string]$plan.install_directory
+$StateRoot = [string]$plan.state_root
+$ParentPid = [int]$plan.parent_pid
+$ReceiptPath = [string]$plan.receipt_path
+$HandoffPath = [string]$plan.handoff_path
+$HandoffNonce = [string]$plan.handoff_nonce
+$LaunchPath = [string]$plan.launch_path
+$CustomStateRoot = [bool]$plan.custom_state_root
+$AllowUnsignedPrivateCandidate = [bool]$plan.allow_unsigned_private_candidate
+$AllowUnsignedPrivateRollback = [bool]$plan.allow_unsigned_private_rollback
+$InjectPostInstallHealthFailure = [bool]$plan.inject_post_install_health_failure
+
 $script:InstallRoot = Full-LocalPath $InstallDirectory 'Install directory'
 $script:StateDirectory = Full-LocalPath $StateRoot 'State root'
 $script:ReceiptFile = Full-LocalPath $ReceiptPath 'Receipt path'
 $script:HandoffFile = Full-LocalPath $HandoffPath 'Handoff path'
+$script:LaunchFile = Full-LocalPath $LaunchPath 'Launch evidence path'
 $homeRoot = (Full-LocalPath $env:USERPROFILE 'User profile').TrimEnd('\')
 if ($script:InstallRoot.TrimEnd('\') -eq $homeRoot -or $script:StateDirectory.TrimEnd('\') -eq $homeRoot) {
   throw 'OC update cannot own the whole user profile.'
@@ -336,8 +390,6 @@ if (Test-Path -LiteralPath $script:ReceiptFile) {
 
 $candidate = Owned-File $Installer 'Installer'
 $rollback = Owned-File $RollbackInstaller 'Rollback installer'
-$candidateSignature = Assert-Artifact $candidate $Sha256 'Candidate installer' $AllowUnsignedPrivateCandidate.IsPresent
-$rollbackSignature = Assert-Artifact $rollback $RollbackSha256 'Rollback installer' $AllowUnsignedPrivateRollback.IsPresent
 $receipt = [ordered]@{
   schema = 'oc.windows-client-update/2'
   observed_at = (Get-Date).ToUniversalTime().ToString('o')
@@ -347,14 +399,14 @@ $receipt = [ordered]@{
     sha256 = $Sha256.ToLowerInvariant()
     app_version = $ExpectedAppVersion
     runtime_release = $null
-    authenticode = $candidateSignature
+    authenticode = $null
   }
   rollback = [ordered]@{
     filename = [IO.Path]::GetFileName($rollback)
     sha256 = $RollbackSha256.ToLowerInvariant()
     app_version = $ExpectedRollbackAppVersion
     runtime_release = $ExpectedRollbackRuntimeRelease
-    authenticode = $rollbackSignature
+    authenticode = $null
   }
   preserved = $null
   health = $null
@@ -376,11 +428,19 @@ try {
     throw 'OC did not exit before the update deadline.'
   }
 
+  $securityModule = Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1'
+  Import-Module -Name $securityModule -ErrorAction Stop
+  $candidateSignature = Assert-Artifact $candidate $Sha256 'Candidate installer' $AllowUnsignedPrivateCandidate
+  $rollbackSignature = Assert-Artifact $rollback $RollbackSha256 'Rollback installer' $AllowUnsignedPrivateRollback
+  $receipt.candidate.authenticode = $candidateSignature
+  $receipt.rollback.authenticode = $rollbackSignature
+  Write-Receipt $receipt
+
   Stop-Installed $true
   $baseline = State-Fingerprint
   $mutationStarted = $true
   Install-Nsis $candidate
-  $receipt.health = Assert-Installed $ExpectedAppVersion '' $AllowUnsignedPrivateCandidate.IsPresent
+  $receipt.health = Assert-Installed $ExpectedAppVersion '' $AllowUnsignedPrivateCandidate
   $receipt.candidate.runtime_release = $receipt.health.runtime_release
   if ($InjectPostInstallHealthFailure) { throw 'Injected client update post-install health failure.' }
   $receipt.preserved = Assert-Preserved $baseline
@@ -405,7 +465,7 @@ try {
   try {
     Stop-Installed $false
     Install-Nsis $rollback
-    $receipt.health = Assert-Installed $ExpectedRollbackAppVersion $ExpectedRollbackRuntimeRelease $AllowUnsignedPrivateRollback.IsPresent
+    $receipt.health = Assert-Installed $ExpectedRollbackAppVersion $ExpectedRollbackRuntimeRelease $AllowUnsignedPrivateRollback
     $receipt.preserved = Assert-Preserved $baseline
     if (-not $receipt.preserved.ok) { throw 'OC identity, database or device-session preservation check failed.' }
     $receipt.status = 'rolled-back'

@@ -12,7 +12,10 @@ const {
   SIGNATURE_SCHEMA, compareVersions, downloadArtifact, parseRelease,
   signatureMessage, verifyReleaseSignature,
 } = require("../lib/update.cjs");
-const { DesktopUpdater, lastUpdateResult, launchUpdateWorker, updateHandoff } = require("../lib/desktop-updater.cjs");
+const {
+  DesktopUpdater, lastUpdateResult, launchUpdateWorker, updateHandoff,
+  windowsCommandPath, windowsPowerShellPath,
+} = require("../lib/desktop-updater.cjs");
 
 function release(version = "0.4.4") {
   const filename = `OC-${version}-win-x64.exe`;
@@ -60,6 +63,17 @@ test("version ordering treats a stable build as newer than its prerelease", () =
   assert.equal(compareVersions("0.4.4", "0.4.4"), 0);
   assert.equal(compareVersions("0.4.4-rc.1", "0.4.4"), -1);
   assert.equal(compareVersions("0.4.4-rc.2", "0.4.4-rc.1"), 1);
+});
+
+test("Windows updater launch pins the inbox system cmd and PowerShell instead of trusting PATH", () => {
+  const expected = String.raw`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`;
+  const command = String.raw`C:\Windows\System32\cmd.exe`;
+  assert.equal(windowsPowerShellPath({ SystemRoot: String.raw`C:\Windows` },
+    (file) => file === expected, "win32"), expected);
+  assert.equal(windowsCommandPath({ SystemRoot: String.raw`C:\Windows` },
+    (file) => file === command, "win32"), command);
+  assert.throws(() => windowsPowerShellPath({ SystemRoot: "relative" }, () => true, "win32"), /系统目录无效/);
+  assert.throws(() => windowsPowerShellPath({ SystemRoot: String.raw`C:\fake` }, () => false, "win32"), /不可用/);
 });
 
 test("the desktop updater accepts the website's pinned signed feed", async () => {
@@ -163,31 +177,41 @@ test("a verified installed version becomes an immutable rollback transaction", a
     resourcesPath: resources, installDirectory: installed, stateRoot, executablePath: executable,
     parentPid: 123, receiptPath: path.join(userData, "updates", "last-update.json"),
   });
-  assert.equal(plan.file, "powershell.exe");
-  assert(plan.args.includes("-AllowUnsignedPrivateCandidate"));
-  assert(plan.args.includes("-AllowUnsignedPrivateRollback"));
-  assert.equal(plan.args.includes("-CustomStateRoot"), false,
+  assert.equal(plan.file, "cmd.exe");
+  assert.deepEqual(plan.args, ["/d", "/s", "/c", "launch-update.cmd"]);
+  assert.equal(plan.launcherMayExit, true);
+  const workerPlan = JSON.parse(fs.readFileSync(plan.planPath, "utf8"));
+  assert.equal(workerPlan.schema, "oc.windows-client-update-plan/1");
+  assert.equal(workerPlan.allow_unsigned_private_candidate, true);
+  assert.equal(workerPlan.allow_unsigned_private_rollback, true);
+  assert.equal(workerPlan.custom_state_root, false,
     "a normal update must resume in the existing %APPDATA% browser profile");
-  for (const expected of ["-ExpectedAppVersion", "0.4.7", "-ExpectedRollbackAppVersion", "0.4.6",
-    "-ExpectedRollbackRuntimeRelease", "0.4.6-44075f66935c", "-StateRoot", stateRoot]) {
-    assert(plan.args.includes(expected), `transaction plan lost ${expected}`);
-  }
-  const rollback = plan.args[plan.args.indexOf("-RollbackInstaller") + 1];
+  assert.equal(workerPlan.expected_app_version, "0.4.7");
+  assert.equal(workerPlan.expected_rollback_app_version, "0.4.6");
+  assert.equal(workerPlan.expected_rollback_runtime_release, "0.4.6-44075f66935c");
+  assert.equal(workerPlan.state_root, stateRoot);
+  const rollback = workerPlan.rollback_installer;
   assert.equal(fs.readFileSync(rollback, "utf8"), "MZ-current-installer");
-  const transaction = path.dirname(rollback);
+  const transaction = plan.cwd;
+  assert.match(path.basename(transaction), /^0\.4\.6-to-0\.4\.7-[a-f0-9]{12}$/);
+  assert.equal(path.dirname(rollback), transaction);
   assert.equal(fs.readFileSync(path.join(transaction, "apply-update.ps1"), "utf8"), "# fixture");
-  assert.equal(plan.args[plan.args.indexOf("-HandoffPath") + 1], plan.handoffPath);
-  assert.equal(plan.args[plan.args.indexOf("-HandoffNonce") + 1], plan.handoffNonce);
+  assert.equal(workerPlan.handoff_path, plan.handoffPath);
+  assert.equal(workerPlan.handoff_nonce, plan.handoffNonce);
   assert.equal(path.dirname(plan.handoffPath), transaction);
+  assert.equal(path.dirname(plan.launchPath), transaction);
   assert.equal(path.dirname(plan.stdoutPath), transaction);
   assert.equal(path.dirname(plan.stderrPath), transaction);
+  const launcher = fs.readFileSync(plan.launcherPath, "ascii");
+  assert.match(launcher, /start "" \/b "powershell\.exe"/);
+  assert.match(launcher, /-File "%~dp0apply-update\.ps1" -PlanPath "%~dp0update-plan\.json"/);
 
   updater.state.phase = "downloaded";
   const customPlan = await updater.installPlan({
     resourcesPath: resources, installDirectory: installed, stateRoot, executablePath: executable,
     parentPid: 123, receiptPath: path.join(userData, "updates", "last-update.json"), customStateRoot: true,
   });
-  assert(customPlan.args.includes("-CustomStateRoot"),
+  assert.equal(JSON.parse(fs.readFileSync(customPlan.planPath, "utf8")).custom_state_root, true,
     "an explicitly isolated installation must keep using its custom browser profile");
 
   fs.appendFileSync(currentInstaller, "changed");
@@ -198,58 +222,113 @@ test("a verified installed version becomes an immutable rollback transaction", a
   assert.equal(updater.status().phase, "error");
 });
 
-test("the Client stays up until the independent Windows worker proves it took over", async (context) => {
+test("the Client stays up until the independent Windows worker proves its launcher and worker identities", async (context) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-update-handoff-"));
   context.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const plan = {
-    file: "powershell.exe", args: ["C:\\Users\\50% & Name\\probe.ps1"],
+    file: "cmd.exe", args: ["fixture"], cwd: root, launcherMayExit: true,
     handoffPath: path.join(root, "handoff.json"), handoffNonce: "a".repeat(64),
+    launchPath: path.join(root, "launch.json"),
     stdoutPath: path.join(root, "stdout.log"), stderrPath: path.join(root, "stderr.log"),
   };
-  let command;
-  let arguments_;
   let options;
   let unref = false;
   const child = new EventEmitter();
   Object.assign(child, {
-    pid: 4321, exitCode: null, killed: false,
+    pid: 4321, exitCode: null, signalCode: null, killed: false,
     unref() { unref = true; },
     kill() { this.killed = true; },
   });
-  const spawnProcess = (file, args, value) => {
-    command = file;
-    arguments_ = args;
+  const spawnProcess = (_file, _args, value) => {
     options = value;
     process.nextTick(() => child.emit("spawn"));
+    setTimeout(() => { child.exitCode = 0; }, 5);
     setTimeout(() => fs.writeFileSync(plan.handoffPath, JSON.stringify({
-      schema: "oc.windows-update-handoff/1", nonce: "b".repeat(64),
-      pid: 9999, observed_at: "2026-11-24T04:00:00Z",
+      schema: "oc.windows-update-handoff/2", nonce: plan.handoffNonce,
+      launcher_pid: 9999, pid: 7001, observed_at: "2026-11-24T04:00:00Z",
     })), 10);
     setTimeout(() => { child.exitCode = 0; }, 40);
     setTimeout(() => fs.writeFileSync(plan.handoffPath, JSON.stringify({
-      schema: "oc.windows-update-handoff/1", nonce: plan.handoffNonce,
-      pid: 9999, observed_at: "2026-11-24T04:00:01Z",
+      schema: "oc.windows-update-handoff/2", nonce: plan.handoffNonce,
+      launcher_pid: 4321, pid: 7002, observed_at: "2026-11-24T04:00:01Z",
     })), 150);
     return child;
   };
   assert.equal(await launchUpdateWorker(plan, { spawnProcess, timeoutMs: 500 }), child);
-  assert.equal(command, "cmd.exe");
-  assert.deepEqual(arguments_, ["/d", "/s", "/v:off", "/c",
-    "start \"\" /b \"%OC_UPDATE_WORKER_FILE%\" \"%OC_UPDATE_WORKER_ARG_0%\""]);
-  assert.equal(options.env.OC_UPDATE_WORKER_FILE, "powershell.exe");
-  assert.equal(options.env.OC_UPDATE_WORKER_ARG_0, "C:\\Users\\50% & Name\\probe.ps1");
-  assert.equal(arguments_.at(-1).includes("50%"), false,
-    "dynamic paths must stay out of the cmd command language");
+  const launch = JSON.parse(fs.readFileSync(plan.launchPath, "utf8"));
+  assert.equal(launch.schema, "oc.windows-update-launch/1");
+  assert.equal(launch.nonce, plan.handoffNonce);
+  assert.equal(launch.pid, child.pid);
+  assert.equal(launch.argument_count, 1);
   assert.deepEqual(options.stdio.slice(0, 1), ["ignore"]);
+  assert.equal(options.cwd, root);
   assert.equal(options.detached, false);
   assert.equal(options.windowsHide, true);
   assert.equal(unref, true);
   assert.equal(child.killed, false);
-  assert.equal(updateHandoff(plan.handoffPath, plan.handoffNonce).pid, 9999,
-    "the authenticated worker PID differs from the short-lived cmd bootstrap PID");
+  assert.equal(updateHandoff(plan.handoffPath, plan.handoffNonce, child.pid).pid, 7002);
+  assert.equal(updateHandoff(plan.handoffPath, plan.handoffNonce, 9999), null,
+    "a handoff from a worker not linked to the launched bootstrap must be rejected");
   assert.equal(updateHandoff(plan.handoffPath, "b".repeat(64)), null,
     "a stale or forged handoff must never make the Client exit");
 });
+
+test("Windows starts a real PowerShell update worker and inherits its evidence files",
+  { skip: process.platform !== "win32" }, async (context) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-update-native-handoff-"));
+    context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const nonce = "d".repeat(64);
+    const script = path.join(root, "handoff-probe.ps1");
+    const launcherPath = path.join(root, "launch-update.cmd");
+    const workerPlanPath = path.join(root, "update-plan.json");
+    const handoffPath = path.join(root, "handoff.json");
+    const stdoutPath = path.join(root, "stdout.log");
+    const stderrPath = path.join(root, "stderr.log");
+    const launchPath = path.join(root, "launch.json");
+    fs.writeFileSync(script, String.raw`param([Parameter(Mandatory = $true)] [string] $PlanPath)
+$plan = Get-Content -LiteralPath $PlanPath -Raw | ConvertFrom-Json
+$deadline = (Get-Date).AddSeconds(10)
+do {
+  if (Test-Path -LiteralPath $plan.launch_path -PathType Leaf) { break }
+  Start-Sleep -Milliseconds 50
+} while ((Get-Date) -lt $deadline)
+$launch = Get-Content -LiteralPath $plan.launch_path -Raw | ConvertFrom-Json
+$value = [ordered]@{
+  schema = 'oc.windows-update-handoff/2'
+  nonce = $plan.handoff_nonce
+  launcher_pid = [int]$launch.pid
+  pid = $PID
+  observed_at = (Get-Date).ToUniversalTime().ToString('o')
+}
+[IO.File]::WriteAllText($plan.handoff_path, (($value | ConvertTo-Json -Compress) + [Environment]::NewLine))
+Start-Sleep -Milliseconds 500
+[Console]::Out.WriteLine('native-worker-stdout')
+[Console]::Error.WriteLine('native-worker-stderr')
+exit 0
+`, { encoding: "ascii" });
+    fs.writeFileSync(workerPlanPath, `${JSON.stringify({
+      launch_path: launchPath, handoff_path: handoffPath, handoff_nonce: nonce,
+    })}\n`, { encoding: "ascii" });
+    fs.writeFileSync(launcherPath,
+      `@echo off\r\nstart "" /b "${windowsPowerShellPath()}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0handoff-probe.ps1" -PlanPath "%~dp0update-plan.json"\r\nexit /b %errorlevel%\r\n`,
+      { encoding: "ascii" });
+    const plan = {
+      file: windowsCommandPath(), args: ["/d", "/s", "/c", "launch-update.cmd"],
+      cwd: root, launcherMayExit: true,
+      handoffPath, handoffNonce: nonce, launchPath, stdoutPath, stderrPath,
+    };
+    const child = await launchUpdateWorker(plan, { timeoutMs: 10_000 });
+    const deadline = Date.now() + 10_000;
+    while (Date.now() < deadline && !fs.readFileSync(stdoutPath, "utf8").includes("native-worker-stdout")) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const handoff = updateHandoff(handoffPath, nonce, child.pid);
+    assert.equal(handoff?.launcher_pid, child.pid);
+    assert(Number.isInteger(handoff?.pid) && handoff.pid > 0);
+    assert.equal(JSON.parse(fs.readFileSync(launchPath, "utf8")).pid, child.pid);
+    assert.match(fs.readFileSync(stdoutPath, "utf8"), /native-worker-stdout/);
+    assert.match(fs.readFileSync(stderrPath, "utf8"), /native-worker-stderr/);
+  });
 
 test("the existing Mac transaction keeps its worker launch contract without a Windows handoff", async () => {
   let options;
@@ -277,7 +356,7 @@ test("a worker that exits before handoff leaves the old Client in control", asyn
   };
   const child = new EventEmitter();
   Object.assign(child, {
-    pid: 7654, exitCode: null, killed: false, unref() { throw new Error("must not detach"); },
+    pid: 7654, exitCode: null, signalCode: null, killed: false, unref() { throw new Error("must not unref"); },
     kill() { this.killed = true; },
   });
   const spawnProcess = () => {
@@ -285,7 +364,7 @@ test("a worker that exits before handoff leaves the old Client in control", asyn
     setTimeout(() => { child.exitCode = 7; }, 10);
     return child;
   };
-  await assert.rejects(launchUpdateWorker(plan, { spawnProcess, timeoutMs: 500 }), /启动器失败（代码 7）/);
+  await assert.rejects(launchUpdateWorker(plan, { spawnProcess, timeoutMs: 500 }), /代码 7/);
   assert.equal(child.killed, false, "an already exited worker needs no termination");
   assert.equal(fs.existsSync(plan.handoffPath), false);
 });

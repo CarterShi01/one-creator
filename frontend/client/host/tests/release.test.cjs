@@ -157,13 +157,18 @@ test("the user-facing Windows updater verifies exact native bytes before applyin
     "oc.windows-client-update/2", "Assert-Preserved", "PRAGMA quick_check", "database_durable_rows",
     "Install-Nsis $rollback", "rolled-back", "rollback-failed", "InjectPostInstallHealthFailure",
     "if ($status.mode -eq 'create')", "ok = $true", "CustomStateRoot", "--oc-state-root=",
-    "oc.windows-update-handoff/1", "Write-Handoff", "local OC remained live after its stop request",
+    "oc.windows-client-update-plan/1", "oc.windows-update-handoff/2", "Read-LaunchEvidence",
+    "Write-Handoff", "local OC remained live after its stop request",
   ]) assert(script.includes(contract), `Windows client updater lost ${contract}.`);
-  assert.match(script, /Write-Receipt \$receipt\s+Write-Handoff\s+\$baseline/s,
-    "the Client must receive handoff before the worker waits for it to exit");
+  const handoff = script.indexOf("Write-Handoff", script.indexOf("$receipt ="));
+  const verification = script.indexOf("$candidateSignature = Assert-Artifact", handoff);
+  assert(handoff >= 0 && verification > handoff,
+    "the worker must take over before slow installer hashing and signature verification");
+  assert(script.indexOf("try {", handoff) < verification,
+    "every failure after handoff must enter the recovery branch");
   assert.doesNotMatch(script, /--prepare-uninstall/,
     "an update must not revoke or clear the placement through uninstall semantics");
-  assert.match(script, /if \(\$CustomStateRoot\.IsPresent\)/,
+  assert.match(script, /if \(\$CustomStateRoot\)/,
     "only explicitly isolated installs may resume with --oc-state-root");
   assert.doesNotMatch(script, /database_sha256/);
   assert.doesNotMatch(script, /Invoke-Expression|Invoke-WebRequest|DownloadFile|Start-BitsTransfer/);
