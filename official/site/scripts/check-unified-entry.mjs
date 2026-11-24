@@ -122,7 +122,7 @@ assert(nginx.includes("location = /install.sh {") && nginx.includes("auth_reques
 assert(nginx.includes("location = /hosting/install.sh {")
   && nginx.includes("alias /var/www/contextoctopus-hosting/current/install.sh;")
   && nginx.includes("location = /hosting/release.json {")
-  && nginx.includes("-linux-(?:x86_64|arm64)\\.tar\\.xz")
+  && nginx.includes("-(?:windows-x86_64|macos-arm64|linux-(?:x86_64|arm64))\\.tar\\.xz")
   && nginx.includes("location ^~ /hosting/.incoming { return 404; }")
   && nginx.includes("location /hosting/ { return 404; }")
   && !nginx.includes(".tar\\.gz"),
