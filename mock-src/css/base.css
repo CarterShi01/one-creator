@@ -56,7 +56,7 @@ code, kbd { font-family: var(--mono); font-size: .92em; }
 
 /* buttons, fields, status */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--ctl-h); padding: 0 12px; border-radius: var(--r); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: var(--w-strong); white-space: nowrap; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--ink2); }
 .btn.sm { height: 26px; padding: 0 8px; font-size: 12px; }
 .field { display: flex; align-items: center; gap: 8px; height: var(--ctl-h); padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r); color: var(--ink3); background: var(--field-bg, var(--surface)); }
@@ -187,7 +187,7 @@ h1 { font: var(--h1); letter-spacing: var(--h1-ls, -.015em); color: var(--ink); 
 .steps li + li::before { content: ""; width: 24px; height: 1px; background: var(--line-strong); margin-right: 4px; }
 .steps .done .ic { color: var(--ok); }
 .steps .cur { color: var(--ink); font-weight: var(--w-strong); }
-.steps .cur i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; }
+.steps .cur i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--on-accent, #fff); font-size: 11px; font-weight: 600; }
 .fr h1 { margin-top: 20px; font: var(--h0, var(--h1)); }
 .lead { margin-top: 8px; color: var(--ink2); font-size: var(--read-fs); }
 .fr-card { margin-top: 22px; padding: 6px 22px 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--card-shadow, none); }

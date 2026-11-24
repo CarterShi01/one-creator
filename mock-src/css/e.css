@@ -1,0 +1,55 @@
+/* E · A 的结构 + D 的两处做法，四套色调。 */
+.s-e .ribbon { flex-direction: column; height: auto; align-items: stretch; padding: 0; background: var(--bar-bg, transparent); }
+.s-e .rbar { display: flex; align-items: center; height: 44px; padding: 0 8px; }
+.s-e .strip { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 16px; border-top: 1px solid var(--line); background: var(--chip); font-size: 12px; }
+.s-e .strip-l { color: var(--ink3); } .s-e .strip code { flex: 1; color: var(--ink); }
+.s-e .strip-k { display: flex; align-items: center; gap: 6px; color: var(--ink3); }
+.s-e .rc .badge { background: var(--chip); color: var(--ink); }
+
+.t-paper, .th-p.t-paper {
+  --bg: #f5f3ee; --surface: #fffefc; --nav-bg: #f5f3ee; --ink: #23211d; --ink2: #645f55; --ink3: #958f83;
+  --line: #e8e4da; --line-strong: #d9d3c6; --chip: #f0ede5; --sel-bg: #ebe7dc; --sel-ink: #23211d; --nav-on-bg: #e8e3d7;
+  --accent: #0a6f7a; --accent-soft: #dfeeee; --ok: #2f8558; --warn: #b8780f; --warn-ink: #875a08; --warn-bg: #fbf4e3; --warn-line: #eedfbb;
+  --count-bg: #23211d; --tree-bg: #faf8f4; --rail-bg: #faf8f4; --bar-bg: #fcfbf8; --code-bg: #f0ede5; --code-ink: #23211d;
+  --pop: 0 0 0 1px rgba(60,48,20,.04), 0 8px 24px rgba(60,48,20,.13), 0 2px 6px rgba(60,48,20,.06);
+}
+.t-cool { --tree-bg: #fafafb; --rail-bg: #fafafb; }
+.t-ink, .th-p.t-ink {
+  --bg: #191816; --surface: #1f1e1b; --nav-bg: #191816; --ink: #ece8e0; --ink2: #a9a397; --ink3: #7b756a;
+  --line: #2e2c28; --line-strong: #43403a; --chip: #2a2825; --sel-bg: #33302b; --sel-ink: #f3efe7; --nav-on-bg: #2c2a26;
+  --accent: #5cc6cf; --accent-soft: #1c3436; --on-accent: #06262a; --ok: #63c58b; --warn: #e2a84b; --warn-ink: #e2a84b; --warn-bg: #2b2416; --warn-line: #4a3c1e;
+  --count-bg: #ece8e0; --count-ink: #191816; --tree-bg: #1c1b18; --rail-bg: #1c1b18; --bar-bg: #1f1e1b; --code-bg: #151412; --code-ink: #ece8e0;
+  --pop: 0 0 0 1px rgba(255,255,255,.08), 0 12px 32px rgba(0,0,0,.5); --field-bg: #191816;
+}
+.t-abyss, .th-p.t-abyss {
+  --bg: #0b1117; --surface: #101820; --nav-bg: #0b1117; --ink: #e7edf2; --ink2: #93a3b0; --ink3: #677987;
+  --line: #1f2a33; --line-strong: #33434f; --chip: #18232c; --sel-bg: #1b2a34; --sel-ink: #f2f6f9; --nav-on-bg: #18232c;
+  --accent: #5cc6cf; --accent-soft: #15333a; --on-accent: #04252a; --ok: #63c58b; --warn: #e2a84b; --warn-ink: #e2a84b; --warn-bg: #272214; --warn-line: #463a1c;
+  --count-bg: #ff6652; --count-ink: #fff; --tree-bg: #0d151c; --rail-bg: #0d151c; --bar-bg: #101820; --code-bg: #080d12; --code-ink: #d7e3ea;
+  --pop: 0 0 0 1px rgba(255,255,255,.08), 0 12px 32px rgba(0,0,0,.55); --field-bg: #0b1117;
+}
+.t-ink .seg a.on, .t-abyss .seg a.on { background: var(--line-strong); box-shadow: none; }
+.t-ink .search kbd, .t-abyss .search kbd { background: var(--chip); }
+.t-ink .fr-card, .t-abyss .fr-card { box-shadow: none; }
+
+/* appearance page */
+.set { display: grid; grid-template-columns: 260px 1fr; gap: 24px; padding: 22px 0; border-bottom: 1px solid var(--line); }
+.set:first-of-type { margin-top: 12px; border-top: 1px solid var(--line); }
+.set-l b { display: block; font-weight: 600; } .set-l span { color: var(--ink3); font-size: 12px; }
+.set-c { display: flex; align-items: center; gap: 10px; }
+.ths { display: grid; grid-template-columns: repeat(4, 132px); gap: 14px; }
+.th-p { display: grid; grid-template-columns: 30px 1fr 30px; height: 92px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-strong); background: var(--surface); }
+.th.on .th-p { box-shadow: 0 0 0 2px var(--accent); }
+.th-p .p-nav { background: var(--nav-bg); border-right: 1px solid var(--line); } .th-p .p-rail { background: var(--rail-bg); border-left: 1px solid var(--line); }
+.th-p .p-main { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; background: var(--surface); }
+.th-p b { width: 46px; height: 6px; border-radius: 3px; background: var(--ink); } .th-p u { height: 4px; border-radius: 2px; background: var(--line-strong); } .th-p u.s { width: 60%; }
+.th-p em { width: 26px; height: 10px; margin-top: 4px; border-radius: 3px; background: var(--accent); }
+.th-n { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .th-n small { color: var(--ink3); font-size: 12px; }
+.radio { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); } .th.on .radio { box-shadow: inset 0 0 0 4.5px var(--accent); }
+.switch { width: 32px; height: 18px; border-radius: 9px; background: var(--accent); position: relative; } .switch::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+.field.sm span { color: var(--ink); }
+
+.th-p.t-cool { --surface: #ffffff; --nav-bg: #f7f7f8; --rail-bg: #fafafb; --ink: #1a1d21; --line: #ebecee; --line-strong: #dcdee1; --accent: #087985; }
+/* The sentence line floats over the page; it must not push the content down. */
+.s-e .ribbon { position: relative; }
+.s-e .strip { position: absolute; left: 0; right: 0; top: 44px; z-index: 4; border-bottom: 1px solid var(--line); box-shadow: 0 6px 16px rgba(40,30,10,.08); }

@@ -7,7 +7,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "out");
 mkdirSync(out, { recursive: true });
 
-const STROKE = { a: 1.5, b: 1.6, c: 1.5, d: 1.75 };
+const STROKE = { a: 1.5, b: 1.6, c: 1.5, d: 1.75, e: 1.5 };
+let theme = "";
 let scheme = "a";
 let showHover = false;
 const cache = new Map();
@@ -85,14 +86,15 @@ const hoverCard = (page) => showHover && SENTENCE[page] ? `<div class="hover"><b
 function ribbon(page) {
   const groups = RIBBON[page];
   if (!groups) return "";
-  if (scheme === "a") {
+  if (scheme === "a" || scheme === "e") {
     // One slim command bar. Agent actions stay visible; routine direct operations of a long group fold into 更多.
     const body = groups.map((g) => {
       let items = g.items, more = "";
       if (items.length > 6) { items = items.slice(0, 4); more = `<button class="rc k-direct more">${ic("ellipsis", 16)}<span class="rc-t">更多</span></button>`; }
       return `<div class="rg"><span class="rg-l">${g.g}</span>${items.map((i) => cmd(i, 15)).join("")}${more}</div>`;
     }).join("");
-    return `<div class="ribbon">${body}${hoverCard(page)}</div>`;
+    const line = scheme === "e" && showHover && SENTENCE[page] ? `<div class="strip"><span class="strip-l">整理 · 点击会复制这句话</span><code>${SENTENCE[page]}</code><span class="strip-k">${ic("copy", 12)}粘贴到你的任意 Agent 里发送</span></div>` : "";
+    return `<div class="ribbon ${line ? "has-strip" : ""}"><div class="rbar">${body}</div>${line}</div>`;
   }
   if (scheme === "b") {
     const body = groups.map((g) => `<div class="rg"><div class="rg-c">${g.items.map((i) => cmd(i, 19)).join("")}</div><span class="rg-l">${g.g}</span></div>`).join("");
@@ -215,16 +217,29 @@ function firstrunPage() {
   </main></div>`;
 }
 
-const BODY = { project: projectBody, agent: agentBody, work: workBody, messages: messagesBody };
+const THEMES = [["paper", "暖白", "默认"], ["cool", "冷灰", ""], ["ink", "暖黑", ""], ["abyss", "深海", ""]];
+function appearanceBody() {
+  const card = ([id, name, note], on) => `<label class="th ${on ? "on" : ""}"><div class="th-p t-${id}"><i class="p-nav"></i><i class="p-main"><b></b><u></u><u></u><u class="s"></u><em></em></i><i class="p-rail"></i></div><div class="th-n"><span class="radio"></span>${name}${note ? `<small>${note}</small>` : ""}</div></label>`;
+  return `<div class="cols two"><section class="detail pad"><header class="page-h"><h1>外观</h1><p>只影响这台设备上的显示</p></header>
+    <div class="set"><div class="set-l"><b>色调</b><span>也可以按 Ctrl K 输入「色调」直接切换。</span></div><div class="ths">${THEMES.map((t) => card(t, t[0] === (theme || "paper"))).join("")}</div></div>
+    <div class="set"><div class="set-l"><b>跟随系统明暗</b><span>系统切到深色时自动换成下面选的深色色调。</span></div><div class="set-c"><span class="switch on"></span><div class="field sm"><span>白天 暖白</span>${ic("chevron-down", 13)}</div><div class="field sm"><span>夜间 暖黑</span>${ic("chevron-down", 13)}</div></div></div>
+    <div class="set"><div class="set-l"><b>密度</b><span>紧凑模式一屏能看到更多行。</span></div><div class="set-c"><div class="seg"><a class="on">舒适</a><a>紧凑</a></div></div></div>
+  </section><aside class="rail"></aside></div>`;
+}
+PAGES.appearance = { nav: "system", crumb: ["系统", "设置", "外观"], title: "外观" };
+const BODY = { project: projectBody, agent: agentBody, work: workBody, messages: messagesBody, appearance: appearanceBody };
 
-for (const s of ["a", "b", "c", "d"]) {
-  scheme = s;
-  mkdirSync(join(out, s), { recursive: true });
-  for (const file of [...Object.keys(PAGES), "project-hover"]) {
+function emit(dir, css, bodyClass, files) {
+  mkdirSync(join(out, dir), { recursive: true });
+  for (const file of files) {
     const page = file.replace("-hover", "");
     showHover = file.endsWith("-hover");
     const inner = page === "firstrun" ? firstrunPage() : `<div class="app">${nav(page)}<div class="main">${top(page)}${subtabs(page)}${ribbon(page)}<div class="body">${BODY[page]()}</div></div></div>`;
-    writeFileSync(join(out, s, `${file}.html`), `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${s}-${page}</title><link rel="stylesheet" href="../../css/fonts.css"><link rel="stylesheet" href="../../css/base.css"><link rel="stylesheet" href="../../css/${s}.css"></head><body class="s-${s} p-${page}">${inner}</body></html>`);
+    writeFileSync(join(out, dir, `${file}.html`), `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${dir}-${file}</title><link rel="stylesheet" href="../../css/fonts.css"><link rel="stylesheet" href="../../css/base.css">${css.map((c) => `<link rel="stylesheet" href="../../css/${c}.css">`).join("")}</head><body class="${bodyClass} p-${page}">${inner}</body></html>`);
   }
 }
+const FIVE = ["project", "agent", "work", "messages", "firstrun"];
+for (const s of ["a", "b", "c", "d"]) { scheme = s; theme = ""; emit(s, [s], `s-${s}`, [...FIVE, "project-hover"]); }
+scheme = "e";
+for (const [id] of THEMES) { theme = id; emit(`e-${id}`, ["a", "e"], `s-e t-${id}`, id === "paper" ? [...FIVE, "project-hover", "appearance"] : ["project", "agent", "messages", "firstrun"]); }
 console.log("built");
