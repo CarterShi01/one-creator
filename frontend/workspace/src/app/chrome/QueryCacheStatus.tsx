@@ -54,7 +54,8 @@ export function SyncStatus() {
       : state.live === "degraded" ? ["idle", "定时同步中", "实时更新暂不可用，正在定时检查变化。"] as const
         : state.live === "connecting" ? ["idle", "正在连接", "正在连接实时更新。"] as const
           : ["positive", "已同步", "内容会随 Agent 的改动实时更新。"] as const;
-  return <span className="oc-sync-status" data-tone={tone} role="status" title={detail}>
+  // Not a live region: the banner announces what needs the person; this is a glance.
+  return <span className="oc-sync-status" data-tone={tone} title={detail}>
     <i aria-hidden="true" />{label}<span className="oc-visually-hidden">：{detail}</span>
   </span>;
 }

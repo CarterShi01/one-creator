@@ -37,7 +37,7 @@ test("J02 Founder 在项目页复核目标、上级、标签与资料", journey(
       await enter(page, `/?v=projects&obj=project%3A${persona.project}`, "系统端到端验证");
       const facts = page.locator(".oc-project-facts");
       await expect(facts).toContainText("质量与可靠性");
-      await expect(facts.getByRole("button", { name: "#goal:system-e2e-readiness" })).toBeVisible();
+      await expect(facts.getByRole("button", { name: "goal:system-e2e-readiness" })).toBeVisible();
       await reloadVerified(page);
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {

@@ -466,7 +466,7 @@ test("M8 one member shows its body, capabilities and versions, and edits through
   const form = page.getByRole("dialog", { name: "编辑「architect」" });
   await form.getByLabel("正文").fill("先读证据，再核对边界。");
   await form.getByRole("button", { name: "提交草案" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "已提交草案，在右侧 Review 里决定。" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "已提交草案，在右侧「等你决定」里决定。" })).toBeVisible();
   expect(drafts).toHaveLength(1);
   expect(drafts[0]!.name).toBe("architect");
   expect(drafts[0]!.body).toContain("schema: oc.team-graph-draft/1\nop: update_profile\nprofile: architect");
@@ -679,7 +679,7 @@ test("M9 a Task's question is answered in Review and its progress keeps the time
   await expect(lease).toContainText("等你回答");
   await expect(lease).toContainText("Claude Code · Singapore 2");
   await expect(lease).toContainText("已整理三道题的四段耗时（40%）");
-  await expect(lease).toContainText("在右侧 Review 里回答");
+  await expect(lease).toContainText("在右侧「等你决定」里回答");
   const review = page.getByRole("complementary", { name: "待决定与改动记录" });
   const card = review.locator('.oc-resource-review[data-kind="question"]');
   await expect(card).toContainText("先复盘哪一道题？");
