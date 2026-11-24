@@ -1,0 +1,43 @@
+.oc-appearance { max-width: 62rem; padding: 0 var(--oc-page-gutter) var(--oc-space-8); }
+.oc-appearance__row { display: grid; align-items: start; grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); gap: var(--oc-space-6); padding: var(--oc-space-5) 0; border-bottom: 1px solid var(--oc-color-line); }
+.oc-appearance__label { display: grid; align-content: start; gap: 2px; }
+.oc-appearance__label strong { font-weight: 600; }
+.oc-appearance__label span { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); line-height: 1.5; }
+.oc-appearance__themes { display: grid; grid-template-columns: repeat(auto-fill, 9rem); gap: var(--oc-space-4); }
+.oc-appearance__controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oc-space-4); }
+.oc-appearance__select { display: inline-flex; align-items: center; gap: var(--oc-space-2); color: var(--oc-color-steel); }
+.oc-appearance__select select { min-width: 7rem; color: var(--oc-color-graphite); }
+
+.oc-theme-card { display: grid; gap: var(--oc-space-2); min-height: 0; padding: 0; border: 0; border-radius: var(--oc-radius-large); text-align: left; background: transparent; }
+.oc-theme-card:hover { background: transparent; }
+.oc-theme-card:focus-visible { outline-offset: 4px; }
+.oc-theme-card__name { display: flex; align-items: center; gap: var(--oc-space-2); font-weight: 400; }
+.oc-theme-card__name small { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-theme-card__radio { width: 14px; height: 14px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--oc-color-line-strong); }
+.oc-theme-card[aria-checked="true"] .oc-theme-card__radio { box-shadow: inset 0 0 0 4.5px var(--oc-color-trace); }
+
+/* The preview carries data-oc-theme, so these tokens are the previewed palette's own. */
+.oc-theme-preview { display: grid; grid-template-columns: 22% 1fr 22%; height: 5.5rem; overflow: hidden; border-radius: var(--oc-radius-large); background: var(--oc-color-instrument); box-shadow: 0 0 0 1px var(--oc-color-line-strong); }
+.oc-theme-card[aria-checked="true"] .oc-theme-preview { box-shadow: 0 0 0 2px var(--oc-color-trace); }
+.oc-theme-preview__nav { background: var(--oc-color-canvas); border-right: 1px solid var(--oc-color-line); }
+.oc-theme-preview__rail { background: var(--oc-color-workspace); border-left: 1px solid var(--oc-color-line); }
+.oc-theme-preview__main { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; }
+.oc-theme-preview__main b { width: 60%; height: 6px; border-radius: 3px; background: var(--oc-color-graphite); }
+.oc-theme-preview__main i { height: 4px; border-radius: 2px; background: var(--oc-color-line-strong); }
+.oc-theme-preview__main i[data-short] { width: 60%; }
+.oc-theme-preview__main em { width: 34%; height: 10px; margin-top: 4px; border-radius: 3px; background: var(--oc-color-trace); }
+
+.oc-switch { position: relative; width: 34px; min-height: 0; height: 20px; padding: 0; border: 0; border-radius: 10px; background: var(--oc-color-line-strong); }
+.oc-switch::after { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--oc-color-instrument); content: ""; transition: transform var(--oc-motion-trace); }
+.oc-switch[aria-checked="true"] { background: var(--oc-color-trace); }
+.oc-switch[aria-checked="true"]::after { transform: translateX(14px); }
+@media (hover: hover) and (pointer: fine) {
+  .oc-switch:hover { border: 0; background: var(--oc-color-steel); }
+  .oc-switch[aria-checked="true"]:hover { background: var(--oc-color-trace-strong); }
+}
+
+@media (max-width: 767px) {
+  .oc-appearance__row { grid-template-columns: minmax(0, 1fr); gap: var(--oc-space-3); }
+  .oc-switch { min-height: 0; }
+}
+.oc-appearance__row:last-child { border-bottom: 0; }

@@ -1,3 +1,4 @@
+import { readAppearance, THEMES, writeAppearance } from "../../design/appearance";
 import { useEffect, useSyncExternalStore } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import type { PlatformBridge } from "../../platform/contract";
@@ -57,6 +58,12 @@ export function initializeCommands(client: QueryClient, bridge: PlatformBridge):
     { id: "app.desktop-settings", label: "桌面设置", group: "application", available: () => bridge.desktop !== null, run: openDesktopSettings },
     { id: "app.check-updates", label: "检查更新…", group: "help", available: () => bridge.capabilities.updates,
       run: () => bridge.openConnection({ updates: true }) },
+    // 色调 (系统 › 设置 › 外观), also in the View menu.
+    ...THEMES.map((theme) => ({
+      id: `appearance.theme.${theme.id}`, label: `色调：${theme.label}`, group: "view" as const,
+      run: () => writeAppearance({ ...readAppearance(), followSystem: false, theme: theme.id }),
+    })),
+    { id: "appearance.follow-system", label: "色调：跟随系统明暗", group: "view", run: () => writeAppearance({ ...readAppearance(), followSystem: true }) },
     { id: "app.export-logs", label: "导出诊断日志", group: "help", available: () => bridge.diagnostics !== null, run: () => host("app.export-logs") },
     ...(["undo", "redo", "cut", "copy", "paste", "select-all"] as const).map((id, index) => ({
       id: `edit.${id}`, label: ["撤销", "重做", "剪切", "复制", "粘贴", "全选"][index]!, group: "edit" as const,

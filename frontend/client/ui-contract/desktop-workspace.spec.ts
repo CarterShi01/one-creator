@@ -384,3 +384,28 @@ test("desktop chrome and keyboard palette have no serious accessibility violatio
     expect(violations).toEqual([]);
   }
 });
+
+test("外观 changes the palette of this device at once, keeps it after a reload, and the palette command switches it", async ({ page }) => {
+  await page.goto(desktop("/cockpit?v=system&system=settings&settings_view=appearance"));
+  const html = page.locator("html");
+  // The default follows the system; the test browser is light, so 暖白.
+  await expect(html).toHaveAttribute("data-oc-theme", "paper");
+  const themes = page.getByRole("radiogroup", { name: "色调" });
+  await expect(themes.getByRole("radio")).toHaveText(["暖白默认", "冷灰", "暖黑", "深海"]);
+  await expect(themes.getByRole("radio", { name: /暖白/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("switch", { name: "跟随系统明暗" }).click();
+  await themes.getByRole("radio", { name: "深海" }).click();
+  await expect(html).toHaveAttribute("data-oc-theme", "abyss");
+  await themes.getByRole("radio", { name: "深海" }).press("ArrowLeft");
+  await expect(html).toHaveAttribute("data-oc-theme", "ink");
+  await expect(themes.getByRole("radio", { name: "暖黑" })).toBeFocused();
+  await page.reload();
+  await expect(html).toHaveAttribute("data-oc-theme", "ink");
+  await page.locator("[data-desktop-command-trigger]").focus();
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("dialog", { name: "前往工作面" }).getByRole("combobox");
+  await search.fill("色调：冷灰");
+  await page.keyboard.press("Enter");
+  await expect(html).toHaveAttribute("data-oc-theme", "cool");
+  await expect(page).toHaveURL(/settings_view=appearance/);
+});

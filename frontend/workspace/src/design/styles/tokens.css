@@ -41,9 +41,13 @@
   /* Labels, counts and metadata read in the body face; only code is monospaced. */
   --oc-font-data: var(--oc-font-body);
   --oc-font-code: "Red Hat Mono Variable", "IBM Plex Mono", "SFMono-Regular", "Cascadia Code", Consolas, monospace;
-  --oc-font-size-utility: 0.6875rem;
-  --oc-font-size-body: 0.875rem;
-  --oc-font-size-title: 1.25rem;
+  /* Six sizes. Hierarchy in Chinese comes from size and colour: CJK system faces have two weights. */
+  --oc-font-size-utility: 11px;
+  --oc-font-size-meta: 12px;
+  --oc-font-size-body: 13px;
+  --oc-font-size-reading: 14px;
+  --oc-font-size-title: 18px;
+  --oc-font-size-display: 24px;
   --oc-space-1: 4px;
   --oc-space-2: 8px;
   --oc-space-3: 12px;

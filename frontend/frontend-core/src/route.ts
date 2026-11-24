@@ -425,7 +425,7 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   if (params.v === "system") {
     // 系统 is 文件 · 设置 · 诊断 (健康, 架构); 文件 is its first page.
     if (!new Set(["files", "settings", "health", "architecture"]).has(params.system ?? "")) params.system = "files";
-    if (params.system === "settings" && !new Set(["address", "update"]).has(params.settings_view ?? "")) delete params.settings_view;
+    if (params.system === "settings" && !new Set(["address", "update", "appearance"]).has(params.settings_view ?? "")) delete params.settings_view;
     if (params.system === "health") {
       if (!new Set(["sources", "storage"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;
