@@ -335,6 +335,70 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(seen_ranges, ["bytes=3-"])
         self.assertEqual(progress, [(3, 6), (6, 6)])
 
+    def test_archive_download_prefers_curl_and_resumes(self) -> None:
+        partial = self.root / "runtime.partial"
+        partial.write_bytes(b"abc")
+        fake_curl = self.root / "curl"
+        fake_curl.write_text("""#!/bin/sh
+set -eu
+output=
+resume=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --output) output="$2"; shift 2 ;;
+    --continue-at) resume=1; shift 2 ;;
+    --) shift; break ;;
+    *) shift ;;
+  esac
+done
+test -n "$output"
+if [ "$resume" = 1 ]; then
+  printf def >> "$output"
+  printf 206
+else
+  printf abcdef > "$output"
+  printf 200
+fi
+""")
+        fake_curl.chmod(0o755)
+        progress = []
+
+        with mock.patch.object(release.shutil, "which", return_value=str(fake_curl)):
+            size = release._download(
+                "https://oc.enjoyapier.cloud/runtime", 6, partial,
+                lambda current, total: progress.append((current, total)), sleep=lambda _: None,
+            )
+
+        self.assertEqual(size, 6)
+        self.assertEqual(partial.read_bytes(), b"abcdef")
+        self.assertEqual(progress, [(3, 6), (6, 6)])
+
+    def test_archive_download_does_not_keep_curl_redirect_bytes(self) -> None:
+        partial = self.root / "runtime.partial"
+        partial.write_bytes(b"abc")
+        fake_curl = self.root / "curl"
+        fake_curl.write_text("""#!/bin/sh
+set -eu
+output=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --output) output="$2"; shift 2 ;;
+    --) shift; break ;;
+    *) shift ;;
+  esac
+done
+printf redirect >> "$output"
+printf 302
+""")
+        fake_curl.chmod(0o755)
+
+        with mock.patch.object(release.shutil, "which", return_value=str(fake_curl)), \
+                self.assertRaises(release.ReleaseError):
+            release._download("https://oc.enjoyapier.cloud/runtime", 100, partial,
+                              retries=0, sleep=lambda _: None)
+
+        self.assertEqual(partial.read_bytes(), b"abc")
+
     def test_archive_download_restarts_if_origin_ignores_range(self) -> None:
         partial = self.root / "runtime.partial"
         partial.write_bytes(b"old")
