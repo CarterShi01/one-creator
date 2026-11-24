@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import contexture
-import httpx
+import httpx2 as httpx
 import uvicorn
 from contexture.application.managed import GraphOwner
 from contexture.application.managed_releases import (

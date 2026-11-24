@@ -89,7 +89,8 @@ Date: 2026-11-24 · 分支 `feat/automation-two-lines` · 决策 [ADR 0171](../a
 | `frontend/web`：`npx tsc -b`、`check:migration`、脚本测试 | 通过 |
 | Playwright：web 的 smoke / agent-adapters / layout（自动化与 Agent 相关）、a11y 的自动化页、human-wait-message、core、mobile-independent；客户端 hosting.spec | 通过 |
 | Playwright：`mobile-pwa.spec.ts`（`npm run test:pwa`，从当前源码重新构建） | 通过；之前的超时是环境问题 |
-| 真实适配器：`@zed-industries/claude-agent-acp@0.23.1`、`@agentclientprotocol/codex-acp@2.10.0`，用 `acp_protocol.py` 的形状发 `initialize` 与 `session/new` | 两者都接受；协议版本 1；都声明支持 HTTP MCP 与载入会话；Claude 带请求头的 HTTP MCP 会话建成；Codex 未登录时 `session/new` 回 `-32000 Authentication required`；Claude 未登录时 `session/new` 成功、第一次 `session/prompt` 回 `-32000`（不调用模型） |
+| 真实适配器：`@agentclientprotocol/claude-agent-acp@0.110.1`、`@agentclientprotocol/codex-acp@2.10.0`，用 `acp_protocol.py` 的形状发 `initialize` 与 `session/new` | 两者都接受；协议版本 1；都声明支持 HTTP MCP 与载入会话；Claude 带请求头的 HTTP MCP 会话建成；Codex 未登录时 `session/new` 回 `-32000 Authentication required`；Claude 未登录时 `session/new` 成功、第一次 `session/prompt` 回 `-32000`（不调用模型） |
+| 发布机真实登录探针（Client 自带 Node 24.19） | Codex 复用 ChatGPT 登录并完成读、写、执行的真实临时仓库任务，收到 `read/edit/execute/think` 工具更新；Claude 新适配器能建会话，但 prompt 回 `-32000`。同机 `claude auth status` 虽显示 Pro，Claude CLI 自身也回 `401 OAuth access token has been revoked`，所以这里不能判定 Claude Pro 订阅兼容性，仍需 workstation 用有效登录完成 H4。 |
 | 真实适配器 + `AcpEngine.probe`（PATH 上放会失败的替身 `claude`、`codex`） | 引擎用客户端的 Node 启动两个适配器，并把用户的可执行文件经 `CLAUDE_CODE_EXECUTABLE` / `CODEX_PATH` 交给适配器；替身失败时报告「launch-failed」 |
 
 **真实 Agent 全链路（开发机 Linux arm64，已登录的 Claude Code）**：`hosting/tests/real_agent_chain.py claude`——
@@ -123,8 +124,9 @@ Date: 2026-11-24 · 分支 `feat/automation-two-lines` · 决策 [ADR 0171](../a
 ## 适配器
 
 `hosting/adapters.json` 钉了两个适配器；`hosting/packaging/fetch_adapters.py --out <dir>` 在受控构建机上按钉版安装（不跑安装脚本），
-删掉 `prune` 列出的路径，写 `adapter.json`，产物交给 `OC_HOSTING_ADAPTERS`。Codex 适配器自带一份 Codex（422 MB），
-`prune` 把它删掉，靠 `CODEX_PATH` 用用户自己装的 Codex；删后 18 MB。Claude 适配器 85 MB，经 `CLAUDE_CODE_EXECUTABLE` 用用户的 Claude Code。
+按声明省略可选依赖、删掉 `prune` 列出的路径，写 `adapter.json`，产物交给 `OC_HOSTING_ADAPTERS`。Codex 适配器自带一份 Codex（422 MB），
+`prune` 把它删掉，靠 `CODEX_PATH` 用用户自己装的 Codex；删后约 18 MB。Claude 新适配器省略可选的内置 CLI，约 76 MB，
+经 `CLAUDE_CODE_EXECUTABLE` 使用用户自己安装并登录的 Claude Code；两个适配器都不会在用户机器上安装或下载 Agent。
 目录行的 `hosting.launch.executable_env` 决定用哪个变量。
 
 ## 五、改这一块时要记住
