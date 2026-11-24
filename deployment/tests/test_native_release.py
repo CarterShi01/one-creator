@@ -251,6 +251,41 @@ printf abcdef
         self.assertTrue(result["immutable_cache"])
         self.assertTrue(result["hardened"])
 
+    def test_public_fetch_with_curl_ranges_reassembles_every_exact_byte(self) -> None:
+        fake_curl = self.root / "curl-ranges"
+        fake_curl.write_text("""#!/bin/sh
+set -eu
+headers=
+output=
+byte_range=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --dump-header) headers="$2"; shift 2 ;;
+    --output) output="$2"; shift 2 ;;
+    --range) byte_range="$2"; shift 2 ;;
+    --) shift; break ;;
+    *) shift ;;
+  esac
+done
+start="${byte_range%-*}"
+end="${byte_range#*-}"
+count=$((end - start + 1))
+printf 'HTTP/2 206\\r\\nContent-Length: %s\\r\\nContent-Range: bytes %s-%s/16\\r\\nCache-Control: public, max-age=31536000, immutable\\r\\nStrict-Transport-Security: max-age=31536000\\r\\nX-Content-Type-Options: nosniff\\r\\n\\r\\n' "$count" "$start" "$end" > "$headers"
+printf abcdefghijklmnop | dd bs=1 skip="$start" count="$count" of="$output" status=none
+""")
+        fake_curl.chmod(0o755)
+        received = bytearray()
+
+        result = release_host._fetch_with_curl_ranges(
+            str(fake_curl), "https://oc.enjoyapier.cloud/file", received.extend,
+            expected_size=16, ranges=4,
+        )
+
+        self.assertEqual(bytes(received), b"abcdefghijklmnop")
+        self.assertEqual(result["size"], 16)
+        self.assertTrue(result["immutable_cache"])
+        self.assertTrue(result["hardened"])
+
     def test_website_entry_pins_exact_bytes_and_is_valid_bash(self) -> None:
         _, receipt_path, receipt = self.publish()
         verification = self.root / "public.json"

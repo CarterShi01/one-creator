@@ -23,6 +23,7 @@ The signature is verified by every installer and updater
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -51,6 +52,8 @@ _RELEASE_ID = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?-[0-9a-f]{1
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _MAX_METADATA_BYTES = 64 * 1024
 _MAX_ARTIFACT_BYTES = 2 * 1024 ** 3
+_CURL_PARALLEL_THRESHOLD = 8 * 1024 * 1024
+_CURL_PARALLEL_RANGES = 8
 
 
 class ReleaseHostError(RuntimeError):
@@ -348,6 +351,95 @@ def _fetch_with_curl(curl: str, url: str, sink: Any, *, expected_size: int) -> d
             "immutable_cache": "immutable" in cache, "hardened": hardened}
 
 
+def _fetch_curl_range(curl: str, url: str, directory: Path, index: int,
+                      start: int, end: int, total: int) -> tuple[Path, bool, bool]:
+    segment = directory / f"{index:02d}.part"
+    headers_file = directory / f"{index:02d}.headers"
+    length = end - start + 1
+    command = [
+        curl,
+        "--fail",
+        "--silent",
+        "--show-error",
+        "--proto", "=https",
+        "--tlsv1.2",
+        "--max-filesize", str(length),
+        "--range", f"{start}-{end}",
+        "--dump-header", str(headers_file),
+        "--output", str(segment),
+        "--", url,
+    ]
+    try:
+        completed = subprocess.run(command, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.PIPE, check=False)
+    except OSError as error:
+        raise ReleaseHostError(f"public file is not retrievable: {url}") from error
+    if completed.returncode != 0:
+        detail = completed.stderr.decode("utf-8", "replace").strip()
+        raise ReleaseHostError(f"public file is not retrievable: {url}"
+                               + (f" ({detail})" if detail else ""))
+    try:
+        status, headers = _curl_response_headers(
+            headers_file.read_text(encoding="iso-8859-1"), url,
+        )
+    except OSError as error:
+        raise ReleaseHostError(f"public file returned no valid HTTP response: {url}") from error
+    if status != 206:
+        raise ReleaseHostError(f"public range did not return 206: {url}")
+    if headers.get("content-range", "") != f"bytes {start}-{end}/{total}":
+        raise ReleaseHostError(f"public file returned the wrong byte range: {url}")
+    try:
+        content_length = int(headers.get("content-length", ""))
+    except ValueError as error:
+        raise ReleaseHostError(f"public range has no valid Content-Length: {url}") from error
+    if content_length != length:
+        raise ReleaseHostError(f"public range has the wrong declared size: {url}")
+    info = segment.lstat()
+    if (not segment.is_file() or segment.is_symlink() or info.st_nlink != 1
+            or info.st_size != length):
+        raise ReleaseHostError(f"public range ended before its declared size: {url}")
+    cache = headers.get("cache-control", "").lower()
+    hardened = (bool(headers.get("strict-transport-security"))
+                and headers.get("x-content-type-options", "").lower() == "nosniff")
+    return segment, "immutable" in cache, hardened
+
+
+def _fetch_with_curl_ranges(curl: str, url: str, sink: Any, *, expected_size: int,
+                            ranges: int = _CURL_PARALLEL_RANGES) -> dict[str, Any]:
+    """Fetch every byte once through exact parallel ranges, then hash in order."""
+    count = max(1, min(ranges, expected_size))
+    width = (expected_size + count - 1) // count
+    specifications = []
+    for index in range(count):
+        start = index * width
+        if start >= expected_size:
+            break
+        specifications.append((index, start, min(expected_size - 1, start + width - 1)))
+    with tempfile.TemporaryDirectory(prefix="oc-public-ranges-") as temporary:
+        directory = Path(temporary)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(specifications)) as executor:
+            futures = [
+                executor.submit(_fetch_curl_range, curl, url, directory, index,
+                                start, end, expected_size)
+                for index, start, end in specifications
+            ]
+            rows = [future.result() for future in futures]
+        size = 0
+        immutable = True
+        hardened = True
+        for segment, segment_immutable, segment_hardened in rows:
+            with segment.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    size += len(chunk)
+                    sink(chunk)
+            immutable = immutable and segment_immutable
+            hardened = hardened and segment_hardened
+    if size != expected_size:
+        raise ReleaseHostError(f"public file ended before its declared size: {url}")
+    return {"url": url, "size": size, "redirected": False,
+            "immutable_cache": immutable, "hardened": hardened}
+
+
 def verify_publication(receipt_path: Path, package: Path, *,
                        public_base_url: str = DEFAULT_PUBLIC_BASE_URL,
                        curl_path: str | None = None) -> dict[str, Any]:
@@ -366,6 +458,9 @@ def verify_publication(receipt_path: Path, package: Path, *,
         hasher = hashlib.sha256()
         if curl_path is None:
             row = _fetch(url, hasher.update, expected_size=expected_size)
+        elif expected_size >= _CURL_PARALLEL_THRESHOLD:
+            row = _fetch_with_curl_ranges(curl_path, url, hasher.update,
+                                          expected_size=expected_size)
         else:
             row = _fetch_with_curl(curl_path, url, hasher.update,
                                    expected_size=expected_size)
