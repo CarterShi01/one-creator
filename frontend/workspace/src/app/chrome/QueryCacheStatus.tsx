@@ -21,6 +21,11 @@ function hasRetainedContent(): boolean {
     && query.queryKey[0] !== "server-info" && query.isActive() && query.state.data !== undefined);
 }
 
+/**
+ * The two states that need nothing from the person (the stream is down and OC
+ * checks on a timer; some data could not refresh) are a quiet word in the
+ * header (SyncStatus). Everything the person must know about stays a banner.
+ */
 export function QueryCacheStatus() {
   const state = useConnectionState();
   // TanStack registers a new Query while the component that called useQuery is
@@ -32,13 +37,24 @@ export function QueryCacheStatus() {
   const message = state.network === "offline"
     ? retained ? "当前离线，正在显示上次读取的内容。操作不会排队提交。" : "当前离线，内容暂时无法读取。操作不会排队提交。"
     : issues.length ? null : !state.identityVerified ? "正在核对账号，上次读取的内容仅供查看。"
-      : !state.compatible ? "正在确认服务端版本，内容仅供查看。"
-        : state.stale ? "部分信息暂时无法刷新，正在显示上次读取的内容。"
-          : state.live === "degraded" ? "实时更新暂不可用，正在定时检查变化。" : null;
+      : !state.compatible ? "正在确认服务端版本，内容仅供查看。" : null;
   if (!message && !issues.length && !state.actionError) return null;
   return <aside className="oc-cache-status">
     {state.actionError ? <p role="alert">{state.actionError} <button type="button" onClick={() => updateConnectionState({ actionError: null })}>知道了</button></p> : null}
     {issues.map((issue) => <p role="alert" key={issue}>{issue}</p>)}
     {message ? <p role="status">{message}</p> : null}
   </aside>;
+}
+
+/** A dot and a few words in the header: how fresh what you see is. */
+export function SyncStatus() {
+  const state = useConnectionState();
+  const [tone, label, detail] = state.network === "offline" ? ["attention", "离线", "当前离线，正在显示上次读取的内容。"] as const
+    : state.stale ? ["attention", "部分内容未刷新", "部分信息暂时无法刷新，正在显示上次读取的内容。"] as const
+      : state.live === "degraded" ? ["idle", "定时同步中", "实时更新暂不可用，正在定时检查变化。"] as const
+        : state.live === "connecting" ? ["idle", "正在连接", "正在连接实时更新。"] as const
+          : ["positive", "已同步", "内容会随 Agent 的改动实时更新。"] as const;
+  return <span className="oc-sync-status" data-tone={tone} role="status" title={detail}>
+    <i aria-hidden="true" />{label}<span className="oc-visually-hidden">：{detail}</span>
+  </span>;
 }

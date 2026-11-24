@@ -69,7 +69,7 @@ html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"][dat
 .oc-desktop-workspace__breadcrumb i { color: var(--oc-color-line-strong); font-style: normal; }
 .oc-desktop-workspace__breadcrumb a { color: inherit; text-decoration: none; }
 .oc-desktop-workspace__breadcrumb strong { overflow: hidden; color: var(--oc-color-graphite); font-weight: 600; text-overflow: ellipsis; }
-.oc-desktop-workspace__jump { display: flex; min-height: 28px; height: 28px; flex-shrink: 0; align-items: center; gap: var(--oc-space-3); margin-left: auto; padding-inline: var(--oc-space-3); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-medium); color: var(--oc-color-steel); background: var(--oc-color-workspace); font: inherit; font-size: var(--oc-font-size-meta); cursor: pointer; }
+.oc-desktop-workspace__jump { display: flex; min-height: 28px; height: 28px; flex-shrink: 0; align-items: center; gap: var(--oc-space-3); padding-inline: var(--oc-space-3); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-medium); color: var(--oc-color-steel); background: var(--oc-color-workspace); font: inherit; font-size: var(--oc-font-size-meta); cursor: pointer; }
 .oc-desktop-workspace kbd { color: var(--oc-color-steel); font: 400 var(--oc-font-size-utility)/1.5 var(--oc-font-data); }
 .oc-desktop-workspace__offline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oc-space-3); padding: var(--oc-space-2) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-attention-line); color: var(--oc-color-attention); background: var(--oc-color-attention-soft); font-size: var(--oc-font-size-body); }
 .oc-desktop-workspace__offline :is(a, button) { color: inherit; border: 0; background: transparent; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
@@ -94,3 +94,4 @@ html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"][dat
   .oc-desktop-workspace .oc-floorplan[data-detail-open="true"][data-detail-presentation="split"] .oc-floorplan__canvas { grid-template-columns: minmax(0, 1fr); }
   .oc-desktop-workspace .oc-floorplan[data-detail-open="true"][data-detail-presentation="split"] .oc-floorplan__detail { grid-column: 1; grid-row: 2; }
 }
+.oc-desktop-workspace__sync { display: flex; margin-left: auto; padding-right: var(--oc-space-2); }
