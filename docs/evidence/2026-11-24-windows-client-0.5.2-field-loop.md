@@ -1,7 +1,7 @@
 # Windows Client 0.5.2 field loop
 
 Date: 2026-11-24  
-Status: candidate validation in progress; publication and Windows in-app upgrade pending
+Status: published and deployed; Windows in-app upgrade acceptance pending
 
 ## Scope
 
@@ -67,14 +67,17 @@ round records the real client timings separately.
 
 ## Publication and field acceptance
 
-Fill this section only after immutable artifacts exist:
-
-- source SHA: pending
-- website release id: pending
-- Windows installer size / SHA-256: pending
-- Linux x64 bundle size / SHA-256: pending
-- Carter runtime release: pending
-- public descriptor and exact Range acquisition: pending
+- source SHA: `a4ec701a4a1e1cbb7dc2e6fc08c70f008819eb71`
+- release-metadata SHA: `cfc3acfda1f63aa2f345374b6907565f6f739587`
+- website release id: `website-0.5.2-20261124-a4ec701a4`
+- Windows installer: 158,963,475 bytes / SHA-256
+  `24ff16d05971c29764f4e970e9d060c216683de843671f6286d1dadb8fc35c29`
+- Linux x64 bundle: 55,408,184 bytes / SHA-256
+  `158718e0b69777fa84cd28dcb16273a74170f253570a74c53e1b6ef8370442af`
+- Carter runtime release: `0.5.2-a4ec701a4a1e`; the in-place update retained the instance identity, owner, public
+  origin and Project data after first writing backup `oc-backup-20261124T072704Z.zip` (44,040,977 bytes).
+- public descriptor, anonymous catalog, exact Range acquisition, Linux manifest/signature/runtime re-download and
+  bootstrap hash: passed.
 - Windows 0.5.1 -> 0.5.2 updater handoff, receipt and preserved state: pending
 - four-palette Windows titlebar, persistence, drag region and compact ribbon: pending
 - close/reopen, automatic Carter reconnect and Windows restart: pending
