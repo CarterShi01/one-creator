@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
-  actionCommandDetail, actionCommandId, actionGlyph, emptyStateAction, ribbonActions, ribbonGroups, ribbonSentence,
+  actionCommandDetail, actionCommandId, actionIcon, emptyStateAction, ribbonActions, ribbonGroups, ribbonSentence,
 } from "../../src/query/views/resource-actions.ts";
 
 const agent = (ref, target, group, order, extra = {}) => {
@@ -82,8 +82,8 @@ test("palette ids stay inside the command grammar and are unique per action", ()
   for (const id of ids) assert.match(id, /^[a-z][a-z0-9._/-]{0,127}$/);
   assert.equal(actionCommandId(catalog[5]), "action.project.new-page");
   assert.equal(actionCommandDetail(catalog[5]), "直接执行");
-  assert.equal(actionGlyph(catalog[0]), "+");
-  assert.equal(actionGlyph({ ...catalog[0], ref: "x/unknown" }), "•");
+  assert.equal(actionIcon(catalog[0]), "folder-plus");
+  assert.equal(actionIcon({ ...catalog[0], ref: "x/unknown", command: "" }), "dot");
 });
 
 test("every action of the served catalog has its own ribbon icon", () => {
@@ -91,6 +91,6 @@ test("every action of the served catalog has its own ribbon icon", () => {
   const served = JSON.parse(readFileSync(new URL("../../../web/ui-contract/action-catalog.fixture.json", import.meta.url), "utf8"));
   const rows = Array.isArray(served) ? served : served.actions;
   assert.ok(rows.length > 40);
-  const missing = rows.filter((row) => actionGlyph(row) === "•").map((row) => row.command || row.ref);
+  const missing = rows.filter((row) => actionIcon(row) === "dot").map((row) => row.command || row.ref);
   assert.deepEqual(missing, []);
 });

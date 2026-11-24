@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import type { OcAction } from "@oc/contract/actions";
-import { actionCommandDetail, actionCommandId, actionGlyph, actionKindOf, ribbonSentence } from "@/query";
+import { actionCommandDetail, actionCommandId, actionIcon, actionKindOf, ribbonSentence } from "@/query";
 import type { ActionTarget, RibbonGroup } from "@/query";
 import { registerCommands } from "@/app/commands";
 import { HoverCard } from "@/ui/primitives";
+import { ActionIcon } from "@/ui/enterprise";
 
 /** Hover card: the command, its hint, and for an Agent action the exact sentence. */
 function ActionCard({ action, target }: { readonly action: OcAction; readonly target?: ActionTarget | undefined }) {
@@ -45,7 +46,7 @@ export function Ribbon({ groups, target, scope, reviewCount, active, onRun, onFo
         {group.actions.map((action) => <HoverCard key={action.ref} content={<ActionCard action={action} target={target} />}>
           <button type="button" className="oc-resource-ribbon__command" data-action={action.ref}
             data-kind={actionKindOf(action)} aria-pressed={active === action.ref} onClick={() => onRun(action)}>
-            <span className="oc-resource-ribbon__icon" aria-hidden>{actionGlyph(action)}</span>
+            <span className="oc-resource-ribbon__icon" aria-hidden><ActionIcon name={actionIcon(action)} /></span>
             <span>{action.title}</span>
             {actionKindOf(action) === "agent" ? <span className="oc-visually-hidden">（复制给 Agent）</span> : null}
           </button>
