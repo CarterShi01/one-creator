@@ -116,7 +116,11 @@ Claude Code 经一条 hand 凭据连上，人把它设为中控。第一次运�
 | H1 | Claude 已在真机上核对（见三）。其余 Agent 照做——第 0 步 A 组：用 `tools/spikes/acp/` 的探测脚本核对 `hosting/oc_hosting/engine/acp_protocol.py` 的每个形状（`auth_required` 的错误码与出现时机、HTTP MCP 的 `headers` 格式、stdio 服务器是否省略 `type`、工具调用 `kind` 与 `locations` 的取值、`allow_always` 是否写进 Agent 的全局设置）；不一致就改这一个文件 | 托管子任务的 11 条待验证 |
 | H2 | 已钉版（见三）。还要：在 `ELECTRON_RUN_AS_NODE` 下跑两个适配器；运行时不联网下载；Windows 上 `CLAUDE_CODE_EXECUTABLE` / `CODEX_PATH` 指向 npm 的 `.cmd` 垫片能否启动，不能就改为解析到真实入口 | 详细设计 2.6 |
 | H3 | 核实 `hands/adapters/directory.json` 每一条的启动命令、探测名、安装与登录命令，并把核实过的改成 `verified: true` | 目录 12 条全部未核实 |
-| H4 | 技术上可行：开发机上用订阅登录的 Claude Code 经适配器完成了真实任务。还要核对 Anthropic 当前条款是否允许这样用、用量记在哪里（第 0 步 A3） | 最大风险 |
+| H4 | 技术上可行：开发机上用订阅登录的 Claude Code 经适配器完成了真实任务。**但条款风险是真的**：2026-11-24 查到的二手来源一致说 2026 年 2 月起
+Anthropic 条款不允许把订阅登录用在 Agent SDK 与第三方产品里（`claude-agent-acp` 建在 Agent SDK 上），之后的放开与暂停说法互相矛盾；
+最新一篇（10 月）说 Agent SDK 应使用 Claude Console 的 API key，Claude Code CLI 本身允许订阅。没找到 Anthropic 官方现行页面。
+**需要创始人决定**：Claude 托管默认要求 API key，还是改为直接驾驶 `claude` CLI，还是等官方确认。来源：The Register 2026-02-20、
+winbuzzer 2026-02-19、kersai、proxyllm（链接见交付说明） | 最大风险 |
 | H5 | Windows：`.cmd` 垫片的 `cmd /d /s /c` 包装、UTF-8；打开终端登录；开机自启后托管自动恢复 | — |
 | H6 | 用真实客户端在 Windows 与 Mac 上走一遍：开启 → Agent 就绪列表 → 选文件夹 → 完成 → 建一个托管任务 → 权限确认出现在消息里 → 允许一次 → 任务提交 | 执行页与消息页 |
 | H7 | 每个 Agent 的「检查」会开一个从不发提示的空会话来判断是否要登录：确认不花钱、留下的历史可以接受。已知：Claude 适配器不声明登录方式、未登录也能建会话，所以「检查」显示就绪，第一个任务时才得到 `-32000` 并转为「需要登录」、任务交回 | 托管子任务第 4 条 |
