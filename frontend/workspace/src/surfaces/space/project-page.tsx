@@ -3,10 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildProjectTree, type ProjectTreeNode, type RouteSnapshot } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
 import type { ProjectDocumentEntry } from "@oc/contract/project-documents";
-import { queryKeys, spaceApi, spaceFilesApi, spaceQueries, useSeen } from "@/query";
+import { queryKeys, spaceApi, spaceFilesApi, spaceQueries, useSeen, whenLabel } from "@/query";
 import type { ActionTarget } from "@/query";
 import { MAX_RESOURCE_WRITE_BYTES } from "@/query/views/authority";
 import { MarkdownView, isMarkdownPath } from "@/ui";
+import { ActionIcon } from "@/ui/enterprise";
 import { FileDropReview } from "@/ui/patterns/FileDropReview";
 import { confirmAndCall, registerDirectActions, ResourceEmpty, ResourcePage, useResourcePage } from "../resource";
 import type { DirectActionHandler } from "../resource";
@@ -137,6 +138,15 @@ function ProjectCollection({ projects, total, route, loading, failed, onRetry, o
 
 // ---- object: 概况 ---------------------------------------------------------------
 
+const TYPE_LABEL: Readonly<Record<string, string>> = { goal: "目标", area: "领域" };
+
+/** A listing time is epoch seconds or milliseconds, or an ISO string. */
+function updatedLabel(value: number | string | undefined): string {
+  if (value === undefined || value === null || value === "") return "";
+  const at = typeof value === "number" ? new Date(value < 1e12 ? value * 1000 : value).toISOString() : value;
+  return whenLabel(at);
+}
+
 function ProjectFacts({ project, projects, onNavigate }: {
   readonly project: ProjectCard; readonly projects: readonly ProjectCard[]; readonly onNavigate: (href: string) => void;
 }) {
@@ -157,8 +167,8 @@ function ProjectFacts({ project, projects, onNavigate }: {
       <div><dt>任务</dt><dd><a href={workHref} onClick={(event) => { event.preventDefault(); onNavigate(workHref); }}>
         进行中 {count(counted?.running)} · 卡住 {count(counted?.blocked)} · 可以开始 {count(counted?.ready)} · 待办 {count(counted?.todo)}</a></dd></div>
       {project.tags.length ? <div><dt>标签</dt><dd className="oc-project-facts__tags">{project.tags.map((tag) =>
-        <button type="button" key={tag} className="oc-project-chip" onClick={() => onNavigate(`/cockpit?${new URLSearchParams({ v: "projects", tag }).toString()}`)}>#{tag}</button>)}</dd></div> : null}
-      {project.types.length ? <div><dt>类型</dt><dd>{project.types.join("、")}</dd></div> : null}
+        <button type="button" key={tag} className="oc-project-chip" onClick={() => onNavigate(`/cockpit?${new URLSearchParams({ v: "projects", tag }).toString()}`)}>{tag}</button>)}</dd></div> : null}
+      {project.types.length ? <div><dt>类型</dt><dd>{project.types.map((type) => TYPE_LABEL[type] ?? type).join("、")}</dd></div> : null}
     </dl>
   </header>;
 }
@@ -185,7 +195,9 @@ function TreeLevel({ project, path, depth, current, doc, expanded, onToggle, onO
         aria-expanded={folder ? open : undefined}
         aria-current={(folder ? !doc && rel === current : entry.ref === doc) || undefined}
         onClick={() => folder ? onToggle(rel) : onOpen(entry)}>
-        <span aria-hidden>{folder ? open ? "▾" : "▸" : ""}</span>
+        <span className="oc-project-pages__glyph" aria-hidden>{folder
+          ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" style={open ? { transform: "rotate(90deg)" } : undefined}><path d="m9 18 6-6-6-6" /></svg>
+          : <ActionIcon name="file-text" size={14} />}</span>
         <span>{displayName(entry.name)}</span>
         {fresh(rel) ? <span className="oc-resource-new">新</span> : null}
       </button>
@@ -204,6 +216,9 @@ function DocumentBody({ project, docRef, editing, onEditing }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const rel = relative(project, docRef);
+  // What the listing knows about this page: when it last changed (no author or version is recorded per page).
+  const listing = useQuery(spaceQueries.resources(project, parentOf(rel)));
+  const updated = updatedLabel(listing.data?.entries.find((entry) => entry.ref === docRef)?.updated_at);
   useEffect(() => { setDraft(body.data?.content ?? ""); setError(""); }, [docRef, body.data?.etag]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
     if (!body.data) return;
@@ -222,6 +237,7 @@ function DocumentBody({ project, docRef, editing, onEditing }: {
     <header>
       <span>{rel.split("/").map(displayName).join(" / ")}</span>
       <h2 id="project-document-title">{displayName(rel.split("/").at(-1) ?? "")}</h2>
+      {updated ? <p className="oc-project-document__meta">更新于 {updated}</p> : null}
     </header>
     {body.isPending ? <p className="oc-resource-muted">正在读取…</p>
       : body.isError && !body.data ? <p role="alert">{failure(body.error, "这一页暂时读不到。")}</p>
@@ -323,7 +339,8 @@ function ProjectContent({ project, route, editable, editing, onEditing, receipt,
       <div className="oc-project-content__page">
         {query.trim() ? <SearchResults project={slug} query={query.trim()} route={route} onNavigate={onNavigate} />
           : doc ? <DocumentBody project={slug} docRef={doc} editing={editing} onEditing={onEditing} />
-          : <p className="oc-resource-muted">从左侧目录打开一页。</p>}
+          : <div className="oc-project-content__empty"><ActionIcon name="file-text" size={22} /><strong>从左侧目录打开一页</strong>
+            <span>项目的资料、笔记和决定都在这里，Agent 写进来的内容也会出现在目录里。</span></div>}
       </div>
     </div>
   </section>;

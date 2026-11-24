@@ -46,8 +46,8 @@ function healthState(item: StorageHealthItem): "healthy" | "unavailable" | "fail
 const stateLabels = { healthy: "正常", empty: "空", unavailable: "不可达", failure: "异常", unknown: "未知" } as const;
 
 function SurfaceState({ pending, error, retry }: { readonly pending: boolean; readonly error?: unknown; readonly retry: () => void }) {
-  return <section className="oc-m6-system-state" role={error ? "alert" : "status"}><span>{error ? "SOURCE FAILURE" : "READING AUTHORITY"}</span>
-    <h1>{error ? "系统工作面没有到达" : "正在读取系统事实"}</h1><p>{error ? textError(error) : "不会用上次的结果填补当前未知。"}</p>
+  return <section className="oc-m6-system-state" role={error ? "alert" : "status"}>
+    <h1>{error ? "没有读到" : "正在读取…"}</h1><p>{error ? textError(error) : "读到之前不会拿旧的结果来顶替。"}</p>
     {!pending && error ? <button type="button" onClick={retry}>重新读取</button> : null}</section>;
 }
 

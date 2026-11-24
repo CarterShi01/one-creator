@@ -140,7 +140,7 @@ export function ToolInputContract({ schema }: { readonly schema?: Readonly<Recor
 
 export function DisclosurePath({ kind }: { readonly kind: CapabilityKind }) {
   const steps = kind === "skill"
-    ? [["ROUTE", "description", "判断何时该用"], ["OPEN", "instructions", "读取完整流程"], ["DO", "model", "模型执行并判断"]]
-    : [["ROUTE", "description", "判断何时该调"], ["FILL", "input_schema", "按契约准备参数"], ["CALL", "Contexture", "框架校验并执行"]];
+    ? [["选用", "description", "判断何时该用"], ["读取", "instructions", "读取完整流程"], ["执行", "model", "模型执行并判断"]]
+    : [["选用", "description", "判断何时该调"], ["填参", "input_schema", "按契约准备参数"], ["调用", "Contexture", "框架校验并执行"]];
   return <ol className="oc-m8-disclosure-path" aria-label={kind === "skill" ? "Skill 披露路径" : "Tool 调用路径"}>{steps.map(([verb, source, meaning]) => <li key={verb}><span>{verb}</span><strong>{source}</strong><small>{meaning}</small></li>)}</ol>;
 }

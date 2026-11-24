@@ -140,46 +140,28 @@
   .oc-evidence-footer,
   .oc-evidence-footer dl { display: grid; gap: var(--oc-space-2); }
 }
-.oc-accessible-tree { display: grid; min-width: 0; }
-.oc-accessible-tree__row {
-  display: grid;
-  height: 44px;
-  min-width: 0;
-  align-items: stretch;
-  padding-left: calc(var(--tree-depth) * 16px);
-}
-.oc-accessible-tree__toggle {
-  display: grid;
-  width: 28px;
-  min-height: 44px;
-  place-items: center;
-  border: 0;
-  color: var(--oc-color-steel);
-  background: transparent;
-}
+.oc-accessible-tree { --oc-tree-row: 44px; display: grid; min-width: 0; }
+/* Under a mouse rows are 32px; AccessibleTree gives the virtual list the same height. */
+@media (hover: hover) and (pointer: fine) { .oc-accessible-tree { --oc-tree-row: 32px; } }
+.oc-accessible-tree__row { display: grid; height: var(--oc-tree-row); min-width: 0; align-items: stretch; padding-left: calc(var(--tree-depth) * 16px); }
+.oc-accessible-tree__toggle { display: grid; width: 20px; place-items: center; color: var(--oc-color-muted); }
+.oc-accessible-tree__toggle svg { transition: transform var(--oc-motion-trace); }
 .oc-accessible-tree__toggle[data-tree-toggle] { cursor: pointer; }
 .oc-accessible-tree__row > [role="treeitem"] {
-  display: grid;
-  min-width: 0;
-  min-height: 44px;
-  grid-template-columns: 28px auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--oc-space-2);
-  padding: var(--oc-space-1) var(--oc-space-2);
-  border: 0;
-  border-radius: var(--oc-radius-small);
-  color: var(--oc-color-graphite);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
+  display: grid; min-width: 0; height: var(--oc-tree-row); min-height: 0; grid-template-columns: 20px 16px minmax(0, 1fr) auto; align-items: center; gap: var(--oc-space-2);
+  padding: 0 var(--oc-space-2) 0 var(--oc-space-1); overflow: hidden; border: 0; border-radius: var(--oc-radius-medium);
+  color: var(--oc-color-steel); background: transparent; font-weight: 400; text-align: left; cursor: pointer;
 }
-.oc-accessible-tree__row > [role="treeitem"]:hover { background: color-mix(in srgb, var(--oc-color-trace) 7%, transparent); }
+.oc-accessible-tree__row > [role="treeitem"]:hover { border: 0; color: var(--oc-color-graphite); background: color-mix(in srgb, var(--oc-color-selected) 60%, transparent); }
 .oc-accessible-tree__row > [role="treeitem"][aria-selected="true"] { color: var(--oc-color-graphite); background: var(--oc-color-selected); }
+.oc-accessible-tree__row > [role="treeitem"][aria-selected="true"] strong { font-weight: 600; }
+.oc-accessible-tree__icon { display: grid; place-items: center; color: var(--oc-color-steel); }
 .oc-accessible-tree__label { display: grid; min-width: 0; }
+.oc-accessible-tree__label strong { font-weight: 400; }
 .oc-accessible-tree__label strong,
 .oc-accessible-tree__label small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oc-accessible-tree__label small { color: var(--oc-color-steel); font: .6875rem/1.35 var(--oc-font-data); }
-.oc-accessible-tree__metadata { color: var(--oc-color-steel); font: .6875rem/1.25 var(--oc-font-data); white-space: nowrap; }
+.oc-accessible-tree__label small { color: var(--oc-color-steel); font: var(--oc-font-size-utility)/1.35 var(--oc-font-data); }
+.oc-accessible-tree__metadata { color: var(--oc-color-steel); font: var(--oc-font-size-meta)/1.25 var(--oc-font-data); white-space: nowrap; }
 
 /* Shared version history (Team governance, space Files). */
 .oc-history { display: grid; gap: var(--oc-space-2); min-width: 0; }
@@ -216,16 +198,6 @@
 .oc-markdown a { color: var(--oc-color-trace); }
 .oc-markdown__frontmatter { color: var(--oc-color-steel); }
 
-/* A fixed 44px tree row keeps virtual offsets exact and remains a full touch target. */
-@media (min-width: 768px) {
-  .oc-accessible-tree__row > [role="treeitem"] { font-weight: 400; }
-}
-.oc-accessible-tree__toggle { min-height: 44px; height: 44px; padding: 0; }
-.oc-accessible-tree__row > [role="treeitem"] { min-height: 44px; height: 44px; overflow: hidden; }
-.oc-accessible-tree__toggle { border: 0; background: transparent; }
-.oc-accessible-tree__toggle:hover { border: 0; background: color-mix(in srgb, var(--oc-color-steel) 12%, transparent); }
-.oc-accessible-tree__row > [role="treeitem"] { border: 0; }
-.oc-accessible-tree__row > [role="treeitem"]:hover { border: 0; }
 .oc-history__item[aria-current="true"] { border-color: var(--oc-color-graphite); }
 .oc-history__actions button, .oc-history__actions a { min-height: 28px; font-size: var(--oc-font-size-meta); }
 

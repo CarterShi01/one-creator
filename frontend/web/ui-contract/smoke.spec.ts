@@ -323,7 +323,9 @@ test("Project page opens one object beside a keyboard-safe project tree", async 
   await expect(selectedProject).toHaveAttribute("aria-current", "page");
   await selectedProject.focus();
   await page.keyboard.press("ArrowUp");
-  const learning = tree.getByRole("treeitem", { name: /学习.*learning/ });
+  // The slug is no longer repeated under the title; it stays in the row's tooltip.
+  const learning = tree.getByRole("treeitem", { name: /^学习/ });
+  await expect(learning).toHaveAttribute("title", "learning");
   await expect(learning).toBeFocused();
   await expect(learning).toHaveAttribute("tabindex", "0");
   await expect(selectedProject).toHaveAttribute("tabindex", "-1");

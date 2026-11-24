@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { VirtualList } from "./VirtualList";
 
 export interface AccessibleTreeRow {
@@ -12,16 +12,28 @@ export interface AccessibleTreeRow {
   readonly selected?: boolean;
   readonly disabled?: boolean;
   readonly icon?: ReactNode;
+  /** Shown on hover, e.g. a slug that differs from the label. */
+  readonly title?: string;
   readonly className?: string | undefined;
   readonly restorationKey?: string | undefined;
   readonly current?: "page" | "true" | undefined;
   readonly dataAttributes?: Readonly<Record<`data-${string}`, string>>;
 }
 
-function expansionGlyph(row: AccessibleTreeRow): string {
-  if (!row.expandable) return "·";
-  return row.expanded ? "⌄" : "›";
+function expansionGlyph(row: AccessibleTreeRow): ReactNode {
+  if (!row.expandable) return null;
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round"
+    strokeLinejoin="round" style={row.expanded ? { transform: "rotate(90deg)" } : undefined}><path d="m9 18 6-6-6-6" /></svg>;
 }
+
+/** Rows are 32px under a mouse and 44px under a finger; the virtual list must use the same height as the CSS. */
+const FINE = "(hover: hover) and (pointer: fine)";
+const subscribeFine = (listener: () => void) => {
+  const media = typeof window === "undefined" ? null : window.matchMedia?.(FINE);
+  media?.addEventListener?.("change", listener);
+  return () => media?.removeEventListener?.("change", listener);
+};
+const fineNow = () => typeof window !== "undefined" && window.matchMedia?.(FINE).matches === true;
 
 export function AccessibleTree({ rows, label, onSelect, onToggle }: {
   readonly rows: readonly AccessibleTreeRow[];
@@ -79,10 +91,11 @@ export function AccessibleTree({ rows, label, onSelect, onToggle }: {
       onSelect(item.id);
     }
   };
+  const rowSize = useSyncExternalStore(subscribeFine, fineNow, () => false) ? 32 : 44;
   return <VirtualList items={rows} itemKey={(row) => row.id} className="oc-accessible-tree" role="tree" label={label}
-    estimateSize={44} focusIndex={focusIndex} onKeyDown={onKeyDown} restorationKey={`tree:${label}`}>
+    estimateSize={rowSize} focusIndex={focusIndex} onKeyDown={onKeyDown} restorationKey={`tree:${label}`}>
     {(row, index) => <div className="oc-accessible-tree__row" style={{ "--tree-depth": row.depth } as CSSProperties}>
-      <button type="button" role="treeitem" className={row.className} data-tree-row={row.id} data-restoration-key={row.restorationKey} {...row.dataAttributes} aria-level={row.depth + 1} aria-posinset={positions[index]?.position} aria-setsize={positions[index]?.size} aria-expanded={row.expandable ? row.expanded : undefined} aria-selected={row.selected} aria-current={row.current} disabled={row.disabled} tabIndex={row.id === tabStop ? 0 : -1} onFocus={() => { setFocusedId(row.id); setFocusIndex(undefined); }} onClick={(event) => {
+      <button type="button" role="treeitem" className={row.className} title={row.title} data-tree-row={row.id} data-restoration-key={row.restorationKey} {...row.dataAttributes} aria-level={row.depth + 1} aria-posinset={positions[index]?.position} aria-setsize={positions[index]?.size} aria-expanded={row.expandable ? row.expanded : undefined} aria-selected={row.selected} aria-current={row.current} disabled={row.disabled} tabIndex={row.id === tabStop ? 0 : -1} onFocus={() => { setFocusedId(row.id); setFocusIndex(undefined); }} onClick={(event) => {
         if (row.expandable && event.target instanceof Element && event.target.closest("[data-tree-toggle]")) {
           onToggle(row.id, !row.expanded);
           return;
