@@ -70,6 +70,7 @@ test("native settings use the sealed bridge, expose shortcut conflict and retain
   await settings.getByRole("button", { name: "检查更新", exact: true }).click();
   await expect(settings.getByRole("button", { name: "下载更新", exact: true })).toBeVisible();
   await settings.getByRole("button", { name: "下载更新", exact: true }).click();
+  await expect(settings.getByText("安装包已完成发布描述签名、文件大小和 SHA-256 校验；平台签名状态符合当前发布通道要求。")).toBeVisible();
   await expect(settings.getByRole("button", { name: "重启并安装", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(account).toBeFocused();

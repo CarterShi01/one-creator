@@ -693,6 +693,9 @@ function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: b
       {update?.rollbackIssue
         ? <p className="oc-connection__error">暂不能一键升级：{update.rollbackIssue}</p> : null}
       {phase === "downloading" ? <p>正在下载并校验：{Math.round((update?.progress ?? 0) * 100)}%</p> : null}
+      {phase === "downloaded" ? <p className="oc-connection__success">
+        安装包已完成发布描述签名、文件大小和 SHA-256 校验；平台签名状态符合当前发布通道要求，可以升级。
+      </p> : null}
       {phase === "installing" ? <p>正在关闭 OC 并安装更新…</p> : null}
       <div className="actions">
         {["idle", "up-to-date", "error"].includes(phase)

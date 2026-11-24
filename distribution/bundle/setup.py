@@ -96,9 +96,8 @@ def direct_mcp_section(origin: str) -> dict:
         "after_connect": {
             "tool": REGISTER_TOOL,
             "instruction": (
-                "Call register-agent once with your agent id (for example claude or codex) and "
-                "the Projects you serve. The person sees this Agent as connected as soon as "
-                "they allow it; registering adds its kind and its Projects."
+                f"请调用 OC 的 {REGISTER_TOOL} 登记你自己：agent 填你的类型（例如 claude 或 codex），"
+                "projects 留空，让 OC 按当前账号的项目权限实时决定你可以服务哪些项目。"
             ),
         },
     }

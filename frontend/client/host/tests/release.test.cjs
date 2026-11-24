@@ -112,7 +112,7 @@ test("Windows Field Lab upgrades are digest-bound, health-checked and automatica
   const script = fs.readFileSync(path.join(__dirname, "..", "scripts", "windows-field-upgrade.ps1"), "utf8");
   for (const contract of [
     "SHA256]::Create", "Microsoft.PowerShell.Security.psd1", "Get-AuthenticodeSignature",
-    "Installed OC Authenticode status", "--prepare-uninstall", "Invoke-RestMethod",
+    "Installed OC Authenticode status", "local OC remained live after its stop request", "Invoke-RestMethod",
     "oc.server-info/1", "Assert-Preserved", "PRAGMA quick_check", "database_durable_rows",
     "Install-Nsis $rollback", "rolled-back", "rollback-failed",
   ]) assert(script.includes(contract), `Windows Field Lab steward lost ${contract}.`);
@@ -121,6 +121,8 @@ test("Windows Field Lab upgrades are digest-bound, health-checked and automatica
   assert.match(script, /InjectPostInstallHealthFailure/);
   assert.doesNotMatch(script, /database_sha256/);
   assert.doesNotMatch(script, /Get-FileHash/);
+  assert.doesNotMatch(script, /--prepare-uninstall/,
+    "the Field Lab replacement must preserve rather than revoke the placement");
   assert.doesNotMatch(script, /Invoke-Expression|DownloadFile|Invoke-WebRequest/);
 });
 
@@ -155,7 +157,12 @@ test("the user-facing Windows updater verifies exact native bytes before applyin
     "oc.windows-client-update/2", "Assert-Preserved", "PRAGMA quick_check", "database_durable_rows",
     "Install-Nsis $rollback", "rolled-back", "rollback-failed", "InjectPostInstallHealthFailure",
     "if ($status.mode -eq 'create')", "ok = $true", "CustomStateRoot", "--oc-state-root=",
+    "oc.windows-update-handoff/1", "Write-Handoff", "local OC remained live after its stop request",
   ]) assert(script.includes(contract), `Windows client updater lost ${contract}.`);
+  assert.match(script, /Write-Receipt \$receipt\s+Write-Handoff\s+\$baseline/s,
+    "the Client must receive handoff before the worker waits for it to exit");
+  assert.doesNotMatch(script, /--prepare-uninstall/,
+    "an update must not revoke or clear the placement through uninstall semantics");
   assert.match(script, /if \(\$CustomStateRoot\.IsPresent\)/,
     "only explicitly isolated installs may resume with --oc-state-root");
   assert.doesNotMatch(script, /database_sha256/);
@@ -164,11 +171,11 @@ test("the user-facing Windows updater verifies exact native bytes before applyin
   assert(config.build.extraResources.some((resource) => resource.to === "updates/windows-apply-update.ps1"));
 });
 
-test("native lifecycle confirmation sends the exact field-free stop runtime request", () => {
+test("native quit owns its stop request while transactional update delegates stopping to its worker", () => {
   const main = fs.readFileSync(path.join(__dirname, "..", "main.cjs"), "utf8");
   assert.match(main, /buttons: \["取消", "继续后台运行", "停止本机运行并退出"\]/);
-  assert.equal((main.match(/await invoke\("stop"\);/g) || []).length, 2,
-    "quit and transactional update must both use the runtime's field-free stop contract");
+  assert.equal((main.match(/await invoke\("stop"\);/g) || []).length, 1,
+    "after updater handoff the Client must have no fallible stop step before exit");
   assert.doesNotMatch(main, /invoke\("stop",\s*\{[^}]*confirmed/);
 });
 

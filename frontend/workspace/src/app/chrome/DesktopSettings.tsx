@@ -84,6 +84,7 @@ export function DesktopSettings() {
         <button type="button" disabled={busy || !update?.supported || ["checking", "downloading"].includes(update.phase)}
           onClick={() => { void act(() => desktop.checkUpdate()); }}>检查更新</button>
         {update?.phase === "available" ? <button type="button" disabled={busy} onClick={() => { void act(() => desktop.downloadUpdate()); }}>下载更新</button> : null}
+        {update?.phase === "downloaded" ? <p>安装包已完成发布描述签名、文件大小和 SHA-256 校验；平台签名状态符合当前发布通道要求。</p> : null}
         {update?.phase === "downloaded" ? <button type="button" disabled={busy} onClick={() => setInstall(true)}>重启并安装</button> : null}
         {update?.error ? <p role="alert">{update.error}</p> : null}
         <p>只连接官方 HTTPS 更新站，不向其发送你的 OC 登录凭据。</p>

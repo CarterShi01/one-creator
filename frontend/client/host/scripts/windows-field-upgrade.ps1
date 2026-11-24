@@ -126,14 +126,17 @@ function Assert-Artifact([string] $Path, [string] $Digest, [string] $Label) {
 }
 
 function Stop-Installed([bool] $RequireSafePreparation) {
-  $executable = Join-Path $script:InstallRoot 'OC.exe'
-  if (Test-Path -LiteralPath $executable -PathType Leaf) {
-    try {
-      $prepared = Start-Process -FilePath $executable -ArgumentList '--prepare-uninstall' -Wait -PassThru
-      if ($prepared.ExitCode -ne 0) { throw "installed OC refused safe preparation ($($prepared.ExitCode))." }
-    } catch {
-      if ($RequireSafePreparation) { throw }
+  # Replacement must preserve the placement and its authority. The uninstall
+  # action has revocation semantics and must never be reused as an updater stop.
+  try {
+    $runtime = Join-Path $script:InstallRoot 'resources\runtime'
+    $status = Invoke-Runtime $runtime 'status'
+    if ($status.mode -eq 'create' -and $status.local.live) {
+      $stopped = Invoke-Runtime $runtime 'stop'
+      if ($stopped.local.live) { throw 'local OC remained live after its stop request.' }
     }
+  } catch {
+    if ($RequireSafePreparation) { throw }
   }
   $prefix = $script:InstallRoot.TrimEnd('\') + '\'
   Get-CimInstance Win32_Process | Where-Object {

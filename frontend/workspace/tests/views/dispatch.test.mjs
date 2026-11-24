@@ -91,6 +91,7 @@ test("the setup instruction is the server's contract, rendered as it is", async 
           login_command: "codex mcp login oc", completion: "done" },
       ],
       instruction: "服务端给的那句话",
+      after_connect: { tool: "work/claim/register-agent", instruction: "服务端给的登记指引" },
     },
     agents: [], consent: { mcp: { required: true, scope: "oc:mcp" } }, limitations: [],
   };
@@ -100,6 +101,7 @@ test("the setup instruction is the server's contract, rendered as it is", async 
   assert.equal(setup.setupUrl, `${origin}/setup`);
   assert.equal(setup.mcpUrl, endpoint);
   assert.equal(setup.instruction, "服务端给的那句话");
+  assert.equal(setup.afterConnect, "服务端给的登记指引");
   assert.deepEqual(setup.commands.map((command) => [command.id, command.lines, command.then]), [
     ["claude", [`claude mcp add --transport http oc ${endpoint}`], "服务端的下一步"],
     ["codex", [`codex mcp add oc --url ${endpoint}`, "codex mcp login oc"], "第二行会打开浏览器，在里面同意一次。"],

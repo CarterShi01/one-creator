@@ -5,7 +5,6 @@
 // which this process sends with the device's application session attached.
 
 const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, dialog, shell, protocol, net, safeStorage, screen, Notification, globalShortcut, autoUpdater: updaterLifecycle } = require("electron");
-const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -19,6 +18,7 @@ const { openPathRequest } = require("./lib/open-path.cjs");
 const { createCredentialStore } = require("./lib/credential-store.cjs");
 const { createDeviceAuth, deviceLabel } = require("./lib/device-auth.cjs");
 const { createDesktopUpdater } = require("./lib/mac-updater.cjs");
+const { launchUpdateWorker } = require("./lib/desktop-updater.cjs");
 const { createHosting, hostingCommand } = require("./lib/hosting.cjs");
 const { createDiagnostics, diagnosticOperationId } = require("./lib/diagnostics.cjs");
 const { createDiagnosticRequest, createDiagnosticFetch } = require("./lib/diagnostic-request.cjs");
@@ -989,13 +989,16 @@ else {
         parentPid: process.pid, receiptPath: path.join(app.getPath("userData"), "updates", "last-update.json"),
         customStateRoot: data.custom,
       });
-      if (lastState.mode === "create") await invoke("stop");
-      const child = spawn(plan.file, plan.args, { detached: true, windowsHide: true, stdio: "ignore" });
-      await new Promise((resolve, reject) => {
-        child.once("spawn", resolve);
-        child.once("error", reject);
-      });
-      child.unref();
+      try { await launchUpdateWorker(plan); }
+      catch (error) {
+        desktopUpdater.set({ phase: "error", error: error.message });
+        throw error;
+      }
+      // Windows reaches here only after authenticated handoff; macOS keeps its
+      // established external transaction worker. In either case there must be
+      // no fallible local-runtime step between worker launch and exit. The
+      // worker alone stops a local center after this process has gone; a joined
+      // Client has no product runtime to mutate.
       desktopUpdater.set({ phase: "installing", error: null });
       quitting = true;
       saveWindows();

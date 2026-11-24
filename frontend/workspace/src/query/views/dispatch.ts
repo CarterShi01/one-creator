@@ -124,6 +124,7 @@ export interface AgentSetupInstruction {
   readonly mcpUrl: string;
   readonly commands: readonly AgentConnectCommand[];
   readonly instruction: string;
+  readonly afterConnect: string;
 }
 
 /**
@@ -144,6 +145,8 @@ export async function agentSetupInstruction(reader: OcReader, signal?: AbortSign
     mcpUrl: direct.endpoint,
     commands: direct.clients.map((client) => ({ id: client.id, label: client.label, lines: client.lines, then: client.then })),
     instruction: direct.instruction,
+    afterConnect: direct.after_connect?.instruction
+      ?? "请调用 OC 的 work/claim/register-agent 登记你自己，projects 留空。",
   };
 }
 

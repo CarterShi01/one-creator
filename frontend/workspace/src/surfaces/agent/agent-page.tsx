@@ -86,9 +86,14 @@ function ConnectSteps({ onDone }: { readonly onDone: () => void }) {
         <p>把这句话发给它，它会自己完成连接：</p>
         <CopyText value={setup.data.instruction} label="复制给 Agent" />
       </section>
+      <section className="oc-agent-setup-command" data-agent="after-connect">
+        <h3>连接成功后</h3>
+        <p>再把这句话发给 Agent，让它完成登记；以后 OC 会按你的账号权限实时决定它能访问哪些项目。</p>
+        <CopyText value={setup.data.afterConnect} label="复制登记指引" />
+      </section>
       <a href={setup.data.setupUrl}>查看完整接入说明</a>
     </> : setup.isPending ? null : <CopyText value={null} label="复制命令" />}
-    <p>你同意之后，这个 Agent 立刻出现在「已连接」里。</p>
+    <p>你同意之后，这个 Agent 会先出现在「已连接」里；完成登记后，它才会按你的账号权限访问项目。</p>
     <button type="button" onClick={onDone}>完成</button>
   </section>;
 }

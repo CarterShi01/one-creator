@@ -1,8 +1,10 @@
 "use strict";
 
-const { execFile } = require("node:child_process");
+const { execFile, spawn } = require("node:child_process");
+const { randomBytes } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
 const { promisify } = require("node:util");
 const {
   UpdateError, downloadArtifact, fetchRelease, fileSha256,
@@ -48,6 +50,75 @@ function ownedRegularFile(filename) {
     const details = fs.lstatSync(filename);
     return details.isFile() && !details.isSymbolicLink();
   } catch { return false; }
+}
+
+function updateHandoff(filename, nonce) {
+  try {
+    if (!ownedRegularFile(filename)) return null;
+    const value = JSON.parse(fs.readFileSync(filename, "utf8"));
+    if (!exactKeys(value, ["schema", "nonce", "pid", "observed_at"])
+        || value.schema !== "oc.windows-update-handoff/1" || value.nonce !== nonce
+        || !Number.isInteger(value.pid) || value.pid < 1
+        || typeof value.observed_at !== "string" || !Number.isFinite(Date.parse(value.observed_at))) return null;
+    return value;
+  } catch { return null; }
+}
+
+async function waitForUpdateHandoff(plan, child, { timeoutMs = 60_000, intervalMs = 100 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() <= deadline) {
+    const handoff = updateHandoff(plan.handoffPath, plan.handoffNonce);
+    if (handoff && Number.isInteger(child.pid) && handoff.pid === child.pid) return handoff;
+    if (child.exitCode !== null) {
+      throw new UpdateError("updater_handoff_failed",
+        `更新程序在接管前退出（代码 ${child.exitCode}）。旧版 OC 仍在运行；诊断记录已保存在更新事务中。`);
+    }
+    await delay(intervalMs);
+  }
+  throw new UpdateError("updater_handoff_timeout",
+    "更新程序未能确认接管。旧版 OC 仍在运行；诊断记录已保存在更新事务中。");
+}
+
+async function launchUpdateWorker(plan, { spawnProcess = spawn, timeoutMs = 60_000 } = {}) {
+  // macOS already copies its worker outside OC.app and owns a separate
+  // transactional swap contract. Keep that established launch path until the
+  // Mac lane adopts the same explicit handoff protocol as Windows.
+  if (!plan.handoffPath) {
+    const child = spawnProcess(plan.file, plan.args, {
+      detached: true, windowsHide: true, stdio: "ignore",
+    });
+    await new Promise((resolve, reject) => {
+      child.once("spawn", resolve);
+      child.once("error", reject);
+    });
+    child.unref();
+    return child;
+  }
+  let stdout;
+  let stderr;
+  let child;
+  try {
+    stdout = fs.openSync(plan.stdoutPath, "a", 0o600);
+    stderr = fs.openSync(plan.stderrPath, "a", 0o600);
+    child = spawnProcess(plan.file, plan.args, {
+      detached: true, windowsHide: true, stdio: ["ignore", stdout, stderr],
+    });
+    await new Promise((resolve, reject) => {
+      child.once("spawn", resolve);
+      child.once("error", reject);
+    });
+  } finally {
+    if (stdout !== undefined) fs.closeSync(stdout);
+    if (stderr !== undefined) fs.closeSync(stderr);
+  }
+  try {
+    await waitForUpdateHandoff(plan, child, { timeoutMs });
+  } catch (error) {
+    if (child.exitCode === null && !child.killed) child.kill();
+    throw error;
+  }
+  child.unref();
+  return child;
 }
 
 function lastUpdateResult(userData, schema = "oc.windows-client-update/2") {
@@ -265,6 +336,10 @@ class DesktopUpdater {
       const transaction = path.join(this.userData, "updates", "transactions",
         `${this.currentVersion}-to-${this.state.availableVersion}`);
       fs.mkdirSync(transaction, { recursive: true, mode: 0o700 });
+      const transactionDetails = fs.lstatSync(transaction);
+      if (!transactionDetails.isDirectory() || transactionDetails.isSymbolicLink()) {
+        throw new UpdateError("update_transaction_invalid", "客户端更新事务目录无效，升级尚未开始。");
+      }
       const rollback = path.join(transaction, `rollback-${this.currentVersion}.exe`);
       const temporary = `${rollback}.partial-${process.pid}`;
       fs.copyFileSync(baseline.files.installer, temporary);
@@ -275,8 +350,24 @@ class DesktopUpdater {
       }
       fs.rmSync(rollback, { force: true });
       fs.renameSync(temporary, rollback);
-      const script = path.join(resourcesPath, "updates", "windows-apply-update.ps1");
-      if (!ownedRegularFile(script)) throw new UpdateError("updater_missing", "客户端更新组件缺失，请重新安装 OC。");
+      const sourceScript = path.join(resourcesPath, "updates", "windows-apply-update.ps1");
+      if (!ownedRegularFile(sourceScript)) throw new UpdateError("updater_missing", "客户端更新组件缺失，请重新安装 OC。");
+      // The worker must survive replacement of the application directory. Keep
+      // the exact verified bytes beside the rollback installer, as macOS does.
+      const script = path.join(transaction, "apply-update.ps1");
+      const temporaryScript = `${script}.partial-${process.pid}`;
+      fs.copyFileSync(sourceScript, temporaryScript);
+      fs.chmodSync(temporaryScript, 0o600);
+      if (fileSha256(temporaryScript) !== fileSha256(sourceScript)) {
+        fs.rmSync(temporaryScript, { force: true });
+        throw new UpdateError("updater_missing", "复制更新组件时校验失败，升级尚未开始。");
+      }
+      fs.rmSync(script, { force: true });
+      fs.renameSync(temporaryScript, script);
+      const handoffNonce = randomBytes(32).toString("hex");
+      const handoffPath = path.join(transaction, `handoff-${handoffNonce}.json`);
+      const stdoutPath = path.join(transaction, `worker-${handoffNonce}.stdout.log`);
+      const stderrPath = path.join(transaction, `worker-${handoffNonce}.stderr.log`);
       const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script,
         "-Installer", this.state.downloadedPath, "-Sha256", this.state.artifact.sha256,
         "-ExpectedAppVersion", this.state.availableVersion,
@@ -284,7 +375,8 @@ class DesktopUpdater {
         "-ExpectedRollbackAppVersion", this.currentVersion,
         "-ExpectedRollbackRuntimeRelease", baseline.value.runtime_release,
         "-InstallDirectory", installDirectory, "-StateRoot", stateRoot,
-        "-ParentPid", String(parentPid), "-ReceiptPath", receiptPath];
+        "-ParentPid", String(parentPid), "-ReceiptPath", receiptPath,
+        "-HandoffPath", handoffPath, "-HandoffNonce", handoffNonce];
       // The normal installed application owns its browser profile in
       // %APPDATA%\OC. Passing --oc-state-root after an update would move only
       // that first launch to <state>\browser-profile and make a retained
@@ -293,7 +385,10 @@ class DesktopUpdater {
       if (customStateRoot) args.push("-CustomStateRoot");
       if (this.state.channel === "dev-preview") args.push("-AllowUnsignedPrivateCandidate");
       if (rollbackSignature === "NotSigned") args.push("-AllowUnsignedPrivateRollback");
-      return { file: "powershell.exe", args, version: this.state.availableVersion };
+      return {
+        file: "powershell.exe", args, version: this.state.availableVersion,
+        handoffPath, handoffNonce, stdoutPath, stderrPath,
+      };
     } catch (error) {
       this.set({ phase: "error", error: error instanceof Error ? error.message : "无法建立安全回滚事务。" });
       throw error;
@@ -301,4 +396,7 @@ class DesktopUpdater {
   }
 }
 
-module.exports = { DesktopUpdater, lastUpdateResult, ownedRegularFile, publicState, windowsProductVersion, windowsSignature };
+module.exports = {
+  DesktopUpdater, lastUpdateResult, launchUpdateWorker, ownedRegularFile, publicState,
+  updateHandoff, waitForUpdateHandoff, windowsProductVersion, windowsSignature,
+};

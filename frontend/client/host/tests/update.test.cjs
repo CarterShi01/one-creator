@@ -3,6 +3,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createHash, generateKeyPairSync, sign } = require("node:crypto");
+const { EventEmitter } = require("node:events");
 const { createServer } = require("node:http");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -11,7 +12,7 @@ const {
   SIGNATURE_SCHEMA, compareVersions, downloadArtifact, parseRelease,
   signatureMessage, verifyReleaseSignature,
 } = require("../lib/update.cjs");
-const { DesktopUpdater, lastUpdateResult } = require("../lib/desktop-updater.cjs");
+const { DesktopUpdater, lastUpdateResult, launchUpdateWorker, updateHandoff } = require("../lib/desktop-updater.cjs");
 
 function release(version = "0.4.4") {
   const filename = `OC-${version}-win-x64.exe`;
@@ -173,6 +174,13 @@ test("a verified installed version becomes an immutable rollback transaction", a
   }
   const rollback = plan.args[plan.args.indexOf("-RollbackInstaller") + 1];
   assert.equal(fs.readFileSync(rollback, "utf8"), "MZ-current-installer");
+  const transaction = path.dirname(rollback);
+  assert.equal(fs.readFileSync(path.join(transaction, "apply-update.ps1"), "utf8"), "# fixture");
+  assert.equal(plan.args[plan.args.indexOf("-HandoffPath") + 1], plan.handoffPath);
+  assert.equal(plan.args[plan.args.indexOf("-HandoffNonce") + 1], plan.handoffNonce);
+  assert.equal(path.dirname(plan.handoffPath), transaction);
+  assert.equal(path.dirname(plan.stdoutPath), transaction);
+  assert.equal(path.dirname(plan.stderrPath), transaction);
 
   updater.state.phase = "downloaded";
   const customPlan = await updater.installPlan({
@@ -188,6 +196,85 @@ test("a verified installed version becomes an immutable rollback transaction", a
     parentPid: 123, receiptPath: path.join(userData, "updates", "last-update.json"),
   }), /发生变化/);
   assert.equal(updater.status().phase, "error");
+});
+
+test("the Client stays up until the detached update worker proves it took over", async (context) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-update-handoff-"));
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const plan = {
+    file: "powershell.exe", args: ["fixture"],
+    handoffPath: path.join(root, "handoff.json"), handoffNonce: "a".repeat(64),
+    stdoutPath: path.join(root, "stdout.log"), stderrPath: path.join(root, "stderr.log"),
+  };
+  let options;
+  let unref = false;
+  const child = new EventEmitter();
+  Object.assign(child, {
+    pid: 4321, exitCode: null, killed: false,
+    unref() { unref = true; },
+    kill() { this.killed = true; },
+  });
+  const spawnProcess = (_file, _args, value) => {
+    options = value;
+    process.nextTick(() => child.emit("spawn"));
+    setTimeout(() => fs.writeFileSync(plan.handoffPath, JSON.stringify({
+      schema: "oc.windows-update-handoff/1", nonce: plan.handoffNonce,
+      pid: 9999, observed_at: "2026-11-24T04:00:00Z",
+    })), 10);
+    setTimeout(() => fs.writeFileSync(plan.handoffPath, JSON.stringify({
+      schema: "oc.windows-update-handoff/1", nonce: plan.handoffNonce,
+      pid: 4321, observed_at: "2026-11-24T04:00:01Z",
+    })), 150);
+    return child;
+  };
+  assert.equal(await launchUpdateWorker(plan, { spawnProcess, timeoutMs: 500 }), child);
+  assert.deepEqual(options.stdio.slice(0, 1), ["ignore"]);
+  assert.equal(options.detached, true);
+  assert.equal(options.windowsHide, true);
+  assert.equal(unref, true);
+  assert.equal(child.killed, false);
+  assert.equal(updateHandoff(plan.handoffPath, plan.handoffNonce).pid, 4321);
+  assert.equal(updateHandoff(plan.handoffPath, "b".repeat(64)), null,
+    "a stale or forged handoff must never make the Client exit");
+});
+
+test("the existing Mac transaction keeps its worker launch contract without a Windows handoff", async () => {
+  let options;
+  let unref = false;
+  const child = new EventEmitter();
+  Object.assign(child, { pid: 2468, exitCode: null, unref() { unref = true; } });
+  const spawnProcess = (_file, _args, value) => {
+    options = value;
+    process.nextTick(() => child.emit("spawn"));
+    return child;
+  };
+  const result = await launchUpdateWorker({ file: "/bin/sh", args: ["apply-update.sh"] }, { spawnProcess });
+  assert.equal(result, child);
+  assert.deepEqual(options, { detached: true, windowsHide: true, stdio: "ignore" });
+  assert.equal(unref, true);
+});
+
+test("a worker that exits before handoff leaves the old Client in control", async (context) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-update-no-handoff-"));
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const plan = {
+    file: "powershell.exe", args: ["fixture"],
+    handoffPath: path.join(root, "handoff.json"), handoffNonce: "c".repeat(64),
+    stdoutPath: path.join(root, "stdout.log"), stderrPath: path.join(root, "stderr.log"),
+  };
+  const child = new EventEmitter();
+  Object.assign(child, {
+    pid: 7654, exitCode: null, killed: false, unref() { throw new Error("must not detach"); },
+    kill() { this.killed = true; },
+  });
+  const spawnProcess = () => {
+    process.nextTick(() => child.emit("spawn"));
+    setTimeout(() => { child.exitCode = 7; }, 10);
+    return child;
+  };
+  await assert.rejects(launchUpdateWorker(plan, { spawnProcess, timeoutMs: 500 }), /代码 7/);
+  assert.equal(child.killed, false, "an already exited worker needs no termination");
+  assert.equal(fs.existsSync(plan.handoffPath), false);
 });
 
 test("only a closed client update receipt becomes user-visible", (context) => {

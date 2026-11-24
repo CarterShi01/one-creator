@@ -16,10 +16,13 @@ test("the 接入新 Agent tab leads with the exact commands and offers no launch
   const drawer = page.getByRole("region", { name: "接入 Agent" });
   // Connecting is said for what it is, and the command a person runs comes first.
   await expect(drawer).toContainText("一个 MCP 地址，和你在浏览器里同意一次");
-  await expect(drawer.locator(".oc-agent-setup-command")).toHaveCount(3);
+  await expect(drawer.locator(".oc-agent-setup-command")).toHaveCount(4);
   await expect(drawer.locator('[data-agent="claude"] code')).toContainText("claude mcp add --transport http oc ");
   await expect(drawer.locator('[data-agent="codex"] code')).toContainText("codex mcp login oc");
   await expect(drawer.getByRole("button", { name: "复制命令", exact: true })).toHaveCount(2);
+  await expect(drawer.getByRole("heading", { name: "连接成功后", exact: true })).toBeVisible();
+  await expect(drawer.locator('[data-agent="after-connect"] code')).toHaveText("Call register-agent once.");
+  await expect(drawer.getByRole("button", { name: "复制登记指引", exact: true })).toBeVisible();
   // One sentence remains for any other Agent, and it names the registration step.
   await expect(drawer.getByRole("button", { name: "复制给 Agent", exact: true })).toBeVisible();
   await expect(drawer.locator('[data-agent="other"] code')).toContainText("work/claim/register-agent");

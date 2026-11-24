@@ -11,6 +11,8 @@ param(
   [Parameter(Mandatory = $true)] [string] $StateRoot,
   [Parameter(Mandatory = $true)] [ValidateRange(1, 2147483647)] [int] $ParentPid,
   [Parameter(Mandatory = $true)] [string] $ReceiptPath,
+  [Parameter(Mandatory = $true)] [string] $HandoffPath,
+  [Parameter(Mandatory = $true)] [ValidatePattern('^[a-f0-9]{64}$')] [string] $HandoffNonce,
   [switch] $CustomStateRoot,
   [switch] $AllowUnsignedPrivateCandidate,
   [switch] $AllowUnsignedPrivateRollback,
@@ -61,6 +63,22 @@ function Write-Receipt($Receipt) {
   try {
     [IO.File]::WriteAllText($temporary, (($Receipt | ConvertTo-Json -Depth 8) + [Environment]::NewLine))
     Move-Item -LiteralPath $temporary -Destination $script:ReceiptFile -Force
+  } finally { Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue }
+}
+
+function Write-Handoff {
+  $parent = Split-Path -Parent $script:HandoffFile
+  if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent | Out-Null }
+  $temporary = "$($script:HandoffFile).partial-$([Guid]::NewGuid().ToString('N'))"
+  $value = [ordered]@{
+    schema = 'oc.windows-update-handoff/1'
+    nonce = $HandoffNonce
+    pid = $PID
+    observed_at = (Get-Date).ToUniversalTime().ToString('o')
+  }
+  try {
+    [IO.File]::WriteAllText($temporary, (($value | ConvertTo-Json -Compress) + [Environment]::NewLine))
+    Move-Item -LiteralPath $temporary -Destination $script:HandoffFile -Force
   } finally { Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue }
 }
 
@@ -130,13 +148,17 @@ function Assert-Artifact([string] $Path, [string] $Digest, [string] $Label, [boo
 }
 
 function Stop-Installed([bool] $RequireSafePreparation) {
-  $executable = Join-Path $script:InstallRoot 'OC.exe'
-  if (Test-Path -LiteralPath $executable -PathType Leaf) {
-    try {
-      $prepared = Start-Process -FilePath $executable -ArgumentList '--prepare-uninstall' -Wait -PassThru
-      if ($prepared.ExitCode -ne 0) { throw "installed OC refused safe preparation ($($prepared.ExitCode))." }
-    } catch { if ($RequireSafePreparation) { throw } }
-  }
+  # An upgrade is not an uninstall. In particular, prepare-uninstall revokes a
+  # joined Agent and clears a browser-only placement. Ask only a local center
+  # to stop; a remote Client has no product runtime to mutate here.
+  try {
+    $runtime = Join-Path $script:InstallRoot 'resources\runtime'
+    $status = Invoke-Runtime $runtime 'status'
+    if ($status.mode -eq 'create' -and $status.local.live) {
+      $stopped = Invoke-Runtime $runtime 'stop'
+      if ($stopped.local.live) { throw 'local OC remained live after its stop request.' }
+    }
+  } catch { if ($RequireSafePreparation) { throw } }
   $prefix = $script:InstallRoot.TrimEnd('\') + '\'
   Get-CimInstance Win32_Process | Where-Object {
     $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
@@ -280,18 +302,23 @@ function Assert-Installed([string] $Version, [string] $ExpectedRelease, [bool] $
 
 function Resume-Installed([string] $Argument) {
   $runtime = Join-Path $script:InstallRoot 'resources\runtime'
-  $status = Invoke-Runtime $runtime 'status'
-  if ($status.mode -eq 'create') { $null = Invoke-Runtime $runtime 'start' }
+  $runtimeFailure = $null
+  try {
+    $status = Invoke-Runtime $runtime 'status'
+    if ($status.mode -eq 'create') { $null = Invoke-Runtime $runtime 'start' }
+  } catch { $runtimeFailure = $_.Exception.Message }
   $arguments = @($Argument)
   if ($CustomStateRoot.IsPresent) {
     $arguments += ('"--oc-state-root={0}"' -f $script:StateDirectory)
   }
   Start-Process -FilePath (Join-Path $script:InstallRoot 'OC.exe') -ArgumentList $arguments
+  if ($runtimeFailure) { throw "OC Client reopened, but its local runtime did not resume: $runtimeFailure" }
 }
 
 $script:InstallRoot = Full-LocalPath $InstallDirectory 'Install directory'
 $script:StateDirectory = Full-LocalPath $StateRoot 'State root'
 $script:ReceiptFile = Full-LocalPath $ReceiptPath 'Receipt path'
+$script:HandoffFile = Full-LocalPath $HandoffPath 'Handoff path'
 $homeRoot = (Full-LocalPath $env:USERPROFILE 'User profile').TrimEnd('\')
 if ($script:InstallRoot.TrimEnd('\') -eq $homeRoot -or $script:StateDirectory.TrimEnd('\') -eq $homeRoot) {
   throw 'OC update cannot own the whole user profile.'
@@ -334,6 +361,7 @@ $receipt = [ordered]@{
   failure = $null
 }
 Write-Receipt $receipt
+Write-Handoff
 
 $baseline = $null
 $mutationStarted = $false
@@ -357,19 +385,20 @@ try {
   if ($InjectPostInstallHealthFailure) { throw 'Injected client update post-install health failure.' }
   $receipt.preserved = Assert-Preserved $baseline
   if (-not $receipt.preserved.ok) { throw 'OC identity, database or device-session preservation check failed.' }
-  Resume-Installed '--updated'
   $receipt.status = 'accepted'
   Write-Receipt $receipt
+  Resume-Installed '--updated'
   $receipt | ConvertTo-Json -Depth 8 -Compress
   exit 0
 } catch {
   $receipt.failure = Failure-Text $_.Exception.Message
   if (-not $mutationStarted) {
     $receipt.status = 'failed'
+    Write-Receipt $receipt
     try { Resume-Installed '--update-failed' } catch {
       $receipt.failure = Failure-Text "$($receipt.failure) Resume: $($_.Exception.Message)"
+      Write-Receipt $receipt
     }
-    Write-Receipt $receipt
     $receipt | ConvertTo-Json -Depth 8 -Compress
     exit 1
   }
@@ -379,9 +408,9 @@ try {
     $receipt.health = Assert-Installed $ExpectedRollbackAppVersion $ExpectedRollbackRuntimeRelease $AllowUnsignedPrivateRollback.IsPresent
     $receipt.preserved = Assert-Preserved $baseline
     if (-not $receipt.preserved.ok) { throw 'OC identity, database or device-session preservation check failed.' }
-    Resume-Installed '--update-rolled-back'
     $receipt.status = 'rolled-back'
     Write-Receipt $receipt
+    Resume-Installed '--update-rolled-back'
     $receipt | ConvertTo-Json -Depth 8 -Compress
     exit 2
   } catch {
