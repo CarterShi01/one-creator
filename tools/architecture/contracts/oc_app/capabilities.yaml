@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 116
+  expected_tool_count: 118
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -46,6 +46,16 @@ policy_exceptions:
     scope: authenticated principal; the record belongs to the calling Agent connection
     approval: none here; the person agreed in the conversation before the owner Tools wrote
     audit: title, one-line summary and output refs only; never conversation text; writes to no other module
+  - refs: [agent/report-session-scan]
+    principal: authenticated Agent credential
+    scope: the calling Agent connection's own Session history, within the named Project and period
+    approval: none; this records discovery metadata only and cannot prepare or apply an archive
+    audit: at most 20 bounded metadata rows; source keys are privately hashed; no transcript, prompt, tool output or credential
+  - refs: [agent/prepare-session-archive]
+    principal: authenticated Agent credential
+    scope: one exact discovered run owned by the calling Agent connection
+    approval: the person agrees to the bounded upload before preparation; owner writes still require a later exact plan-digest decision
+    audit: bounded summary and excerpts plus an append-only review plan; preparation performs no owner write
   - refs: [agent/submit-session, agent/decide-session, agent/resume-session]
     scope: authenticated principal plus exact selector and target
     approval: exact plan digest for owner writes
@@ -73,8 +83,10 @@ tools:
   - {ref: agent/get-session, read_only: true}
   - {ref: agent/list-session-targets, read_only: true}
   - {ref: agent/list-sessions, read_only: true}
+  - {ref: agent/prepare-session-archive, read_only: false}
   - {ref: agent/read-self-description, read_only: true}
   - {ref: agent/record-session, read_only: false}
+  - {ref: agent/report-session-scan, read_only: false}
   - {ref: agent/resume-session, read_only: false}
   - {ref: agent/submit-session, read_only: false}
   - {ref: agent/write-self-description, read_only: false}
