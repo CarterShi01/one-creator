@@ -22,7 +22,7 @@ ACTIVE_DECLARATIONS = (
     "oc_app/runtime/compose.yaml",
     "tools/architecture/contracts/system/owners.yaml",
     "oc_app/modules/automation/sources/declaration_data/topology.yaml",
-    "oc_app/capabilities/schedule/domain.yaml",
+    "oc_app/capabilities/automation/domain.yaml",
     "hands/adapters/agents.json",
     "storage/core/oc-owned-resources.json",
 )
@@ -43,7 +43,7 @@ ACTIVE_SOURCES = (
 RETIRED_NATIVE_SESSION_SOURCES = (
     "frontend/frontend-core/src/route.ts",
     "frontend/frontend-core/src/surface.ts",
-    "frontend/web/public/sw.js",
+    "frontend/web/src/pwa/sw.js",
     "frontend/frontend-core/src/surface.ts",
     "frontend/web/surfaces.yaml",
     "frontend/web/surfaces.yaml",
@@ -56,8 +56,8 @@ RETIRED_DIRECT_BINDING_SOURCES = (
     "frontend/workspace/src/query/index.ts",
     "frontend/workspace/src/surfaces/index.ts",
     "frontend/web/src/app/shell/CockpitNextApplication.tsx",
-    "frontend/workspace/src/surfaces/agent/provider-observation-surface.tsx",
-    "frontend/workspace/src/surfaces/agent/provider-surface.tsx",
+    "frontend/workspace/src/surfaces/agent/agent-page.tsx",
+    "frontend/workspace/src/surfaces/agent/index.ts",
     "e2e/coverage-manifest.json",
 )
 
