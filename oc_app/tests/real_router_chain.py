@@ -1,5 +1,10 @@
 """The router seat with a real resident Agent: check in, read the inbox, decide.
 
+WARNING: run this only with a dedicated test account on the test machine, never
+with someone's personal Agent account. Driving a subscription login through an
+adapter, the Agent SDK or ``claude -p`` may break the vendor's terms and get the
+account suspended.
+
 Real OC MCP over HTTP with the automation and work roots; the Agent is the
 signed-in Claude Code on this computer (``claude -p``), connected with a hand
 credential the way a resident Agent connects. It spends a little of that

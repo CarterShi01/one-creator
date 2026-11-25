@@ -1,5 +1,10 @@
 """One unattended Task done by a real, signed-in Agent through the whole chain.
 
+WARNING: run this only with a dedicated test account on the test machine, never
+with someone's personal Agent account. Driving a subscription login through an
+adapter, the Agent SDK or ``claude -p`` may break the vendor's terms and get the
+account suspended.
+
 Real OC App MCP over HTTP -> hosting driver -> ACP engine -> bundled adapter ->
 the Agent the person installed. The person's side (answering a permission
 question in OC) is played by this script. It spends the Agent account's quota,

@@ -547,6 +547,17 @@ class AcpEngine:
                 session.session_id = str(created.get("sessionId") or "")
                 if not session.session_id:
                     raise _RpcError(-32096, "session/new returned no sessionId")
+                mode = acp.asking_mode(created) if spec.ask_permissions else None
+                if mode:
+                    try:
+                        connection.call(acp.SESSION_SET_MODE,
+                                        acp.set_mode_params(session.session_id, mode),
+                                        SESSION_TIMEOUT)
+                    except _RpcError as error:
+                        if error.code == acp.AUTH_REQUIRED:
+                            raise
+                        log.warning("could not switch %s to its asking mode: %s",
+                                    spec.agent, error)
         except _RpcError as error:
             detail = NEEDS_AUTH if error.code == acp.AUTH_REQUIRED else (
                 AGENT_EXITED if not connection.alive else PROTOCOL_ERROR)

@@ -1,11 +1,30 @@
 # 自动化两条线：实现交接（给部署测试机）
 
-Date: 2026-11-24 · 分支 `feat/automation-two-lines` · 决策 [ADR 0171](../adr/0171-automation-has-two-lines-hosting-drives-over-acp-router-pulls-over-mcp.md)
+Date: 2026-11-24，最后更新 2026-11-25 · 已合并到 master · 决策 [ADR 0171](../adr/0171-automation-has-two-lines-hosting-drives-over-acp-router-pulls-over-mcp.md)
 
 设计：[概要](automation-two-lines-design.md)、[详细设计](automation-two-lines-detailed-design.md)。
-第 0 步（真实 Agent 验证）的清单仍在 [第 0 步交接](automation-two-lines-step0-handoff.md)，本次实现**没有**等第 0 步：
-创始人要求直接落地，所以凡是依赖真实 Agent 的事实（ACP 消息形状、各 Agent 的启动命令、计费、Windows 启动方式）
-都按官方文档实现，标为待测试机核实。本文第四节是测试机要跑的完整清单，第 0 步清单并入其中。
+原来的 [第 0 步交接](automation-two-lines-step0-handoff.md) 已并入本文第四节；以本文为准。
+
+## 〇、现状一览（先读这一节）
+
+**代码全部完成并在 master 上**：托管（ACP 引擎，Omnigent 已删）、中控（一句话加一次同意）、定时（OC 里的数据，被取时结算）、
+自动化四页前端，测试全绿（已知基线失败除外，见三）。
+
+**已在真实 Agent 上验证过的**
+
+| 项 | 结果 | 在哪里 |
+| --- | --- | --- |
+| 托管 · Claude Code | 全链路完成一个真实托管任务；途中发现并修掉 3 个缺陷（见三） | 开发机 |
+| 托管 · Codex | 复用 ChatGPT 登录完成真实的读、写、执行任务 | 发布机 |
+| 中控 · Claude Code 充当常驻 Agent | 签到、读收件箱、记录处理；发现并修掉「任何 Agent 都当不了中控」的老缺陷 | 开发机 |
+| 两个适配器的协议形状 | `initialize`、`session/new`、`-32000` 登录要求，均与实现一致 | 开发机、发布机 |
+
+**还没验证、要测试机做的**：Windows 与 Mac 客户端（H5、H6、H11）、OpenClaw 与 Hermes 当中控（H8）、其余 Agent 与目录核实（H1、H3）、
+最新 Claude 适配器的权限模式修复（H14）、推送与定时的真实时序（H9、H10）。
+
+**账号安全（创始人 2026-11-25 规定）**：真实 Agent 的测试只用**专门的测试账号**，在测试机上跑；绝不用任何人的个人账号，
+尤其不在创始人的机器上驱动他的 Claude 登录——经适配器、Agent SDK 或 `claude -p` 使用订阅登录可能违反厂商条款并导致封号。
+`hosting/tests/real_agent_chain.py` 与 `oc_app/tests/real_router_chain.py` 开头都有这条警告。
 
 ## 一、做了什么
 
@@ -35,7 +54,7 @@ Date: 2026-11-24 · 分支 `feat/automation-two-lines` · 决策 [ADR 0171](../a
 | 删除 Omnigent（钉版、补丁、依赖锁、引擎、构建步骤）、本地定时、Codex 固定模型、Copilot SDK 路径、`full_access` | — |
 | ACP 引擎：标准库 JSON-RPC over stdio，一个会话一个子进程；全部消息形状集中在 `engine/acp_protocol.py` | `engine/acp.py` |
 | stdio→HTTP 的 MCP 转发器 `oc-hosting mcp-bridge`，给不接受 HTTP MCP 的 Agent | `mcp_bridge.py` |
-| 目录副本 `oc_hosting/catalog.json`（测试保证与 `hands/adapters/directory.json` 一致）；适配器钉版 `hosting/adapters.json`（版本空着，发布构建拒绝空钉版，等第 0 步填） | — |
+| 目录副本 `oc_hosting/catalog.json`（测试保证与 `hands/adapters/directory.json` 一致）；适配器钉版 `hosting/adapters.json`（已钉，见「适配器」一节） | — |
 | 驱动器：三档确认（`ask` / `project-files` 默认 / `never`）经 `ask-human kind=permission` 问人；等确认不算停滞；需要登录时交回而不是重开；状态变化即汇报；提示词改英文 | `driver.py`、`prompts.py` |
 | 状态行：`run` 写 `starting / ready / degraded / stopping` 与闭集原因；`agents` 动作按目录逐行报告 | `hosting.py`、`cli.py` |
 | 客户端：只显示组件报告的状态（1.5 秒计时器删除）；开启时自动检查 Agent；`openLogin` 打开系统终端；开机自启；页面合同 | `lib/hosting.cjs`、`main.cjs`、`preload.cjs`、`workspace/src/platform/hosting.ts` |
@@ -67,7 +86,8 @@ Date: 2026-11-24 · 分支 `feat/automation-two-lines` · 决策 [ADR 0171](../a
 | 5.6：定时操作在功能区 | 页面上的普通按钮 | 自动化模块的动作目录里还没有直接动作；之后可补 |
 | 5.5：「调整上限」 | 只打开设置 | 桥接的 `configure` 没有每日上限这一项（上限只在命令行改） |
 | 改名「不留别名」 | 旧链接 `agent_view=autopilot` 不再跳转；组件不再读旧的 `oc.autopilot-*` 配置 | 按所有者规则，现有数据都是测试数据 |
-| 2.6：适配器版本 | 钉版文件已建，版本空着，发布构建会拒绝 | 包名与版本要第 0 步在真机上定 |
+| 2.6：适配器版本 | 已钉：`@agentclientprotocol/claude-agent-acp` 0.110.1、`@agentclientprotocol/codex-acp` 2.10.0 | 发布机实测后更新 |
+| 2.2：会话的权限模式 | 新会话若不在「会问人」的模式，切到 Agent 的 `default` 模式（`session/set_mode`），本机设为「都不问」时不切 | 新版 Claude 适配器默认以 Claude 的 `auto` 模式开会话，会自己批准动作，OC 的确认档位就失效了 |
 
 ## 三、开发机上跑过的检查
 
@@ -105,15 +125,24 @@ Claude Code 经一条 hand 凭据连上，人把它设为中控。第一次运�
 修好后（`oc_app/bootstrap/services.py`，回归测试 `check_automation_actor`）：Claude 签到两次、读收件箱、对一条「执行受阻」记下转达，
 席位显示正在值守；它也读懂了角色说明里「每 5 分钟回来」的要求。
 
-没跑：Codex（本机没装）、其他 Agent、Electron 真机、Windows 与 Mac、受保护的原生构建、`official/site/scripts/test-edge.mjs`（要 Docker）。
+**新版 Claude 适配器（0.110.1）重跑一次（开发机）**：任务 32 秒完成，但全程没有一个权限问题——查明是该版本默认以 Claude 的 `auto` 模式开会话。
+已修：引擎在新会话后切到 `default` 模式（见二），用假 Agent 的测试验证；**没有**再用真实 Claude 验证（见〇的账号安全），留给测试机 H14。
+
+开发机上没跑：Codex（没装）、其他 Agent、Electron 真机、Windows 与 Mac、受保护的原生构建、`official/site/scripts/test-edge.mjs`（要 Docker）。
 
 ## 四、测试机清单
 
-先做 [第 0 步](automation-two-lines-step0-handoff.md)（用 Codex 在测试部署机上），它的报告决定下面几项怎么修。
+在测试部署机上用 Codex 执行。凡是要用真实 Agent 的项，只用测试账号（见〇）。每项做完在这一节把结果补在后面，并提交到 master（提交信息带 `[skip ci]`，推送前先 fetch）。
+
+可直接发给测试机 Codex 的话：
+
+> 请拉取 one-creator 的 master，阅读 `docs/briefs/automation-two-lines-handoff.md`，从第〇节开始。按第四节的清单逐项在这台测试机上验证；
+> 需要真实 Agent 的项只用专门的测试账号，绝不用个人账号。发现问题就修，修完跑相关测试；每项的结果写回第四节对应行的末尾。
+> 不要为验证去触发 CI。最后提交到 master，提交信息带 `[skip ci]`，推送前先 fetch。
 
 | # | 检查 | 依据 |
 | --- | --- | --- |
-| H1 | Claude 已在真机上核对（见三）。其余 Agent 照做——第 0 步 A 组：用 `tools/spikes/acp/` 的探测脚本核对 `hosting/oc_hosting/engine/acp_protocol.py` 的每个形状（`auth_required` 的错误码与出现时机、HTTP MCP 的 `headers` 格式、stdio 服务器是否省略 `type`、工具调用 `kind` 与 `locations` 的取值、`allow_always` 是否写进 Agent 的全局设置）；不一致就改这一个文件 | 托管子任务的 11 条待验证 |
+| H1 | Claude、Codex 已在真机上核对（见三）。其余 Agent 照做——第 0 步 A 组：用 `tools/spikes/acp/` 的探测脚本核对 `hosting/oc_hosting/engine/acp_protocol.py` 的每个形状（`auth_required` 的错误码与出现时机、HTTP MCP 的 `headers` 格式、stdio 服务器是否省略 `type`、工具调用 `kind` 与 `locations` 的取值、`allow_always` 是否写进 Agent 的全局设置）；不一致就改这一个文件 | 托管子任务的 11 条待验证 |
 | H2 | 已钉版（见三）。还要：在 `ELECTRON_RUN_AS_NODE` 下跑两个适配器；运行时不联网下载；Windows 上 `CLAUDE_CODE_EXECUTABLE` / `CODEX_PATH` 指向 npm 的 `.cmd` 垫片能否启动，不能就改为解析到真实入口 | 详细设计 2.6 |
 | H3 | 核实 `hands/adapters/directory.json` 每一条的启动命令、探测名、安装与登录命令，并把核实过的改成 `verified: true` | 目录 12 条全部未核实 |
 | H4 | **已定（创始人 2026-11-25）：与 T3 Code、Paseo 对齐。** 两者都经 Anthropic Agent SDK 驾驶本机已安装、已登录的 `claude`，用量计入用户自己的 Claude 套餐，不要求 API key（API key 只是可选的另一种接入）。本实现正是这样：`claude-agent-acp`（Agent SDK）+ `CLAUDE_CODE_EXECUTABLE` 指向用户的 `claude`。测试机只需确认：登录过期时任务交回、页面显示「需要登录」，重新登录后能继续 | 已定 |
@@ -124,8 +153,9 @@ Claude Code 经一条 hand 凭据连上，人把它设为中控。第一次运�
 | H9 | 中控值守时：非紧急消息不推送，10 分钟没处理才推；中控暂停时立即补推 | 延后推送 |
 | H10 | 定时：在定时页建一条每 15 分钟、一条先问我；开着托管时准点出任务；关掉托管与中控、只打开 OC 时才结算；错过的格子显示「当时没有人来取」 | 定时 |
 | H11 | 发布：三个桌面平台的构建都带 `resources/hosting`，缺了门禁失败；体积 | 2.6 |
-| H12 | `mobile-pwa.spec.ts` 在 master 与本分支上各跑一次，确认超时是否本次引起 | 三 |
+| H12 | ~~`mobile-pwa.spec.ts` 超时~~ 已解决：重新构建后通过，是环境问题 | 已完成 |
 | H13 | Hermes（测试用中控）与 OC 一起升级 | 中控工具增加了三个 |
+| H14 | 用测试账号的 Claude Code 跑 `hosting/tests/real_agent_chain.py claude`：在「每次都问我」下，写文件和跑命令都应出现权限问题；把本机设为「都不问」时不应出现 | 二、三的权限模式修复 |
 
 ## 适配器
 

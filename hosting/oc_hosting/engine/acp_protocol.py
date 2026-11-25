@@ -32,6 +32,7 @@ SESSION_NEW = "session/new"            # "Session Setup"
 SESSION_LOAD = "session/load"          # "Session Setup" › Loading Sessions
 SESSION_PROMPT = "session/prompt"      # "Prompt Turn"
 SESSION_CANCEL = "session/cancel"      # "Prompt Turn" › Cancellation (a notification)
+SESSION_SET_MODE = "session/set_mode"  # "Session Modes"
 
 # -------------------------------------------------------- methods (agent → client)
 SESSION_UPDATE = "session/update"                          # notification, "Prompt Turn"
@@ -226,3 +227,26 @@ OC_TOOL_TITLE_PREFIXES = ("mcp__oc__",)
 def is_oc_tool(request: dict) -> bool:
     title = str(request.get("title") or "")
     return title.startswith(OC_TOOL_TITLE_PREFIXES)
+
+
+#: The mode in which an Agent asks before acting. Some Agents start a session in
+#: a mode that approves actions by itself (claude-agent-acp 0.110 starts in
+#: Claude's ``auto``); hosting switches to this one when the person wants to be
+#: asked, so its own confirmation levels decide. Seen 2026-11-25.
+ASKING_MODE_ID = "default"
+
+
+def asking_mode(created: dict) -> str | None:
+    """The mode to switch a new session to, or None when it already asks or has no such mode."""
+
+    modes = created.get("modes") if isinstance(created, dict) else None
+    if not isinstance(modes, dict):
+        return None
+    available = {str(row.get("id")) for row in modes.get("availableModes") or () if isinstance(row, dict)}
+    if ASKING_MODE_ID in available and modes.get("currentModeId") != ASKING_MODE_ID:
+        return ASKING_MODE_ID
+    return None
+
+
+def set_mode_params(session_id: str, mode_id: str) -> dict:
+    return {"sessionId": session_id, "modeId": mode_id}

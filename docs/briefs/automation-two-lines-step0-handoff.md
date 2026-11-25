@@ -1,5 +1,8 @@
 # 自动化两条线 · 第 0 步交接（给测试部署机上的 Codex）
 
+> **已并入 [实现交接](automation-two-lines-handoff.md) 第四节，以那份为准。** 本文保留作背景。
+> 真实 Agent 的测试只用专门的测试账号，绝不用个人账号（创始人 2026-11-25）。
+
 Date: 2026-11-24
 
 设计：[概要](automation-two-lines-design.md)、[详细设计](automation-two-lines-detailed-design.md)。

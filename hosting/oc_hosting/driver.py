@@ -530,6 +530,7 @@ class Driver:
             mcp_url=self.config.oc_url.rstrip("/") + "/mcp",
             mcp_token=self.mcp_token,
             labels={"oc.lease": hold.lease_id, "oc.task": hold.task_ref},
+            ask_permissions=self.config.confirm != "never",
         ))
 
     # -------------------------------------------------------- permissions

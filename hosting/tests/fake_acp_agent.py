@@ -14,6 +14,7 @@ Behaviour is chosen with environment variables:
     ``hang``       prompts never end (until ``session/cancel``).
 ``FAKE_ACP_LOAD``  ``1`` advertises ``loadSession``; ``session/load`` replays one update.
 ``FAKE_ACP_HTTP``  ``0`` says it does not accept HTTP MCP servers.
+``FAKE_ACP_MODES`` ``1`` starts sessions in ``auto`` and offers ``default``.
 ``FAKE_ACP_LOG``   a file that receives every message the client sent (JSON lines).
 ``FAKE_ACP_VERSION`` the protocol version it answers with (default 1).
 """
@@ -137,7 +138,14 @@ def main() -> int:
                 send({"id": request_id, "result": None})
             else:
                 sessions += 1
-                send({"id": request_id, "result": {"sessionId": f"fake-{os.getpid()}-{sessions}"}})
+                result = {"sessionId": f"fake-{os.getpid()}-{sessions}"}
+                if os.environ.get("FAKE_ACP_MODES") == "1":
+                    # Starts in a mode that approves by itself, like claude-agent-acp 0.110.
+                    result["modes"] = {"currentModeId": "auto", "availableModes": [
+                        {"id": "auto", "name": "Auto"}, {"id": "default", "name": "Default"}]}
+                send({"id": request_id, "result": result})
+        elif method == "session/set_mode":
+            send({"id": request_id, "result": {}})
         elif method == "session/prompt":
             threading.Thread(target=prompt, args=(request_id, params, first), daemon=True).start()
         elif method == "session/cancel":

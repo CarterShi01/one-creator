@@ -152,6 +152,21 @@ class AcpEngineTest(EngineCase):
             wait_for(lambda: engine.state(ref).status == IDLE)
         self.assertEqual(sorted(titles), ["Write a.txt", "Write b.txt"])
 
+    def test_a_session_is_switched_to_the_asking_mode_unless_never(self):
+        import dataclasses
+        engine = self.engine()
+        if True:
+            with self.mode(mode="normal", modes="1"):
+                ref = engine.open(self.spec())
+                wait_for(lambda: engine.state(ref).status == IDLE)
+                engine.stop(ref)
+                calls = [row for row in self.sent() if row.get("method") == "session/set_mode"]
+                self.assertEqual([row["params"]["modeId"] for row in calls], ["default"])
+                quiet = engine.open(dataclasses.replace(self.spec(), ask_permissions=False))
+                wait_for(lambda: engine.state(quiet).status == IDLE)
+                calls = [row for row in self.sent() if row.get("method") == "session/set_mode"]
+                self.assertEqual(len(calls), 1)
+
     def test_auth_required_is_a_failure_that_says_needs_auth(self):
         engine = self.engine()
         with self.mode(mode="auth"):

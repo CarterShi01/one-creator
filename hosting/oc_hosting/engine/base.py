@@ -32,6 +32,10 @@ class SessionSpec:
     mcp_url: str                     # OC's /mcp
     mcp_token: str                   # this machine's hosting credential
     labels: dict[str, str] = field(default_factory=dict)
+    #: False only when this computer lets every action go ahead ("never").
+    #: Otherwise the session is kept in the Agent's asking mode, so each
+    #: request reaches hosting's own confirmation policy.
+    ask_permissions: bool = True
 
 
 @dataclass(frozen=True)
