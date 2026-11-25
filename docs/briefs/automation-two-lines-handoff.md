@@ -95,7 +95,7 @@ Date: 2026-11-24，最后更新 2026-11-25 · 已合并到 master · 决策 [ADR
 
 | 命令 | 结果 |
 | --- | --- |
-| `oc_app/tests` 全部 124 个模块（`.venv/bin/python -m oc_app.tests.<name>`） | 只剩 `test_runtime_instruction_reviews_native` 失败，属已知基线（需要 `OC_RUNTIME_REVIEW_NATIVE_STORAGE`） |
+| `oc_app/tests` 全部 126 个模块（`.venv/bin/python -m oc_app.tests.<name>`；2026-11-25 在 master `800b2f762` 上最后一次全跑） | 125 通过；只剩 `test_runtime_instruction_reviews_native` 失败，属已知基线（需要 `OC_RUNTIME_REVIEW_NATIVE_STORAGE`） |
 | 新增 `check_automation_schedules` | 通过：时间规则、定时结算幂等与错过、先问我、暂停恢复、来得慢、同意页绑定、延后推送 |
 | 新增 `check_oauth_consent_roles` | 通过 |
 | `check_work_hosting`（原 `check_work_autopilot`） | 通过，含权限问题 |
