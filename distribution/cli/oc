@@ -565,14 +565,14 @@ _client_component_install() {
   root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
   state="${OC_CLIENT_INSTALL_STATE:-$HOME/.oc/client/installations/client.json}"
   curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
-    "$base/bundle/client" -o "$tmp/client.tar.gz"
+    "$base/bundle/client" -o "$tmp/client.tar.gz" || return
   curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
-    "$base/bundle/client/manifest" -o "$tmp/client.manifest.json"
-  _unpack_verified "$tmp/client.tar.gz" "$tmp/client.manifest.json" "$tmp/unpack"
+    "$base/bundle/client/manifest" -o "$tmp/client.manifest.json" || return
+  _unpack_verified "$tmp/client.tar.gz" "$tmp/client.manifest.json" "$tmp/unpack" || return
   python3 "$tmp/unpack/apply.py" --root "$root" --state "$state" \
-    --config "$HOME/.oc/client/app-base-url"
-  printf '%s\n' "$base" > "$HOME/.oc/client/app-base-url"
-  chmod 600 "$HOME/.oc/client/app-base-url"
+    --config "$HOME/.oc/client/app-base-url" || return
+  printf '%s\n' "$base" > "$HOME/.oc/client/app-base-url" || return
+  chmod 600 "$HOME/.oc/client/app-base-url" || return
 }
 
 _cli_self_update() { # client-device token

@@ -70,7 +70,10 @@ def main() -> int:
     shell = (ROOT / "distribution" / "cli" / "oc").read_text(encoding="utf-8")
     assert "--defer-hand-adapter" in shell
     assert "hand-adapter-mode" in shell
-    assert "cmd_agent()" in shell
+    assert "cmd_bootstrap()" in shell
+    assert "cmd_enroll()" in shell
+    assert "cmd_join()" in shell
+    assert "cmd_agent()" not in shell
     print("Windows MCP facades: one core Client with Claude, Codex and generic adapters pass")
     return 0
 

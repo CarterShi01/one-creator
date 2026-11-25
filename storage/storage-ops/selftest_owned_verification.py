@@ -14,15 +14,24 @@ import verify_owned_storage as runner
 class VerificationTests(unittest.TestCase):
     def test_full_manifest_retains_old_suites_without_nested_batches(self):
         cases = runner.cases()
-        # Project Resource now owns the former Desk/Context content paths; the
-        # three retired compatibility checks must not remain in the manifest,
-        # and the three Notebook checks left with Notebook (ADR 0151).
-        self.assertEqual(len([v for v in cases.values() if "file-business" in v]), 4)
-        # Hermes-owned Team runtime/profile checks left the Core acceptance
-        # manifest; the remaining 15 cases cover OC Team facts and usage only.
-        self.assertEqual(len([v for v in cases.values() if "TeamUsage" in v]), 15)
-        # Project directory binding and Adoption left with their three checks (ADR 0158).
-        self.assertGreaterEqual(len([v for v in cases.values() if "SQL/storage" in v]), 47)
+        # Project Resource now owns the former Desk/Context content paths. The
+        # one-time Project Tree cutover and its check left with the retired
+        # command; the remaining product file boundaries stay explicit here.
+        self.assertEqual(runner.FILE_CHECKS, (
+            "check_project_resources", "check_work_context", "check_platform_boundaries",
+        ))
+        self.assertEqual(len([v for v in cases.values() if "file-business" in v]), 3)
+        # Team usage collection and suggestion writers were retired in D10.
+        # Keep the remaining business contracts and the storage selftest exact.
+        self.assertEqual(runner.TEAM_CHECKS, (
+            "check_team_drafts", "check_team_learning", "check_team_domain",
+            "check_team_assignment", "check_team_selectors", "check_operational_hosts",
+            "check_product_topology",
+        ))
+        self.assertEqual(len([v for v in cases.values() if "TeamUsage" in v]), 8)
+        # The retired Project Tree command and obsolete usage/suggestion suites
+        # left the flat manifest; current SQL/storage coverage must not shrink.
+        self.assertGreaterEqual(len([v for v in cases.values() if "SQL/storage" in v]), 44)
         for name in runner.CONTENT_CHECKS:
             self.assertIn("OpenViking/content", cases[("-m", name)])
         for test in ("selftest_final_sql_review", "selftest_final_files_review", "selftest_files",

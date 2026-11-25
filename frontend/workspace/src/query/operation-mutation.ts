@@ -90,7 +90,7 @@ export function operationMutationOptions<TData, TError, TVariables, TContext>(
     onSuccess: (data, variables, result, context) => {
       const { value, operationId, epoch } = variables;
       if (epoch !== requestEpoch()) throw changedRequestError();
-      updateConnectionState({ actionError: null });
+      updateConnectionState({ actionError: null, actionNotice: null });
       return withOperation(operationId, () => {
         const owned = (optimisticSnapshots.get(variables) ?? []).filter((snapshot) => snapshot.current());
         notifyManager.batch(() => {
@@ -105,7 +105,7 @@ export function operationMutationOptions<TData, TError, TVariables, TContext>(
       return withOperation(operationId, () => {
       recordDiagnostic("error", { event: "mutation-failed", error: error instanceof Error ? error.name : "Error" }, operationId);
       if (epoch !== requestEpoch()) return;
-      updateConnectionState({ actionError: failureMessage(error) });
+      updateConnectionState({ actionError: failureMessage(error), actionNotice: null });
       for (const snapshot of [...optimisticSnapshots.get(variables) ?? []].reverse()) snapshot.rollback();
       return options.onError?.(error, value, result, operationContext(context, operationId));
       });

@@ -435,7 +435,7 @@ def main() -> int:
                 cwd=project, env={**device_env, "OC_CLIENT_LIB_ROOT": str(blocked_lib)},
                 text=True, capture_output=True, timeout=60,
             )
-            assert interrupted.returncode != 0
+            assert interrupted.returncode != 0, interrupted.stderr + interrupted.stdout
             pending_link = device_home / ".oc/client/pending-link.json"
             pending_value = json.loads(pending_link.read_text())
             assert pending_value["exchange_complete"] is True

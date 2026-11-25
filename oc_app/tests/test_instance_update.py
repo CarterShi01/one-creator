@@ -92,6 +92,18 @@ class InstanceUpdateTest(unittest.TestCase):
                 self.facade(root, founder=True).request()
             self.assertEqual(raised.exception.code, "request_unavailable")
 
+    def test_request_never_follows_a_link_at_the_installer_marker(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "update"
+            (root / "requests").mkdir(parents=True)
+            outside = Path(directory) / "outside"
+            outside.write_text("keep\n")
+            (root / "requests" / "check").symlink_to(outside)
+            with self.assertRaises(UpdateRejected) as raised:
+                self.facade(root, founder=True).request()
+            self.assertEqual(raised.exception.code, "request_failed")
+            self.assertEqual(outside.read_text(), "keep\n")
+
     def test_http_contract(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "update"

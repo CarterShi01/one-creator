@@ -18,10 +18,10 @@ test("J02 Founder 在项目页复核目标、上级、标签与资料", journey(
       await expect(create).toHaveAttribute("data-kind", "agent");
       await expect(page.locator(".oc-project-collection form")).toHaveCount(0);
       // The first screen is a ranked card wall without a search box (spec 6.3).
-      await expect(page.getByRole("searchbox", { name: "搜索项目" })).toHaveCount(0);
+      await expect(page.getByRole("searchbox")).toHaveCount(0);
       await expect(page.locator(`.oc-collection [data-project-row="${persona.project}"]`)).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C011", step: "agent-only-project-origin", visible: "「新建项目」是复制给 Agent 的一句话，项目页本身没有创建表单；已有项目是首屏的卡片",
+        case_id: "C011", step: "agent-only-project-origin", visible: "「新建项目」是复制给 Agent 的一句话，项目页本身没有创建表单；首屏直接列出已有项目并按标签筛选",
         authority: { project: persona.project, creation_surface: "agent-only" }, founder_review: "项目从哪里来是否一眼明白",
       });
     });
