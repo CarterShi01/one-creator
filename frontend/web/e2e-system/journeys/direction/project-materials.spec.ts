@@ -17,17 +17,16 @@ test("J02 Founder 在项目页复核目标、上级、标签与资料", journey(
       const create = page.getByRole("toolbar", { name: "功能区" }).locator('[data-action="project/create"]');
       await expect(create).toHaveAttribute("data-kind", "agent");
       await expect(page.locator(".oc-project-collection form")).toHaveCount(0);
-      await page.getByRole("searchbox", { name: "搜索项目" }).fill(persona.project);
+      await expect(page.getByRole("searchbox")).toHaveCount(0);
       await expect(page.locator(`.oc-collection [data-project-row="${persona.project}"]`)).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C011", step: "agent-only-project-origin", visible: "「新建项目」是复制给 Agent 的一句话，项目页本身没有创建表单；已有项目可搜索",
+        case_id: "C011", step: "agent-only-project-origin", visible: "「新建项目」是复制给 Agent 的一句话，项目页本身没有创建表单；首屏直接列出已有项目并按标签筛选",
         authority: { project: persona.project, creation_surface: "agent-only" }, founder_review: "项目从哪里来是否一眼明白",
       });
     });
 
     await test.step("C010 Project 树、标签和上级在同一对象上保持一致", async () => {
       await enter(page, "/?v=projects", "项目");
-      await page.getByRole("searchbox", { name: "搜索项目" }).fill("端到端验证闭环");
       const goal = page.locator('.oc-collection [data-project-row="system-e2e-readiness"]');
       await expect(goal).toBeVisible();
       await goal.click();

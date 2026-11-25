@@ -17,13 +17,23 @@ test("J09 已允许列表显示程序钥匙但不显示秘密，撤销立即生�
   observeTransport(page, transport);
   const allowed = () => page.getByRole("region", { name: "已允许" });
   const row = () => allowed().getByRole("listitem").filter({ hasText: label });
+  const openAllowed = async () => {
+    if (!await allowed().isVisible().catch(() => false)) {
+      await page.getByText("已允许的访问").click();
+    }
+    await expect(allowed()).toBeVisible();
+  };
 
   try {
     await test.step("C080 旧的程序访问地址落到「接入新 Agent」，接入只给 MCP 说明", async () => {
-      await enter(page, "/?v=onboarding&connection_view=programs", "已允许");
+      await enter(page, "/?v=onboarding&connection_view=programs", "接入 Agent");
       await expect(page).toHaveURL(/[?&]v=agent&agent_view=connect(&|$)/);
-      await expect(page.getByRole("region", { name: "接入 Agent" })).toContainText("一句话或一条命令");
+      const connect = page.getByRole("article", { name: "接入 Agent" });
+      await expect(connect).toContainText("复制到 Agent");
+      await expect(connect).toContainText("在浏览器确认");
+      await expect(page.getByRole("banner")).toContainText("一条命令或一句话");
       await expect(page.getByRole("button", { name: "添加程序访问" })).toHaveCount(0);
+      await openAllowed();
       const issued = await page.request.post("/v1/account/hands", {
         data: { label, engine: "codex" },
         // OC App rejects cookie-authenticated writes without a same-origin proof.
@@ -40,6 +50,7 @@ test("J09 已允许列表显示程序钥匙但不显示秘密，撤销立即生�
 
     await test.step("C081 程序钥匙出现在已允许里，刷新后也不显示秘密", async () => {
       await page.reload();
+      await openAllowed();
       await expect(row()).toContainText("旧的程序访问");
       await expect(page.getByText(secret, { exact: false })).toHaveCount(0);
       await checkpoint(page, testInfo, timeline, {
@@ -57,7 +68,7 @@ test("J09 已允许列表显示程序钥匙但不显示秘密，撤销立即生�
       await expect(allowed().getByRole("status")).toContainText(`已撤销「${label}」，立即生效。`);
       await expect(row()).toHaveCount(0);
       await page.reload();
-      await expect(allowed()).toBeVisible();
+      await openAllowed();
       await expect(row()).toHaveCount(0);
       const ledger = await page.request.get("/v1/account/hands");
       expect(ledger.ok()).toBeTruthy();

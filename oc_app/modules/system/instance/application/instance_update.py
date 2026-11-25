@@ -17,6 +17,8 @@ from typing import Any, Protocol
 from oc_app.kernel.permissions import require_permission
 from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
+from storage.adapters.filesystem import DirectoryBoundary, UnsafePath
+from storage.files import FileConflict, atomic_replace_at
 
 SCHEMA = "oc.instance-update/1"
 UPDATE_MANAGE = "account.manage"
@@ -133,20 +135,21 @@ class InstanceUpdate:
             require_permission(actor.permissions, UPDATE_MANAGE)
         if self.update_root is None:
             raise UpdateRejected("unmanaged", "这个 OC 不由 Linux 云端安装器管理更新。")
-        if self.request_root.is_symlink() or not self.request_root.is_dir():
-            raise UpdateRejected("request_unavailable", "更新服务尚未准备好，请重新运行官方安装程序。")
-        temporary = self.request_root / f".check.{os.getpid()}"
         try:
-            temporary.write_text("check-official-release\n", encoding="ascii")
-            os.chmod(temporary, 0o600)
-            os.replace(temporary, self.request_path)
-        except OSError as error:
+            boundary = DirectoryBoundary(self.request_root)
+        except (OSError, UnsafePath, NotImplementedError):
+            raise UpdateRejected("request_unavailable", "更新服务尚未准备好，请重新运行官方安装程序。")
+        try:
+            with boundary.open_dir() as request_fd:
+                atomic_replace_at(
+                    request_fd,
+                    "check",
+                    b"check-official-release\n",
+                    mode=0o600,
+                    max_bytes=64,
+                )
+        except (OSError, UnsafePath, FileConflict, NotImplementedError) as error:
             raise UpdateRejected("request_failed", "没有成功提交更新请求，请稍后重试。") from error
-        finally:
-            try:
-                temporary.unlink()
-            except FileNotFoundError:
-                pass
         emit_change(self.changes, "system", "system://update", scope={
             "read_path": "/v1/system/update", "aggregate": True,
         })
