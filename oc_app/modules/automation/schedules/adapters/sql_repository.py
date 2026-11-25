@@ -71,6 +71,15 @@ class SqlScheduleRepository(SQLiteRepository):
             ).fetchall()
         return [json.loads(row["doc"]) for row in rows]
 
+    def next_due_at(self, principal_ref: str) -> str | None:
+        with self._read() as connection:
+            row = connection.execute(
+                "SELECT MIN(next_due_at) AS due FROM automation_schedule "
+                "WHERE principal_ref=? AND state='on' AND next_due_at IS NOT NULL",
+                (principal_ref,),
+            ).fetchone()
+        return row["due"] if row is not None else None
+
     def save(self, schedule: dict, *, expected_revision: int | None = None) -> dict:
         with self._write() as connection:
             row = connection.execute(

@@ -238,6 +238,16 @@ class AutomationApplication:
         except (PermissionError, KeyError, ValueError):
             return {"ok": False, "settled": []}
 
+    def next_schedule_due(self) -> str | None:
+        """When the person's next schedule falls due, for a caller that keeps time itself."""
+
+        if self.schedules is None:
+            return None
+        try:
+            return self.schedules.next_due_at()
+        except (PermissionError, KeyError, ValueError):
+            return None
+
     def attention(self) -> dict:
         """What waits for this person, and where the unseen changes are."""
 

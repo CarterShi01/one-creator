@@ -11,6 +11,7 @@ it is shown belong to the HTTP adapter that serves the stream (ADR 0173).
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 from collections.abc import Awaitable, Callable, Mapping
@@ -52,6 +53,13 @@ def _encode(frame: Frame, sequence: int | None) -> dict[str, str]:
     return encoded
 
 
+async def _closed(on_close: Callable[[], object] | None) -> None:
+    if on_close is not None:
+        result = on_close()
+        if inspect.isawaitable(result):
+            await result
+
+
 @dataclass(slots=True)
 class EventStream:
     publisher: ChangePublisher
@@ -68,8 +76,7 @@ class EventStream:
         """Serve one already-authenticated caller until it leaves or is refused."""
 
         if not self.publisher.available:
-            if on_close is not None:
-                on_close()
+            await _closed(on_close)
             await send_json(send, 503, {"error": "source_unavailable"})
             return
         await EventSourceResponse(
@@ -133,8 +140,7 @@ class EventStream:
                         event_task.cancel()
                         await asyncio.gather(event_task, return_exceptions=True)
         finally:
-            if on_close is not None:
-                on_close()
+            await _closed(on_close)
 
 
 __all__ = ["EventStream", "Frame", "Recheck", "Render"]

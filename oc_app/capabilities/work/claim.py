@@ -34,13 +34,17 @@ class NextTask(Tool):
 
     async def invoke(self, agent: str, project: str | None = None,
                      machine: str | None = None, slot: int | None = None) -> dict:
+        automation = services(self).automation_api
         if machine:
-            # A hosting computer asks every few seconds: the person's due schedules
-            # are settled here, so a schedule runs on time while hosting is on.
-            services(self).automation_api.settle_schedules("hosting")
-        return services(self).work_lease_api.next_task(
+            # The person's due schedules are settled when a hosting computer asks.
+            automation.settle_schedules("hosting")
+        answer = services(self).work_lease_api.next_task(
             agent, project, machine=machine, slot=slot,
         )
+        if machine and isinstance(answer, dict):
+            # The computer keeps the time and asks again when the next one falls due.
+            answer = {**answer, "next_due_at": automation.next_schedule_due()}
+        return answer
 
 
 class ClaimTask(Tool):
