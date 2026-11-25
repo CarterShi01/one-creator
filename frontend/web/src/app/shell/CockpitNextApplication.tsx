@@ -36,7 +36,7 @@ function MobileNavigation({ active, branches, moreOpen, onOpenMore, moreButtonRe
 }
 
 function BrowserWorkspaceShell({ principal, onLogout, controller }: WorkspaceShellProps) {
-  const { surface, active, branches, online } = controller;
+  const { surface, active, branches } = controller;
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [compactNavigation, setCompactNavigation] = useState(() => window.matchMedia("(max-width: 1023px)").matches);
@@ -70,7 +70,7 @@ function BrowserWorkspaceShell({ principal, onLogout, controller }: WorkspaceShe
     <a className="oc-skip-link" href="#oc-next-workspace">跳到主要工作面</a>
     <F0ContextShell
       label={`${PRODUCT_NAME} 工作台应用壳`}
-      systemBar={<SystemTopBar path={breadcrumbFor(branches, active, currentSurfaceId)} navigationExpanded={compactNavigation ? navigationOpen : !navigationCollapsed} online={online} accountEmail={accountEmail} accountName={accountName} handbookHref={handbook.href} onToggleNavigation={toggleNavigation} onLogout={onLogout} />}
+      systemBar={<SystemTopBar path={breadcrumbFor(branches, active, currentSurfaceId)} navigationExpanded={compactNavigation ? navigationOpen : !navigationCollapsed} accountEmail={accountEmail} accountName={accountName} handbookHref={handbook.href} onToggleNavigation={toggleNavigation} onLogout={onLogout} />}
       navigation={<div className="oc-web-navigation">
         <ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={navigationCollapsed} version={appVersion} buildRevision={buildRevision} branches={branches} onNavigate={navigateFromTree} />
         {/* The bottom left is this page's own settings (外观) and help; the top right is the person. */}
@@ -82,7 +82,6 @@ function BrowserWorkspaceShell({ principal, onLogout, controller }: WorkspaceShe
         <button type="button" onClick={() => setNavigationOpen(false)} aria-label="关闭业务导航">×</button><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} branches={branches} onNavigate={(href, restoreFocus) => navigateFromTree(href, restoreFocus, true)} />
       </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><strong>项目、团队与主机</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} branches={branches.filter((item) => !PRIMARY_MOBILE_DOMAINS.includes(item.id))} onNavigate={(href, restoreFocus) => { navigate(href, restoreFocus); setMoreOpen(false); }} /></div></MobileSheet> : undefined}
     />
-    <p className="oc-next-mobile-network" hidden={online} role="status">当前离线，可继续查看已读内容，写入不会提交。</p>
     <MobileNavigation active={active} branches={branches} moreOpen={moreOpen} moreButtonRef={moreButtonRef} onOpenMore={() => setMoreOpen(true)} />
   </>;
 }

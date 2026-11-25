@@ -17,8 +17,6 @@ import "./system-top-bar.css";
  */
 export function SystemTopBar({ navigationExpanded, accountEmail, accountName, path, onToggleNavigation, onLogout }: {
   readonly navigationExpanded: boolean;
-  /** Shown by SyncStatus, which reads the connection state itself. */
-  readonly online: boolean;
   readonly accountEmail: string;
   readonly accountName: string;
   readonly handbookHref: string;
