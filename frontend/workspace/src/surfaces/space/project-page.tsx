@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildProjectTree, type ProjectTreeNode, type RouteSnapshot } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
 import type { ProjectDocumentEntry } from "@oc/contract/project-documents";
-import { queryKeys, spaceApi, spaceFilesApi, spaceQueries, useSeen, whenLabel } from "@/query";
+import { queryKeys, spaceApi, spaceFilesApi, spaceQueries, useAfterPrimary, useSeen, whenLabel } from "@/query";
 import type { ActionTarget } from "@/query";
 import { MAX_RESOURCE_WRITE_BYTES } from "@/query/views/authority";
 import { MarkdownView, Skeleton, isMarkdownPath } from "@/ui";
@@ -54,8 +54,8 @@ function writable(path: string, roots: ReadonlySet<string>): boolean {
 }
 
 /** The top-level folders of one Project that the person edits, as the server reports them. */
-function useEditableRoots(project: string): ReadonlySet<string> {
-  const listing = useQuery({ ...spaceQueries.resources(project, ""), enabled: Boolean(project) });
+function useEditableRoots(project: string, ready = true): ReadonlySet<string> {
+  const listing = useQuery({ ...spaceQueries.resources(project, ""), enabled: Boolean(project) && ready });
   return useMemo(() => new Set((listing.data?.entries ?? []).filter((entry) => entry.editable).map((entry) => entry.name)), [listing.data]);
 }
 
@@ -429,7 +429,8 @@ export function ProjectsPage({ route, onNavigate }: {
   useEffect(() => { setReceipt(null); }, [slug]);
 
   // Handlers read the selection at the moment they run.
-  const editable = useEditableRoots(slug);
+  // The Project itself comes first; its folders are read once the index has answered.
+  const editable = useEditableRoots(slug, useAfterPrimary(!index.isPending));
   const live = useRef({ slug, route, path: route.params.path ?? "", doc: route.params.doc ?? "", editable });
   live.current = { slug, route, path: route.params.path ?? "", doc: route.params.doc ?? "", editable };
   const uploadDirectory = writable(route.params.path ?? "", editable) && (route.params.path ?? "").startsWith("resources") ? route.params.path! : "resources";
@@ -586,7 +587,7 @@ export function ProjectsPage({ route, onNavigate }: {
         validate={validFile} onConfirm={upload} />
     </>;
 
-  return <ResourcePage module="project" target={target} scope={project?.title ?? (slug || "全部项目")} label="项目"
+  return <ResourcePage module="project" primaryPending={index.isPending} target={target} scope={project?.title ?? (slug || "全部项目")} label="项目"
     heading={{ title: "项目", summary: index.isPending ? "正在读取…" : `${total} 个项目` }}
     filters={slug ? undefined : <ProjectFilters route={route} onNavigate={onNavigate} />}
     collection={collection} object={object} onNavigate={onNavigate} />;

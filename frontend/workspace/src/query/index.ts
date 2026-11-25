@@ -22,7 +22,7 @@ export {
 } from "./views/resource-activity";
 export type { ActivityEntry, ChangeNotice } from "./views/resource-activity";
 export { probeQueries } from "./probe.queries";
-export { SECONDARY_READ_CEILING_MS, useAfterPrimary, useReadsSettled } from "./staging";
+export { SECONDARY_READ_CEILING_MS, announceFirstPaint, useAfterFirstPaint, useAfterPrimary, useReadsSettled } from "./staging";
 export { spaceApi } from "./space.api";
 export { spaceQueries } from "./space.queries";
 export { workApi } from "./work.api";

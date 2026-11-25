@@ -6,7 +6,7 @@ import type { ResidentAutomationSummary, ResidentProvider, ResidentRun } from "@
 import { F5DenseOperations } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, Skeleton } from "@/ui";
 import {
-  agentQueries, automationQueries, hubApi, hubQueries, invalidateAfterReceipt, queryKeys, taskDetailHref, taskFromRef, taskProjectLabel, useAfterPrimary,
+  agentQueries, automationQueries, hubApi, hubQueries, invalidateAfterReceipt, queryKeys, taskDetailHref, taskFromRef, taskProjectLabel,
 } from "@/query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { runningHref } from "./running-surface";
@@ -304,14 +304,12 @@ export function SchedulesSurface({ route, navigation, onNavigate }: {
   readonly onNavigate: (href: string) => void;
 }) {
   const page = useQuery(hubQueries.schedules());
-  // The Agent-side list is its own section below: read it after OC's own schedules.
-  const agentSideReady = useAfterPrimary(!page.isPending);
-  const agentSide = useQuery({ ...automationQueries.page(), enabled: agentSideReady });
+  const agentSide = useQuery(automationQueries.page());
   const scheduleId = route.params.sel ?? "";
   const jobRef = route.params.job ?? "";
   const creating = route.params.act === "new";
   const [example, setExample] = useState<Partial<Draft> | null>(null);
-  if (page.isPending) return <section className="oc-m6-today-state">{navigation}<Skeleton label="正在读取定时" rows={5} /></section>;
+  if (page.isPending) return <section className="oc-m6-today-state"><Skeleton label="正在读取定时" rows={5} /></section>;
   // OC's own schedules unreadable: say so, and still show what the Agents reported.
   const unreadable = page.isError && page.data === undefined;
   const data: SchedulePage = page.data ?? { ok: true, schema: "oc.automation-schedules/1", schedules: [], missed_last_day: 0,

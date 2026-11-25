@@ -377,7 +377,7 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     : <div className="oc-agent-state" role="alert"><p>找不到这个 Agent，它的连接可能已被撤销。</p>
       <button type="button" onClick={() => onNavigate(CONNECTED_HREF)}>回到全部 Agent</button></div>;
 
-  return <ResourcePage module="agent" target={target} label="Agent" onNavigate={onNavigate}
+  return <ResourcePage module="agent" target={target} label="Agent" onNavigate={onNavigate} primaryPending={dispatch.isPending}
     heading={connect && !key ? { title: "接入新 Agent", summary: "一个 MCP 地址，加上你在浏览器里同意一次" } : { title: "Agent", summary }}
     scope={target?.title ?? "全部 Agent"} collection={collection} object={object} />;
 }

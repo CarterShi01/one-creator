@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { OcAction } from "@oc/contract/actions";
-import { actionKindOf, actorLabel, freshPaths, ribbonSentence, whenLabel } from "@/query";
+import { actionKindOf, actorLabel, freshPaths, ribbonSentence, useAfterPrimary, whenLabel } from "@/query";
 import type { ActionTarget, ActivityEntry, ResourceModule } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
-import { Dialog } from "@/ui/primitives";
+import { Dialog, Skeleton } from "@/ui/primitives";
 import { IdentityBand } from "@/ui/patterns";
 import { BUILTIN_DIRECT_ACTIONS, registerDirectActions, runDirectAction } from "./direct-actions";
 import type { ConfirmRequest, DirectActionContext } from "./direct-actions";
@@ -67,7 +67,7 @@ function ActivityRows({ entries, self, lastCopy }: {
  * - Task status words come from `TASK_STATUS_LABEL` (@oc/contract/task); the
  *   unattended run on a person's computer is called 托管 everywhere on 工作.
  */
-export function ResourcePage({ module, target, scope, heading, tabs, filters, collection, object, onNavigate, label }: {
+export function ResourcePage({ module, target, scope, heading, tabs, filters, collection, object, onNavigate, label, primaryPending = false }: {
   readonly module: ResourceModule;
   /** The selected object; absent on the collection. */
   readonly target?: ActionTarget | undefined;
@@ -85,10 +85,17 @@ export function ResourcePage({ module, target, scope, heading, tabs, filters, co
   readonly onNavigate: (href: string) => void;
   /** Accessible name of the page, e.g. 「项目」. */
   readonly label: string;
+  /**
+   * The page's own first read has not answered yet. The ribbon, Review and
+   * Activity reads wait for it (or a short ceiling), so a first open asks the
+   * server for what the page shows before what its rails show.
+   */
+  readonly primaryPending?: boolean;
 }) {
-  const ribbon = useRibbon(module, target);
-  const review = useReview(module, target);
-  const activity = useActivity(module, target);
+  const ready = useAfterPrimary(!primaryPending);
+  const ribbon = useRibbon(module, target, ready);
+  const review = useReview(module, target, ready);
+  const activity = useActivity(module, target, ready);
   const [copied, setCopied] = useState<CopyNotice | null>(null);
   const [previewing, setPreviewing] = useState<OcAction | null>(null);
   const [notice, setNotice] = useState<{ readonly text: string; readonly failed: boolean } | null>(null);
@@ -165,16 +172,16 @@ export function ResourcePage({ module, target, scope, heading, tabs, filters, co
         {selected ? <div className="oc-resource-page__object">{object}</div> : null}
         <aside className="oc-resource-page__rail" aria-label="待决定与改动记录">
           <section ref={reviewRef} tabIndex={-1} aria-labelledby="oc-resource-review-title">
-            <h2 id="oc-resource-review-title">等你决定 <span className="oc-resource-page__count">{review.items.length}</span></h2>
+            <h2 id="oc-resource-review-title">等你决定 {review.pending && !review.items.length ? null : <span className="oc-resource-page__count">{review.items.length}</span>}</h2>
             {review.failed ? <p role="alert" className="oc-resource-muted">待决定的内容暂时读不到。</p>
               : review.items.length ? review.items.map((item) => <ReviewCard key={item.key} item={item} />)
-              : review.pending ? null : <p className="oc-resource-muted">现在没有等你决定的改动。</p>}
+              : review.pending ? <Skeleton variant="lines" rows={2} label="正在读取待决定的内容" /> : <p className="oc-resource-muted">现在没有等你决定的改动。</p>}
           </section>
           <section ref={activityRef} tabIndex={-1} aria-labelledby="oc-resource-activity-title">
             <h2 id="oc-resource-activity-title">改动记录</h2>
             {activity.failed ? <p role="alert" className="oc-resource-muted">改动记录暂时读不到。</p>
               : activity.entries.length ? <ActivityRows entries={activity.entries} self={activity.self} lastCopy={lastCopy} />
-              : activity.pending ? null : <p className="oc-resource-muted">还没有改动记录。</p>}
+              : activity.pending ? <Skeleton variant="lines" rows={3} label="正在读取改动记录" /> : <p className="oc-resource-muted">还没有改动记录。</p>}
           </section>
         </aside>
       </div>

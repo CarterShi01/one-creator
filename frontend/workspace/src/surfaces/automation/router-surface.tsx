@@ -6,7 +6,7 @@ import type {
 import { F10SettingsAdmission } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, Skeleton } from "@/ui";
 import { Menu } from "@/ui/primitives";
-import { agentQueries, hubApi, hubQueries, instantLabel, invalidateAfterReceipt, queryKeys, useAfterPrimary } from "@/query";
+import { agentQueries, hubApi, hubQueries, instantLabel, invalidateAfterReceipt, queryKeys } from "@/query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { getPlatformBridge } from "@/platform/runtime";
 import { agoLabel, autonomyLabel, decisionSentence, handlingLabel, healthLabel, intervalLabel, withEndpoint } from "./hub-labels";
@@ -175,9 +175,7 @@ export function RouterSurface({ navigation, onNavigate }: {
   readonly onNavigate: (href: string) => void;
 }) {
   const overview = useQuery(hubQueries.overview());
-  // The connect address is read after the router's own state.
-  const setupReady = useAfterPrimary(!overview.isPending);
-  const setup = useQuery({ ...agentQueries.setupInstruction(), enabled: setupReady });
+  const setup = useQuery(agentQueries.setupInstruction());
   const [changing, setChanging] = useState(false);
   const [removing, setRemoving] = useState(false);
   const refresh = () => invalidateAfterReceipt([queryKeys.hub.all]);
@@ -187,7 +185,7 @@ export function RouterSurface({ navigation, onNavigate }: {
   });
   const setState = useMutation({ mutationFn: (state: "on" | "paused") => hubApi.setSeatState(state), onSuccess: refresh });
   const remove = useMutation({ mutationFn: () => hubApi.removeSeat(), onSuccess: async () => { setRemoving(false); await refresh(); } });
-  if (overview.isPending) return <section className="oc-m6-today-state">{navigation}<Skeleton variant="page" label="正在读取中控" /></section>;
+  if (overview.isPending) return <section className="oc-m6-today-state"><Skeleton variant="page" label="正在读取中控" /></section>;
   if (overview.isError && overview.data === undefined) return <section className="oc-m6-today-state" role="alert"><h1>中控暂时读取不到</h1><p>{overview.error instanceof Error ? overview.error.message : "连接失败"}</p><button type="button" onClick={() => void overview.refetch()}>重新读取</button></section>;
   const page = overview.data;
   const seat = page.seat;

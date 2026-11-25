@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AttentionMark } from "@/ui";
 import { NavigationIcon } from "@/ui/enterprise";
 import { Popover } from "@/ui/primitives";
-import { hubQueries, messageHref, messageTarget } from "@/query";
+import { hubQueries, messageHref, messageTarget, useAfterFirstPaint } from "@/query";
 import "./attention-bell.css";
 
 const ALL_HREF = "/cockpit?v=automation&automation_view=messages";
@@ -15,7 +15,9 @@ const ALL_HREF = "/cockpit?v=automation&automation_view=messages";
  */
 export function AttentionBell({ onNavigate }: { readonly onNavigate: (href: string) => void }) {
   const [open, setOpen] = useState(false);
-  const attention = useQuery(hubQueries.attention());
+  // The bell follows the page: on a first open the page's own read goes first.
+  const ready = useAfterFirstPaint();
+  const attention = useQuery({ ...hubQueries.attention(), enabled: ready || open });
   const waiting = attention.data?.waiting ?? 0;
   const items = attention.data?.items ?? [];
   const go = (href: string) => { setOpen(false); onNavigate(href); };

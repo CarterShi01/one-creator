@@ -318,7 +318,7 @@ export function TeamPage({ route, onNavigate }: {
     : <div className="oc-team-state" role="alert"><p>找不到这个成员，它可能已被改名或移除。</p>
       <button type="button" onClick={() => onNavigate("/cockpit?v=team")}>回到整个团队</button></div>;
 
-  return <ResourcePage module="team" target={target} label="团队" onNavigate={onNavigate}
+  return <ResourcePage module="team" target={target} label="团队" onNavigate={onNavigate} primaryPending={loading}
     heading={{ title: "团队", summary: loading ? "" : counts.join(" · ") }}
     filters={name ? undefined : <input type="search" aria-label="搜索成员" placeholder="搜索成员" value={query} onChange={(event) => setQuery(event.target.value)} />}
     scope={selected?.title ?? (name || "整个团队")} collection={collection} object={object} />;

@@ -7,19 +7,19 @@ import { useQuery } from "@tanstack/react-query";
 import {
   actionsQueries, activityFromAgentChanges, activityFromHistory, activityPath, agentKnowledgeApi, changeNotices,
   filterActivity, filterReview, hubQueries, markReceipts, operationsApi, probeQueries, queryKeys, reviewFromAttention,
-  reviewFromDrafts, reviewFromSessions, ribbonActions, ribbonGroups, spaceFilesApi,
+  reviewFromDrafts, reviewFromSessions, ribbonActions, ribbonGroups, spaceFilesApi, useAfterFirstPaint,
 } from "@/query";
 import type { ActionTarget, ActivityEntry, ResourceModule, ReviewItem, RibbonGroup } from "@/query";
 import type { OcAction } from "@oc/contract/actions";
 import { directActionsVersion, knowsCommand, observeDirectActions } from "./direct-actions";
 
 /** The selection's actions, grouped for the ribbon; Review always has its rail buttons. */
-export function useRibbon(module: ResourceModule, target?: ActionTarget): {
+export function useRibbon(module: ResourceModule, target?: ActionTarget, ready = true): {
   readonly actions: readonly OcAction[];
   readonly groups: readonly RibbonGroup[];
   readonly pending: boolean;
 } {
-  const catalog = useQuery(actionsQueries.catalog());
+  const catalog = useQuery({ ...actionsQueries.catalog(), enabled: ready });
   const handlers = useSyncExternalStore(observeDirectActions, directActionsVersion);
   return useMemo(() => {
     const actions = ribbonActions(catalog.data?.actions ?? [], module, target, knowsCommand);
@@ -32,20 +32,21 @@ export function useRibbon(module: ResourceModule, target?: ActionTarget): {
  * Review cards for the page. The attention kinds come from `/v1/attention`;
  * 归档方案 and 团队草案 read their own lists only on the page that shows them.
  */
-export function useReview(module: ResourceModule, target?: ActionTarget): {
+export function useReview(module: ResourceModule, target?: ActionTarget, ready = true): {
   readonly items: readonly ReviewItem[];
   readonly pending: boolean;
   readonly failed: boolean;
 } {
-  const attention = useQuery(hubQueries.attention());
+  const shellReady = useAfterFirstPaint();
+  const attention = useQuery({ ...hubQueries.attention(), enabled: ready && shellReady });
   const sessions = useQuery({
-    queryKey: queryKeys.agent.sessions(""), enabled: module === "agent", staleTime: 10_000, retry: false,
+    queryKey: queryKeys.agent.sessions(""), enabled: ready && module === "agent", staleTime: 10_000, retry: false,
     queryFn: ({ signal }) => agentKnowledgeApi.sessions("", signal, 200),
   });
   const drafts = useQuery({
     queryKey: [...queryKeys.operations.all, "drafts"] as const,
     queryFn: ({ signal }) => operationsApi.drafts(signal),
-    enabled: module === "team", staleTime: 10_000, retry: false,
+    enabled: ready && module === "team", staleTime: 10_000, retry: false,
   });
   return useMemo(() => {
     const items: ReviewItem[] = [...reviewFromAttention(attention.data?.items ?? [])];
@@ -64,7 +65,7 @@ export function useReview(module: ResourceModule, target?: ActionTarget): {
  * marked from the open Agent change notices. The resource stream invalidates
  * both reads, so a receipt appears without a reload.
  */
-export function useActivity(module: ResourceModule, target?: ActionTarget): {
+export function useActivity(module: ResourceModule, target?: ActionTarget, ready = true): {
   readonly entries: readonly ActivityEntry[];
   readonly self: string;
   readonly pending: boolean;
@@ -74,9 +75,9 @@ export function useActivity(module: ResourceModule, target?: ActionTarget): {
   const history = useQuery({
     queryKey: queryKeys.spaceFiles.history(path ?? ""),
     queryFn: ({ signal }) => spaceFilesApi.history(path!, "", signal),
-    enabled: path !== null, staleTime: 5_000, retry: false,
+    enabled: ready && path !== null, staleTime: 5_000, retry: false,
   });
-  const notices = useQuery(hubQueries.messages("open", "change"));
+  const notices = useQuery({ ...hubQueries.messages("open", "change"), enabled: ready });
   const principal = useQuery(probeQueries.principal());
   return useMemo(() => {
     const rows = [

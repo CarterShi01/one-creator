@@ -1,25 +1,68 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 
+/**
+ * Staging of a first open. The server answers reads one after another, so on
+ * a window with nothing cached the order of reads is the order things appear.
+ * A page reads what its first paint shows first; the rest (rails, badges,
+ * labels) follows once that has answered, or after a short ceiling. With cached
+ * data every primary read is already settled and nothing is held back.
+ */
+
 /** How long a secondary read waits for a slow primary one before it goes anyway. */
 export const SECONDARY_READ_CEILING_MS = 4_000;
 
+let firstPaint = false;
+const firstPaintListeners = new Set<() => void>();
+
+/** Some page has shown its primary content: shell-wide secondary reads may start. */
+export function announceFirstPaint(): void {
+  if (firstPaint) return;
+  firstPaint = true;
+  for (const listener of [...firstPaintListeners]) listener();
+}
+
+function observeFirstPaint(listener: () => void): () => void {
+  firstPaintListeners.add(listener);
+  return () => { firstPaintListeners.delete(listener); };
+}
+
+/** Test seam: forget that a page has painted. */
+export function resetFirstPaintForTest(): void { firstPaint = false; }
+
+function useCeiling(open: boolean, ceilingMs: number): boolean {
+  const [elapsed, setElapsed] = useState(false);
+  useEffect(() => {
+    if (open || elapsed) return;
+    const timer = setTimeout(() => setElapsed(true), ceilingMs);
+    return () => clearTimeout(timer);
+  }, [open, elapsed, ceilingMs]);
+  return elapsed;
+}
+
 /**
  * Whether a page's secondary reads may start: once its primary read has
- * settled (data or error), or after a short ceiling. A first open then asks the
- * server for what the first paint shows before anything else, instead of
- * queueing every read of the page at once. With cached data the primary read
- * is already settled, so nothing is held back. Once open it stays open.
+ * settled (data or error), or after the ceiling. Once open it stays open.
  */
 export function useAfterPrimary(primarySettled: boolean, ceilingMs = SECONDARY_READ_CEILING_MS): boolean {
-  const [open, setOpen] = useState(primarySettled);
+  const [settled, setSettled] = useState(primarySettled);
   useEffect(() => {
-    if (open) return;
-    if (primarySettled) { setOpen(true); return; }
-    const timer = setTimeout(() => setOpen(true), ceilingMs);
-    return () => clearTimeout(timer);
-  }, [open, primarySettled, ceilingMs]);
-  return open || primarySettled;
+    if (!primarySettled) return;
+    setSettled(true);
+    announceFirstPaint();
+  }, [primarySettled]);
+  const elapsed = useCeiling(settled || primarySettled, ceilingMs);
+  return settled || primarySettled || elapsed;
+}
+
+/**
+ * Whether shell-wide secondary reads (the attention bell, navigation marks)
+ * may start: once any page has shown its primary content, or after the ceiling.
+ */
+export function useAfterFirstPaint(ceilingMs = SECONDARY_READ_CEILING_MS): boolean {
+  const painted = useSyncExternalStore(observeFirstPaint, () => firstPaint, () => firstPaint);
+  const elapsed = useCeiling(painted, ceilingMs);
+  return painted || elapsed;
 }
 
 /**

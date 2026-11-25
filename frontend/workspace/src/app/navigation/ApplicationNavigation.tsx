@@ -2,7 +2,7 @@ import { useEffect, type MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AttentionMark } from "@/ui";
 import { NavigationIcon } from "@/ui/enterprise";
-import { hubQueries } from "@/query";
+import { hubQueries, useAfterFirstPaint } from "@/query";
 import { useWorkspaceUi } from "@/state";
 import { activeNavigationPath, navigationNodeIsCurrent, type DomainId, type NavigationBranch, type NavigationNode } from "./navigation.model";
 import "./application-navigation.css";
@@ -24,7 +24,8 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
 }) {
   // What waits for the person in each module, and where an Agent changed
   // something they have not looked at yet. Missing data shows no mark.
-  const attention = useQuery(hubQueries.attention()).data?.modules;
+  const attentionReady = useAfterFirstPaint();
+  const attention = useQuery({ ...hubQueries.attention(), enabled: attentionReady }).data?.modules;
   const mark = (node: NavigationNode) => node.attention && attention?.[node.attention]
     ? <AttentionMark waiting={attention[node.attention].waiting} unseen={attention[node.attention].unseen} /> : null;
   const expandedNodeIds = useWorkspaceUi((state) => state.expandedNodeIds);

@@ -470,7 +470,7 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
     : object.isPending ? <Skeleton variant="page" label="正在读取任务" />
     : object.isError && !task ? <div className="oc-work-state" role="alert"><h1>这件任务没有读到</h1><p>{failure(object.error, "请检查任务是否仍然存在。")}</p></div>
     : task ? <TaskObject task={task} mode={view === "dag" ? "dag" : "board"} relation={relation} filter={route.params.project || undefined} onNavigate={onNavigate} /> : null;
-  return <ResourcePage module="work" target={target} label="工作" onNavigate={onNavigate}
+  return <ResourcePage module="work" target={target} label="工作" onNavigate={onNavigate} primaryPending={!primarySettled}
     heading={{ title: "工作", summary: route.params.project ? `只看 ${route.params.project === "none" ? "无项目" : route.params.project}` : "" }}
     tabs={tabs} filters={filters}
     scope={task?.title ?? (objectId ? `#${objectId}` : route.params.project ? `项目 ${route.params.project === "none" ? "无项目" : route.params.project}` : "全部任务")}

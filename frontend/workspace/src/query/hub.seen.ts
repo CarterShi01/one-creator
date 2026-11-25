@@ -5,6 +5,7 @@ import { queryClient } from "./client";
 import { hubApi } from "./hub.api";
 import { hubQueries } from "./hub.queries";
 import { queryKeys } from "./keys";
+import { useAfterFirstPaint } from "./staging";
 
 const pending = new Set<string>();
 
@@ -14,7 +15,8 @@ const pending = new Set<string>();
  * unseen change, so opening a page costs no request in the common case.
  */
 export function useSeen(module: AttentionModule, subjectRef: string | null | undefined): void {
-  const attention = useQuery({ ...hubQueries.attention(), refetchInterval: false });
+  // Read once the page itself has painted: the dot is not what a first open waits for.
+  const attention = useQuery({ ...hubQueries.attention(), refetchInterval: false, enabled: useAfterFirstPaint() });
   const unseen = attention.data?.modules[module]?.unseen ?? 0;
   useEffect(() => {
     if (!subjectRef || !unseen || pending.has(subjectRef)) return;

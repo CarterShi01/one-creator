@@ -134,7 +134,7 @@ export function MessagesSurface({ route, navigation, onNavigate, showBrowserPush
   // The totals and the type list only label the page: read them after the messages.
   const labelsReady = useAfterPrimary(!page.isPending);
   const overview = useQuery({ ...hubQueries.overview(), enabled: labelsReady });
-  if (page.isPending) return <section className="oc-m6-today-state">{navigation}<Skeleton label="正在读取消息" rows={6} /></section>;
+  if (page.isPending) return <section className="oc-m6-today-state"><Skeleton label="正在读取消息" rows={6} /></section>;
   if (page.isError && page.data === undefined) return <section className="oc-m6-today-state" role="alert"><h1>消息暂时读取不到</h1><p>{page.error instanceof Error ? page.error.message : "连接失败"}</p><button type="button" onClick={() => void page.refetch()}>重新读取</button></section>;
   const rows = page.data.messages;
   const selected = route.params.msg ? rows.find((item) => item.message.message_id === route.params.msg) : undefined;

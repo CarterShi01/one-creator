@@ -1,8 +1,8 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { formatRoute, resolveSurface, surfaceSupportsPlatform, type RouteSnapshot } from "@frontend/frontend-core";
 import { AppSettingsSurface, AutomationHubSurface, ConnectionSurface, M6SystemSurface, ProjectsPage, appSettingsLabel } from "@/surfaces";
 import { Skeleton, UnsupportedSurfaceHandoff } from "@/ui";
-import { useSeen } from "@/query";
+import { announceFirstPaint, useReadsSettled, useSeen } from "@/query";
 import { breadcrumbFor, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
 import { currentSurfacePlatform, getWorkspacePresentation } from "@/platform/presentation";
@@ -13,11 +13,29 @@ const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((mod
 const AgentPage = lazy(() => import("@/surfaces/agent").then((module) => ({ default: module.AgentPage })));
 const WorkPage = lazy(() => import("@/surfaces/work").then((module) => ({ default: module.WorkPage })));
 
+const ALL_READS: readonly unknown[] = [];
+
+function SurfaceCodeLoading({ onLoading }: { readonly onLoading: (loading: boolean) => void }) {
+  useEffect(() => { onLoading(true); return () => onLoading(false); }, [onLoading]);
+  return <section className="oc-next-surface-loading"><Skeleton variant="page" label="正在载入工作面" /></section>;
+}
+
 export function SurfaceWorkspace({ route, active }: {
   readonly route: RouteSnapshot;
   readonly active: DomainId | null;
 }) {
   const surface = resolveSurface(formatRoute(route));
+  // A page with nothing left to wait for has painted: the shell's own secondary
+  // reads (bell, navigation marks) may go. Pages with a primary read announce
+  // this sooner themselves.
+  const settled = useReadsSettled(ALL_READS);
+  // A page whose code is still loading has not asked for anything yet.
+  const [loadingCode, setLoadingCode] = useState(false);
+  useEffect(() => {
+    if (!settled || loadingCode) return;
+    const timer = setTimeout(announceFirstPaint, 50);
+    return () => clearTimeout(timer);
+  }, [settled, loadingCode]);
   const crumbs = breadcrumbFor(navigationBranches, active, surface.surfaceId);
   const title = surface.surfaceId === "app.settings" ? appSettingsLabel() : crumbs.map((node) => node.label).join(" / ") || PRODUCT_NAME;
   const desktop = getWorkspacePresentation() === "desktop";
@@ -43,7 +61,7 @@ export function SurfaceWorkspace({ route, active }: {
   const isAppSettings = surface.surfaceId === "app.settings";
   const isConnection = surface.surfaceId === "app.connection";
   const isWork = surface.surfaceId.startsWith("work.");
-  const fallback = <section className="oc-next-surface-loading"><Skeleton variant="page" label="正在载入工作面" /></section>;
+  const fallback = <SurfaceCodeLoading onLoading={setLoadingCode} />;
   const props = { surfaceId: surface.surfaceId, route, onNavigate: navigateWorkspace };
   return <div className="oc-next-surface" data-workspace-surface={surface.surfaceId}>
     {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong></header> : null}
