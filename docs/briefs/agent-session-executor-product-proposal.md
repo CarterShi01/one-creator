@@ -10,6 +10,9 @@
 >
 > 第二版加入机器 → Agent → Session 资源树、三类对象详情和跨资源产出去向；实现从分支
 > `feat/agent-session-resource-tree` 开始。文中的合同仍以实际合入代码和测试为准。
+>
+> 测试与发布机器的升级顺序、验收矩阵、停止条件和回填模板见
+> [测试发布交接](agent-session-executor-release-handoff.md)。
 
 ## 1. 结论
 
