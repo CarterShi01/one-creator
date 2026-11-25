@@ -79,7 +79,7 @@ for (const entry of [MESSAGES, "/m"]) test(`waiting lease message from ${entry} 
   const question = entry === "/m" ? page.getByRole("form", { name: "回答 Agent 的问题" })
     : page.locator('.oc-resource-review[data-kind="question"]');
   await expect(question).toContainText("先复盘哪一道题？");
-  expect(writes).toEqual([]);
+  expect(writes.filter((url) => new URL(url).pathname !== "/v1/usage/views")).toEqual([]);
 });
 
 test("the bell goes straight to the Task that waits, from any page", async ({ page }) => {

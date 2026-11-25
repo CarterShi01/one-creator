@@ -73,7 +73,24 @@ export function useAfterFirstPaint(ceilingMs = SECONDARY_READ_CEILING_MS): boole
 export function useReadsSettled(prefix: QueryKey): boolean {
   const client = useQueryClient();
   const cache = client.getQueryCache();
-  const subscribe = useCallback((notify: () => void) => cache.subscribe(notify), [cache]);
+  const subscribe = useCallback((notify: () => void) => {
+    let live = true;
+    let scheduled = false;
+    const unsubscribe = cache.subscribe(() => {
+      if (scheduled) return;
+      scheduled = true;
+      // A child can add its first query while React is rendering that child.
+      // QueryCache publishes synchronously, but notifying the parent external-
+      // store subscriber in that render produces a cross-component update.
+      // Coalesce those publications after the current stack; React rechecks
+      // the snapshot on subscribe and after every notification.
+      queueMicrotask(() => {
+        scheduled = false;
+        if (live) notify();
+      });
+    });
+    return () => { live = false; unsubscribe(); };
+  }, [cache]);
   const key = JSON.stringify(prefix);
   const snapshot = useCallback(() => {
     const active = cache.findAll({ queryKey: JSON.parse(key) as QueryKey }).filter((query) => query.isActive());

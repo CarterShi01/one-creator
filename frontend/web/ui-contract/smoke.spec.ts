@@ -833,7 +833,7 @@ test("M9 Agent connection selection survives refresh and Back", async ({ page })
   await page.goto("/cockpit?v=agent&agent_view=connections&agent=agent-claude-studio");
   await expect(page.getByRole("heading", { level: 1, name: "Claude Code · Singapore 2" })).toBeVisible();
   await page.reload(); await expect(page.getByRole("heading", { level: 1, name: "Claude Code · Singapore 2" })).toBeVisible();
-  await page.getByRole("tree", { name: "全部 Agent" }).getByRole("treeitem", { name: /^Codex/ }).click();
+  await page.getByRole("tree", { name: "Agent 资源" }).getByRole("treeitem", { name: /^Codex/ }).click();
   await expect(page).toHaveURL(/agent=agent-codex-laptop/);
   await page.goBack();
   await expect(page).toHaveURL(/agent=agent-claude-studio/);
