@@ -1,4 +1,24 @@
-# 管理对象与设置入口 · 效果图（第四版，对应定稿）
+# 管理对象与设置入口 · 效果图
+
+只供查看，看完可以删除这个分支。
+
+## 实施结果（2026-11-25，分支 `feat/management-scope`）
+
+下面是实现后的真实页面，在开发机上用界面合同的假数据截取（字体是开发机的替代字体）。之后各节是评审时的示意图。
+
+| | |
+| --- | --- |
+| 主机 › 概览（远程主机；左下「有更新」） ![](img/result/01-host-overview.png) | 主机 › 概览（这台电脑上的 OC） ![](img/result/05-local-overview.png) |
+| 右上只有人 ![](img/result/02-account-menu.png) | 退出登录先确认 ![](img/result/03-sign-out-confirm.png) |
+| 左上主机下拉 ![](img/result/04-host-menu.png) | 应用设置 › 关于与更新 ![](img/result/06-app-settings-updates.png) |
+| 应用设置 › 外观 ![](img/result/07-app-settings-appearance.png) | 连接：主机连不上 ![](img/result/08-connection-unreachable.png) |
+| 连接：停止这台电脑上的 OC ![](img/result/09-connection-local-stop.png) | 主机 › 文件 ![](img/result/10-files.png) |
+| 主机 › 文件：选中后预览 ![](img/result/10b-files-preview.png) | 页面骨架：工作（页签在操作上方） ![](img/result/11-work-skeleton.png) |
+| 页面骨架：Agent（没有页签） ![](img/result/12-agent-skeleton.png) | 页面骨架：自动化 › 消息 ![](img/result/13-messages-skeleton.png) |
+| 页面骨架：主机 › 运行状态 ![](img/result/14-status-skeleton.png) | |
+
+---
+
 
 只供查看，看完可以删除这个分支。对应设计：
 `docs/briefs/oc-management-scope-information-architecture-design.md`（改动在本地，尚未提交）。
