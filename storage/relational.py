@@ -14,6 +14,7 @@ import os
 import sqlite3
 from typing import TYPE_CHECKING
 from .model import StorageError
+from .pool import ThreadLocalConnectionPool
 
 if TYPE_CHECKING:
     from .migrations import MigrationRegistry
@@ -170,6 +171,10 @@ class SQLiteFactory:
         self.path = Path(path).expanduser().absolute()
         self.registry = registry
         self.policy = policy or SQLitePolicy()
+        # ``read`` and ``transaction`` lease reused handles; ``connect`` stays a
+        # fresh, unpooled handle for lifecycle and maintenance callers.
+        self._readers = ThreadLocalConnectionPool(self.path, lambda: self.connect(readonly=True))
+        self._writers = ThreadLocalConnectionPool(self.path, lambda: self.connect())
 
     def connect(self, *, readonly: bool = False) -> ClosingConnection:
         connection = _open(self.path, self.policy, mode="ro" if readonly else "rw")
@@ -189,8 +194,13 @@ class SQLiteFactory:
             with self.transaction(connection=connection) as borrowed:
                 yield borrowed
         else:
-            with self.connect(readonly=True) as owned:
+            with self._readers.lease() as owned:
                 yield owned
+
+    def close_pooled(self) -> None:
+        """Release every reused handle (shutdown, file restore, tests)."""
+        self._readers.close_all()
+        self._writers.close_all()
 
     @contextmanager
     def transaction(self, *, connection: sqlite3.Connection | None = None):
@@ -209,7 +219,7 @@ class SQLiteFactory:
                 connection._rollback_only = True
                 raise
         else:
-            with self.connect() as owned:
+            with self._writers.lease() as owned:
                 self._admit_writer(owned)
                 with immediate_transaction(owned):
                     yield owned

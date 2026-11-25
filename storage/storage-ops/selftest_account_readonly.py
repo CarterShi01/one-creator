@@ -145,6 +145,8 @@ class ReadonlyTests(unittest.TestCase):
 
     def test_absent_both_sidecars_and_legacy_writer_close_blocked(self):
         self.writer.close()
+        # Every OC handle is gone, including the idle ones the store reuses.
+        self.store.factory.close_pooled()
         # Deliberately model an old/unmanaged binary. It cannot acquire the new
         # flag retroactively; its final close removes the files and MUST block.
         import sqlite3

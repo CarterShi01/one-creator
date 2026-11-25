@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from functools import cached_property, lru_cache
 import hashlib
 import json
 import re
@@ -72,18 +73,26 @@ class Migration:
     dependencies: tuple[str, ...] = ()
     baseline: bool = False
 
-    @property
+    @cached_property
     def checksum(self):
+        # A frozen value: computed once, not on every connection's ledger check.
         payload = [self.migration_id, self.owner, self.version, self.sql,
                    self.dependencies, self.baseline]
         return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
 
     def identity(self):
+        return self._identity
+
+    @cached_property
+    def _identity(self):
         return (self.migration_id, self.owner, self.version, self.checksum,
                 json.dumps(self.dependencies, separators=(",", ":")))
 
 
+@lru_cache(maxsize=4096)
 def _sql_tokens(sql):
+    # Pure and called for every schema object on every connection's ledger
+    # check: tokenize each distinct definition once per process.
     # Ignore whitespace/comments and IF NOT EXISTS, NOT literal/identifier case.
     tokens = re.findall(r"'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|`[^`]*`|\[[^]]*\]|--[^\n]*|/\*.*?\*/|\w+|[^\s]",
                         sql or "", flags=re.S)
