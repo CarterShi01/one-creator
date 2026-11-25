@@ -354,6 +354,7 @@ test("Project page opens one object beside a keyboard-safe project tree", async 
   await expect(selectedProject).toHaveAttribute("tabindex", "-1");
   await page.goto("/cockpit?today_view=direction");
   await expect(page).toHaveURL(/\?v=automation$/);
+  await page.locator("summary").filter({ hasText: "说明书（你写给它的话）" }).click();
   await expect(page.getByLabel("方向")).toBeVisible();
 });
 
