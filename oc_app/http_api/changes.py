@@ -3,21 +3,18 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
 from contexture.web import WebRequest
-from sse_starlette import EventSourceResponse
 
 from oc_app.platform.http import send_json, web_request
 from oc_app.platform.http.authentication import HUMAN_SESSION_KINDS, request_credential
+from oc_app.platform.http.event_stream import EventStream, Frame
 from oc_app.platform.http.internal import Handler, internal_request
-from oc_app.platform.resource_changes import (
-    ChangePublisher, ChangeSourceUnavailable, ResourceChange, StreamResyncRequired,
-)
+from oc_app.platform.resource_changes import ChangePublisher, ResourceChange
 _LOG = logging.getLogger("oc.resource-stream")
 _SPACE_AREAS = frozenset({"projects", "team", "work", "agents"})
 _PROJECT_SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$")
@@ -54,8 +51,7 @@ class ChangeStreamHttpApplication:
     def __init__(self, authenticate: Any, publisher: ChangePublisher, *,
                  heartbeat_seconds: float = 15, bypass_token: str | None = None,
                  access_resolver: Callable[[str, Any], Any] | None = None):
-        if heartbeat_seconds <= 0:
-            raise ValueError("A positive stream heartbeat is required")
+        self.stream = EventStream(publisher, heartbeat_seconds, _LOG)
         self.authenticate = authenticate
         self.publisher = publisher
         self.heartbeat_seconds = heartbeat_seconds
@@ -234,66 +230,35 @@ class ChangeStreamHttpApplication:
         if current is None:
             await send_json(send, 401, {"error": "unauthorized"})
             return True
-        if not self.publisher.available:
-            await send_json(send, 503, {"error": "source_unavailable"})
-            return True
-        await EventSourceResponse(
-            self._events(request, principal.subject, revision),
-            headers={"Cache-Control": "no-cache, no-store"},
-            ping=self.heartbeat_seconds,
-            send_timeout=15,
-        )(scope, receive, send)
+        recheck, render = self._stream_rules(request, principal.subject, revision)
+        await self.stream.serve(scope, receive, send, recheck=recheck, render=render)
         return True
 
-    async def _events(self, request: WebRequest, subject: str, revision: tuple | None = None):
-        def frame(event: str, data: dict, sequence: int | None = None):
-            result = {"event": event, "data": json.dumps(data, ensure_ascii=False, separators=(",", ":"))}
-            if sequence is not None:
-                result["id"] = str(sequence)
-            return result
+    def _stream_rules(self, request: WebRequest, subject: str, revision: tuple | None):
+        """This stream's rules: re-check the person, show only what they may read."""
 
-        event_task = None
-        try:
-            subscription = self.publisher.subscribe()
-        except ChangeSourceUnavailable:
-            yield frame("reset", {"reason": "source_unavailable"})
-            return
-        async with subscription:
-            try:
-                # Sequence is per authorized stream; gaps must not disclose private writes.
-                sequence = 0
-                yield frame("ready", {"sequence": sequence})
-                event_task = asyncio.create_task(anext(subscription))
-                while True:
-                    done, _ = await asyncio.wait({event_task}, timeout=self.heartbeat_seconds)
-                    current, token, current_revision = await self._current(request, subject)
-                    if current is None:
-                        yield frame("reset", {"reason": "authorization_changed"})
-                        return
-                    if revision is not None and current_revision != revision:
-                        sequence += 1
-                        yield frame("change", {"resource": "account", "id": f"principal://{subject.removeprefix('principal://')}", "sequence": sequence}, sequence)
-                        return
-                    revision = current_revision
-                    if not done:
-                        continue
-                    try:
-                        change = event_task.result()
-                    except StopAsyncIteration:
-                        return
-                    except StreamResyncRequired as error:
-                        yield frame("reset", {"reason": error.reason})
-                        return
-                    if await self._visible(change, token, subject):
-                        sequence += 1
-                        yield frame("change", {"resource": change.resource, "id": change.resource_id, "sequence": sequence}, sequence)
-                    event_task = asyncio.create_task(anext(subscription))
-            except asyncio.CancelledError:
-                raise
-            except Exception as error:
-                _LOG.error("resource_stream_failed error_type=%s", type(error).__name__)
-                yield frame("reset", {"reason": "source_unavailable"})
-            finally:
-                if event_task is not None:
-                    event_task.cancel()
-                    await asyncio.gather(event_task, return_exceptions=True)
+        state = {"revision": revision, "token": None}
+        own = f"principal://{subject.removeprefix('principal://')}"
+
+        async def recheck() -> Frame | None:
+            current, token, current_revision = await self._current(request, subject)
+            if current is None:
+                return Frame("reset", {"reason": "authorization_changed"})
+            if state["revision"] is not None and current_revision != state["revision"]:
+                return Frame("change", {"resource": "account", "id": own}, sequenced=True)
+            state["revision"], state["token"] = current_revision, token
+            return None
+
+        async def render(change: ResourceChange) -> Frame | None:
+            if not await self._visible(change, state["token"], subject):
+                return None
+            return Frame("change", {"resource": change.resource, "id": change.resource_id},
+                         sequenced=True)
+
+        return recheck, render
+
+    def _events(self, request: WebRequest, subject: str, revision: tuple | None = None):
+        recheck, render = self._stream_rules(request, subject, revision)
+        return self.stream.frames(recheck, render)
+
+
