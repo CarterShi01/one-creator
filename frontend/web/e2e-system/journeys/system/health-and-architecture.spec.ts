@@ -31,10 +31,10 @@ test("J10 Persona 区分数据源、存储与双 Role Map 的运行事实", jour
     });
 
     await test.step("C091 健康收据对空或不可达状态 fail closed", async () => {
-      const tabs = page.getByRole("navigation", { name: "健康工作视角" });
+      const kinds = page.getByRole("group", { name: "看哪一类" });
       if (mode === "contract") {
         await expect(page.getByText("Authority 明确返回了空健康台账。", { exact: true })).toBeVisible();
-        await tabs.getByRole("link", { name: "数据源" }).click();
+        await kinds.getByRole("button", { name: "数据源" }).click();
         await page.getByRole("button", { name: /不可达 storage/ }).click();
         const detail = page.locator("article.oc-m6-health-detail");
         await expect(detail.getByRole("heading", { name: "storage" })).toBeVisible();

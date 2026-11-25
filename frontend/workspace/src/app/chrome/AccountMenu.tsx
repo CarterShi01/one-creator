@@ -35,7 +35,8 @@ export function AccountMenu({
   const initial = label.trim().slice(0, 1).toUpperCase() || "A";
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const role = useQuery(systemQueries.myAccess()).data?.tenant_role;
+  // Read only while the menu is open: the role is shown there, and no page pays for it otherwise.
+  const role = useQuery({ ...systemQueries.myAccess(), enabled: open }).data?.tenant_role;
   const target = hostLabel || "这台主机";
   return <div className="oc-account-menu" data-open={open || undefined} data-placement={placement}>
     <Menu open={open} onOpenChange={setOpen} label="账户菜单" side={placement === "above" ? "top" : "bottom"}

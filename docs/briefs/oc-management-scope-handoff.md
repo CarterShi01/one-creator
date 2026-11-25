@@ -1,6 +1,6 @@
 # 管理对象、三个角与统一页面骨架：交接
 
-> 日期：2026-11-25。开发分支 `feat/management-scope`，从 master `ede5b1116` 拉出。
+> 日期：2026-11-25。开发分支 `feat/management-scope`，从 master `ede5b1116` 拉出，合入 master `0f57b1a04` 后再合回 master。
 > 设计：[信息架构与页面布局设计](oc-management-scope-information-architecture-design.md)（第 16 节是实施差异）。
 > 决策：[ADR 0172](../adr/0172-every-management-action-names-its-object-host-app-connection-account-one-page-skeleton.md)。
 > 截图：分支 `preview/management-scope` 的 README 顶部「实施结果」（开发机上用界面合同的假数据截取）。
@@ -45,10 +45,13 @@
 | lint 与架构边界：workspace、client、web；CSS token；视觉合同 | 通过 |
 | `web` 迁移控制面（`check:migration`） | 19 个 Surface、48 个动作、142 条路由 fixture，通过 |
 | `web` 脚本单测 | 18 / 18 |
-| 宿主单测（`client/host`，`node --test`） | 206 通过，11 失败；这 11 个在 master 上同样失败（缓存、窗口恢复、桌面偏好、隔离更新标识，见 client-taste 交接） |
-| 客户端界面合同（Playwright，110 项，含新增 `management-scope.spec.ts` 8 项） | 106 通过；`resource-stream` 失败，master 上同样失败（需要真实 MCP 流 fixture） |
-| 网页界面合同（174 项，`public-release` 需要发布修订号，未跑） | 网页布局、冒烟、核心、可访问性、手册、文件 125 项通过；其余失败（`managed-team-native`、`resource-stream` ×2、`mobile-pwa`、`setup` 若干）在 master 上同样失败 |
-| 系统 E2E（`bash e2e/run.sh check`，规划器选中 6 条旅程） | 见下方补记 |
+| 宿主单测（`client/host`，`node --test`） | 合并后 212 通过，11 失败；这 11 个在 master 上同样失败（缓存、窗口恢复、桌面偏好、隔离更新标识，见 client-taste 交接） |
+| 客户端界面合同（Playwright，110 项，含新增 `management-scope.spec.ts` 8 项） | 合并后 102 通过、5 失败；失败集合与同一时刻的 master 完全相同（中控与执行两个 1440/900 场景、`resource-stream`、`workspace-history`） |
+| 网页界面合同（174 项，`public-release` 需要发布修订号，未跑） | 合并后 166 通过、8 失败；失败集合与同一时刻的 master 完全相同（`managed-team-native`、`resource-stream` ×2、`setup` ×3、项目页一项、`mobile-pwa`） |
+| 系统 E2E（`bash e2e/run.sh check`，规划器选中 6 条旅程） | J01、J02、J03、J08、J10 通过（J10 在合并后的树上复跑通过）；J09 失败，在本分支的起点 `ede5b1116` 上以同样的方式失败（撤销程序钥匙时请求被判为「连接或账号已改变」），在当前 master 上更早失败（接入说明的文字已变）。J09 不是本分支引入的，留给测试机与 Agent 接入那条线 |
+
+合并 master 时，master 新加的 自动化 › 定时 把「＋ 新建定时」放在标题区，按页面骨架移到了操作行；页面标题区如果还有动作，现在会单独显示一行，不会被隐藏。
+右上账户菜单只在打开时读取「我在这台主机上的角色」（`/v1/account/access`），不在每个页面上读取。
 
 为了在 worktree 里跑系统 E2E，把主检出的 `.venv` 链进 worktree，并在 `vendor/contexture` 克隆了锁定的提交（`56fcaa43`）。
 这两样都不在提交里。
