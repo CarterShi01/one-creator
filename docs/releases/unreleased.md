@@ -6,6 +6,12 @@
 
 ## 你会看到的变化
 
+- **Linux 云端 OC 更新更快且仍可续传**：更新器优先复用安装时已经要求的系统 `curl`，让官网边缘可以协商 HTTP/2；中断后继续从已验证的
+  partial 字节下载，最终仍只接受官方签名清单声明的精确大小和 SHA-256。`curl` 不可用或无法启动时保留原有标准库回退路径。
+- **自动化分成两条清楚的线**：这台电脑上的「托管」通过 ACP 驱动用户已经安装并登录的 Claude Code 或 Codex，
+  中心 OC 的「中控」仍通过 MCP 接收工作、转达问题和回报结果；定时任务成为 OC 自己的数据，不再藏在某个 Agent 或本地组件里。
+  Windows 安装包内置经过钉版和裁剪的 ACP 适配器，但不捆绑、不替换也不下载 Agent 本身。Codex 已在发布机上复用 ChatGPT
+  登录完成真实读写执行回合；Claude Pro 的最终兼容性仍由 workstation 的有效登录做发布门禁。
 - **Windows 客户端可以可靠接管产品内升级**：修复 Windows 11 / Node 24 下更新程序以 detached 模式启动
   PowerShell 时会“退出码为 0、但脚本一行未执行”的问题。客户端现在用固定的系统 `cmd.exe` 启动一个不随旧客户端退出的系统
   PowerShell worker，并等待带随机 nonce、launcher PID 和 worker PID 的接管证明后才退出；事务同时保留父进程 launch、worker

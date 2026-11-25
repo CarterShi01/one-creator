@@ -861,6 +861,18 @@
    "oc.rt.node.bb150e84ba4e9381c908"
   ],
   [
+   "automation/router/schedules",
+   "oc.rt.node.d852e9119891317d0db4"
+  ],
+  [
+   "automation/router/set-schedule",
+   "oc.rt.node.ca14356f5f6807540215"
+  ],
+  [
+   "automation/router/start-schedule",
+   "oc.rt.node.720ee05f3164d3ad1880"
+  ],
+  [
    "automation/sources",
    "oc.rt.node.dea7111a8406e27cfc8b"
   ],

@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import contexture
-import httpx
+import httpx2 as httpx
 import uvicorn
 from contexture.application.managed import GraphOwner
 from contexture.application.managed_releases import (
@@ -543,7 +543,7 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
             scopes = [
                 ("GET", "/setup"), ("GET", "/oc"), ("GET", "/v1/account/self"),
                 ("GET", "/v1/notifications/stream"), ("GET", "/v1/messages/stream"),
-                ("POST", "/v1/account/autopilot/registrations"),
+                ("POST", "/v1/account/hosting/registrations"),
             ]
             for method, path in scopes:
                 self.assertFalse(j.app.requires_catalog({"method": method, "path": path}), path)

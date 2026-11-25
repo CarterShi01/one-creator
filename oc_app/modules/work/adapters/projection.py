@@ -17,8 +17,8 @@ META_KEYS = (
     "oc_assignee", "oc_execution_mode", "oc_hand", "oc_idempotency_key",
     "oc_materials_committed", "oc_allocation_json", "oc_allocation_digest",
     "oc_plan_receipt_ref", "oc_dispatchable",
-    # OC Autopilot (ADR 0155): an automatic Task run unattended, optionally on
-    # one machine and with one Agent kind.
+    # Hosted: an automatic Task run unattended by a hosting computer, optionally
+    # on one machine and with one Agent kind.
     "oc_unattended", "oc_machine", "oc_agent",
 )
 

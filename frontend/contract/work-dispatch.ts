@@ -15,7 +15,7 @@ export interface LeaseHolder {
   readonly agent: string;
   readonly label: string;
   readonly key: string;
-  /** Present when OC Autopilot holds the Task on one of the person's machines (ADR 0155). */
+  /** Present when a hosting computer holds the Task (托管). */
   readonly machine?: string;
   readonly machine_label?: string;
   readonly slot?: number;
@@ -31,8 +31,13 @@ export interface LeaseControl {
 export interface LeaseQuestion {
   readonly id: string;
   readonly text: string;
+  /** For a permission: the option ids `allow_once`, `allow_always`, `reject`. */
   readonly options: readonly string[];
   readonly asked_at: string;
+  /** Absent means `question`. A permission is a hosted Agent asking to run one tool. */
+  readonly kind?: "question" | "permission";
+  /** A permission's tool: its kind and one line of what it wants to do. */
+  readonly tool?: { readonly kind: string; readonly title: string } | null;
 }
 
 export interface LeaseAnswer {
@@ -108,10 +113,10 @@ export interface LeaseReceipt {
   readonly lease: Lease;
 }
 
-/** `on_call`: an online OC Autopilot takes work by itself. Otherwise the person tells the Agent. */
+/** `on_call`: an online hosting computer takes work by itself. Otherwise the person tells the Agent. */
 export type AgentReachability = "on_call" | "needs_reminder";
-/** `resident` is OC Autopilot: a process on the Agent's machine that starts the Agent itself. */
-export type AgentWakeLevel = "resident" | "human";
+/** `hosted`: the OC application on the Agent's computer starts the Agent itself (托管). */
+export type AgentWakeLevel = "hosted" | "human";
 
 export interface DispatchAgent {
   readonly agent_key: string;
@@ -136,16 +141,6 @@ export interface DispatchAgent {
   readonly connected_at?: string | null;
 }
 
-/** A schedule an OC Autopilot keeps on its machine; OC only shows it. */
-export interface AutopilotSchedule {
-  readonly id: string;
-  readonly project: string;
-  readonly title: string;
-  readonly every: string;
-  readonly last_run_at: string | null;
-  readonly next_run_at: string | null;
-}
-
 export interface DispatchMachineLease {
   readonly lease_id: string;
   readonly project: string | null;
@@ -156,7 +151,7 @@ export interface DispatchMachineLease {
   readonly last_progress: LeaseProgress | null;
 }
 
-/** A machine where OC Autopilot runs, derived from its Agents' presence; not an authority. */
+/** A hosting computer, derived from its Agents' presence; not an authority. */
 export interface DispatchMachine {
   readonly machine: string;
   readonly label: string;
@@ -166,7 +161,6 @@ export interface DispatchMachine {
   readonly agents: readonly string[];
   readonly projects: readonly string[];
   readonly capacity: number;
-  readonly schedules: readonly AutopilotSchedule[];
   readonly held: readonly DispatchMachineLease[];
 }
 

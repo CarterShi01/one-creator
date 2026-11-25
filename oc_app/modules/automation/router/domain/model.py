@@ -32,6 +32,12 @@ SEAT_LIVENESS_SECONDS = 30 * 60
 ROUTER_GRACE_SECONDS = 10 * 60
 #: Work a router may open in one day.
 DAILY_WORK_LIMIT = 50
+#: How often the router is asked to come back; the sentence and the role say so.
+EXPECTED_INTERVAL_SECONDS = 5 * 60
+#: Check-ins kept on the seat to measure how often the router really comes.
+CHECK_IN_HISTORY = 6
+#: A router whose typical gap is longer than the grace time misses items.
+SLOW_INTERVAL_SECONDS = ROUTER_GRACE_SECONDS
 
 UNCLASSIFIED = "unclassified"
 
@@ -61,6 +67,8 @@ BUILTIN_TYPES: tuple[dict, ...] = (
     {"id": "external", "name": "外部消息", "when": "从外部连接进来的消息。",
      "sources": ["information.event.received", "idea_factory.daily_top3"],
      "handling": "tell", "project": ""},
+    {"id": "schedule", "name": "定时到点", "when": "你设成「先问我」的定时到点了。",
+     "sources": ["automation.schedule.due"], "handling": "ask", "project": ""},
     {"id": UNCLASSIFIED, "name": "未分类", "when": "不属于上面任何一类。",
      "sources": [], "handling": "tell", "project": ""},
 )
@@ -211,13 +219,46 @@ def canonical_seat(command: dict, *, principal: str, now: str,
             (previous or {}).get("last_check_in_at")
             if previous and previous.get("client_id") == client else None
         ),
+        "check_ins": (
+            list((previous or {}).get("check_ins") or [])
+            if previous and previous.get("client_id") == client else []
+        ),
         "last_wake_at": None,
         "revision": int((previous or {}).get("revision") or 0) + 1,
     }
 
 
+def record_check_in(seat: dict, *, now: str, label: str = "") -> dict:
+    """The seat after one check-in: the time, and the last few times to measure the gap."""
+
+    history = [*list(seat.get("check_ins") or []), now][-CHECK_IN_HISTORY:]
+    return {**seat, "last_check_in_at": now, "updated_at": now, "check_ins": history,
+            "label": label or seat["label"], "revision": int(seat["revision"]) + 1}
+
+
+def check_in_interval(seat: dict | None) -> int | None:
+    """The typical gap between the router's recent check-ins, in seconds.
+
+    ``None`` until there are three check-ins: two gaps say little.
+    """
+
+    history = sorted(str(item) for item in (seat or {}).get("check_ins") or [])
+    if len(history) < 3:
+        return None
+    gaps = sorted(
+        int((parse_time(later_one) - parse_time(earlier)).total_seconds())
+        for earlier, later_one in zip(history, history[1:])
+    )
+    middle = len(gaps) // 2
+    return gaps[middle] if len(gaps) % 2 else (gaps[middle - 1] + gaps[middle]) // 2
+
+
 def seat_health(seat: dict | None, *, now: str) -> str:
-    """``none`` / ``paused`` / ``waiting`` (never heard from) / ``on`` / ``absent``."""
+    """``none`` / ``paused`` / ``waiting`` (never heard from) / ``on`` / ``slow`` / ``absent``.
+
+    ``slow`` is a router that keeps coming, but typically less often than the
+    grace time, so items reach the person before it sees them.
+    """
 
     if not seat:
         return "none"
@@ -227,7 +268,10 @@ def seat_health(seat: dict | None, *, now: str) -> str:
     if not seen:
         return "waiting"
     age = (parse_time(now) - parse_time(seen)).total_seconds()
-    return "on" if age <= SEAT_LIVENESS_SECONDS else "absent"
+    if age > SEAT_LIVENESS_SECONDS:
+        return "absent"
+    interval = check_in_interval(seat)
+    return "slow" if interval is not None and interval > SLOW_INTERVAL_SECONDS else "on"
 
 
 # ------------------------------------------------------------------- decision
@@ -307,6 +351,8 @@ def waiting_on(*, message: dict, effective_disposition: str, handling: str,
 
 
 __all__ = [
+    "CHECK_IN_HISTORY", "EXPECTED_INTERVAL_SECONDS", "SLOW_INTERVAL_SECONDS",
+    "check_in_interval", "record_check_in",
     "AUTONOMY", "BUILTIN_TYPES", "DAILY_WORK_LIMIT", "DEFAULT_TALK", "HANDLING", "OUTCOMES",
     "ROUTER_GRACE_SECONDS", "SEAT_LIVENESS_SECONDS", "SEAT_STATES", "STRENGTHS",
     "UNCLASSIFIED", "WAITING_ON", "canonical_decision", "canonical_definition",

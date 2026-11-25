@@ -38,15 +38,15 @@ class SetupEntryTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"OC_APP_PUBLIC_URL": "https://my-oc.example"}):
             status, body = asyncio.run(request(application, "/api/setup"))
         self.assertEqual(status, 200)
-        self.assertEqual(body["schema_version"], "oc.agent-setup/3")
+        self.assertEqual(body["schema_version"], "oc.agent-setup/4")
         self.assertEqual(body["oc_origin"], "https://my-oc.example")
         # Connecting is one MCP endpoint and one browser consent, said first.
         self.assertEqual(list(body)[:7], ["schema_version", "product", "oc_origin", "setup_url",
                                           "contract_url", "connect", "direct_mcp"])
         self.assertEqual(body["connect"]["preferred"], "direct_mcp")
-        self.assertEqual(len(body["connect"]["steps"]), 3)
+        self.assertEqual(len(body["connect"]["steps"]), 2)
         self.assertIn("https://my-oc.example/mcp", body["connect"]["steps"][0])
-        self.assertIn("work/claim/register-agent", body["connect"]["steps"][2])
+        self.assertIn("router", body["connect"]["steps"][1])
         self.assertIn("OC Client", body["connect"]["not_needed"])
         self.assertIs(body["direct_mcp"]["preferred"], True)
         self.assertEqual(body["direct_mcp"]["endpoint"], "https://my-oc.example/mcp")
@@ -56,15 +56,16 @@ class SetupEntryTests(unittest.TestCase):
         self.assertEqual(clients["codex"]["add_command"],
                          "codex mcp add oc --url https://my-oc.example/mcp")
         self.assertEqual(clients["codex"]["login_command"], "codex mcp login oc")
-        self.assertEqual(body["direct_mcp"]["after_connect"]["tool"], "work/claim/register-agent")
-        self.assertEqual(body["direct_mcp"]["after_connect"]["tool"], body["dispatch"]["tools"]["register"])
+        # The person picks the kind and role on the consent page: no registration step.
+        self.assertNotIn("after_connect", body["direct_mcp"])
+        self.assertEqual(body["router"]["role"], "automation/router")
         # The pages render these as they are (06-F7): the lines, the next step,
         # and the one sentence for any other MCP Agent.
         self.assertEqual(clients["codex"]["lines"],
                          ["codex mcp add oc --url https://my-oc.example/mcp", "codex mcp login oc"])
         self.assertIn("/mcp", clients["claude"]["then"])
         self.assertIn("https://my-oc.example/mcp", body["direct_mcp"]["instruction"])
-        self.assertIn("work/claim/register-agent", body["direct_mcp"]["instruction"])
+        self.assertIn("同意页", body["direct_mcp"]["instruction"])
         # The optional command-line Client's fields were declared not needed and are gone.
         for retired in ("software", "platforms", "authorization"):
             self.assertNotIn(retired, body)
@@ -84,7 +85,7 @@ class SetupEntryTests(unittest.TestCase):
         guide = api.setup_guide("https://my-oc.example").body.decode("utf-8")
         self.assertIn("一个 MCP 地址，一次浏览器同意", guide)
         self.assertIn("claude mcp add --transport http oc https://my-oc.example/mcp", guide)
-        self.assertIn("work/claim/register-agent", guide)
+        self.assertIn("automation/router", guide)
         self.assertLess(guide.index("claude mcp add"), guide.index("领取任务"))
         self.assertIn("不要为 OC 创建定时任务", guide)
         self.assertNotRegex(guide, "最强唤醒方式|notified|按能力分档")

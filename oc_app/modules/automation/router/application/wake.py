@@ -12,7 +12,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ...delivery.api import WakeGate
+from ..domain import ROUTER_GRACE_SECONDS, parse_time, seat_health
 from .ports import AutomationRepository
+
+#: Pushes held back per person while their router is on duty.
+_MAX_DEFERRED = 200
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,4 +47,60 @@ class RouterWakeGate(WakeGate):
         return result
 
 
-__all__ = ["RouterWakeGate"]
+@dataclass(frozen=True, slots=True)
+class RouterPushGate:
+    """Hold a person's browser push while their router is on duty.
+
+    The router gets the first ten minutes with a non-urgent item and tells the
+    person itself when it matters, so pushing at once would tell them twice.
+    Held pushes are released by ``release_due`` (run by the dispatch sweeper
+    that already runs in the serving process) when the item still waits for
+    the person after the grace time, or at once when the router leaves duty.
+    """
+
+    deliver: Callable[[dict], dict]
+    repository: AutomationRepository
+    clock: Callable[[], str]
+
+    def publish(self, message: dict) -> dict:
+        recipient = str(message.get("recipient_ref") or "")
+        seat = self.repository.seat(recipient) if recipient else None
+        now = self.clock()
+        if (seat is None or str(message.get("priority")) == "urgent"
+                or seat_health(seat, now=now) != "on"):
+            return self.deliver(message)
+        held = [*list(seat.get("deferred_push") or []), {"message": message, "at": now}]
+        try:
+            self.repository.save_seat({**seat, "deferred_push": held[-_MAX_DEFERRED:]})
+        except Exception:
+            return self.deliver(message)  # never lose a push because a note failed
+        return {"attempted": 0, "delivered": 0, "deferred": True}
+
+    def release_due(self, still_waiting: Callable[[dict], bool]) -> int:
+        """Push what still waits for its person after the grace time; drop the rest."""
+
+        now = self.clock()
+        released = 0
+        for seat in self.repository.seats_with_deferred():
+            on_duty = seat_health(seat, now=now) == "on"
+            keep = []
+            for entry in seat.get("deferred_push") or []:
+                age = (parse_time(now) - parse_time(entry["at"])).total_seconds()
+                if on_duty and age < ROUTER_GRACE_SECONDS:
+                    keep.append(entry)
+                    continue
+                if still_waiting(entry["message"]):
+                    try:
+                        self.deliver(entry["message"])
+                        released += 1
+                    except Exception:
+                        pass
+            if len(keep) != len(seat.get("deferred_push") or []):
+                try:
+                    self.repository.save_seat({**seat, "deferred_push": keep})
+                except Exception:
+                    pass
+        return released
+
+
+__all__ = ["RouterPushGate", "RouterWakeGate"]

@@ -116,6 +116,44 @@ class Definition(Tool):
         return services(self).automation_api.definition_for_router()
 
 
+class Schedules(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="schedules", read_only=True,
+            description="List the person's schedules: what, when, the next due time and the last result.",
+        )
+
+    async def invoke(self) -> dict:
+        return services(self).automation_api.router_schedules()
+
+
+class SetSchedule(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="set-schedule",
+            description="Create, change, pause, resume or remove one schedule because the person said so.",
+        )
+
+    async def invoke(self, action: str, quote: str, schedule_id: str = "", name: str = "",
+                     what: str = "", trigger: dict | None = None, timezone: str = "",
+                     mode: str = "run", project: str = "",
+                     acceptance: list[str] | None = None) -> dict:
+        return services(self).automation_api.router_set_schedule(
+            action, quote, schedule_id, name, what, trigger, timezone, mode, project, acceptance,
+        )
+
+
+class StartSchedule(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="start-schedule",
+            description="Answer a due ask-first schedule from inbox: run it now or skip this time, quoting the person.",
+        )
+
+    async def invoke(self, schedule_id: str, slot: str, quote: str, run: bool = True) -> dict:
+        return services(self).automation_api.start_schedule(schedule_id, slot, run, quote)
+
+
 class RouterRole(Role):
     def __init__(self) -> None:
         super().__init__(
@@ -127,8 +165,10 @@ class RouterRole(Role):
                 "yourself and you have no Tool that edits their projects.\n\n"
                 "Start with check-in, then definition: it is what the person wrote for you "
                 "and it outranks your own judgement. Then loop: inbox, decide every item it "
-                "returns, check-in again later. If you can schedule yourself, call check-in "
-                "every few minutes; OC never calls you with content.\n\n"
+                "returns, check-in again later. OC never calls you with content, so create "
+                "a recurring job on your own side that checks in and clears the inbox every "
+                "5 minutes. If you cannot, tell the person: anything you have not seen after "
+                "10 minutes goes to them directly.\n\n"
                 "Rules that do not bend:\n"
                 "1. Speak to the person only when they must decide, a result is ready to "
                 "use, or something is stuck. One short sentence; one question at a time.\n"
@@ -142,11 +182,15 @@ class RouterRole(Role):
                 "5. Leave a record: every item from inbox gets one entry in decide.\n"
                 "6. Use recall to follow a reference before answering from memory, and "
                 "status when the person asks how things are going; a `stalled` Task is a "
-                "hint to look, not a verdict."
+                "hint to look, not a verdict.\n"
+                "7. Schedules are the person's: create or change one with set-schedule only "
+                "when they asked, quoting them. A due ask-first schedule arrives in inbox with "
+                "a `schedule`; ask the person, then answer it with start-schedule. OC settles "
+                "due schedules when you check in, so keep checking in."
             ),
             tools=[
                 CheckIn(), Inbox(), Decide(), OpenWork(), Status(), RelayAnswer(), Control(),
-                Recall(), Definition(),
+                Recall(), Definition(), Schedules(), SetSchedule(), StartSchedule(),
             ],
         )
 

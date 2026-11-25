@@ -223,8 +223,7 @@ test("自动化 › 执行 and Infra expose stable focused work modes", async ({
   const runtime = page.getByRole("navigation", { name: "业务导航" });
   await expect(runtime.getByRole("link", { name: "执行" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator('.oc-page-tabs[data-navigation-level="domain"]')).toBeHidden();
-  await expect(page.locator(".oc-dispatch-lease")).toHaveCount(1);
-  await expect(page.locator(".oc-dispatch-project")).toHaveCount(2);
+  await expect(page.locator(".oc-running-row").filter({ hasText: "任务 #305" })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "agent-dispatch-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -233,7 +232,7 @@ test("自动化 › 执行 and Infra expose stable focused work modes", async ({
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=automation&automation_view=schedules");
   await expect(page.getByRole("navigation", { name: "自动化类型" })).toHaveCount(0);
-  await expect(page.getByText("这些定时任务跑在各个 Agent 自己那边。OC 只记录，不执行也不触发。")).toBeVisible();
+  await expect(page.getByText("跑在 Agent 自己那边，OC 只显示")).toBeVisible();
 });
 
 test("Agent owns connections while System keeps access and diagnosis", async ({ page }) => {

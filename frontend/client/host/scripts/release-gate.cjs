@@ -7,7 +7,20 @@ const { windowsSigningAuthority } = require("./windows-signing.cjs");
 
 const APPROVED_OFFICIAL_HOMES = new Set(["https://oc.enjoyapier.cloud"]);
 const HOSTING_SCHEMA = "oc.client-hosting/1";
-const HOSTING_RUNTIME_SCHEMA = "oc.autopilot-native-bundle/1";
+const HOSTING_RUNTIME_SCHEMA = "oc.hosting-native-bundle/1";
+const ADAPTER_SCHEMA = "oc.hosting-adapter/1";
+/** Desktop targets that must carry hosting: electron platform-arch → component platform. */
+const HOSTING_TARGETS = Object.freeze({
+  "win32-x64": "windows-x86_64", "darwin-arm64": "macos-arm64", "linux-x64": "linux-x86_64", "linux-arm64": "linux-arm64",
+});
+// electron-builder passes its Arch enum as a number.
+const BUILDER_ARCH = ["ia32", "x64", "armv7l", "arm64", "universal"];
+
+/** The component platform a desktop build must carry, or null when that target has none. */
+function hostingTarget(platform, arch) {
+  const name = typeof arch === "number" ? BUILDER_ARCH[arch] : String(arch ?? "");
+  return HOSTING_TARGETS[`${platform}-${name}`] ?? null;
+}
 
 const SOURCE_SUFFIXES = new Set([".py", ".pyx", ".pxd", ".c", ".h", ".o"]);
 
@@ -97,12 +110,12 @@ function verifyReleaseMetadata(directory) {
 }
 
 /**
- * A staged Agent-hosting component is optional until its target platform has
- * a verified native engine. When present it is still a production component:
- * bind it to the same source revision/platform and re-run its no-source and
- * native-library digest gates before and after packaging.
+ * The hosting component is part of every desktop build. Bind it to the same
+ * source revision and platform, re-run its no-source and native-library
+ * digest gates, and check that it carries the Agent directory and every ACP
+ * adapter that directory launches.
  */
-function verifyHostingComponent(directory, releaseManifest, platform = process.platform) {
+function verifyHostingComponent(directory, releaseManifest, platform = process.platform, target = null) {
   const launch = regularJson(path.join(directory, "hosting.json"), "Hosting launch manifest");
   if (!launch || launch.schema !== HOSTING_SCHEMA || !Array.isArray(launch.args)
       || !launch.env || typeof launch.env !== "object" || Array.isArray(launch.env)) {
@@ -112,16 +125,30 @@ function verifyHostingComponent(directory, releaseManifest, platform = process.p
 
   const manifest = regularJson(path.join(directory, "runtime.json"), "Hosting runtime manifest");
   const revision = String(releaseManifest?.release_id ?? "").match(/-([0-9a-f]{12})$/)?.[1];
-  const expectedPlatform = platform === "win32" ? /^windows-x86_64$/
-    : platform === "darwin" ? /^macos-(?:arm64|x86_64)$/ : /^linux-(?:arm64|x86_64)$/;
+  const expectedPlatform = target ? new RegExp(`^${target}$`) : platform === "win32" ? /^windows-x86_64$/
+    : platform === "darwin" ? /^macos-arm64$/ : /^linux-(?:arm64|x86_64)$/;
   if (!manifest || manifest.schema !== HOSTING_RUNTIME_SCHEMA
       || !/^[0-9a-f]{40}$/.test(manifest.source_revision ?? "")
       || !revision || !manifest.source_revision.startsWith(revision)
       || !expectedPlatform.test(manifest.platform ?? "")) {
     throw new Error("Hosting runtime is not bound to this release source and platform.");
   }
-  for (const part of ["python", "product", path.join("envs", "core")]) {
+  for (const part of ["python", "product", "adapters"]) {
     if (!fs.existsSync(path.join(directory, part))) throw new Error(`Hosting runtime is incomplete: ${part}`);
+  }
+  const catalog = regularJson(path.join(directory, "catalog.json"), "Hosting Agent directory");
+  if (catalog?.schema !== "oc.agent-catalog/1" || !Array.isArray(catalog.agents)) {
+    throw new Error("Hosting Agent directory has an unknown schema.");
+  }
+  const needed = [...new Set(catalog.agents.filter((row) => row?.hosting?.launch?.kind === "adapter")
+    .map((row) => String(row.hosting.launch.adapter)))];
+  for (const name of needed) {
+    const adapter = regularJson(path.join(directory, "adapters", name, "adapter.json"), `Hosting adapter ${name}`);
+    if (adapter?.schema !== ADAPTER_SCHEMA || adapter.name !== name || !adapter.version
+        || manifest.adapters?.[name] !== adapter.version) {
+      throw new Error(`Hosting adapter ${name} is not the pinned one this component was built with.`);
+    }
+    safeChild(path.join(directory, "adapters", name), adapter.entry, `Hosting adapter ${name} entry`);
   }
 
   const receipt = regularJson(path.join(directory, "product", "product-protection.json"),
@@ -143,7 +170,7 @@ function verifyHostingComponent(directory, releaseManifest, platform = process.p
     throw new Error(`Python or native source was packaged with hosting: ${path.relative(directory, sources[0])}`);
   }
   const proprietary = Object.entries(receipt.modules ?? {})
-    .filter(([name]) => name.startsWith("oc_autopilot/"));
+    .filter(([name]) => name.startsWith("oc_hosting/"));
   if (!proprietary.length || proprietary.some(([, value]) => value?.tier !== "native")) {
     throw new Error("The proprietary hosting layer is not entirely native.");
   }
@@ -167,9 +194,21 @@ module.exports = async function releaseGate(context = {}) {
   }
   const root = path.resolve(__dirname, "..", "build");
   const manifest = verifyReleaseMetadata(path.join(root, "runtime"));
+  // Hosting ships inside every desktop build for a supported target; a missing
+  // component fails the release instead of shipping a client that cannot host.
   const hosting = path.join(root, "hosting");
-  if (fs.existsSync(hosting)) verifyHostingComponent(hosting, manifest, platform);
+  const target = hostingTarget(platform, context.arch ?? process.arch);
+  if (target) {
+    if (!fs.existsSync(path.join(hosting, "hosting.json"))) {
+      throw new Error(`Production desktop release for ${target} requires the hosting component (build/hosting).`);
+    }
+    verifyHostingComponent(hosting, manifest, platform, target);
+  } else if (fs.existsSync(hosting)) {
+    verifyHostingComponent(hosting, manifest, platform);
+  }
 };
+module.exports.hostingTarget = hostingTarget;
+module.exports.HOSTING_TARGETS = HOSTING_TARGETS;
 module.exports.verifyReleaseMetadata = verifyReleaseMetadata;
 module.exports.verifyProtectedProduct = verifyProtectedProduct;
 module.exports.verifyHostingComponent = verifyHostingComponent;

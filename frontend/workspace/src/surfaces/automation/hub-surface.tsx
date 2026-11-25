@@ -6,24 +6,28 @@ import { MessagesSurface, messagesHref } from "./messages-surface";
 import { RouterSurface } from "./router-surface";
 import { RunningSurface, runningHref } from "./running-surface";
 import { SchedulesSurface } from "./schedules-surface";
+import { ROUTER_HREF, schedulesHref, StartStrip } from "./start-strip";
 
 type HubView = "router" | "messages" | "running" | "schedules";
 
 /** The same sub-items as the 自动化 branch of the application navigation. */
 function HubTabs({ current, onNavigate }: { readonly current: HubView; readonly onNavigate: (href: string) => void }) {
   const waiting = useQuery(hubQueries.attention()).data?.modules.automation.waiting;
-  return <PageTabs label="自动化" level="domain" current={current} onNavigate={onNavigate} items={[
-    { id: "router", label: "中控", href: "/cockpit?v=automation" },
-    { id: "messages", label: "消息", href: messagesHref({}), badge: waiting },
-    { id: "running", label: "执行", href: runningHref() },
-    { id: "schedules", label: "定时", href: "/cockpit?v=automation&automation_view=schedules" },
-  ]} />;
+  return <>
+    <PageTabs label="自动化" level="domain" current={current} onNavigate={onNavigate} items={[
+      { id: "router", label: "中控", href: ROUTER_HREF },
+      { id: "messages", label: "消息", href: messagesHref({}), badge: waiting },
+      { id: "running", label: "执行", href: runningHref() },
+      { id: "schedules", label: "定时", href: schedulesHref() },
+    ]} />
+    <StartStrip onNavigate={onNavigate} runningHref={runningHref()} />
+  </>;
 }
 
 /**
- * 自动化: what happens while the person is not watching. The router that keeps
- * watch, the messages that arrived, the work being done, and the schedules
- * Agents run on their own side.
+ * 自动化: what happens while the person is not watching. Who keeps watch (中控),
+ * what waits for them (消息), who is doing the work (执行) and when things are
+ * done (定时). Each page stays useful when the other parts are not set up.
  */
 export function AutomationHubSurface({ surfaceId, route, onNavigate, showBrowserPushSetup = true }: {
   readonly surfaceId: string;

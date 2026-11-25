@@ -39,8 +39,8 @@ class DistributionApplication:
         direct = contract["direct_mcp"]
         client_sections = "".join(
             f'<section><h3>{escape(client["label"])}</h3>'
-            f'<pre><code>{escape(chr(10).join(client["lines"]))}</code></pre>'
-            f'<p>{escape(client["then"])}</p></section>'
+            + (f'<pre><code>{escape(chr(10).join(client["lines"]))}</code></pre>' if client["lines"] else "")
+            + f'<p>{escape(client["then"])}</p></section>'
             for client in direct["clients"]
         )
         body = f"""<!doctype html>
@@ -53,15 +53,16 @@ class DistributionApplication:
 {client_sections}
 <section><h3>其他支持 MCP 的 Agent</h3><p>把这句话发给它：</p><blockquote>{escape(direct["instruction"])}</blockquote>
 <p>{escape(direct["generic"])}</p></section>
-<h2>2. 登记自己</h2>
-<p>连接成功后调用一次 {escape(direct["after_connect"]["tool"])}。用户同意的那一刻，这个 Agent 就会出现在
-OC 的「Agent」页里；登记之后才会显示它的种类和服务的项目。</p>
-<p>机器可读合同在 <a href="{origin}/api/setup">{origin}/api/setup</a>，其中 connect 段给出同样的三步。
-不要向用户索取密码或复制浏览器 Cookie。</p>
+<h2>2. 在同意页选好角色</h2>
+<p>用户同意的那一刻，这个 Agent 就会出现在 OC 的「Agent」页里。同意页上用户会选它是哪个 Agent，
+以及让它「干活」还是「当我的中控」；不需要再登记。</p>
+<p>当中控的 Agent 还要在自己那边建一个每 5 分钟运行一次的定时：进入 {escape(contract["router"]["role"])}，
+先签到，再处理收件箱。机器可读合同在 <a href="{origin}/api/setup">{origin}/api/setup</a>，
+其中 connect 与 router 两段给出同样的步骤。不要向用户索取密码或复制浏览器 Cookie。</p>
 <h2 id="dispatch">领取任务</h2>
 <p>只有当用户明确让你去 OC 领任务时才这样做：进入 {escape(contract["dispatch"]["role"])}，调用
 {escape(contract["dispatch"]["tools"]["next"])}，按返回的任务说明执行。不要为 OC 创建定时任务、钩子或任何自我唤醒方式。</p>
-<p>需要无人值守时，由用户另行安装 OC 自动驾驶；那是一个独立的产品，不属于接入。</p>
+<p>需要无人值守时，用户在装着 Agent 的电脑上打开 OC 桌面应用并开启托管；托管不属于接入。</p>
 </main></body></html>"""
         return DistributionPayload(body.encode(), "text/html; charset=utf-8")
 

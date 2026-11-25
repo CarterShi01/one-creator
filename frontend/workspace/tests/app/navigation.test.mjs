@@ -63,7 +63,6 @@ test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () 
     ["/cockpit?today_view=external", "/cockpit?v=automation&automation_view=messages"],
     ["/cockpit?today_view=direction", "/cockpit?v=automation"],
     ["/?v=agent&agent_view=dispatch", "/?v=automation&automation_view=running"],
-    ["/?v=agent&agent_view=autopilot", "/?v=automation&automation_view=running"],
     ["/?v=agent&agent_view=runtime", "/?v=automation&automation_view=running"],
     ["/?v=agent&agent_view=automation&job=resident-automation%3A%2F%2Fa%2Fb", "/?v=automation&automation_view=schedules&job=resident-automation%3A%2F%2Fa%2Fb"],
     ["/?v=work&work_view=dispatch&project=demo", "/?v=automation&automation_view=running&project=demo"],

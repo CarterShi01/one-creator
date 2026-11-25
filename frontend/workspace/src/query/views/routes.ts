@@ -112,7 +112,7 @@ export interface AccessCredential {
  * One line of "what may act as you": an OAuth Agent (one per client, ended by
  * disconnecting it), a desktop device session, or an older program key. The
  * workload kinds a person never handled (bootstrap, client, architecture) and
- * an OC Autopilot machine's key (自动化 › 执行 owns it) are not listed.
+ * a hosting computer's key (自动化 › 执行 owns it) are not listed.
  */
 export interface AllowedAccess {
   readonly id: string;
@@ -151,7 +151,7 @@ export function allowedAccess(rows: readonly AccessCredential[], agentNames: Rea
       agents.set(row.oauth_client_id, entry);
     } else if (row.kind === "app_session") {
       lines.push({ id: `device:${row.label}`, kind: "device", name: row.label, since: row.issued_at, lastUsed: row.last_seen, ref: row.label });
-    } else if (row.kind === "hand" && !row.label.endsWith("-autopilot")) {
+    } else if (row.kind === "hand" && !row.label.endsWith("-hosting")) {
       lines.push({ id: `key:${row.label}`, kind: "key", name: row.label, since: row.issued_at, lastUsed: row.last_seen, ref: row.label });
     }
   }

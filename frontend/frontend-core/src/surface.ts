@@ -34,7 +34,7 @@ const surfaces = [
   ["automation.router", "F10-settings-admission", ["v", "automation_view"]],
   ["automation.messages", "F1-attention-worklist", ["v", "automation_view", "f", "tag", "msg"]],
   ["automation.running", "F5-dense-operations", ["v", "automation_view", "project"]],
-  ["automation.schedules", "F3-index-reader", ["v", "automation_view", "job"]],
+  ["automation.schedules", "F5-dense-operations", ["v", "automation_view", "job", "sel", "act"]],
   ["system.overview", "F10-settings-admission", ["v", "system", "settings_view"]],
   ["system.files", "F4-hierarchy-browser", ["v", "system", "path"]],
   ["system.members", "F10-settings-admission", ["v", "system"]],

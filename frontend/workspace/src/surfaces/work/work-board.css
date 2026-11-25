@@ -119,3 +119,4 @@
 .oc-m5-lease-timeline small, .oc-m5-lease-attempts small { color: var(--oc-color-steel); }
 .oc-m5-lease summary { cursor: pointer; font-weight: 600; }
 
+.oc-m5-lease > p.oc-m5-lease-origin { margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }

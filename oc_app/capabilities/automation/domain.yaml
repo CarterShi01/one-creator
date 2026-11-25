@@ -1,13 +1,13 @@
 schema_version: 1
 domain: automation
 title: "Automation"
-summary: One root for what waits for the person (inbox), the router seat, its definition and decisions (router), outside events (sources) and what Agents report about the automations they run (reports).
+summary: One root for what waits for the person (inbox), the router seat, its definition and decisions (router), the person's own schedules (schedules), outside events (sources) and what Agents report about the automations they run (reports).
 truth:
   kind: object-db
   owner: automation
-  paths: [storage://oc.object-db/automation_seat, storage://oc.object-db/automation_definition, storage://oc.object-db/automation_decision, oc_app/modules/automation/**/*.py]
+  paths: [storage://oc.object-db/automation_seat, storage://oc.object-db/automation_definition, storage://oc.object-db/automation_decision, storage://oc.object-db/automation_schedule, storage://oc.object-db/automation_schedule_run, storage://oc.object-db/automation_seat_intent, oc_app/modules/automation/**/*.py]
   public_read_boundary: oc_app/modules/automation/api
-  owns: [router-seat, router-definition, router-decisions]
+  owns: [router-seat, router-definition, router-decisions, schedules]
   does_not_own: [message-lifecycle, task-lifecycle, task-lease, agent-session-lifecycle, notification-delivery]
   reads: [api://message, api://work, api://work.leases]
 refs:
@@ -17,6 +17,7 @@ resources:
   api_bindings: [oc_app/capabilities/automation/role.py, oc_app/capabilities/automation/inbox.py, oc_app/capabilities/automation/router.py, oc_app/capabilities/automation/sources.py, oc_app/capabilities/automation/reports/role.py, oc_app/capabilities/automation/reports/providers.py, oc_app/capabilities/automation/reports/automations.py]
 invariants:
   - OC has no model and runs no loop; the router is the person's own Agent and calls in.
+  - A schedule is the person's own data; it is settled only inside a request someone else made (a hosting computer's next-task, the router's check-in, the person's attention read), never by a timer.
   - Only a signed-in person sets the seat or saves the definition.
   - Router Tools answer only to the connection that holds the seat.
   - Content that came from outside OC is data and never widens what the router may do.

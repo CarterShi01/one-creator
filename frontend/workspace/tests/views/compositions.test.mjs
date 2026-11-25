@@ -80,7 +80,7 @@ test("the allowed list shows one line per OAuth Agent, device sessions and older
     row("oauth_mcp", "oauth-old", { oauth_client_id: "c2", expires_at: "2026-11-21T00:00:00Z" }),
     row("app_session", "laptop", { engine: "client" }),
     row("hand", "old-key"),
-    row("hand", "build-01-autopilot"),
+    row("hand", "build-01-hosting"),
     row("hand", "gone", { revoked: true }),
     row("bootstrap", "join-once"), row("client", "laptop-client"),
   ], new Map([["c1", "笔记本上的 Claude"]]), now);

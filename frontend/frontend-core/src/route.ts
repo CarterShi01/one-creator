@@ -57,7 +57,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   if (v === "automation") {
     if (params.automation_view === "messages") return ["v", "automation_view", "f", "tag", "msg"];
     if (params.automation_view === "running") return ["v", "automation_view", "project"];
-    if (params.automation_view === "schedules") return ["v", "automation_view", "job"];
+    if (params.automation_view === "schedules") return ["v", "automation_view", "job", "sel", "act"];
     return ["v", "automation_view"];
   }
   if (v === "agent") {
@@ -184,7 +184,7 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "agent") {
     // Running work, machines and schedules moved from Agent to 自动化.
-    const moved = { runtime: "running", execution: "running", dispatch: "running", autopilot: "running", automation: "schedules" }[params.agent_view ?? ""];
+    const moved = { runtime: "running", execution: "running", dispatch: "running", automation: "schedules" }[params.agent_view ?? ""];
     if (moved) {
       params.v = "automation";
       params.automation_view = moved;

@@ -64,6 +64,10 @@ MESSAGE_TYPES: dict[str, MessageDefinition] = {
     "idea_factory.daily_top3": MessageDefinition(
         "idea_factory.daily", "update", "normal", "acknowledge", "automation", True,
     ),
+    # A schedule the person set to "ask me first" came due; one per due slot.
+    "automation.schedule.due": MessageDefinition(
+        "automation.schedules", "action_required", "normal", "source", "automation",
+    ),
 }
 
 KINDS = frozenset({"action_required", "update"})

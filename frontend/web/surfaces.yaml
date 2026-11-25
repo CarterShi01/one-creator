@@ -124,7 +124,7 @@ surfaces:
     platforms: [desktop, web]
     floorplan: F10-settings-admission
     reads: [automation.overview, automation.definitions]
-    actions: [automation.seat, automation.seat-state, automation.seat-remove, automation.definition-save, automation.definition-restore]
+    actions: [automation.seat, automation.seat-intent, automation.seat-state, automation.seat-remove, automation.definition-save, automation.definition-restore]
     priority: 20
     migration: migrate
     status: complete
@@ -137,7 +137,7 @@ surfaces:
     platforms: [desktop, web, mobile]
     floorplan: F1-attention-worklist
     reads: [automation.messages, automation.message, automation.overview]
-    actions: [message.read, message.snooze, message.acknowledge, automation.work-confirm]
+    actions: [message.read, message.snooze, message.acknowledge, automation.work-confirm, lease.answer, automation.schedule-answer]
     priority: 21
     migration: migrate
     status: complete
@@ -145,12 +145,12 @@ surfaces:
   - id: automation.running
     title: 自动化 / 执行
     canonical_route: "/cockpit?v=automation&automation_view=running"
-    legacy_match: "v=workbench&workbench=execution|v=runtime|v=agent&agent_view=execution|v=agent&agent_view=dispatch|v=agent&agent_view=autopilot|v=work&work_view=dispatch"
+    legacy_match: "v=workbench&workbench=execution|v=runtime|v=agent&agent_view=execution|v=agent&agent_view=dispatch|v=work&work_view=dispatch"
     route_params: [v, automation_view, project]
     platforms: [desktop, web, mobile]
     floorplan: F5-dense-operations
-    reads: [work.dispatch, autopilot.setup]
-    actions: [dispatch.pause, autopilot.registration, autopilot.machine-remove]
+    reads: [work.dispatch, hosting.setup]
+    actions: [dispatch.pause, hosting.registration, hosting.machine-remove]
     priority: 22
     migration: migrate
     status: complete
@@ -159,11 +159,11 @@ surfaces:
     title: 自动化 / 定时
     canonical_route: "/cockpit?v=automation&automation_view=schedules"
     legacy_match: "v=agent&agent_view=automation|v=assistant&assistant=automation|v=cron|v=agent&agent_view=automation&automation_view=projects|v=workbench&runtime_view=schedules"
-    route_params: [v, automation_view, job]
+    route_params: [v, automation_view, job, sel, act]
     platforms: [desktop, web]
-    floorplan: F3-index-reader
-    reads: [automation, cron.job, cron.runs, cron.output]
-    actions: []
+    floorplan: F5-dense-operations
+    reads: [automation.schedules, automation.schedule, automation, cron.job, cron.runs]
+    actions: [automation.schedule-save, automation.schedule-state, automation.schedule-remove, automation.schedule-run-now]
     priority: 44
     migration: migrate
     status: complete

@@ -111,6 +111,9 @@ RETIRED_DROPS = (
     # Round two, P6: plan receipts and Task change evidence had no reader
     # (02-27); neither table is on the desktop client's durable-table list.
     ("retired.drop.v9", ("work_plan_commit_receipt", "work_plan_change_evidence")),
+    # Automation in two lines: a person's schedules, what became of each due
+    # slot, and the router-seat intent the consent page reads. New tables only.
+    ("automation.v2", (), "automation:SCHEDULES_AND_SEAT_INTENT_SQL"),
 )
 
 
@@ -122,6 +125,10 @@ def _prelude(name: str) -> str:
     if name == "project:LEGACY_PROJECT_FIELDS_SQL":
         from oc_app.modules.project.adapters.objectdb_repository import LEGACY_PROJECT_FIELDS_SQL
         return LEGACY_PROJECT_FIELDS_SQL
+    if name == "automation:SCHEDULES_AND_SEAT_INTENT_SQL":
+        from oc_app.modules.automation.router.adapters import SEAT_INTENT_SQL
+        from oc_app.modules.automation.schedules.adapters import SCHEDULES_SQL
+        return SCHEDULES_SQL + SEAT_INTENT_SQL
     if name == "reconciliation:RETIRE_BINDING_AND_COVERAGE_SQL":
         from oc_app.modules.agent.adapters.schema import RETIRE_BINDING_AND_COVERAGE_SQL
         return RETIRE_BINDING_AND_COVERAGE_SQL

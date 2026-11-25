@@ -166,6 +166,7 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
             store=channels.account_oauth,
             issuer=authenticate.auth.issuer if authenticate.auth is not None else "",
             resource=authenticate.auth.resource if authenticate.auth is not None else "",
+            consent=getattr(channels, "automation_api", None),
         ),
         distribution=DistributionHttpApplication(
             non_mcp, channels.distribution_api,

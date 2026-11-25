@@ -6,6 +6,8 @@ use case invokes them, so Contexture check/list remain I/O-free.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from datetime import datetime, timezone
 import os
 from pathlib import Path
@@ -75,6 +77,13 @@ from .live_access import LiveAccessResolver
 from .access_administration import ProjectAccessAdministration, TenantAccessAdministration
 from .runtime_profile import selected_runtime_profile
 
+
+
+def _agent_directory() -> list[dict]:
+    """The Agent directory as pages render it; the endpoint is filled in by the page."""
+
+    from hands.adapters.directory import public_directory
+    return public_directory("{endpoint}")
 
 class ApplicationServices:
     """The in-process OC application graph.
@@ -358,6 +367,7 @@ class ApplicationServices:
             readers={"work": self._recall_task, "project": self._recall_project},
             connections=self.agent.roster.router_candidates,
             changes=self.resource_changes,
+            directory=_agent_directory,
         )
         self.plan_api = PlanAccess.from_environment()
         self.instance_address_api = InstanceAddress.from_environment(
@@ -433,7 +443,9 @@ class ApplicationServices:
         principal = current_principal()
         if principal is None:
             return {}
-        claims = principal.claims if isinstance(principal.claims, dict) else {}
+        # Contexture freezes claims as a read-only mapping (mappingproxy), never a
+        # dict; reading them as a dict made every Agent look like the person.
+        claims = principal.claims if isinstance(principal.claims, Mapping) else {}
         return {
             "client_id": str(principal.client_id or ""),
             "label": str(claims.get("hand") or principal.client_id or ""),

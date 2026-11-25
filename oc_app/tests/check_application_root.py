@@ -63,6 +63,8 @@ async def check() -> None:
         "automation/router/open-work", "automation/router/status",
         "automation/router/relay-answer", "automation/router/control",
         "automation/router/recall", "automation/router/definition",
+        "automation/router/schedules", "automation/router/set-schedule",
+        "automation/router/start-schedule",
     }
     assert {factory().name for factory in app.roots} == expected
     assert len(app.roots) == len(expected)

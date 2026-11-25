@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { canonicalizeRoute, resolveSurface } from "@frontend/frontend-core";
 import { messageHref, messageTarget } from "../../src/query/message-navigation.ts";
-import { agoLabel, decisionSentence } from "../../src/surfaces/automation/hub-labels.ts";
+import { agoLabel, decisionSentence, healthLabel, intervalLabel, waitingLabel, withEndpoint } from "../../src/surfaces/automation/hub-labels.ts";
 
 const message = (patch) => ({
   schema: "oc.message/1", message_id: "msg_0123456789abcdef01234567", ref: "message://msg_0123456789abcdef01234567",
@@ -45,4 +45,27 @@ test("a decision reads as one plain sentence that names who made it", () => {
   assert.equal(agoLabel("2026-11-13T09:59:30Z", now), "刚刚");
   assert.equal(agoLabel("2026-11-13T09:20:00Z", now), "40 分钟前");
   assert.equal(agoLabel("2026-11-12T10:00:00Z", now), "1 天前");
+});
+
+test("the router sentence takes the OC's MCP endpoint from the setup contract, never the page origin", () => {
+  const sentence = "① 把 {endpoint} 添加为名为 oc 的 MCP 服务。";
+  assert.equal(withEndpoint(sentence, "https://oc.example.test/mcp"), "① 把 https://oc.example.test/mcp 添加为名为 oc 的 MCP 服务。");
+  // Until the contract is read the placeholder stays, rather than a wrong address.
+  assert.equal(withEndpoint(sentence, undefined), sentence);
+});
+
+test("one set of words for who a thing waits on, and how the router keeps watch", () => {
+  assert.deepEqual(Object.values(waitingLabel), ["等你", "等中控", "在做", "已结束"]);
+  assert.equal(healthLabel.slow, "在值守，但来得慢");
+  assert.equal(intervalLabel(300), "每 5 分钟");
+  assert.equal(intervalLabel(1800), "每 30 分钟");
+  assert.equal(intervalLabel(7200), "每 2 小时");
+  assert.equal(intervalLabel(null), "");
+});
+
+test("schedule detail and the new-schedule form are addressable on the 定时 page", () => {
+  const route = canonicalizeRoute("/cockpit?v=automation&automation_view=schedules&sel=sch_1&act=new&msg=x").href;
+  assert.match(route, /sel=sch_1/);
+  assert.match(route, /act=new/);
+  assert.doesNotMatch(route, /msg=/);
 });

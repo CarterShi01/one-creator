@@ -16,6 +16,10 @@
 //   OC_SOURCE_PRODUCT     1 = developer build that ships Python sources (never releasable);
 //                         by default the product is compiled into one native library
 //   OC_NATIVE_CACHE       build cache, including the compile cache (default: .gen/native-cache)
+//   OC_HOSTING_BUNDLE     the unpacked hosting component for the same platform
+//                         (deployment/official/hosting_bundle.py); required for a
+//                         production build of windows-x86_64, macos-arm64, linux-x86_64, linux-arm64
+//   OC_HOSTING_ADAPTERS   optional pre-fetched pinned ACP adapters replacing the bundle's own
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
@@ -58,15 +62,24 @@ if (result.status !== 0) {
   process.exitCode = result.status ?? 1;
 } else {
   // Never let a component staged for an earlier target leak into this build.
-  // A target carries hosting only when the controlled release explicitly
-  // supplies the verified, unpacked component for that same platform.
+  // Hosting is part of every desktop build for a supported target: the
+  // controlled build supplies the verified, unpacked component for that same
+  // platform (OC_HOSTING_BUNDLE) and, optionally, the pinned adapters
+  // (OC_HOSTING_ADAPTERS). A production build without it fails here and again
+  // in the release gate; a development build without it reports hosting as
+  // unavailable.
   const hosting = path.join(root, "build", "hosting");
   fs.rmSync(hosting, { recursive: true, force: true });
+  const desktopPlatform = targetPlatform.startsWith("windows-") ? "win32"
+    : targetPlatform.startsWith("macos-") ? "darwin" : "linux";
+  const { HOSTING_TARGETS, verifyHostingComponent } = require("./release-gate.cjs");
+  const supported = Object.values(HOSTING_TARGETS).includes(targetPlatform);
   if (process.env.OC_HOSTING_BUNDLE) {
-    const desktopPlatform = targetPlatform.startsWith("windows-") ? "win32"
-      : targetPlatform.startsWith("macos-") ? "darwin" : "linux";
     require("./stage-hosting.cjs").stage(process.env.OC_HOSTING_BUNDLE, hosting, desktopPlatform);
     const releaseManifest = JSON.parse(fs.readFileSync(path.join(root, "build", "runtime", "runtime.json"), "utf8"));
-    require("./release-gate.cjs").verifyHostingComponent(hosting, releaseManifest, desktopPlatform);
+    verifyHostingComponent(hosting, releaseManifest, desktopPlatform, supported ? targetPlatform : null);
+  } else if (supported && process.env.OC_DESKTOP_RELEASE === "1") {
+    console.error(`A production desktop build for ${targetPlatform} must carry hosting: set OC_HOSTING_BUNDLE.`);
+    process.exitCode = 1;
   }
 }

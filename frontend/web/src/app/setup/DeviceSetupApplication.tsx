@@ -7,7 +7,7 @@ import { useOfficialOrigin } from "@/app/chrome/official-links";
 import { validateAgentSetup } from "@oc/contract/agent-setup";
 import "./device-setup.css";
 
-const agentNames = { pi: "Pi", codex: "Codex", claude: "Claude", mcp: "通用 MCP", autopilot: "OC 自动驾驶" } as const;
+const agentNames = { pi: "Pi", codex: "Codex", claude: "Claude", mcp: "通用 MCP", hosting: "托管" } as const;
 
 function Brand() {
   return <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH} aria-label={PRODUCT_NAME}><BrandMark /><span aria-hidden="true">{PRODUCT_NAME}</span></a>;
@@ -144,7 +144,7 @@ function Approval({ requestCode }: { readonly requestCode: string }) {
     <button type="button" className="oc-device-setup__quiet" onClick={() => setDeclined(false)}>重新查看请求</button></StatePage>;
 
   const expires = new Date(detail.expires_at);
-  const autopilot = detail.agent === "autopilot";
+  const hosted = detail.agent === "hosting";
   return <main className="oc-device-setup">
     <section className="oc-device-setup__sheet">
       <Brand />
@@ -163,8 +163,8 @@ function Approval({ requestCode }: { readonly requestCode: string }) {
           <div><dt>请求码</dt><dd><code>{detail.user_code}</code></dd></div>
         </dl>
         <ul className="oc-device-setup__grants" aria-label="允许后">
-          {autopilot ? <>
-            <li>这台机器上的 OC 自动驾驶会在你选定的文件夹里自动执行任务。</li>
+          {hosted ? <>
+            <li>这台电脑上的托管会在你选定的文件夹里启动 Agent 执行任务。</li>
             <li>它能做什么，只由那台机器上的设置决定。</li>
           </> : <>
             <li>只授权这台机器和当前 Agent。</li>

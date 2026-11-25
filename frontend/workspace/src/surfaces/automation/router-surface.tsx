@@ -5,16 +5,15 @@ import type {
 } from "@oc/contract/automation";
 import { F10SettingsAdmission } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
-import { hubApi, hubQueries, instantLabel, invalidateAfterReceipt, queryKeys } from "@/query";
+import { Menu } from "@/ui/primitives";
+import { agentQueries, hubApi, hubQueries, instantLabel, invalidateAfterReceipt, queryKeys } from "@/query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { getPlatformBridge } from "@/platform/runtime";
-import { agoLabel, autonomyLabel, handlingLabel, healthLabel } from "./hub-labels";
+import { agoLabel, autonomyLabel, decisionSentence, handlingLabel, healthLabel, intervalLabel, withEndpoint } from "./hub-labels";
 import { messagesHref } from "./messages-surface";
 import { runningHref } from "./running-surface";
+import { ROUTER_HREF } from "./start-strip";
 import "./hub-surface.css";
-
-const ROUTER_HREF = "/cockpit?v=automation";
-const CONNECT_HREF = "/cockpit?v=agent";
 const HANDLINGS: readonly Handling[] = ["record", "tell", "ask", "auto"];
 const AUTONOMIES: readonly Autonomy[] = ["relay", "ask", "auto"];
 
@@ -31,26 +30,6 @@ function typeId(name: string, taken: ReadonlySet<string>): string {
   let index = taken.size + 1;
   while (taken.has(`type-${index}`)) index += 1;
   return name ? `type-${index}` : `type-${index}`;
-}
-
-function Candidates({ candidates, busy, onPick, onNavigate }: {
-  readonly candidates: readonly RouterCandidate[];
-  readonly busy: boolean;
-  readonly onPick: (candidate: RouterCandidate) => void;
-  readonly onNavigate: (href: string) => void;
-}) {
-  if (!candidates.length) return <p>还没有接入任何 Agent。<a href={CONNECT_HREF} onClick={(event) => { event.preventDefault(); onNavigate(CONNECT_HREF); }}>去接入一个 →</a></p>;
-  return <ul className="oc-hub-candidates">{candidates.map((candidate) => <li key={candidate.client_id}>
-    <div><strong>{candidate.label}</strong><small>{candidate.agent ? `${candidate.agent} · ` : ""}{candidate.last_seen_at ? `最近来过：${agoLabel(candidate.last_seen_at)}` : "还没有来过"}</small></div>
-    {candidate.is_router ? <span className="oc-status" data-tone="trace">现在的中控</span>
-      : <button type="button" disabled={busy} onClick={() => onPick(candidate)}>设为中控</button>}
-  </li>)}</ul>;
-}
-
-function Sentence({ sentence }: { readonly sentence: string }) {
-  const [copied, setCopied] = useState(false);
-  return <div className="oc-hub-sentence"><code>{sentence}</code>
-    <button type="button" onClick={() => void getPlatformBridge().copyText(sentence).then(() => setCopied(true)).catch(() => undefined)}>{copied ? "已复制" : "复制"}</button></div>;
 }
 
 function TypeEditor({ types, onChange }: { readonly types: readonly MessageType[]; readonly onChange: (types: readonly MessageType[]) => void }) {
@@ -86,9 +65,7 @@ function Definition({ overview }: { readonly overview: AutomationOverview }) {
   const dirty = !sameDraft(draft, saved);
   const set = (change: Partial<DefinitionDraft>) => setDraft((current) => ({ ...current, ...change }));
   return <section className="oc-hub-definition" aria-labelledby="hub-definition-title">
-    <header><h2 id="hub-definition-title">说明书</h2>
-      <small>{version ? `第 ${version} 版 · ${instantLabel(overview.definition.saved_at)}保存` : "还没改过，用的是默认内容"}</small></header>
-    <p>中控每次值守都先读这里。写给它看的话，用平常的句子就行。</p>
+    <p id="hub-definition-title">中控每次值守都先读这里。写给它看的话，用平常的句子就行。</p>
     <label><span>方向</span><small>现在的主线、这周要落的事、明确不做的事。</small>
       <textarea rows={4} value={draft.direction} maxLength={4000} placeholder="例如：这周只做官网改版。不接新需求。" onChange={(event) => set({ direction: event.target.value })} /></label>
     <label><span>怎么跟我说话</span>
@@ -116,12 +93,89 @@ function Definition({ overview }: { readonly overview: AutomationOverview }) {
   </section>;
 }
 
-/** 自动化 › 中控: name the one resident Agent that keeps watch, and tell it how. */
+/** A sentence for an Agent, shown in full before it is copied (5.1 rule 4). */
+function Sentence({ sentence, onCopy, label = "复制" }: { readonly sentence: string; readonly onCopy?: () => void; readonly label?: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [sentence]);
+  return <div className="oc-hub-sentence"><p>{sentence}</p>
+    <button type="button" onClick={() => {
+      onCopy?.();
+      void getPlatformBridge().copyText(sentence).then(() => setCopied(true)).catch(() => undefined);
+    }}>{copied ? "已复制" : label}</button></div>;
+}
+
+/** One Agent to keep watch: pick it, copy the one sentence, allow it once in the browser. */
+function Connect({ page, endpoint }: { readonly page: AutomationOverview; readonly endpoint: string | undefined }) {
+  const [agent, setAgent] = useState(page.intent?.agent ?? "");
+  const [sentences, setSentences] = useState<Readonly<Record<string, string>>>({});
+  // Picking an Agent records the intent (the next connection allowed may be the
+  // router) and returns the sentence the server words for that Agent.
+  const intent = useMutation({
+    mutationFn: (choice: string) => hubApi.seatIntent(choice),
+    onSuccess: (result, choice) => setSentences((current) => ({ ...current, [choice]: result.sentence })),
+  });
+  const pick = (choice: string) => { setAgent(choice); if (choice) intent.mutate(choice); };
+  const sentence = withEndpoint(sentences[agent] ?? page.sentence, endpoint);
+  return <div className="oc-hub-connect">
+    <label className="oc-hub-field"><span>选一个 Agent</span>
+      <select value={agent} onChange={(event) => pick(event.target.value)}>
+        <option value="">请选择</option>
+        {page.agents.map((choice) => <option key={choice.id} value={choice.id}>{choice.name}</option>)}
+      </select></label>
+    <div className="oc-hub-field"><span>把这句话发给它</span>
+      <Sentence sentence={sentence} onCopy={() => intent.mutate(agent || "other")} />
+      <small>它会打开浏览器请你同意一次，在那一页选「当我的中控」。</small></div>
+    {intent.isError ? <p role="alert">没有记下你的选择，复制的话仍然可以用；同意时在那一页选「当我的中控」即可。</p> : null}
+  </div>;
+}
+
+function Candidates({ candidates, busy, onPick }: {
+  readonly candidates: readonly RouterCandidate[];
+  readonly busy: boolean;
+  readonly onPick: (candidate: RouterCandidate) => void;
+}) {
+  const others = candidates.filter((candidate) => !candidate.is_router);
+  if (!others.length) return null;
+  return <section className="oc-hub-field" aria-labelledby="hub-candidates-title"><span id="hub-candidates-title">已经接入的 Agent</span>
+    <ul className="oc-hub-candidates">{others.map((candidate) => <li key={candidate.client_id}>
+      <div><strong>{candidate.label}</strong><small>{candidate.last_seen_at ? `${agoLabel(candidate.last_seen_at)}来过` : "还没有来过"}</small></div>
+      <button type="button" disabled={busy} onClick={() => onPick(candidate)}>设为中控</button>
+    </li>)}</ul></section>;
+}
+
+function since(value: string | null | undefined): string {
+  return agoLabel(value).replace(/前$/, "");
+}
+
+/** The one status line and its fix, per state (5.3). */
+function Status({ page, endpoint, busy, onResume }: {
+  readonly page: AutomationOverview; readonly endpoint: string | undefined; readonly busy: boolean; readonly onResume: () => void;
+}) {
+  const seat = page.seat!;
+  const every = intervalLabel(page.interval_seconds ?? page.expected_interval_seconds);
+  const line = page.health === "on" ? <><strong>{seat.label} 正在值守</strong><small>{every}来一次 · {agoLabel(seat.last_check_in_at)}来过</small></>
+    : page.health === "waiting" ? <strong>已把 {seat.label} 设为中控，它还没来过。</strong>
+      : page.health === "slow" ? <strong>{seat.label} 在值守，但{every}才来一次。不到 10 分钟就要处理的事会先到你这里。</strong>
+        : page.health === "absent" ? <strong>{seat.label} 已经 {since(seat.last_check_in_at)}没来了。这期间的事都直接到了你这里。</strong>
+          : <strong>值守已暂停，所有事直接到你这里。</strong>;
+  return <>
+    <p className="oc-hub-status__line" data-health={page.health}><i aria-hidden="true" />{line}</p>
+    {page.health === "waiting" ? <div className="oc-hub-fix"><small>如果它已经连上了，对它说这句话，它就开始值守：</small>
+      <Sentence sentence={withEndpoint(page.duty_sentence, endpoint)} /></div> : null}
+    {page.health === "slow" ? <div className="oc-hub-fix"><small>对它说：</small><Sentence sentence={page.fix_sentence} /></div> : null}
+    {page.health === "absent" ? <div className="oc-hub-fix"><small>常见原因：它那边的定时没在运行，或它所在的电脑关了。对它说：</small>
+      <Sentence sentence={page.fix_sentence} /></div> : null}
+    {page.health === "paused" ? <div><button type="button" data-variant="primary" disabled={busy} onClick={onResume}>恢复值守</button></div> : null}
+  </>;
+}
+
+/** 自动化 › 中控: who keeps watch for the person. */
 export function RouterSurface({ navigation, onNavigate }: {
   readonly navigation: ReactNode;
   readonly onNavigate: (href: string) => void;
 }) {
   const overview = useQuery(hubQueries.overview());
+  const setup = useQuery(agentQueries.setupInstruction());
   const [changing, setChanging] = useState(false);
   const [removing, setRemoving] = useState(false);
   const refresh = () => invalidateAfterReceipt([queryKeys.hub.all]);
@@ -135,48 +189,59 @@ export function RouterSurface({ navigation, onNavigate }: {
   if (overview.isError && overview.data === undefined) return <section className="oc-m6-today-state" role="alert"><h1>中控暂时读取不到</h1><p>{overview.error instanceof Error ? overview.error.message : "连接失败"}</p><button type="button" onClick={() => void overview.refetch()}>重新读取</button></section>;
   const page = overview.data;
   const seat = page.seat;
+  const endpoint = setup.data?.mcpUrl;
   const busy = pick.isPending || setState.isPending || remove.isPending;
   const link = (href: string, text: ReactNode) => <a href={href} onClick={(event) => { event.preventDefault(); onNavigate(href); }}>{text}</a>;
-  const status = !seat ? null
-    : page.health === "on" ? `${seat.label} 正在值守 · ${agoLabel(seat.last_check_in_at)}来过`
-      : page.health === "paused" ? `值守已暂停。现在所有事都直接通知你。`
-        : page.health === "waiting" ? `已把 ${seat.label} 设为中控，它还没来过。对它说下面这句话，它就开始值守。`
-          : `${seat.label} 已经 ${agoLabel(seat.last_check_in_at).replace("前", "")}没来了。这期间的事都直接通知你。`;
+  const definition = page.definition;
   return <F10SettingsAdmission label="中控" state="normal" route={{ canonicalHref: ROUTER_HREF, restorationKey: "hub-router-title" }}
-    identity={<IdentityBand title="中控" meta={<span>{seat ? healthLabel[page.health] : "指定一个常驻 Agent 替你盯着所有事。你只和它聊。"}</span>} />}
+    identity={<IdentityBand title="中控" meta={<span>{healthLabel[page.health]}</span>} />}
     tertiaryNavigation={navigation}
     primary={<main className="oc-hub-router" id="hub-router-title" tabIndex={-1}>
-      {!seat ? <section className="oc-hub-setup" aria-labelledby="hub-setup-title">
-        <h2 id="hub-setup-title">三步设好中控</h2>
-        <p>中控是你自己的一个常驻 Agent。OC 把进来的每件事交给它，它挑要紧的告诉你，并把活派给干活的 Agent。没有中控也不影响使用：所有事会直接通知你。</p>
-        <ol>
-          <li><strong>选一个常驻 Agent，设为中控</strong>
-            <Candidates candidates={page.candidates} busy={busy} onPick={(candidate) => pick.mutate(candidate)} onNavigate={onNavigate} />
-            <small>设为中控后，这个连接只能读消息、派活、转达你的回答和查看进度；它改不了你的项目和资料。</small></li>
-          <li><strong>对它说这句话</strong><Sentence sentence={page.sentence} /></li>
-          <li><strong>之后只和它聊</strong><p>想知道全貌时回到 OC：你的东西都在，每件事怎么处理的都有记录。</p></li>
-        </ol>
-      </section> : <>
-        <section className="oc-hub-status" data-health={page.health} aria-live="polite">
-          <p>{status}</p>
-          {page.health !== "on" && page.health !== "paused" ? <Sentence sentence={page.sentence} /> : null}
+      {!seat ? <section className="oc-hub-setup" aria-label="设一个中控">
+        <p>让你自己的一个常驻 Agent 替你盯着 OC：它读每件进来的事，挑要紧的告诉你，把活派出去。没有中控也不影响使用，所有事会直接到你这里。</p>
+        <Connect page={page} endpoint={endpoint} />
+        <Candidates candidates={page.candidates} busy={busy} onPick={(candidate) => pick.mutate(candidate)} />
+      </section> : <section className="oc-hub-status" data-health={page.health} aria-live="polite">
+        <Status page={page} endpoint={endpoint} busy={busy} onResume={() => setState.mutate("on")} />
+        <div className="oc-hub-status__row">
           <dl>
             <div><dt>等你</dt><dd>{link(messagesHref({ f: "you" }), page.counts.you)}</dd></div>
             <div><dt>等中控</dt><dd>{link(messagesHref({ f: "router" }), page.counts.router)}</dd></div>
-            <div><dt>执行中</dt><dd>{link(runningHref(), page.counts.work)}</dd></div>
+            <div><dt>在做</dt><dd>{link(runningHref(), page.counts.work)}</dd></div>
           </dl>
           <div className="oc-hub-seat-actions">
-            <button type="button" disabled={busy} onClick={() => setState.mutate(seat.state === "paused" ? "on" : "paused")}>{seat.state === "paused" ? "恢复值守" : "暂停值守"}</button>
-            <button type="button" disabled={busy} onClick={() => setChanging((open) => !open)}>{changing ? "不换了" : "换一个中控"}</button>
-            {removing ? <><button type="button" disabled={busy} onClick={() => remove.mutate()}>确认取消中控</button><button type="button" onClick={() => setRemoving(false)}>算了</button></>
-              : <button type="button" disabled={busy} onClick={() => setRemoving(true)}>取消中控</button>}
+            {seat.state !== "paused" ? <button type="button" disabled={busy} onClick={() => setState.mutate("paused")}>暂停值守</button> : null}
+            <Menu label="更多" trigger={<button type="button" disabled={busy}>更多 ▾</button>} items={[
+              { id: "change", label: "换一个中控", onSelect: () => { setChanging(true); setRemoving(false); } },
+              { id: "remove", label: "取消中控", onSelect: () => { setRemoving(true); setChanging(false); } },
+            ]} />
           </div>
-          {changing ? <Candidates candidates={page.candidates} busy={busy} onPick={(candidate) => pick.mutate(candidate)} onNavigate={onNavigate} /> : null}
-        </section>
-      </>}
+        </div>
+        {removing ? <div className="oc-hub-confirm-row" role="alert">
+          <p>取消后 {seat.label} 变回普通连接，所有事直接到你这里。</p>
+          <button type="button" data-variant="danger" disabled={busy} onClick={() => remove.mutate()}>确认取消中控</button>
+          <button type="button" data-variant="quiet" onClick={() => setRemoving(false)}>算了</button>
+        </div> : null}
+        {changing ? <div className="oc-hub-change">
+          <Candidates candidates={page.candidates} busy={busy} onPick={(candidate) => pick.mutate(candidate)} />
+          <Connect page={page} endpoint={endpoint} />
+          <button type="button" data-variant="quiet" onClick={() => setChanging(false)}>不换了</button>
+        </div> : null}
+      </section>}
       {pick.isError || setState.isError || remove.isError ? <p role="alert">没有保存成功，请再试一次。</p> : null}
-      <Definition overview={page} />
+      <details className="oc-hub-fold">
+        <summary>说明书（你写给它的话） · {definition.version ? `第 ${definition.version} 版 · ${instantLabel(definition.saved_at)}` : "还没改过"}</summary>
+        <Definition overview={page} />
+      </details>
+      <details className="oc-hub-fold">
+        <summary>它最近做了什么</summary>
+        {page.recent.length ? <ol className="oc-hub-decisions">{page.recent.map((decision) => <li key={decision.decision_id}>
+          <p>{decisionSentence(decision)}</p>
+          {decision.quote ? <blockquote>{decision.quote}</blockquote> : null}
+          <small>{instantLabel(decision.created_at)}</small>
+        </li>)}</ol> : <p>还没有处理记录。</p>}
+      </details>
     </main>}
     detail={null}
-    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "说明书", value: page.definition.version ? `第 ${page.definition.version} 版` : "默认" }]} />} />;
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "说明书", value: definition.version ? `第 ${definition.version} 版` : "默认" }]} />} />;
 }

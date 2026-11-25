@@ -17,9 +17,9 @@ from contexture.web import WebRequest
 from oc_app.modules.account.api import AccountAPI
 
 from oc_app.platform.http import HUMAN_SESSION_KINDS, BearerAuthenticator
-#: OC Autopilot registration codes live one hour and are spent on first use.
-AUTOPILOT_REGISTRATION_TTL = 3600
-AUTOPILOT_MACHINE = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
+#: Hosting registration codes live one hour and are spent on first use.
+HOSTING_REGISTRATION_TTL = 3600
+HOSTING_MACHINE = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
 
 
 _MAX_BODY = 16 * 1024
@@ -278,38 +278,39 @@ class AccountHttpApplication:
                 )
             await _json(send, 200 if result.get("ok") else 404, result)
             return
-        if method == "POST" and path == "/v1/account/autopilot/registrations":
+        if method == "POST" and path == "/v1/account/hosting/registrations":
             # A signed-in person asks for a one-time code to put in the
-            # OC Autopilot install command (ADR 0155), like a CI runner token.
+            # hosting install command of a computer without a desktop, or to the
+            # OC application turning hosting on, like a CI runner token.
             if not account_session:
                 await _json(send, 403, {"error": "account_session_required"})
                 return
-            label = "autopilot-reg-" + os.urandom(6).hex()
+            label = "hosting-reg-" + os.urandom(6).hex()
             result = self.account_api.issue_credential(
                 label, owner=principal.subject, engine="client", kind="bootstrap",
-                ttl_seconds=AUTOPILOT_REGISTRATION_TTL,
+                ttl_seconds=HOSTING_REGISTRATION_TTL,
             )
             await _json(send, 201, {"ok": True, "token": result["token"], "label": label,
-                                    "expires_in": AUTOPILOT_REGISTRATION_TTL})
+                                    "expires_in": HOSTING_REGISTRATION_TTL})
             return
-        if method == "POST" and path == "/v1/account/autopilot/register":
+        if method == "POST" and path == "/v1/account/hosting/register":
             # The install command spends the one-time code: it is revoked first,
             # then this machine receives its own MCP credential.
             label = str(principal.claims.get("hand") or "")
-            if credential_kind != "bootstrap" or not label.startswith("autopilot-reg-"):
-                await _json(send, 403, {"error": "autopilot_registration_required"})
+            if credential_kind != "bootstrap" or not label.startswith("hosting-reg-"):
+                await _json(send, 403, {"error": "hosting_registration_required"})
                 return
             try:
                 body = await _body(receive)
                 machine = str(body.get("machine_ref") or "").strip().lower()
-                if not AUTOPILOT_MACHINE.fullmatch(machine):
+                if not HOSTING_MACHINE.fullmatch(machine):
                     raise ValueError("invalid_machine_ref")
                 if not self.account_api.revoke_credential(label, owner=principal.subject,
                                                           kind="bootstrap"):
                     raise PermissionError("registration_already_used")
                 slug = re.sub(r"[^a-z0-9._-]+", "-", machine.removeprefix("machine://"))[:37].strip("-.")
                 issued = self.account_api.issue_credential(
-                    f"{slug or 'machine'}-autopilot", owner=principal.subject, engine="mcp", kind="hand",
+                    f"{slug or 'machine'}-hosting", owner=principal.subject, engine="mcp", kind="hand",
                 )
             except PermissionError as error:
                 await _json(send, 403, {"error": str(error)})

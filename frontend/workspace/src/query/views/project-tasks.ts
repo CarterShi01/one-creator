@@ -4,7 +4,7 @@ import { TASK_STATUS, type ProjectTask, type ProjectTaskPage,
 const ID = /^[0-9]+$/;
 const REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/;
 const MODES = new Set(["manual", "automatic"]);
-/** OC Autopilot machine refs and Agent kinds (ADR 0155). */
+/** Hosting computer refs and Agent kinds (托管). */
 const MACHINE = /^machine:\/\/[a-z0-9][a-z0-9._-]{0,127}$/;
 const AGENT = /^[a-z][a-z0-9-]{0,63}$/;
 
@@ -148,7 +148,7 @@ export function acceptTaskMutation(value: unknown):
         || unattended && executionMode !== "automatic"
         || machine && (!unattended || !MACHINE.test(machine))
         || agent && (!unattended || !AGENT.test(agent))) {
-      return { ok: false, reason: "Autopilot needs an automatic Task, a machine:// ref and an Agent id" };
+      return { ok: false, reason: "Hosting needs an automatic Task, a machine:// ref and an Agent id" };
     }
     return { ok: true, value: {
       action, title, description, dependencies,

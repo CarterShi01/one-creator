@@ -25,14 +25,14 @@ LEASE_STATES = OPEN_STATES | CLOSED_STATES
 CONTROL_DESIRED = frozenset({"continue", "pause", "stop"})
 CONTROL_ACTIONS = frozenset({"stop", "pause", "resume", "steer"})
 
-#: Who starts an Agent on a Task.  ``resident`` is OC Autopilot: a process on
-#: the Agent's machine that asks every few seconds and starts the Agent itself
-#: (ADR 0155).  ``human`` is every other Agent: it takes work when its person
-#: tells it to.  An Agent arranging to wake itself is not part of OC.
-WAKE_LEVELS = ("resident", "human")
+#: Who starts an Agent on a Task.  ``hosted`` is a computer where the OC
+#: application hosts Agents: its hosting component asks every few seconds and
+#: starts the Agent itself.  ``human`` is every other Agent: it takes work when
+#: its person tells it to.  An Agent arranging to wake itself is not part of OC.
+WAKE_LEVELS = ("hosted", "human")
 
 MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
-#: Concurrency slots one Autopilot machine may hold for one Agent kind.
+#: Concurrency slots one hosting computer may hold for one Agent kind.
 MAX_SLOTS = 8
 
 EVENT_KINDS = frozenset({
@@ -135,14 +135,14 @@ def clean_text(value: object, limit: int, *, required: bool = False, label: str 
 
 
 def wake_level(value: object) -> str:
-    """``resident`` for OC Autopilot, ``human`` for everything else.
+    """``hosted`` for a hosting computer, ``human`` for everything else.
 
     Levels that older Agents declared or that are still stored (a scheduled
     check, a vendor message, a session hook) are no longer distinguished: such
     an Agent is one its person tells to take work.
     """
 
-    return "resident" if str(value or "").strip().lower() == "resident" else "human"
+    return "hosted" if str(value or "").strip().lower() == "hosted" else "human"
 
 
 def claim_refusal(task: dict, *, automatic_only: bool) -> str | None:
@@ -191,14 +191,14 @@ def slot_value(value: object) -> int:
 
 
 def unattended_refusal(task: dict, machine: str, agent: str) -> str | None:
-    """Why *agent* on *machine* (empty: not OC Autopilot) may not take *task*."""
+    """Why *agent* on *machine* (empty: not a hosting computer) may not take *task*."""
 
     execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
     unattended = execution.get("unattended") is True
     if not machine:
-        return "runs on OC Autopilot" if unattended else None
+        return "runs on a hosting computer" if unattended else None
     if not unattended:
-        return "not an Autopilot Task"
+        return "not a hosted Task"
     wanted = str(execution.get("machine") or "")
     if wanted and wanted != machine:
         return "assigned to another machine"
@@ -236,14 +236,14 @@ def control_view(lease: dict) -> dict:
 def reachability(presence: dict, *, now: str, online: bool = False) -> dict:
     """The one thing a person is shown: does this Agent take work by itself now.
 
-    Only an OC Autopilot that is online does (``on_call``).  Every other Agent
+    Only a hosting computer that is online does (``on_call``).  Every other Agent
     takes work when its person tells it to (``needs_reminder``).
     """
 
     level = wake_level(presence.get("wake_level"))
     seen = presence.get("last_seen_at")
     return {
-        "state": "on_call" if level == "resident" and online else "needs_reminder",
+        "state": "on_call" if level == "hosted" and online else "needs_reminder",
         "wake_level": level,
         "last_seen_at": seen,
         "idle_seconds": seconds_between(seen, now) if seen else None,
