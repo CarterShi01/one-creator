@@ -84,7 +84,8 @@ test("Owner invitation preauthorizes an email without issuing a local secret", a
   await page.getByLabel("登录邮箱").fill("partner@example.test");
   await page.getByLabel("显示名称").fill("Partner A");
   await page.getByRole("button", { name: "授权邮箱" }).click();
-  await expect(page.getByRole("status")).toContainText("partner-a 已等待登录");
+  await expect(page.getByRole("status").filter({ hasText: "partner-a 已等待登录" }))
+    .toContainText("partner-a 已等待登录");
   expect(inviteBody).toEqual({
     user_id: "partner-a", email: "partner@example.test", display_name: "Partner A",
   });

@@ -35,7 +35,8 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
       const payload = await response.json() as Record<string, unknown>;
       expect(payload).not.toHaveProperty("code");
       expect(payload).not.toHaveProperty("password");
-      await expect(page.getByRole("status")).toContainText("e2e-partner 已等待登录");
+      await expect(page.getByRole("status").filter({ hasText: "e2e-partner 已等待登录" }))
+        .toContainText("e2e-partner 已等待登录");
       await checkpoint(page, testInfo, timeline, {
         case_id: "C002", step: "email-preauthorized",
         visible: "邀请只绑定邮箱与成员身份，不生成邀请码或本地密码",

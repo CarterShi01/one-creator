@@ -13,6 +13,7 @@ import { FilesSurface } from "./files-surface";
 import { Dialog, Skeleton } from "@/ui/primitives";
 import { StatusTabs } from "./status-tabs";
 import { HostOverviewSurface } from "./overview-surface";
+import { updateConnectionState } from "@/query/connection-state";
 
 const MEMBERS_HREF = "/cockpit?v=system&system=members";
 
@@ -75,18 +76,33 @@ const memberName = (member: AccountMember) => member.display_name || member.id;
 
 function MembersSurface() {
   const client = useQueryClient();
+  const principal = useQuery(probeQueries.principal());
   const members = useQuery(systemQueries.members());
   const myAccess = useQuery(systemQueries.myAccess());
   const [invite, setInvite] = useState({ userId: "", email: "", displayName: "" });
   const [projectGrant, setProjectGrant] = useState<{ projectId: string; principalId: string; role: ProjectRole }>({ projectId: "", principalId: "", role: "viewer" });
-  const [invited, setInvited] = useState<{ user: string; email: string } | null>(null);
   const [sessionTarget, setSessionTarget] = useState<AccountMember | null>(null);
-  const [sessionRevoked, setSessionRevoked] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
   const refresh = async () => client.invalidateQueries({ queryKey: queryKeys.system.members() });
+  const inviteNotice = (result: Awaited<ReturnType<typeof systemApi.inviteMember>>) => updateConnectionState({ actionNotice: {
+    principalId: principal.data?.principal?.id ?? "",
+    message: `${result.user.id} 已等待登录`,
+    detail: `${result.email} 可在 7 天内从官网登录；首次成功登录会完成账号激活。`,
+  } });
   const inviteMutation = useMutation({
-    mutationFn: () => systemApi.inviteMember(invite.userId.trim(), invite.email.trim(), invite.displayName.trim()),
-    onSuccess: async (result) => { setInvited({ user: result.user.id, email: result.email }); setInvite({ userId: "", email: "", displayName: "" }); await refresh(); },
+    mutationFn: async () => {
+      const result = await systemApi.inviteMember(invite.userId.trim(), invite.email.trim(), invite.displayName.trim());
+      // The authorization stream may fence this UI generation before React
+      // Query runs onSuccess. The HTTP result is already authoritative; keep
+      // its principal-scoped receipt while discarding every other stale side effect.
+      inviteNotice(result);
+      return result;
+    },
+    onSuccess: async (result) => {
+      inviteNotice(result);
+      setInvite({ userId: "", email: "", displayName: "" });
+      await refresh();
+    },
   });
   const permissionMutation = useMutation({
     mutationFn: ({ member, permission, enabled }: MemberPermissionChange) => {
@@ -126,7 +142,10 @@ function MembersSurface() {
     mutationFn: (member: AccountMember) => systemApi.revokeMemberSessions(member.id),
     onSuccess: async (_result, member) => {
       setSessionTarget(null);
-      setSessionRevoked(member.display_name || member.id);
+      updateConnectionState({ actionNotice: {
+        principalId: principal.data?.principal?.id ?? "",
+        message: `${member.display_name || member.id} 的现有会话已撤销，需要重新登录。`,
+      } });
       await refresh();
     },
   });
@@ -158,8 +177,7 @@ function MembersSurface() {
   return <F10SettingsAdmission label="成员" route={{ canonicalHref: MEMBERS_HREF, restorationKey: "members-title" }}
     identity={<IdentityBand title="成员" meta={<span>{members.data.users.length} 人 · 成员用自己的 OC 账户登录，不需要另设用户名和密码</span>} />}
     primary={<div className="oc-m6-members" id="members-title" tabIndex={-1}>
-      <section className="oc-m6-member-invite"><header><h2>邀请成员</h2><p>指定成员邮箱后，对方使用 Google 或邮箱验证码登录；ContextOctopus 不保存密码。</p></header><form onSubmit={(event) => { event.preventDefault(); inviteMutation.mutate(); }}><label>账号 ID<input required pattern="[a-z0-9][a-z0-9-]{1,31}" value={invite.userId} onChange={(event) => setInvite({ ...invite, userId: event.target.value })} /></label><label>登录邮箱<input required type="email" value={invite.email} onChange={(event) => setInvite({ ...invite, email: event.target.value })} /></label><label>显示名称<input value={invite.displayName} onChange={(event) => setInvite({ ...invite, displayName: event.target.value })} /></label><button type="submit" disabled={inviteMutation.isPending}>{inviteMutation.isPending ? "正在邀请…" : "授权邮箱"}</button></form>
-        {invited ? <div className="oc-m6-member-invite-code" role="status"><strong>{invited.user} 已等待登录</strong><p>{invited.email} 可在 7 天内从官网登录；首次成功登录会完成账号激活。</p><button type="button" onClick={() => setInvited(null)}>知道了</button></div> : null}
+      <section className="oc-m6-member-invite"><header><h2>邀请成员</h2><p>指定成员邮箱后，对方使用 Google 或邮箱验证码登录；ContextOctopus 不保存密码。</p></header><form onSubmit={(event) => { event.preventDefault(); inviteMutation.mutate(); }}><label>账号 ID<input required pattern={"[a-z0-9][a-z0-9\\-]{1,31}"} value={invite.userId} onChange={(event) => setInvite({ ...invite, userId: event.target.value })} /></label><label>登录邮箱<input required type="email" value={invite.email} onChange={(event) => setInvite({ ...invite, email: event.target.value })} /></label><label>显示名称<input value={invite.displayName} onChange={(event) => setInvite({ ...invite, displayName: event.target.value })} /></label><button type="submit" disabled={inviteMutation.isPending}>{inviteMutation.isPending ? "正在邀请…" : "授权邮箱"}</button></form>
         {inviteMutation.isError ? <p role="alert">{textError(inviteMutation.error)}</p> : null}
       </section>
       {sessionTarget ? <Dialog open className="oc-m6-member-reset-preview" role="alertdialog" title="确认撤销成员会话"
@@ -176,10 +194,9 @@ function MembersSurface() {
         <span><button type="button" disabled={confirmPending} onClick={() => setConfirmation(null)}>取消</button><button type="button" disabled={confirmPending} onClick={confirm}>{confirmPending ? "正在处理…" : confirmation.kind === "suspend" ? "确认停用" : "确认移除"}</button></span>
         {confirmError ? <p role="alert">{textError(confirmError)}</p> : null}
       </Dialog> : null}
-      {sessionRevoked ? <p role="status">{sessionRevoked} 的现有会话已撤销，需要重新登录。</p> : null}
       <section className="oc-m6-member-matrix" aria-label="成员能力矩阵"><header><div><h2>租户角色与产品能力</h2><p>账号管理由所有者和管理员角色派生；其余能力可独立收窄，变更按修订号即时生效。</p></div><button type="button" onClick={() => void members.refetch()}>刷新</button></header><div role="table" aria-label="成员与权限">
         <div role="row" className="oc-m6-member-head"><span role="columnheader">成员</span><span role="columnheader">状态</span><span role="columnheader">租户角色</span>{members.data.catalog.capabilities.map((permission) => <span role="columnheader" key={permission.id} title={permission.description}>{permission.label}</span>)}<span role="columnheader">账号操作</span></div>
-        {members.data.users.map((member) => { const canChangeCapabilities = member.membership_status === "active" || member.membership_status === "pending"; return <div role="row" key={member.id}><span role="cell"><strong>{member.display_name || member.id}</strong><small>{member.id} · AuthN {member.account_role}</small></span><span role="cell">{member.status === "invited" ? "等待首次登录" : member.status === "active" ? "使用中" : "已停用"}</span><span role="cell">{member.tenant_role ? <select aria-label={`${member.display_name || member.id}：租户角色`} value={member.tenant_role} disabled={!canChangeTenantRoles || roleMutation.isPending || member.membership_status !== "active"} onChange={(event) => roleMutation.mutate({ member, role: event.target.value as TenantRole })}>{(Object.keys(tenantRoleLabels) as TenantRole[]).map((role) => <option key={role} value={role}>{tenantRoleLabels[role]}</option>)}</select> : <small>未配置</small>}</span>{members.data.catalog.capabilities.map((permission) => <span role="cell" key={permission.id}><input type="checkbox" aria-label={`${member.display_name || member.id}：${permission.label}`} checked={member.effective_permissions.includes(permission.id)} disabled={permissionMutation.isPending || !canChangeCapabilities} onChange={(event) => permissionMutation.mutate({ member, permission: permission.id, enabled: event.target.checked })} /></span>)}<span role="cell"><span className="oc-m6-member-actions">{member.account_role === "member" && member.status !== "invited" ? <button type="button" disabled={statusMutation.isPending} onClick={() => member.status === "suspended" ? statusMutation.mutate({ id: member.id, status: "active" }) : setConfirmation({ kind: "suspend", member })}>{member.status === "suspended" ? "恢复" : "停用"}</button> : null}{member.account_role === "member" ? <button type="button" aria-label={`撤销 ${member.display_name || member.id} 的所有会话`} disabled={sessionMutation.isPending} onClick={() => { setSessionRevoked(null); setSessionTarget(member); }}>撤销会话</button> : null}{member.account_role !== "member" ? "—" : null}</span></span></div>; })}
+        {members.data.users.map((member) => { const canChangeCapabilities = member.membership_status === "active" || member.membership_status === "pending"; return <div role="row" key={member.id}><span role="cell"><strong>{member.display_name || member.id}</strong><small>{member.id} · AuthN {member.account_role}</small></span><span role="cell">{member.status === "invited" ? "等待首次登录" : member.status === "active" ? "使用中" : "已停用"}</span><span role="cell">{member.tenant_role ? <select aria-label={`${member.display_name || member.id}：租户角色`} value={member.tenant_role} disabled={!canChangeTenantRoles || roleMutation.isPending || member.membership_status !== "active"} onChange={(event) => roleMutation.mutate({ member, role: event.target.value as TenantRole })}>{(Object.keys(tenantRoleLabels) as TenantRole[]).map((role) => <option key={role} value={role}>{tenantRoleLabels[role]}</option>)}</select> : <small>未配置</small>}</span>{members.data.catalog.capabilities.map((permission) => <span role="cell" key={permission.id}><input type="checkbox" aria-label={`${member.display_name || member.id}：${permission.label}`} checked={member.effective_permissions.includes(permission.id)} disabled={permissionMutation.isPending || !canChangeCapabilities} onChange={(event) => permissionMutation.mutate({ member, permission: permission.id, enabled: event.target.checked })} /></span>)}<span role="cell"><span className="oc-m6-member-actions">{member.account_role === "member" && member.status !== "invited" ? <button type="button" disabled={statusMutation.isPending} onClick={() => member.status === "suspended" ? statusMutation.mutate({ id: member.id, status: "active" }) : setConfirmation({ kind: "suspend", member })}>{member.status === "suspended" ? "恢复" : "停用"}</button> : null}{member.account_role === "member" ? <button type="button" aria-label={`撤销 ${member.display_name || member.id} 的所有会话`} disabled={sessionMutation.isPending} onClick={() => setSessionTarget(member)}>撤销会话</button> : null}{member.account_role !== "member" ? "—" : null}</span></span></div>; })}
       </div>{permissionMutation.isError || roleMutation.isError || statusMutation.isError || sessionMutation.isError ? <p role="alert">{textError(permissionMutation.error ?? roleMutation.error ?? statusMutation.error ?? sessionMutation.error)}</p> : null}</section>
       <section className="oc-m6-project-access" aria-label="项目访问"><header><div><h2>项目访问</h2><p>项目成员关系决定数据边界；租户角色不会自动获得项目访问。</p></div></header>
         {ownerProjects.length ? <form onSubmit={(event) => { event.preventDefault(); projectMutation.mutate(); }}><label>项目<select required value={projectGrant.projectId} onChange={(event) => setProjectGrant({ ...projectGrant, projectId: event.target.value })}><option value="">选择项目</option>{ownerProjects.map((project) => <option key={project} value={project}>{project}</option>)}</select></label><label>成员<select required value={projectGrant.principalId} onChange={(event) => setProjectGrant({ ...projectGrant, principalId: event.target.value })}><option value="">选择成员</option>{members.data.users.filter((member) => member.status === "active").map((member) => <option key={member.id} value={member.id}>{member.display_name || member.id}</option>)}</select></label><label>项目角色<select value={projectGrant.role} onChange={(event) => setProjectGrant({ ...projectGrant, role: event.target.value as ProjectRole })}>{(Object.keys(projectRoleLabels) as ProjectRole[]).map((role) => <option key={role} value={role}>{projectRoleLabels[role]}</option>)}</select></label><button type="submit" disabled={!projectGrant.projectId || !projectGrant.principalId || projectMutation.isPending}>授予访问</button></form> : <p className="oc-m6-project-access-note">当前账号不是任何项目的所有者，因此不能修改项目成员关系。</p>}
