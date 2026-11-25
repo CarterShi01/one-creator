@@ -17,7 +17,7 @@ test("J16 Founder 从等待回答到停止形成真实 Agent 租约控制闭环"
 
   // Round one moved the lease controls onto the resource page: the question is
   // answered on its Review card, and 补充说明 / 暂停 / 停止 are ribbon commands.
-  const ribbon = (title: string) => page.getByRole("group", { name: "功能区" }).getByRole("button", { name: title, exact: true });
+  const ribbon = (title: string) => page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: title, exact: true });
   const control = (action: string) => page.waitForResponse((response) => response.request().method() === "POST"
     && new URL(response.url()).pathname === "/v1/work/lease/control"
     && response.request().postDataJSON()?.action === action);

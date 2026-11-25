@@ -8,10 +8,15 @@
    "sentence": "请用 OC 的 agent/archive-session，把你（{target}）这次的会话归档到 OC。",
    "target": "agent",
    "kind": "agent",
-   "group": "new",
+   "group": "organize",
    "hint": "发给这个 Agent：它把这次对话的产出分成项目资料、可复用的方法、要做的事，你同意后分别存好。",
    "command": "",
-   "order": 10
+   "order": 5,
+   "icon": "archive",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "agent/inventory",
@@ -24,7 +29,12 @@
    "group": "new",
    "hint": "发给这个 Agent：它查清自己会什么、连着什么、跑着哪些定时任务，给你看过后记到 OC。",
    "command": "",
-   "order": 20
+   "order": 20,
+   "icon": "clipboard",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "agent/resume",
@@ -37,7 +47,12 @@
    "group": "use",
    "hint": "发给这个 Agent：它读上次会话的记录和产出，说清做到哪、还剩什么，你确认后接着做。只读。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "play",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "agent/organize-sessions",
@@ -50,7 +65,12 @@
    "group": "organize",
    "hint": "填上项目和时间段再发给这个 Agent：它只整理这个范围里的旧会话，每一份都等你在 OC 批准。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "layers",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "agent/connect",
@@ -63,7 +83,12 @@
    "group": "new",
    "hint": "打开「接入新 Agent」，按步骤把你的 Agent 连到 OC。",
    "command": "agent.connect",
-   "order": 10
+   "order": 10,
+   "icon": "plug",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "agent/rename",
@@ -76,7 +101,14 @@
    "group": "organize",
    "hint": "给这个 Agent 起一个你认得出的名字。",
    "command": "agent.rename",
-   "order": 20
+   "order": 20,
+   "icon": "pencil",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "agent.mcp"
+   ],
+   "danger": false
   },
   {
    "ref": "agent/disconnect",
@@ -89,7 +121,14 @@
    "group": "organize",
    "hint": "断开这个 Agent 与 OC 的连接，它之后不能再读写 OC。",
    "command": "agent.disconnect",
-   "order": 30
+   "order": 30,
+   "icon": "unplug",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "agent.mcp"
+   ],
+   "danger": true
   },
   {
    "ref": "project/save",
@@ -102,7 +141,12 @@
    "group": "new",
    "hint": "把这次对话里值得留的内容存进这个项目。Agent 先把要写的全文列给你，同意后才写。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "message-square-plus",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/organize",
@@ -115,7 +159,12 @@
    "group": "organize",
    "hint": "让 Agent 理顺这个项目的资料：标出过时的、列出重复的、补一页总览。改动先给你看。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "layers",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/merge",
@@ -128,7 +177,12 @@
    "group": "organize",
    "hint": "让 Agent 把讲同一件事的几页并成一页。互相矛盾的地方它会停下来问你。",
    "command": "",
-   "order": 20
+   "order": 20,
+   "icon": "merge",
+   "prominent": false,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/distill",
@@ -141,7 +195,12 @@
    "group": "organize",
    "hint": "让 Agent 从这个项目的资料和做完的任务里挑出下次还能照着做的经验，由你选哪些留下。",
    "command": "",
-   "order": 30
+   "order": 30,
+   "icon": "funnel",
+   "prominent": false,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/create",
@@ -154,7 +213,12 @@
    "group": "new",
    "hint": "让 Agent 帮你新建一个项目。它带着建议问清目的、名称和放在哪，你点头后才建。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "folder-plus",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/create-sub",
@@ -167,7 +231,12 @@
    "group": "new",
    "hint": "让 Agent 在这个项目下面建一个子项目。它带着建议问清目的和名称，你点头后才建。",
    "command": "",
-   "order": 15
+   "order": 15,
+   "icon": "folder-plus",
+   "prominent": false,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/use",
@@ -180,7 +249,12 @@
    "group": "use",
    "hint": "让 Agent 开工前先读这个项目的总览、决定和没做完的任务，再告诉你它读到了什么。只读。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "briefcase",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/plan",
@@ -193,7 +267,12 @@
    "group": "use",
    "hint": "让 Agent 把这个项目要做的一件事拆成几个任务，挂在这个项目下。你同意预览后才建。",
    "command": "",
-   "order": 20
+   "order": 20,
+   "icon": "list-tree",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/organize-all",
@@ -206,7 +285,12 @@
    "group": "organize",
    "hint": "让 Agent 把全部项目过一遍，指出描述不清、位置不对、像是结束了的，再由你挑要细整理的。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "layers",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/review-portfolio",
@@ -219,7 +303,12 @@
    "group": "review",
    "hint": "让 Agent 看一遍全部项目，建议哪些该继续、暂停、拆分或合并。只提建议，不改项目。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "search",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/new-page",
@@ -232,7 +321,12 @@
    "group": "new",
    "hint": "在这个项目的资料里新建一页，直接写正文。",
    "command": "project.new-page",
-   "order": 20
+   "order": 20,
+   "icon": "file-plus",
+   "prominent": false,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/upload",
@@ -245,7 +339,12 @@
    "group": "new",
    "hint": "把电脑上的文件上传到这个项目的资料里。",
    "command": "project.upload",
-   "order": 30
+   "order": 30,
+   "icon": "upload",
+   "prominent": false,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "project/edit",
@@ -258,7 +357,14 @@
    "group": "organize",
    "hint": "就地修改当前打开的这一页。",
    "command": "project.edit",
-   "order": 40
+   "order": 40,
+   "icon": "pencil",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "project.page-selected"
+   ],
+   "danger": false
   },
   {
    "ref": "project/move",
@@ -271,7 +377,14 @@
    "group": "organize",
    "hint": "把当前这一页或目录移到项目里的另一个位置。",
    "command": "project.move",
-   "order": 50
+   "order": 50,
+   "icon": "folder-input",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "project.page-selected"
+   ],
+   "danger": false
   },
   {
    "ref": "project/trash",
@@ -284,7 +397,14 @@
    "group": "organize",
    "hint": "回收当前这一页或目录：它记进项目的历史，可以从历史恢复。",
    "command": "project.trash",
-   "order": 60
+   "order": 60,
+   "icon": "trash-2",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "project.item-selected"
+   ],
+   "danger": true
   },
   {
    "ref": "project/pause",
@@ -297,7 +417,14 @@
    "group": "organize",
    "hint": "暂停这个项目：它不再算作进行中，资料照常可读写，随时可以继续。",
    "command": "project.pause",
-   "order": 64
+   "order": 64,
+   "icon": "pause",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "project.active"
+   ],
+   "danger": false
   },
   {
    "ref": "project/resume",
@@ -310,7 +437,14 @@
    "group": "organize",
    "hint": "让暂停的项目回到进行中。",
    "command": "project.resume",
-   "order": 66
+   "order": 66,
+   "icon": "play",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "project.paused"
+   ],
+   "danger": false
   },
   {
    "ref": "project/archive",
@@ -323,7 +457,14 @@
    "group": "organize",
    "hint": "把这个项目归档：不能撤回，资料变为只读，它不再出现在进行中的项目里。",
    "command": "project.archive",
-   "order": 70
+   "order": 70,
+   "icon": "archive",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "project.open"
+   ],
+   "danger": true
   },
   {
    "ref": "project/history",
@@ -336,7 +477,12 @@
    "group": "review",
    "hint": "查看这个项目资料的每一次改动，需要时恢复到早先的版本。",
    "command": "project.history",
-   "order": 10
+   "order": 10,
+   "icon": "history",
+   "prominent": false,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "team/consult",
@@ -349,7 +495,12 @@
    "group": "use",
    "hint": "让 Agent 帮你看一件事适合交给哪个团队成员、还缺什么。只读。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "message-circle-question-mark",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "team/discuss",
@@ -362,7 +513,12 @@
    "group": "use",
    "hint": "让 Agent 请几位团队成员就一个问题轮流发言，收成一份纪要：共识、分歧、建议。不派活。",
    "command": "",
-   "order": 20
+   "order": 20,
+   "icon": "messages-square",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "team/capture",
@@ -375,7 +531,12 @@
    "group": "new",
    "hint": "让 Agent 把这次对话里证明好用的方法写成团队能力的草案。你在团队页采纳后才生效。",
    "command": "",
-   "order": 20
+   "order": 20,
+   "icon": "lightbulb",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "team/capture-member",
@@ -388,7 +549,14 @@
    "group": "new",
    "hint": "让 Agent 把这次证明好用的方法写成这个成员的一项能力的草案。你采纳后才生效。",
    "command": "",
-   "order": 30
+   "order": 30,
+   "icon": "lightbulb",
+   "prominent": true,
+   "variants": [],
+   "requires": [
+    "member.accepted"
+   ],
+   "danger": false
   },
   {
    "ref": "team/hire",
@@ -401,7 +569,12 @@
    "group": "new",
    "hint": "让 Agent 带着建议问清你要什么样的成员，再拟一份草案。它先显示为「培养中」，你采纳后转正。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "user-plus",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "team/assign",
@@ -414,7 +587,14 @@
    "group": "use",
    "hint": "让你的 Agent 以这个成员的身份、照它的说明来做你手上的事。动手前它会先说打算怎么做。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "send",
+   "prominent": true,
+   "variants": [],
+   "requires": [
+    "member.accepted"
+   ],
+   "danger": false
   },
   {
    "ref": "team/organize",
@@ -427,7 +607,31 @@
    "group": "organize",
    "hint": "让 Agent 理顺团队：职责重叠、说明不清、过时的能力。每项改动都是草案，你采纳后才生效。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "layers",
+   "prominent": true,
+   "variants": [
+    {
+     "name": "all",
+     "title": "全面整理",
+     "hint": "重叠、说不清、过时、没人用的，都看一遍。",
+     "sentence": "请用 OC 的 team/organize 整理我的团队。"
+    },
+    {
+     "name": "overlap",
+     "title": "只查重叠",
+     "hint": "只找职责重叠的成员和写重复的能力。",
+     "sentence": "请用 OC 的 team/organize 整理我的团队，只看职责重叠的成员和能力。"
+    },
+    {
+     "name": "stale",
+     "title": "只查过时",
+     "hint": "只找过时或没人用的能力。",
+     "sentence": "请用 OC 的 team/organize 整理我的团队，只看过时或没人用的能力。"
+    }
+   ],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "team/gaps",
@@ -440,7 +644,12 @@
    "group": "organize",
    "hint": "让 Agent 对照你的项目和任务，看团队还缺哪些成员和能力，并说先补哪个。只读。",
    "command": "",
-   "order": 20
+   "order": 20,
+   "icon": "clipboard",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "team/edit",
@@ -453,7 +662,14 @@
    "group": "organize",
    "hint": "修改这个成员的说明。改动先成为草案，你确认后才生效。",
    "command": "team.edit",
-   "order": 10
+   "order": 10,
+   "icon": "pencil",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "member.accepted"
+   ],
+   "danger": false
   },
   {
    "ref": "team/history",
@@ -463,10 +679,17 @@
    "sentence": "",
    "target": "member",
    "kind": "direct",
-   "group": "organize",
+   "group": "review",
    "hint": "查看团队的历次版本和这个成员改过什么，需要时退回早先的版本。",
    "command": "team.history",
-   "order": 20
+   "order": 10,
+   "icon": "history",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "member.accepted"
+   ],
+   "danger": false
   },
   {
    "ref": "work/plan",
@@ -479,7 +702,12 @@
    "group": "new",
    "hint": "让 Agent 把你想做的一件事拆成几个能单独验收的任务。你同意预览后才建。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "target",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "work/take",
@@ -492,7 +720,12 @@
    "group": "use",
    "hint": "把这句话发给一个 Agent，它到 OC 领一个能做的任务，先告诉你是什么，你同意后再动手。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "hand",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "work/take-task",
@@ -505,7 +738,14 @@
    "group": "use",
    "hint": "让 Agent 领下这个任务。它先说打算怎么做，你同意后才开始，做完先给你看再提交。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "hand",
+   "prominent": true,
+   "variants": [],
+   "requires": [
+    "task.unfinished"
+   ],
+   "danger": false
   },
   {
    "ref": "work/split",
@@ -518,7 +758,14 @@
    "group": "new",
    "hint": "让 Agent 把这个任务拆成几个小任务，原任务等它们做完再继续。你同意后才建。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "split",
+   "prominent": true,
+   "variants": [],
+   "requires": [
+    "task.unfinished"
+   ],
+   "danger": false
   },
   {
    "ref": "work/explain",
@@ -531,7 +778,12 @@
    "group": "use",
    "hint": "让 Agent 照这个任务的记录，用大白话讲清它做成了什么、凭什么算做成、还差什么。只读。",
    "command": "",
-   "order": 20
+   "order": 20,
+   "icon": "message-square-text",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "work/tidy",
@@ -544,7 +796,12 @@
    "group": "organize",
    "hint": "让 Agent 清理任务列表：做完没更新的、不再成立的、重复的。每一项先给你看再动。",
    "command": "",
-   "order": 10
+   "order": 10,
+   "icon": "layers",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "work/new-task",
@@ -557,7 +814,12 @@
    "group": "new",
    "hint": "自己填写标题、目标和完成标准，新建一个任务。",
    "command": "work.new-task",
-   "order": 20
+   "order": 20,
+   "icon": "plus",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "work/add-note",
@@ -570,7 +832,12 @@
    "group": "new",
    "hint": "给这个任务补一句说明。它记在任务的进展里，做这个任务的 Agent 读任务时会看到。",
    "command": "work.add-note",
-   "order": 20
+   "order": 20,
+   "icon": "message-square-text",
+   "prominent": false,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "work/change-status",
@@ -583,7 +850,12 @@
    "group": "organize",
    "hint": "把这个任务改成待办、进行中、卡住或完成。",
    "command": "work.change-status",
-   "order": 10
+   "order": 10,
+   "icon": "circle-dot",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
   },
   {
    "ref": "work/pause",
@@ -596,7 +868,14 @@
    "group": "organize",
    "hint": "让正在做这个任务的 Agent 先停下，之后可以继续。",
    "command": "work.pause",
-   "order": 20
+   "order": 20,
+   "icon": "pause",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "task.held"
+   ],
+   "danger": false
   },
   {
    "ref": "work/stop",
@@ -609,7 +888,14 @@
    "group": "organize",
    "hint": "结束 Agent 对这个任务的这次执行，任务转为卡住。",
    "command": "work.stop",
-   "order": 30
+   "order": 30,
+   "icon": "square",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "task.held"
+   ],
+   "danger": true
   },
   {
    "ref": "work/upgrade-profiles",
@@ -622,7 +908,14 @@
    "group": "organize",
    "hint": "这个任务的成员已有新版本，派发在等你确认：把它换到成员的当前版本。",
    "command": "work.upgrade-profiles",
-   "order": 35
+   "order": 35,
+   "icon": "circle-arrow-up",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "task.upgrade-required"
+   ],
+   "danger": false
   },
   {
    "ref": "work/archive",
@@ -635,7 +928,12 @@
    "group": "organize",
    "hint": "把这个任务收起来，不再出现在看板上。",
    "command": "work.archive",
-   "order": 40
+   "order": 40,
+   "icon": "archive",
+   "prominent": false,
+   "variants": [],
+   "requires": [],
+   "danger": true
   },
   {
    "ref": "automation/review",
@@ -648,7 +946,12 @@
    "group": "use",
    "hint": "",
    "command": "",
-   "order": 0
+   "order": 0,
+   "icon": "circle-check",
+   "prominent": false,
+   "variants": [],
+   "requires": [],
+   "danger": false
   }
  ],
  "count": 50

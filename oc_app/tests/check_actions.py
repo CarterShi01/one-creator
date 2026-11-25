@@ -24,7 +24,15 @@ MODULES = ("agent", "project", "team", "work", "automation")
 RESOURCES = ("agent", "project", "team", "work")
 TARGETS = {"", "project", "task", "agent", "member"}
 PUBLIC = {"ref", "module", "name", "title", "sentence", "target",
-          "kind", "group", "hint", "command", "order"}
+          "kind", "group", "hint", "command", "order",
+          "icon", "prominent", "variants", "requires", "danger"}
+REPO = Path(__file__).resolve().parents[2]
+#: Icon names the client draws (frontend/workspace/src/ui/enterprise/ActionIcon.tsx).
+ICONS = set(re.findall(r'^  "([a-z0-9-]+)": ', (REPO / "frontend/workspace/src/ui/enterprise/ActionIcon.tsx")
+                       .read_text(encoding="utf-8"), re.M))
+#: The condition vocabulary (frontend/contract/actions.ts ACTION_CONDITIONS): name -> applies | prerequisite.
+CONDITIONS = dict(re.findall(r'^  "([a-z]+\.[a-z-]+)": \{ kind: "(applies|prerequisite)"',
+                             (REPO / "frontend/contract/actions.ts").read_text(encoding="utf-8"), re.M))
 AGENT = tuple(action for action in ACTIONS if action.kind == "agent")
 DIRECT = tuple(action for action in ACTIONS if action.kind == "direct")
 
@@ -42,6 +50,30 @@ def _declarations() -> None:
             # The hover text: one or two plain Chinese sentences.
             assert action.hint and "\n" not in action.hint and len(action.hint) <= 60, action.ref
             assert action.order > 0, action.ref
+    # The ribbon (resource-experience spec 9): every button has an icon the client
+    # draws, conditions come from the shared vocabulary, an Agent action is never
+    # greyed out (applicability only) and only a direct operation is dangerous.
+    assert ICONS and CONDITIONS
+    for action in ACTIONS:
+        assert action.icon in ICONS, (action.ref, action.icon)
+        assert set(action.requires) <= set(CONDITIONS), (action.ref, set(action.requires) - set(CONDITIONS))
+        assert all(name.split(".")[0] == action.target for name in action.requires), action.ref
+        if action.kind == "agent":
+            assert all(CONDITIONS[name] == "applies" for name in action.requires), action.ref
+            assert not action.danger, action.ref
+        for variant in action.variants:
+            assert "\n" not in variant.sentence and len(variant.sentence) <= 60, (action.ref, variant.name)
+            assert len(variant.title) <= 8 and len(variant.hint) <= 40, (action.ref, variant.name)
+    dangerous = {action.ref for action in ACTIONS if action.danger}
+    assert dangerous == {"agent/disconnect", "project/trash", "project/archive", "work/stop", "work/archive"}, dangerous
+    # The one variant set so far: its procedure names each focus (team/organize.md step 3).
+    organize = next(action for action in ACTIONS if action.ref == "team/organize")
+    assert [variant.name for variant in organize.variants] == ["all", "overlap", "stale"]
+    # Pause and resume never show together: they need opposite states.
+    by_ref = {action.ref: action for action in ACTIONS}
+    assert by_ref["project/pause"].requires == ("project.active",) and by_ref["project/resume"].requires == ("project.paused",)
+    # Spec 9.11: 归档这次会话 organizes, 历史版本 is something to look at.
+    assert (by_ref["agent/archive-session"].group, by_ref["team/history"].group) == ("organize", "review")
     for action in AGENT:
         # One line a person can read: short, names the action, no line breaks.
         assert "\n" not in action.sentence and len(action.sentence) <= 60, action.ref
@@ -100,6 +132,27 @@ def _declarations() -> None:
             continue
         raise AssertionError(f"accepted an inconsistent action: {broken}")
     Action(module="project", name="x", title="x", kind="direct", command="project.x", target="member")
+    from oc_app.capabilities.actions import Variant
+    one = Variant(name="a", title="甲", hint="甲", sentence="请用 OC 的 project/x 整理。")
+    two = Variant(name="b", title="乙", hint="乙", sentence="请用 OC 的 project/x 只整理一半。")
+    agent = dict(module="project", name="x", title="x", description="x", sentence="请用 OC 的 project/x 整理。")
+    Action(**agent, variants=(one, two))
+    for broken in (
+        dict(agent, variants=(one,)),                                       # one variant is no choice
+        dict(agent, variants=(two, one)),                                   # the default is not the sentence
+        dict(agent, variants=(one, Variant(name="b", title="乙", hint="乙", sentence="请只整理一半。"))),  # names no action
+        dict(agent, variants=(one, Variant(name="a", title="乙", hint="乙", sentence="请用 OC 的 project/x 再整理。"))),
+        dict(agent, danger=True),                                           # an Agent action is never dangerous
+        dict(agent, requires=("project.active",)),                          # a condition needs a selected object
+        dict(agent, icon="Bad Icon"),
+        dict(module="project", name="x", title="x", kind="direct", command="project.x", target="project",
+             requires=("project.active", "project.active")),
+    ):
+        try:
+            Action(**broken)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted an inconsistent action: {broken}")
 
 
 #: A node ref written in a procedure: `module/...` in backticks.

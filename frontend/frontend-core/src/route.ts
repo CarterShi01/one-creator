@@ -65,7 +65,8 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     return ["v", "agent_view", "agent"];
   }
   if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "path", "doc"];
-  if (v === "team") return ["v", "q", "obj"];
+  // `group` narrows the member wall to one origin (resource-experience spec 7.2); `q` searches the explorer's tree.
+  if (v === "team") return ["v", "q", "obj", "group"];
   if (v === "work") return ["v", "work_view", "project", "q", "task", "sel"];
   if (v === "system") return params.system === "health" ? ["v", "system", "source", "health_view"]
     : params.system === "architecture" ? ["v", "system", "role_surface", "role_ref"]

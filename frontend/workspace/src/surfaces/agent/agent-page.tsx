@@ -1,23 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { AgentSession } from "@oc/contract/agent-records";
 import type { DispatchAgent } from "@oc/contract/work-dispatch";
-import { agentApi, agentKnowledgeApi, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, reachabilityLabel, useAfterPrimary, whenLabel } from "@/query";
-import type { ActionTarget, AllowedAccess } from "@/query";
+import {
+  agentApi, agentFacts, agentKnowledgeApi, agentOnline, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, rankAgents,
+  reachabilityLabel, recommendedConnect, useAfterPrimary, whenLabel,
+} from "@/query";
+import type { ActionTarget, AgentConnectCommand, AgentSetupState, AllowedAccess } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
-import { Skeleton, SkeletonText } from "@/ui";
-import { navigateHandler, registerDirectActions, ResourceEmpty, ResourcePage } from "../resource";
-import type { DirectActionContext, DirectActionHandler } from "../resource";
+import { AccessibleTree, Skeleton, type AccessibleTreeRow } from "@/ui";
+import { ActionIcon } from "@/ui/enterprise";
+import { CollectionGrid, navigateHandler, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useResourcePage } from "../resource";
+import type { DirectActionContext, DirectActionHandler, ExplorerSpec } from "../resource";
 import "./agent-surface.css";
 import "./agent-page.css";
 
 /**
- * Agent on the resource template (design 5.3). The collection has two tabs:
- * 已连接 (one card per Agent) and 接入新 Agent (the connect steps, text
- * unchanged). One Agent opens as 概况 + 会话 + 自述. Its 归档方案 wait in the
- * Review rail; its receipts come from `agent.change` notices.
+ * Agent on the resource template (resource-experience spec 7.3, 8). The first
+ * screen is a card wall: Agents with sessions waiting to be filed first, then
+ * those that called OC lately. 接入 Agent is a collection action that opens
+ * the connect view: one recommended way to copy, one browser consent, and the
+ * address of the OC it connects to. One Agent opens beside the explorer as
+ * 概况 + 会话 + 自述. Its 归档方案 wait in the Review rail; its receipts come
+ * from `agent.change` notices.
  */
 
 const CONNECTED_HREF = "/cockpit?v=agent";
@@ -57,43 +64,109 @@ function belongs(session: AgentSession, agent: DispatchAgent): boolean {
     || (agent.client_id && session.agent.client_id === agent.client_id)));
 }
 
-function sessionCount(sessions: readonly AgentSession[]): string {
-  if (!sessions.length) return "还没归档过";
-  const pending = sessions.filter((session) => session.status === "pending").length;
-  return `${sessions.length} 段 · ${pending ? `${pending} 段待你批准` : "全部已处理"}`;
+// ---- 接入 Agent (spec 8) -------------------------------------------------------------
+
+const LAST_CONNECT = "oc.agent.connect-way";
+
+function lastConnectWay(): string | null {
+  try { return window.localStorage.getItem(LAST_CONNECT); } catch { return null; }
 }
 
-// ---- 接入新 Agent (the connect steps; wording kept from the connect drawer) ----------
-
-function CopyText({ value, label }: { readonly value: string | null; readonly label: string }) {
+function CopyLine({ value, label, primary, onCopied }: {
+  readonly value: string; readonly label: string; readonly primary?: boolean; readonly onCopied?: () => void;
+}) {
   const [status, setStatus] = useState("");
-  if (!value) return <p role="status">当前部署尚未提供这项接入信息。</p>;
-  return <div className="oc-agent-copy"><code>{value}</code><button type="button" onClick={() => {
-    void getPlatformBridge().copyText(value).then(() => setStatus("已复制"), () => setStatus("复制失败，请手动复制"));
-  }}>{label}</button><span role="status">{status}</span></div>;
+  return <span className="oc-connect-copy">
+    <button type="button" className={primary ? "primary" : undefined} onClick={() => {
+      void getPlatformBridge().copyText(value).then(() => { setStatus("已复制"); onCopied?.(); }, () => setStatus("复制失败，请手动选中复制"));
+    }}><ActionIcon name="copy" size={14} />{label}</button>
+    <span role="status">{status}</span>
+  </span>;
 }
 
-function ConnectSteps({ onDone }: { readonly onDone: () => void }) {
-  const setup = useQuery(agentQueries.setupInstruction());
-  return <section className="oc-agent-connect" aria-label="接入 Agent"><h2>让 Agent 接入 OC</h2>
-    <p>接入只有两样东西：一句话或一条命令，和你在浏览器里同意一次。不需要在 Agent 那台机器上安装 OC。</p>
-    {setup.isPending ? <p role="status">正在读取所选 OC 的地址…</p> : null}
-    {setup.data ? <>
-      {setup.data.commands.map((command) => <section key={command.id} className="oc-agent-setup-command" data-agent={command.id}>
-        <h3>{command.label}</h3>
-        {command.lines.length ? <CopyText value={command.lines.join("\n")} label="复制命令" /> : null}
-        <p>{command.then}</p>
-      </section>)}
-      <section className="oc-agent-setup-command" data-agent="other">
-        <h3>其他支持 MCP 的 Agent</h3>
-        <p>把这句话发给它，它会自己完成连接：</p>
-        <CopyText value={setup.data.instruction} label="复制给 Agent" />
+/** One way to connect: a command for a known Agent, or the sentence any MCP Agent understands. */
+function ConnectWay({ way, instruction, primary }: {
+  readonly way: AgentConnectCommand | "sentence"; readonly instruction: string; readonly primary: boolean;
+}) {
+  const remember = () => { try { window.localStorage.setItem(LAST_CONNECT, way === "sentence" ? "sentence" : way.id); } catch { /* the choice is only a convenience */ } };
+  if (way === "sentence") {
+    return <div className="oc-connect-way" data-agent="other">
+      <div><small>其他支持 MCP 的 Agent · 把这句话发给它</small><p>{instruction}</p></div>
+      <CopyLine value={instruction} label="复制" primary={primary} onCopied={remember} />
+    </div>;
+  }
+  return <div className="oc-connect-way" data-agent={way.id}>
+    <div><small>{way.label}{way.lines.length ? " · 在它所在的终端里运行" : ""}</small>
+      {way.lines.length ? <code>{way.lines.join("\n")}</code> : null}
+      {way.then ? <p>{way.then}</p> : null}</div>
+    {way.lines.length ? <CopyLine value={way.lines.join("\n")} label="复制" primary={primary} onCopied={remember} /> : null}
+  </div>;
+}
+
+function SetupProblem({ state, onRetry, onDetails }: {
+  readonly state: Exclude<AgentSetupState, { state: "ready" }>; readonly onRetry: () => void; readonly onDetails: () => void;
+}) {
+  const text = state.state === "insecure"
+    ? <>这台 OC 报告的地址是 <code>{state.origin}</code>，Agent 只能通过 HTTPS 接入。请检查这台 OC 的对外地址设置。</>
+    : state.state === "mismatch"
+    ? <>这台 OC 报告了两个不同的地址（<code>{state.origin}</code> 和 <code>{state.reported}</code>），暂时不能生成接入内容。</>
+    : <>没有读到这台 OC 的接入地址。{state.detail}</>;
+  return <div className="oc-connect-problem" role="alert">
+    <strong>{state.state === "unreadable" ? "接入地址没有读到" : "接入地址有问题"}</strong>
+    <p>{text}</p>
+    <div><button type="button" onClick={onDetails}>查看连接详情</button><button type="button" onClick={onRetry}>重新读取</button></div>
+  </div>;
+}
+
+/** The connect view: where it connects to, then two steps; the rest is folded away. */
+function ConnectPanel({ agents, onNavigate }: { readonly agents: readonly DispatchAgent[]; readonly onNavigate: (href: string) => void }) {
+  const setup = useQuery(agentQueries.setupState());
+  const [others, setOthers] = useState(false);
+  const state = setup.data;
+  const ready = state?.state === "ready" ? state : null;
+  const choice = ready ? recommendedConnect(ready.setup, lastConnectWay()) : null;
+  const local = ready ? /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|$)/.test(ready.origin) : false;
+  // Connection details: the desktop app's own connection settings; a browser has none, so 主机 › 概览.
+  const details = () => {
+    const bridge = getPlatformBridge();
+    if (bridge.capabilities.connectionSettings) void bridge.openConnection();
+    else onNavigate("/cockpit?v=system");
+  };
+  return <article className="oc-connect" aria-labelledby="agent-connect-title">
+    <h1 id="agent-connect-title" tabIndex={-1} data-restoration-key="surface-title">接入 Agent</h1>
+    {setup.isPending ? <p className="oc-resource-muted" role="status">正在读取这台 OC 的地址…</p>
+      : ready ? <p className="oc-connect__at">当前接入到 <code>{ready.origin}</code>
+        <span className="oc-connect__where"><ActionIcon name={local ? "monitor" : "shield-check"} size={12} />{local ? "这台电脑上的 OC" : "你的私有云"}</span></p>
+      : null}
+    {state && state.state !== "ready" ? <SetupProblem state={state} onRetry={() => void setup.refetch()} onDetails={details} />
+      : setup.isError ? <SetupProblem state={{ state: "unreadable", detail: "请求没有完成。" }} onRetry={() => void setup.refetch()} onDetails={details} />
+      : null}
+    {ready && choice ? <>
+      <section className="oc-connect__step" aria-labelledby="connect-step-1">
+        <i aria-hidden>1</i>
+        <div>
+          <h2 id="connect-step-1">复制到 Agent</h2>
+          <ConnectWay way={choice.primary} instruction={ready.setup.instruction} primary />
+          {choice.others.length ? <details className="oc-connect__others" open={others} onToggle={(event) => setOthers(event.currentTarget.open)}>
+            <summary>其他接入方式（{choice.others.map((way) => way === "sentence" ? "通用一句话" : way.label).join("、")}）</summary>
+            {choice.others.map((way) => <ConnectWay key={way === "sentence" ? "sentence" : way.id} way={way} instruction={ready.setup.instruction} primary={false} />)}
+            <a href={ready.setup.setupUrl}>查看完整接入说明</a>
+          </details> : null}
+        </div>
       </section>
-      <a href={setup.data.setupUrl}>查看完整接入说明</a>
-    </> : setup.isPending ? null : <CopyText value={null} label="复制命令" />}
-    <p>在浏览器的同意页上选好它是哪个 Agent，以及让它干活还是当你的中控；同意之后它就出现在「已连接」里，按你的账号权限访问项目。</p>
-    <button type="button" onClick={onDone}>完成</button>
-  </section>;
+      <section className="oc-connect__step" aria-labelledby="connect-step-2">
+        <i aria-hidden>2</i>
+        <div>
+          <h2 id="connect-step-2">在浏览器确认</h2>
+          <p>Agent 会打开一个授权页。确认它是谁、允许它做什么，接入就完成了，它会出现在「全部 Agent」里。不需要在 Agent 那台机器上安装 OC。</p>
+        </div>
+      </section>
+    </> : null}
+    <details className="oc-connect__allowed">
+      <summary>已允许的访问<span className="oc-connect__count">{agents.length}</span></summary>
+      <AllowedList agents={agents} />
+    </details>
+  </article>;
 }
 
 const ACCESS_KIND: Readonly<Record<AllowedAccess["kind"], string>> = { agent: "Agent", device: "这台电脑上的 OC 应用", key: "旧的程序访问" };
@@ -141,26 +214,64 @@ function AllowedList({ agents }: { readonly agents: readonly DispatchAgent[] }) 
 
 // ---- collection -------------------------------------------------------------------
 
-function AgentCard({ agent, sessions, sessionsPending, onOpen }: {
-  readonly agent: DispatchAgent; readonly sessions: readonly AgentSession[]; readonly sessionsPending: boolean; readonly onOpen: () => void;
+function initialOf(agent: DispatchAgent): string {
+  return (agent.label || agent.agent).slice(0, 1).toUpperCase();
+}
+
+/** The first screen: every connected Agent as a card, ranked (spec 5.1). */
+function AgentWall({ agents, sessions, onOpen }: {
+  readonly agents: readonly DispatchAgent[]; readonly sessions: readonly AgentSession[]; readonly onOpen: (key: string) => void;
 }) {
-  const pending = unregistered(agent);
+  const page = useResourcePage();
   const names = useKindNames();
-  return <article className="oc-agent-card" data-agent-row={agent.agent_key} data-state={agent.state} data-registered={pending ? "false" : undefined}>
-    <header>
-      <button type="button" className="oc-agent-card__title" onClick={onOpen}>
-        <i aria-hidden>{(agent.label || agent.agent).slice(0, 1).toUpperCase()}</i>
-        <span><strong>{agent.label || agent.agent}</strong><small>{kindLabel(agent, names)}</small></span>
-      </button>
-      <span className="oc-agent-chip" data-state={agent.state}>{pending ? "已连接" : reachabilityLabel(agent.state)}</span>
-    </header>
-    <dl>
-      <div><dt>所在电脑</dt><dd>{agent.machine_label ?? agent.machine ?? "—"}</dd></div>
-      <div><dt>最近调用</dt><dd>{idleLabel(agent)}</dd></div>
-      <div><dt>领任务</dt><dd>{takesWork(agent)}</dd></div>
-      <div><dt>会话</dt><dd>{sessionsPending ? <SkeletonText label="正在读取会话" /> : sessionCount(sessions)}</dd></div>
-    </dl>
-  </article>;
+  const ranked = useMemo(() => rankAgents(agents.map((agent) => ({
+    key: agent.agent_key, pendingSessions: sessions.filter((session) => belongs(session, agent) && session.status === "pending").length,
+    lastSeen: agent.last_seen_at, idleSeconds: agent.idle_seconds,
+  }))), [agents, sessions]);
+  const byKey = useMemo(() => new Map(agents.map((agent) => [agent.agent_key, agent] as const)), [agents]);
+  return <CollectionGrid memoryKey="agent:" order={ranked.order} settled={Boolean(page)} label="全部 Agent"
+    heading={<>全部 Agent<small>有会话待归档的在前，其余按最近调用</small></>}
+    renderCard={(key) => {
+      const agent = byKey.get(key)!;
+      const where = agent.machine_label ?? agent.machine;
+      return <ResourceCard initial={initialOf(agent)} title={agent.label || agent.agent} href={agentHref(key)} onOpen={() => onOpen(key)}
+        state={{ label: unregistered(agent) ? "已连接" : agentOnline({ idleSeconds: agent.idle_seconds }) ? "在线" : agent.state === "on_call" ? "托管中" : "由你提醒",
+          tone: agentOnline({ idleSeconds: agent.idle_seconds }) ? undefined : "muted" }}
+        summary={`${kindLabel(agent, names)}${where ? ` · ${where}` : ""} · ${takesWork(agent)}`} rank={ranked.ranks.get(key)} data={{ "data-agent-row": key, ...(unregistered(agent) ? { "data-registered": "false" } : {}) }} />;
+    }} />;
+}
+
+/**
+ * The explorer's tree (spec 7.3): by machine only when Agents on at least two
+ * machines say where they run; otherwise one flat list. Agents without a
+ * machine go under 未标明机器, never a guessed one.
+ */
+function AgentTree({ agents, selected, query, onOpen }: {
+  readonly agents: readonly DispatchAgent[]; readonly selected: string; readonly query: string; readonly onOpen: (key: string) => void;
+}) {
+  const q = query.trim().toLocaleLowerCase();
+  const visible = agents.filter((agent) => !q || `${agent.label} ${agent.agent} ${agent.machine_label ?? ""} ${agent.machine ?? ""}`.toLocaleLowerCase().includes(q));
+  const machineOf = (agent: DispatchAgent) => agent.machine_label ?? agent.machine ?? "";
+  const machines = [...new Set(visible.map(machineOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN"));
+  const row = (agent: DispatchAgent, depth: number): AccessibleTreeRow => ({
+    id: `agent:${agent.agent_key}`, depth, label: agent.label || agent.agent, selected: agent.agent_key === selected,
+    current: agent.agent_key === selected ? "page" : undefined, icon: <ActionIcon name="bot" size={15} />, restorationKey: `agent:${agent.agent_key}`,
+    metadata: <span className="oc-tree-meta" data-tone={agentOnline({ idleSeconds: agent.idle_seconds }) ? "online" : "offline"}>
+      {agentOnline({ idleSeconds: agent.idle_seconds }) ? "在线" : agent.last_seen_at ? whenLabel(agent.last_seen_at) : "未调用"}</span>,
+    dataAttributes: { "data-agent-row": agent.agent_key },
+  });
+  const rows: AccessibleTreeRow[] = [];
+  if (machines.length >= 2) {
+    for (const machine of [...machines, ""]) {
+      const members = visible.filter((agent) => machineOf(agent) === machine);
+      if (!members.length) continue;
+      rows.push({ id: `machine:${machine}`, depth: 0, label: machine || "未标明机器", expandable: false, disabled: true,
+        icon: <ActionIcon name="monitor" size={15} />, className: "oc-agent-tree__machine" });
+      for (const agent of members) rows.push(row(agent, 1));
+    }
+  } else for (const agent of visible) rows.push(row(agent, 0));
+  if (!rows.length) return <p className="oc-explorer__note">没有匹配的 Agent。</p>;
+  return <AccessibleTree rows={rows} label="全部 Agent" onSelect={(id) => { if (id.startsWith("agent:")) onOpen(id.slice("agent:".length)); }} onToggle={() => undefined} />;
 }
 
 // ---- object -------------------------------------------------------------------------
@@ -287,6 +398,7 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     queryFn: ({ signal }) => agentKnowledgeApi.sessions("", signal, 200),
   });
   const agents = dispatch.data?.agents ?? [];
+  const kindNames = useKindNames();
   const selected = connect ? undefined : agents.find((row) => row.agent_key === route.params.agent);
   const key = connect ? "" : route.params.agent ?? "";
   const target: ActionTarget | undefined = key ? { kind: "agent", id: key, title: selected ? selected.label || selected.agent : key } : undefined;
@@ -348,29 +460,24 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
   };
 
 
-  const cards = dispatch.isPending ? <Skeleton variant="cards" rows={3} label="正在读取已接入的 Agent" />
+  const [search, setSearch] = useState("");
+  const collection = dispatch.isPending ? <div className="oc-collection"><Skeleton variant="cards" rows={3} label="正在读取已接入的 Agent" /></div>
     : dispatch.isError && !dispatch.data ? <div role="alert" className="oc-agent-state"><p>Agent 连接暂时读不到。已有接入不会因此被删除，也不会被显示成“没有”。</p>
       <button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></div>
-    : !agents.length ? <ResourceEmpty title="尚未接入 Agent"><p>接入只需要一个 MCP 地址和你在浏览器里同意一次。</p>
-      <button type="button" onClick={() => onNavigate(CONNECT_HREF)}>查看接入方式</button></ResourceEmpty>
-    : <section className="oc-agent-cards" aria-label="已接入的 Agent">{agents.map((agent) =>
-      <AgentCard key={agent.agent_key} agent={agent} sessions={all.filter((session) => belongs(session, agent))} sessionsPending={sessions.isPending && !sessions.isError} onOpen={() => onNavigate(agentHref(agent.agent_key))} />)}</section>;
-
-  const collection = key
-    ? <nav className="oc-agent-list" aria-label="全部 Agent">
-      <button type="button" className="quiet" onClick={() => onNavigate(CONNECTED_HREF)}>← 全部 Agent</button>
-      {agents.map((agent) => <button type="button" key={agent.agent_key} data-agent-row={agent.agent_key}
-        aria-current={agent.agent_key === key || undefined} onClick={() => onNavigate(agentHref(agent.agent_key))}>
-        <i aria-hidden>{(agent.label || agent.agent).slice(0, 1).toUpperCase()}</i>{agent.label || agent.agent}</button>)}
-    </nav>
-    // 接入新 Agent is an action (the ribbon's 接入 Agent), not a second view of the list.
-    : connect ? <>
-      <button type="button" className="quiet oc-agent-back" onClick={() => onNavigate(CONNECTED_HREF)}>← 全部 Agent</button>
-      <ConnectSteps onDone={() => onNavigate(CONNECTED_HREF)} /><AllowedList agents={agents} />
-    </> : cards;
+    : !agents.length ? <div className="oc-collection"><ResourceEmpty title="尚未接入 Agent"><p>接入只需要一个 MCP 地址和你在浏览器里同意一次。</p>
+      <button type="button" onClick={() => onNavigate(CONNECT_HREF)}>接入 Agent</button></ResourceEmpty></div>
+    : <AgentWall agents={agents} sessions={all} onOpen={(next) => onNavigate(agentHref(next))} />;
   const summary = dispatch.data ? `${agents.length} 个 Agent 连着你的 OC` : "";
+  const online = agents.filter((agent) => agentOnline({ idleSeconds: agent.idle_seconds })).length;
 
-  const object = !key ? null
+  const explorer: ExplorerSpec | undefined = key || connect ? {
+    back: { label: "全部 Agent", href: CONNECTED_HREF }, label: "全部 Agent",
+    search: { value: search, onChange: setSearch, placeholder: "查找 Agent…", label: "查找 Agent" },
+    tree: dispatch.isPending ? <Skeleton rows={4} label="正在读取 Agent" /> : <AgentTree agents={agents} selected={key} query={search} onOpen={(next) => onNavigate(agentHref(next))} />,
+  } : undefined;
+
+  const object = connect && !key ? <ConnectPanel agents={agents} onNavigate={onNavigate} />
+    : !key ? null
     : selected ? <AgentObject agent={selected} sessions={all.filter((session) => belongs(session, selected))} pending={sessions.isPending}
       onDisconnect={() => { void disconnectSelected(); }} note={disconnectNote} />
     : dispatch.isPending ? <Skeleton variant="page" label="正在读取 Agent" />
@@ -378,6 +485,10 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
       <button type="button" onClick={() => onNavigate(CONNECTED_HREF)}>回到全部 Agent</button></div>;
 
   return <ResourcePage module="agent" target={target} label="Agent" onNavigate={onNavigate} primaryPending={dispatch.isPending}
-    heading={connect && !key ? { title: "接入新 Agent", summary: "一个 MCP 地址，加上你在浏览器里同意一次" } : { title: "Agent", summary }}
-    scope={target?.title ?? "全部 Agent"} collection={collection} object={object} />;
+    facts={selected ? agentFacts(selected) : undefined}
+    heading={connect && !key ? { title: "接入 Agent", summary: "一条命令或一句话，加上你在浏览器里同意一次" } : { title: "Agent", summary }}
+    scope={target?.title ?? "全部 Agent"}
+    scopeMeta={selected ? `${kindLabel(selected, kindNames)}${selected.machine_label ?? selected.machine ? ` · ${selected.machine_label ?? selected.machine}` : ""}`
+      : dispatch.data ? `${agents.length} 个已接入${online ? ` · ${online} 个在线` : ""}` : undefined}
+    collection={collection} explorer={explorer} object={object} />;
 }

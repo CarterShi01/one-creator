@@ -60,10 +60,13 @@ test("团队 has no sub-items; the collection fills the middle and one member na
   await expect(navigation.getByRole("link", { name: "团队", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "角色与能力" })).toHaveCount(0);
   const region = page.locator('.oc-resource-page[data-module="team"]');
-  await expect(region).toHaveAttribute("data-selected", "false");
+  await expect(region).toHaveAttribute("data-detail", "false");
   await capture(page, "team-collection-desktop");
-  await page.locator('[data-member-row="operator"]').click();
-  await expect(region).toHaveAttribute("data-selected", "true");
+  await page.locator('.oc-collection [data-member-row="operator"]').click();
+  await expect(region).toHaveAttribute("data-detail", "true");
+  // The detail state: a real back arrow to the collection above the member tree.
+  await expect(page.getByRole("link", { name: "返回全部团队" })).toBeVisible();
+  await expect(page.getByRole("tree", { name: "团队成员" }).getByRole("treeitem", { name: /operator/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { level: 1, name: "operator" })).toBeVisible();
   await capture(page, "team-object-desktop");
 });
@@ -80,12 +83,13 @@ test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 主机 a
   await expect(taskTabs.getByRole("link", { name: "看板" })).toHaveAttribute("aria-current", "page");
   await capture(page, "task-board-desktop");
   await page.locator('.oc-m5-board [data-task-row="305"]').click();
-  await expect(page.locator('.oc-resource-page[data-module="work"]')).toHaveAttribute("data-selected", "true");
+  await expect(page.locator('.oc-resource-page[data-module="work"]')).toHaveAttribute("data-detail", "true");
+  await expect(page.getByRole("link", { name: "返回看板" })).toBeVisible();
   await expect(page.getByText("AGENT 执行", { exact: true })).toBeVisible();
   await capture(page, "task-object-desktop");
   await page.getByRole("link", { name: "看依赖图 · 3 个 Task" }).click();
   await expect(page).toHaveURL(/v=work&work_view=dag&project=algorithm_practice&task=305$/);
-  await expect(page.locator('.oc-resource-page[data-module="work"]')).toHaveAttribute("data-selected", "false");
+  await expect(page.locator('.oc-resource-page[data-module="work"]')).toHaveAttribute("data-detail", "false");
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
   await expect(taskTabs.getByRole("link", { name: "依赖图" })).toHaveAttribute("aria-current", "page");
   await capture(page, "task-dag-desktop");
@@ -101,24 +105,47 @@ test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 主机 a
   await expect(navigation.getByRole("link", { name: "信息集成" })).toHaveCount(0);
 });
 
-for (const width of [1000, 760]) {
-  test(`at ${width}px the ribbon stays one row: Agent actions keep their names, operations fold into 更多`, async ({ page }) => {
+/** Every action reachable on the ribbon: shown on the band, or inside a group's 更多 or collapsed-group flyout. */
+async function reachableActions(page: Page): Promise<string[]> {
+  const ribbon = page.getByRole("toolbar", { name: "功能区" });
+  const found = new Set(await ribbon.locator("[data-action]").evaluateAll((items) =>
+    items.filter((item) => (item as HTMLElement).getClientRects().length > 0).map((item) => item.getAttribute("data-action") ?? "")));
+  // Real openers only: the ribbon's offscreen measuring copies are not controls.
+  const openers = ribbon.locator(".oc-ribbon__group .oc-ribbon__more, .oc-ribbon__group button.oc-ribbon__group-button");
+  for (let index = 0; index < await openers.count(); index += 1) {
+    await openers.nth(index).click();
+    const flyout = page.locator(".oc-ribbon-flyout");
+    await expect(flyout).toBeVisible();
+    for (const ref of await flyout.locator("[data-action]").evaluateAll((items) => items.map((item) => item.getAttribute("data-action") ?? ""))) found.add(ref);
+    await page.keyboard.press("Escape");
+    await expect(flyout).toHaveCount(0);
+  }
+  return [...found].sort();
+}
+
+for (const width of [1440, 1000, 760]) {
+  test(`at ${width}px the ribbon keeps its three rows and never scrolls; nothing is lost when it narrows`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice");
     await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
-    const ribbon = page.getByRole("group", { name: "功能区" });
-    const bar = page.locator(".oc-resource-ribbon__bar");
-    // Nothing is cut off or scrolled: the bar holds exactly what it shows.
-    await expect.poll(() => bar.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
-    const box = await page.locator(".oc-resource-ribbon").boundingBox();
-    expect(box!.height).toBeLessThanOrEqual(45);
-    for (const name of ["整理", "合并", "提炼"]) await expect(ribbon.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
-    // Every folded operation is still one click away in its group's 更多.
-    const more = ribbon.getByRole("button", { name: /^更多.*操作$/ });
-    expect(await more.count()).toBeGreaterThan(0);
-    await more.first().click();
-    expect(await page.getByRole("menuitem").count()).toBeGreaterThan(0);
-    await page.keyboard.press("Escape");
+    const ribbon = page.getByRole("toolbar", { name: "功能区" });
+    await expect(ribbon.locator('[data-action="project/organize"], .oc-ribbon__group-button').first()).toBeVisible();
+    // The band keeps its height at every width and holds exactly what it shows.
+    await expect.poll(async () => Math.round((await ribbon.boundingBox())?.height ?? 0)).toBe(108);
+    await expect.poll(() => ribbon.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    // Every action of the opened project stays one or two clicks away.
+    expect(await reachableActions(page)).toEqual([
+      "project/archive", "project/create-sub", "project/distill", "project/edit", "project/history", "project/merge", "project/move",
+      "project/new-page", "project/organize", "project/pause", "project/plan", "project/save", "project/trash", "project/upload", "project/use",
+    ]);
+    if (width >= 1440) {
+      // Wide enough: nothing is folded away and New keeps its large 记下对话.
+      await expect(ribbon.locator(".oc-ribbon__group .oc-ribbon__more, .oc-ribbon__group button.oc-ribbon__group-button")).toHaveCount(0);
+      await expect(ribbon.locator('[data-action="project/save"]')).toHaveAttribute("data-size", "big");
+    } else {
+      // Narrow: Use and New give way last (spec 9.10).
+      await expect(ribbon.locator('.oc-ribbon__group[data-group="new"]')).not.toHaveAttribute("data-collapsed", "true");
+    }
     await capture(page, `ribbon-${width}`);
   });
 }
@@ -128,20 +155,26 @@ test("Project page: the collection fills the middle, an object narrows it and th
   await page.goto("/cockpit?v=projects");
   await expect(page.getByRole("heading", { level: 1, name: "项目", exact: true })).toBeVisible();
   const region = page.locator(".oc-resource-page[data-module=\"project\"]");
-  await expect(region).toHaveAttribute("data-selected", "false");
-  await expect(page.getByRole("group", { name: "功能区" }).getByRole("button", { name: /新建项目/ })).toBeVisible();
+  await expect(region).toHaveAttribute("data-detail", "false");
+  // The first screen is a card wall without a search box (spec 6.3).
+  await expect(page.getByRole("list", { name: "全部项目" })).toBeVisible();
+  await expect(page.locator('.oc-resource-page input[type="search"]')).toHaveCount(0);
+  await expect(page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: /新建项目/ })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "待决定与改动记录" })).toBeVisible();
   await capture(page, "project-collection-desktop");
 
-  await page.locator('[data-project-row="algorithm_practice"] > button').click();
+  await page.locator('.oc-collection [data-project-row="algorithm_practice"]').click();
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
-  await expect(region).toHaveAttribute("data-selected", "true");
+  await expect(region).toHaveAttribute("data-detail", "true");
   // The ribbon now holds the object's actions; the collection's 新建项目 is gone, not greyed.
-  const ribbon = page.getByRole("group", { name: "功能区" });
+  const ribbon = page.getByRole("toolbar", { name: "功能区" });
   await expect(ribbon.getByRole("button", { name: /新建项目/ })).toHaveCount(0);
   await expect(ribbon.getByRole("button", { name: /新建一页/ })).toBeVisible();
   await expect(page.getByRole("tree", { name: "项目目录" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "项目内容目录" })).toBeVisible();
+  // One tree: the project hierarchy with the opened project's 概况 and folders in it; no 「全部项目」 row.
+  await expect(page.getByRole("tree", { name: "项目目录" }).getByRole("treeitem", { name: "概况" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tree", { name: "项目目录" }).getByRole("treeitem", { name: /全部项目/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "返回全部项目" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "project-object-desktop");
 
@@ -158,7 +191,7 @@ test("a failed task-count read leaves the project page usable", async ({ page })
   await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources");
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
   await expect(page.getByRole("link", { name: "进行中 — · 卡住 — · 可以开始 — · 待办 —" })).toBeVisible();
-  await expect(page.locator('[data-resource-path="resources/memory.md"]')).toBeVisible();
+  await expect(page.locator('.oc-explorer [data-resource-path="resources/memory.md"]')).toBeVisible();
 });
 
 test("the retired Work project-automation link opens that project's resources folder", async ({ page }) => {
@@ -197,23 +230,31 @@ test("compact shell opens the same business tree as a modal sheet", async ({ pag
 test("Project hierarchy and tags replace Goal and Area navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=projects");
-  // A child project sits under its parent in the one list.
-  await expect(page.locator("[data-project-row]")).toHaveText([/学习/, /algorithm_practice/]);
-  await expect(page.locator('[data-project-row="algorithm_practice"]')).toHaveAttribute("style", /--depth: 1/);
+  // Both projects are cards; a child names its parent.
+  await expect(page.locator(".oc-collection [data-project-row]")).toHaveCount(2);
+  await expect(page.locator('.oc-collection [data-project-row="algorithm_practice"]')).toContainText("学习 ›");
+  // The hierarchy itself is the explorer's tree.
+  await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice");
+  const tree = page.getByRole("tree", { name: "项目目录" });
+  await expect(tree.getByRole("treeitem", { name: /学习/ }).first()).toHaveAttribute("aria-level", "1");
+  await expect(tree.getByRole("treeitem", { name: /algorithm_practice/ })).toHaveAttribute("aria-level", "2");
   await page.goto("/cockpit?v=projects&tag=knowledge");
-  await expect(page.getByRole("button", { name: "#knowledge ✕" })).toBeVisible();
-  await expect(page.locator("[data-project-row]")).toHaveText([/algorithm_practice/]);
+  await expect(page.getByRole("combobox", { name: "标签" })).toContainText("knowledge");
+  await expect(page.locator(".oc-collection [data-project-row]")).toHaveCount(1);
+  await expect(page.locator(".oc-collection [data-project-row]")).toContainText("algorithm_practice");
   await capture(page, "project-tree-desktop");
 });
 
 test("an opened project returns to the collection with its tag filter", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=projects&tag=knowledge");
-  await page.locator('[data-project-row="algorithm_practice"] > button').click();
+  await page.locator('.oc-collection [data-project-row="algorithm_practice"]').click();
   await expect(page).toHaveURL(/\?v=projects&tag=knowledge&obj=project%3Aalgorithm_practice$/);
-  await page.getByRole("tree", { name: "项目目录" }).getByRole("treeitem", { name: /全部项目/ }).click();
+  await page.getByRole("link", { name: "返回全部项目" }).click();
   await expect(page).toHaveURL(/\?v=projects&tag=knowledge$/);
-  await expect(page.locator("[data-project-row]")).toHaveText([/algorithm_practice/]);
+  await expect(page.locator(".oc-collection [data-project-row]")).toHaveCount(1);
+  // Back on the first screen, the card that was opened has focus again (spec 4.3).
+  await expect(page.locator('.oc-collection [data-project-row="algorithm_practice"]')).toBeFocused();
 });
 
 test("自动化 › 执行 and Infra expose stable focused work modes", async ({ page }) => {
@@ -239,14 +280,16 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=agent");
-  await expect(page.getByRole("region", { name: "已接入的 Agent" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "全部 Agent" })).toBeVisible();
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
   // 接入新 Agent is an action in the ribbon, not a second view of the page.
   await expect(page.getByRole("navigation", { name: "Agent 视图" })).toHaveCount(0);
   await page.goto("/cockpit?v=agent&agent_view=connect");
-  await expect(page.getByRole("heading", { name: "让 Agent 接入 OC" })).toBeVisible();
+  const connect = page.getByRole("article", { name: "接入 Agent" });
+  await expect(connect).toBeVisible();
   // With no announced public origin, the setup contract is the OC origin this browser is talking to.
-  await expect(page.getByRole("region", { name: "接入 Agent" })).toContainText(`${new URL(page.url()).origin}/mcp`);
+  await expect(connect).toContainText(`${new URL(page.url()).origin}/mcp`);
+  await expect(connect.locator(".oc-connect__at")).toContainText(new URL(page.url()).origin);
   await expect(page.locator('a[href*="oc.enjoyapier.cloud/setup"]')).toHaveCount(0);
 
   // The old 系统 › 设置 address lands on 主机 › 概览; 成员 is its own page in the sidebar.
@@ -260,6 +303,8 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   // 程序访问 became Agent › 接入新 Agent's 已允许 list (08-C6).
   await page.goto("/cockpit?v=onboarding&connection_view=programs");
   await expect(page).toHaveURL(/v=agent&agent_view=connect/);
+  // 已允许的访问 is folded below the two steps; opening it shows the list.
+  await page.getByText("已允许的访问").click();
   await expect(page.getByRole("heading", { name: "已允许" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 

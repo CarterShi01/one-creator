@@ -127,7 +127,7 @@ const scenarios = [
   { name: "running", path: "/cockpit?v=automation&automation_view=running", surface: "automation.running", text: "algorithm_practice · 任务 #305" },
   { name: "agent-connections", path: "/cockpit?v=agent", surface: "agent.connections", text: "Claude Code · Singapore 2" },
   { name: "agent-object", path: "/cockpit?v=agent&agent=agent-claude-studio", surface: "agent.connections", text: "DP 复盘会话" },
-  { name: "agent-connect", path: "/cockpit?v=agent&agent_view=connect", surface: "agent.connect", text: "让 Agent 接入 OC" },
+  { name: "agent-connect", path: "/cockpit?v=agent&agent_view=connect", surface: "agent.connect", text: "在浏览器确认" },
   { name: "schedules", path: "/cockpit?v=automation&automation_view=schedules", surface: "automation.schedules", text: "每日复盘" },
   { name: "projects", path: "/cockpit?v=projects", surface: "projects.index", text: "algorithm_practice" },
   { name: "project-overview", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", surface: "projects.overview", text: "建立可复盘的算法训练闭环。" },

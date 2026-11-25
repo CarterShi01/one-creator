@@ -48,7 +48,69 @@ export interface OcAction {
   readonly command?: string;
   /** Position inside its group, ascending. */
   readonly order?: number;
+  /**
+   * The ribbon fields below (resource-experience spec 9.8) only decide how a
+   * button looks and when it applies; servers older than them omit them.
+   */
+  /** Icon name from the client's icon set; absent means the group's default. */
+  readonly icon?: string;
+  /** Drawn large (icon above, name below) in its group. */
+  readonly prominent?: boolean;
+  /** Other ways of an Agent action; the first is the default and copies `sentence`. */
+  readonly variants?: readonly OcActionVariant[];
+  /** Facts about the selected object that must hold (`ACTION_CONDITIONS`). */
+  readonly requires?: readonly string[];
+  /** Cannot be undone or interrupts running work: last in its group, confirmed first. */
+  readonly danger?: boolean;
 }
+
+/** One way of doing an Agent action (`variants[]`). */
+export interface OcActionVariant {
+  readonly name: string;
+  /** The menu line, e.g. 「只查重叠」. */
+  readonly title: string;
+  /** One short sentence under the title. */
+  readonly hint: string;
+  /** What the person copies for this way; `{target}` as in `sentence`. */
+  readonly sentence: string;
+}
+
+/**
+ * The facts an action may require (resource-experience spec 9.6). One table for
+ * the client and the server: `oc_app/tests/check_actions.py` reads it, and a
+ * catalog row may only name a condition listed here.
+ *
+ * - `applies`: without it the action means nothing for this object; the button
+ *   is not shown. These are the only conditions an Agent action may use: copying
+ *   a sentence is never greyed out, the Agent judges what it can do.
+ * - `prerequisite`: the action makes sense but cannot run right now; the button
+ *   stays, disabled, and says `reason`.
+ *
+ * A client that does not know a condition treats it as holding; the server
+ * decides when the action runs.
+ */
+export const ACTION_CONDITIONS = {
+  "project.active": { kind: "applies", label: "项目在进行中" },
+  "project.paused": { kind: "applies", label: "项目已暂停" },
+  "project.open": { kind: "applies", label: "项目没有归档" },
+  "project.page-selected": { kind: "prerequisite", label: "选中了一页", reason: "先在左侧打开「笔记」或「资料」下的一页。" },
+  "project.item-selected": { kind: "prerequisite", label: "选中了一页或子目录", reason: "先在左侧打开「笔记」或「资料」下的一页或一个子目录。" },
+  "task.unfinished": { kind: "applies", label: "任务还没完成" },
+  "task.held": { kind: "prerequisite", label: "有 Agent 在做", reason: "还没有 Agent 在做这个任务。" },
+  "task.upgrade-required": { kind: "applies", label: "成员有新版本" },
+  "member.accepted": { kind: "applies", label: "已接纳的成员" },
+  "agent.mcp": { kind: "applies", label: "通过 MCP 登录接入" },
+} as const satisfies Readonly<Record<string, ActionCondition>>;
+
+export interface ActionCondition {
+  readonly kind: "applies" | "prerequisite";
+  /** What the fact means, for people reading the catalog. */
+  readonly label: string;
+  /** Prerequisites only: why the button is disabled. */
+  readonly reason?: string;
+}
+
+export type ActionConditionName = keyof typeof ACTION_CONDITIONS;
 
 export interface OcActionsPage {
   readonly actions: readonly OcAction[];

@@ -68,7 +68,7 @@ surfaces:
     title: 团队 / 整个团队
     canonical_route: "/cockpit?v=team"
     legacy_match: "v=map&kind=team&lens absent|panorama|run|build|review|governance|drafts|health|capability-optimization|v=team&team_area=learning|build|governance|v=team&team_node|team_view|team_item|v=team&obj=skill:*|tool:*|team-resource:*"
-    route_params: [v, q]
+    route_params: [v, q, group]
     platforms: [desktop, web]
     floorplan: R-resource-page
     reads: [space, team.tree, team.roster, team.drafts, actions.catalog, attention, space.history]
@@ -81,7 +81,7 @@ surfaces:
     title: 团队 / 一个成员
     canonical_route: "/cockpit?v=team&obj=role%3A%7Bname%7D"
     legacy_match: "v=map&kind=team&obj=role:*"
-    route_params: [v, q, obj]
+    route_params: [v, q, obj, group]
     platforms: [desktop, web]
     floorplan: R-resource-page
     reads: [space, team.tree, graph.node-history, graph.history]

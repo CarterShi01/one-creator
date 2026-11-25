@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
-  actionCommandDetail, actionCommandId, actionIcon, emptyStateAction, ribbonActions, ribbonGroups, ribbonSentence,
+  actionAvailability, actionCommandDetail, actionCommandId, actionIcon, actionVariants, availableActions, emptyStateAction,
+  ribbonActions, ribbonGroups, ribbonSentence, sentenceParts,
 } from "../../src/query/views/resource-actions.ts";
 
 const agent = (ref, target, group, order, extra = {}) => {
@@ -54,7 +55,9 @@ test("blocks come in New / Use / Organize / Review order, sorted by order, and e
   assert.deepEqual(groups[0].actions.map((a) => a.title), ["记下对话", "新建一页"]);
   assert.deepEqual(groups[1].actions.map((a) => a.title), ["整理", "合并", "提炼"]);
   assert.deepEqual(ribbonGroups([]).length, 0);
-  assert.deepEqual(ribbonGroups([], { review: true }).map((g) => g.group), ["review"]);
+  // Dangerous operations close their group, whatever their order (spec 9.9).
+  const risky = ribbonGroups([{ ...catalog[6], danger: true, order: 1 }, catalog[3], catalog[4]]);
+  assert.deepEqual(risky[0].actions.map((a) => a.title), ["整理", "合并", "归档"]);
 });
 
 test("rows from an older server read as Agent / Use / order 0", () => {
@@ -83,7 +86,12 @@ test("palette ids stay inside the command grammar and are unique per action", ()
   assert.equal(actionCommandId(catalog[5]), "action.project.new-page");
   assert.equal(actionCommandDetail(catalog[5]), "直接执行");
   assert.equal(actionIcon(catalog[0]), "folder-plus");
-  assert.equal(actionIcon({ ...catalog[0], ref: "x/unknown", command: "" }), "dot");
+  // An unknown action falls back to its group's icon, a groupless one to a dot.
+  assert.equal(actionIcon({ ...catalog[0], ref: "x/unknown", command: "" }), "plus");
+  assert.equal(actionIcon({ ...catalog[0], ref: "x/unknown", command: "", group: undefined }), "dot");
+  // The catalog's own icon wins when this client draws it.
+  assert.equal(actionIcon({ ...catalog[0], icon: "lightbulb" }), "lightbulb");
+  assert.equal(actionIcon({ ...catalog[0], icon: "not-an-icon" }), "folder-plus");
 });
 
 test("every action of the served catalog has its own ribbon icon", () => {
@@ -93,4 +101,48 @@ test("every action of the served catalog has its own ribbon icon", () => {
   assert.ok(rows.length > 40);
   const missing = rows.filter((row) => actionIcon(row) === "dot").map((row) => row.command || row.ref);
   assert.deepEqual(missing, []);
+});
+
+test("availability: what does not apply is hidden, what cannot run yet is disabled with its reason", () => {
+  const pause = { ...direct("project.pause", "project", "organize", 64, "暂停"), requires: ["project.active"] };
+  const resume = { ...direct("project.resume", "project", "organize", 66, "继续"), requires: ["project.paused"] };
+  const edit = { ...direct("project.edit", "project", "organize", 40, "编辑"), requires: ["project.page-selected"] };
+  const plain = catalog[3];
+  const active = new Set(["project.active"]);
+  assert.deepEqual(actionAvailability(pause, active), { state: "enabled" });
+  assert.deepEqual(actionAvailability(resume, active), { state: "hidden" });
+  assert.equal(actionAvailability(edit, active).state, "disabled");
+  assert.match(actionAvailability(edit, active).reason, /先在左侧/);
+  assert.deepEqual(actionAvailability(edit, new Set(["project.page-selected"])), { state: "enabled" });
+  // While the object is read, conditioned buttons wait hidden instead of flashing the wrong one.
+  assert.deepEqual(actionAvailability(pause, undefined), { state: "hidden" });
+  assert.deepEqual(actionAvailability(plain, undefined), { state: "enabled" });
+  // A condition this client does not know holds; the server decides.
+  assert.deepEqual(actionAvailability({ ...plain, requires: ["project.newer-fact"] }, new Set()), { state: "enabled" });
+  // An Agent action is never greyed out, even behind a prerequisite.
+  assert.deepEqual(actionAvailability({ ...plain, requires: ["project.page-selected"] }, new Set()), { state: "hidden" });
+  assert.deepEqual(availableActions([pause, resume, edit, plain], active).map(({ action, availability }) => [action.title, availability.state]),
+    [["暂停", "enabled"], ["编辑", "disabled"], ["整理", "enabled"]]);
+});
+
+test("variants: the first is the default, each copies its own sentence with the selection", () => {
+  const organize = { ...catalog[3], variants: [
+    { name: "all", title: "全面整理", hint: "都看", sentence: catalog[3].sentence },
+    { name: "time", title: "按时间", hint: "过期的归档", sentence: "请用 OC 的 project/organize 按时间整理「{target}」。" },
+  ] };
+  assert.deepEqual(actionVariants(organize).map((v) => v.name), ["all", "time"]);
+  assert.equal(ribbonSentence(organize, project), ribbonSentence(organize, project, "all"));
+  assert.equal(ribbonSentence(organize, project, "time"), "请用 OC 的 project/organize 按时间整理「官网改版（site）」。");
+  // An unknown variant copies the default; a single or malformed list is no choice at all.
+  assert.equal(ribbonSentence(organize, project, "gone"), ribbonSentence(organize, project));
+  assert.deepEqual(actionVariants({ ...organize, variants: [organize.variants[0]] }), []);
+  assert.deepEqual(actionVariants({ ...organize, variants: "x" }), []);
+  assert.deepEqual(actionVariants({ ...catalog[5], variants: organize.variants }), []);
+});
+
+test("a sentence's blanks are marked for the person to fill in", () => {
+  assert.deepEqual(sentenceParts("整理会话。项目：＿，时间：＿。"), [
+    { text: "整理会话。项目：", blank: false }, { text: "＿", blank: true }, { text: "，时间：", blank: false },
+    { text: "＿", blank: true }, { text: "。", blank: false }]);
+  assert.deepEqual(sentenceParts("没有空"), [{ text: "没有空", blank: false }]);
 });

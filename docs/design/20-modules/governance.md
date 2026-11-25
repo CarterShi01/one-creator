@@ -43,6 +43,9 @@ System 的 distribution 组件提供安装器、setup 指引、结构化 setup �
 公开 `/api/setup` 是有界安装合同（`oc.agent-setup/3`），也是 Agent 接入说明的唯一来源：每种 Agent 的命令行与
 那句话都在里面，工作台 Agent › 接入新 Agent、客户端连接页和网页设备设置页只渲染它；登录后的 `GET /v1/distribution/setup`
 给出同一份合同（桌面客户端只能走 `/v1/`）。旧启动器地址 `/oc-codex.ps1`、`/oc-mcp.ps1` 跳转到 `oc.ps1?agent=…`。
+合同里的地址与 `/v1/server-info` 的 `public_origin` 出自同一个函数（`oc_app/http_api/public_origin.py`）：
+`OC_PRIVATE_PUBLIC_ORIGIN`、`OC_APP_PUBLIC_URL`、请求本身的地址依次取用，非本机主机一律按 HTTPS；
+合同拒绝发布的地址（例如非本机的 `http://`）以 422 返回，`detail` 写成「invalid_setup_origin 地址」，接入页据此说明原因。
 Account 的设备、OAuth 与托管电脑的 [Hand](../glossary.md#hand) 凭据流程决定实际准入。
 
 生成 artifact、源代码版本、官方发布元数据、可下载资产与真实验收是不同证据。

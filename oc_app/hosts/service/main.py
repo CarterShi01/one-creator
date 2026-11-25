@@ -44,6 +44,8 @@ def main() -> None:
     runtime.check()
     options = options_from_environment(storage_catalog=catalog, sql_runtime=runtime)
     configure_logging(options.log_level)
+    from oc_app.http_api.public_origin import warn_on_origin_conflict
+    warn_on_origin_conflict()
     from oc_app.bootstrap.graph_managed import managed_service_options
     locale = os.environ.get("OC_MCP_LOCALE", "zh-CN")
     # The managed graph is the only runtime Team authority (decision 1); the

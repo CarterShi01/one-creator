@@ -10,6 +10,15 @@
 .oc-menu__separator { height: 1px; margin: var(--oc-space-1) 0; background: var(--oc-color-line); }
 .oc-menu [role="menuitem"] > small { margin-left: auto; color: var(--oc-color-muted); font-size: var(--oc-font-size-meta); }
 .oc-menu.oc-account-menu__popover { position: relative; inset: auto; }
+/* A menu of ways to do one thing: name and sentence per line, the chosen line's effect in the footer. */
+.oc-choice-menu { width: min(21rem, calc(100vw - 24px)); padding: 5px; }
+.oc-menu .oc-choice-menu__item { display: grid; width: 100%; gap: 1px; padding: 7px 10px; border: 0; border-radius: var(--oc-radius-medium); color: inherit; background: transparent; font: inherit; text-align: left; justify-content: stretch; }
+.oc-choice-menu__label { display: flex; align-items: center; gap: var(--oc-space-2); font-size: var(--oc-font-size-body); font-weight: 600; }
+.oc-choice-menu__label em { margin-left: auto; padding: 0 7px; border-radius: 9px; color: var(--oc-color-steel); box-shadow: inset 0 0 0 1px var(--oc-color-line-strong); font-size: var(--oc-font-size-utility); font-style: normal; font-weight: 400; line-height: 18px; }
+.oc-choice-menu__item small { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); font-weight: 400; line-height: 1.5; }
+.oc-menu .oc-choice-menu__item[data-highlighted] { background: var(--oc-color-chip); }
+.oc-menu .oc-choice-menu__footer[data-disabled] { opacity: 1; pointer-events: auto; cursor: default; }
+.oc-choice-menu__footer { display: block !important; margin: 5px -5px -5px; padding: 9px 14px 11px; border-top: 1px solid var(--oc-color-line); border-radius: 0 0 var(--oc-radius-medium) var(--oc-radius-medium); background: var(--oc-color-workspace); }
 .oc-combobox { display: inline-flex; min-width: 9rem; max-width: min(22rem, 100%); align-items: center; justify-content: space-between; gap: var(--oc-space-3); }
 .oc-combobox > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-split-stack { display: grid; min-width: 0; gap: var(--oc-space-4); }

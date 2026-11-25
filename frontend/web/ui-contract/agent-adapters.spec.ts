@@ -12,26 +12,33 @@ test("the 接入新 Agent tab leads with the exact commands and offers no launch
     if (/^\/v1\/(hands|runtime-center)\b|^\/v1\/automation\/(?!messages$)/.test(path)) retired.push(path);
   });
   await page.goto("/cockpit?v=agent&agent_view=connections");
-  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "接入 Agent", exact: true }).click();
-  const drawer = page.getByRole("region", { name: "接入 Agent" });
-  // Connecting is said for what it is, and the command a person runs comes first.
-  await expect(drawer).toContainText("一句话或一条命令，和你在浏览器里同意一次");
-  await expect(drawer.locator(".oc-agent-setup-command")).toHaveCount(4);
-  await expect(drawer.locator('[data-agent="claude"] code')).toContainText("claude mcp add --transport http oc ");
-  await expect(drawer.locator('[data-agent="codex"] code')).toContainText("codex mcp login oc");
-  await expect(drawer.getByRole("button", { name: "复制命令", exact: true })).toHaveCount(2);
-  // An Agent connected by its own configuration has no command, only what to do.
-  await expect(drawer.locator('[data-agent="hermes"] code')).toHaveCount(0);
-  await expect(drawer.locator('[data-agent="hermes"]')).toContainText("hermes mcp login oc");
+  await page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: "接入 Agent", exact: true }).click();
+  const connect = page.getByRole("article", { name: "接入 Agent" });
+  // Where it connects comes first: this OC's own address (spec 8.1).
+  await expect(connect.locator(".oc-connect__at code")).toHaveText(new URL(page.url()).origin);
+  // Step 1 offers one way to copy; the first command the server lists is recommended.
+  const steps = connect.locator(".oc-connect__step");
+  await expect(steps).toHaveCount(2);
+  const primary = steps.first().locator(":scope > div > .oc-connect-way");
+  await expect(primary).toHaveCount(1);
+  await expect(primary).toHaveAttribute("data-agent", "claude");
+  await expect(primary.locator("code")).toContainText("claude mcp add --transport http oc ");
+  await expect(connect.getByRole("button", { name: "复制", exact: true })).toHaveCount(1);
+  // The other ways are folded: Codex's two lines, Hermes' own configuration, and the one sentence for any other Agent.
+  const others = connect.locator(".oc-connect__others");
+  await expect(others).not.toHaveAttribute("open", "");
+  await others.locator("summary").click();
+  await expect(others.locator('[data-agent="codex"] code')).toContainText("codex mcp login oc");
+  await expect(others.locator('[data-agent="hermes"] code')).toHaveCount(0);
+  await expect(others.locator('[data-agent="hermes"]')).toContainText("hermes mcp login oc");
+  await expect(others.locator('[data-agent="other"]')).toContainText("streamable-http");
+  await expect(others.locator('[data-agent="other"]')).not.toContainText("work/claim/register-agent");
   // No registration step: the kind and role are picked once, on the consent page.
-  await expect(drawer.getByRole("heading", { name: "连接成功后", exact: true })).toHaveCount(0);
-  await expect(drawer.getByRole("button", { name: "复制登记指引", exact: true })).toHaveCount(0);
-  await expect(drawer).toContainText("同意页上选好它是哪个 Agent");
-  // One sentence remains for any other Agent.
-  await expect(drawer.getByRole("button", { name: "复制给 Agent", exact: true })).toBeVisible();
-  await expect(drawer.locator('[data-agent="other"] code')).not.toContainText("work/claim/register-agent");
-  await expect(drawer.locator('[data-agent="other"] code')).toContainText("streamable-http");
-  await expect(drawer).not.toContainText(/oc agent|--managed|--background|常驻 Agent 适配|Provider Host|oc enroll/);
+  await expect(steps.nth(1)).toContainText("确认它是谁、允许它做什么");
+  await expect(connect.getByRole("button", { name: "复制登记指引", exact: true })).toHaveCount(0);
+  await expect(connect).not.toContainText(/oc agent|--managed|--background|常驻 Agent 适配|Provider Host|oc enroll/);
+  // 已允许的访问 is folded too.
+  await expect(connect.locator(".oc-connect__allowed")).not.toHaveAttribute("open", "");
   expect(retired).toEqual([]);
 });
 
@@ -49,20 +56,22 @@ test("an Agent the person allowed is listed at once; a kind OC does not know rea
     ],
   } as unknown as typeof m9DispatchFixture);
   await page.goto("/cockpit?v=agent&agent_view=connections");
-  const cards = page.locator(".oc-agent-card");
+  const cards = page.locator(".oc-collection [data-agent-row]");
   await expect(cards).toHaveCount(2);
-  const fresh = page.locator('.oc-agent-card[data-registered="false"]');
+  const fresh = page.locator('.oc-collection [data-registered="false"]');
   await expect(fresh).toHaveCount(1);
-  await expect(fresh.locator(".oc-agent-chip")).toHaveText("已连接");
+  await expect(fresh.locator(".oc-card__state")).toHaveText("已连接");
   await expect(fresh).toContainText("其他 Agent");
   await expect(fresh).not.toContainText("尚未登记");
   // Nothing about it is guessed.
   await expect(page.getByRole("button", { name: "叫一声" })).toHaveCount(0);
   await expect(page.getByText("尚未登记", { exact: false })).toHaveCount(0);
-  await fresh.locator(".oc-agent-card__title").click();
+  await fresh.click();
   const detail = page.locator(".oc-agent-object");
   // No registration sentence any more; disconnecting it takes two steps (round two).
   await expect(detail.locator("code")).toHaveCount(0);
+  // It has no MCP client id, so the ribbon offers no rename or disconnect for it (spec 9.6).
+  await expect(page.getByRole("toolbar", { name: "功能区" }).locator('[data-action="agent/disconnect"]')).toHaveCount(0);
   await detail.getByRole("button", { name: "断开", exact: true }).click();
   await expect(detail).toContainText("断开后它的访问立即失效");
   await expect(detail.getByRole("button", { name: "确认断开" })).toBeVisible();

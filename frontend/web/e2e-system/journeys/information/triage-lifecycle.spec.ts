@@ -92,8 +92,8 @@ test("J06 Founder 复核 Information owner、未接入处理器与项目页里�
       expect(payload.promotion).toMatchObject({ state: "applied", revision: 2, receipt: { location: "project-resource" } });
       await expect(card).toHaveCount(0);
 
-      await page.locator('.oc-project-pages [data-resource-path="product"]').click();
-      await page.locator('.oc-project-pages [data-resource-path="product/source-policy.md"]').click();
+      await page.locator('.oc-explorer [data-resource-path="product"]').click();
+      await page.locator('.oc-explorer [data-resource-path="product/source-policy.md"]').click();
       const documentBody = page.locator("article.oc-project-document");
       await expect(documentBody).toContainText("OC provenance");
       await expect(documentBody).toContainText(`Promotion: project-knowledge://${promotionId}`);

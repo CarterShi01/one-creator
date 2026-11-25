@@ -13,6 +13,8 @@ from oc_app.platform.http import BearerAuthenticator, web_request
 from oc_app.platform.http.authentication import request_credential
 from oc_app.platform.http.internal import Handler, internal_request
 
+from .public_origin import instance_origin
+
 #: Bumped only when a frontend must change to keep working against ``/v1``.
 API_CONTRACT = 1
 SERVER_INFO = "/v1/server-info"
@@ -51,7 +53,9 @@ def with_served_runtime(static_map: dict, served: object) -> dict:
     return {**body, "content_digest": role_map_digest(body)}
 
 
-def server_info(environ: dict[str, str] | None = None) -> dict:
+def server_info(environ: dict[str, str] | None = None, scope: dict | None = None) -> dict:
+    """Public facts about this OC. ``public_origin`` is the one address the
+    Agent setup contract also uses (``public_origin.instance_origin``)."""
     env = os.environ if environ is None else environ
 
     def value(name: str) -> str | None:
@@ -64,7 +68,7 @@ def server_info(environ: dict[str, str] | None = None) -> dict:
         "product_version": value("CONTEXTOCTOPUS_RELEASE_VERSION") or "development",
         "api_contract": API_CONTRACT,
         "official_origin": value("OC_OFFICIAL_HOME_ORIGIN"),
-        "public_origin": value("OC_PRIVATE_PUBLIC_ORIGIN") or value("OC_APP_PUBLIC_URL"),
+        "public_origin": instance_origin(scope, env),
         # How a person proves who they are here; never who the members are.
         "sign_in": "official_account" if value("OC_IDENTITY_PROVIDER") == "home_handoff" else None,
         "device_authorization": "/v1/auth/client/start",
@@ -113,7 +117,7 @@ class ServerInfoHttpApplication:
             await _send(send, 405, b'{"error":"method_not_allowed"}', [(b"allow", b"GET")])
             return True
         if path == SERVER_INFO:
-            payload = json.dumps(server_info(), separators=(",", ":")).encode()
+            payload = json.dumps(server_info(scope=scope), separators=(",", ":")).encode()
             await _send(send, 200, b"" if method == "HEAD" else payload, [(b"cache-control", b"no-store")])
             return True
         request = web_request(scope)

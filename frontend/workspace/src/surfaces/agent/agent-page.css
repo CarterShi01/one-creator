@@ -58,3 +58,42 @@
 @media (max-width: 900px) {
   .oc-agent-sessions li { grid-template-columns: minmax(0, 1fr) auto; }
 }
+
+/* ==== 接入 Agent (resource-experience spec 8): where it connects, two steps, the rest folded ==== */
+.oc-connect { display: grid; max-width: 44rem; margin: 0 auto; padding: 34px var(--oc-space-8) 48px; align-content: start; gap: var(--oc-space-2); }
+.oc-connect > h1 { margin: 0; font-size: var(--oc-font-size-title); font-weight: 600; letter-spacing: -.015em; outline: none; }
+.oc-connect__at { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
+.oc-connect__at code { color: var(--oc-color-graphite); font-family: var(--oc-font-code); font-size: var(--oc-font-size-body); }
+.oc-connect__where { display: inline-flex; height: 20px; align-items: center; gap: 4px; padding: 0 8px; border-radius: 10px; color: var(--oc-color-steel); box-shadow: inset 0 0 0 1px var(--oc-color-line-strong); font-size: var(--oc-font-size-utility); }
+.oc-connect__step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 0 14px; margin-top: 26px; }
+.oc-connect__step > i { display: grid; width: 30px; height: 30px; place-items: center; border: 1.5px solid var(--oc-color-trace); border-radius: 50%; color: var(--oc-color-trace); font-style: normal; font-weight: 600; }
+.oc-connect__step h2 { margin: 0; font-size: var(--oc-font-size-reading); font-weight: 600; line-height: 30px; }
+.oc-connect__step p { margin: 2px 0 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-body); line-height: 1.65; }
+.oc-connect-way {
+  display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px 12px 12px 16px;
+  border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-large); background: var(--oc-color-instrument);
+}
+.oc-connect-way > div { display: grid; min-width: 0; flex: 1; gap: 3px; }
+.oc-connect-way small { color: var(--oc-color-muted); font-size: var(--oc-font-size-meta); }
+.oc-connect-way code { color: var(--oc-color-graphite); font: var(--oc-font-size-meta)/1.6 var(--oc-font-code); overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
+.oc-connect-way p { margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); line-height: 1.6; }
+.oc-connect-copy { display: grid; flex: none; justify-items: end; gap: 2px; }
+.oc-connect-copy button { display: inline-flex; height: 30px; min-height: 0; align-items: center; gap: 6px; padding: 0 14px; font-size: var(--oc-font-size-body); }
+.oc-connect-copy [role="status"] { min-height: 14px; color: var(--oc-color-muted); font-size: var(--oc-font-size-utility); }
+.oc-connect__others { margin-top: 10px; }
+.oc-connect__others > summary, .oc-connect__allowed > summary { display: flex; align-items: center; gap: 6px; color: var(--oc-color-steel); cursor: pointer; font-size: var(--oc-font-size-body); list-style: none; }
+.oc-connect__others > summary::before, .oc-connect__allowed > summary::before { width: 0; height: 0; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid currentColor; content: ""; transition: transform var(--oc-motion-trace); }
+.oc-connect__others[open] > summary::before, .oc-connect__allowed[open] > summary::before { transform: rotate(90deg); }
+.oc-connect__others > summary::-webkit-details-marker, .oc-connect__allowed > summary::-webkit-details-marker { display: none; }
+.oc-connect__others > a { display: inline-block; margin-top: 10px; font-size: var(--oc-font-size-meta); }
+.oc-connect__allowed { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--oc-color-line); }
+.oc-connect__allowed > summary { color: var(--oc-color-graphite); font-size: var(--oc-font-size-body); }
+.oc-connect__allowed .oc-agent-allowed { margin-top: var(--oc-space-3); }
+.oc-connect__count { display: inline-grid; min-width: 18px; height: 18px; padding: 0 5px; place-items: center; border-radius: 9px; color: var(--oc-color-steel); background: var(--oc-color-chip); font-size: var(--oc-font-size-utility); }
+.oc-connect-problem { display: grid; gap: 4px; margin-top: 18px; padding: 14px 16px; border: 1px solid var(--oc-color-attention-line); border-radius: var(--oc-radius-large); background: var(--oc-color-attention-soft); }
+.oc-connect-problem strong { color: var(--oc-color-attention); font-weight: 600; }
+.oc-connect-problem p { margin: 0; color: var(--oc-color-graphite); font-size: var(--oc-font-size-body); line-height: 1.6; }
+.oc-connect-problem code { font-family: var(--oc-font-code); font-size: var(--oc-font-size-meta); }
+.oc-connect-problem div { display: flex; gap: var(--oc-space-2); margin-top: 8px; }
+.oc-agent-tree__machine { color: var(--oc-color-muted); }
+.oc-agent-tree__machine strong { font-weight: 400; font-size: var(--oc-font-size-meta); }

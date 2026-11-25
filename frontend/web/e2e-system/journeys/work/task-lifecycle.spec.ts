@@ -47,7 +47,7 @@ async function authorityTask(page: Page, title: string, knownId?: string): Promi
 
 /** A command of the resource page's ribbon (功能区). */
 function ribbon(page: Page, title: string) {
-  return page.getByRole("group", { name: "功能区" }).getByRole("button", { name: title, exact: true });
+  return page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: title, exact: true });
 }
 
 function boardColumn(page: Page, label: string) {

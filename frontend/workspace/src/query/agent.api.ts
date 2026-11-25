@@ -1,9 +1,9 @@
 import type { DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest } from "@oc/contract/work-dispatch";
 import {
-  agentSetupInstruction, createHostingRegistration, dispatchOverview, forgetHostingMachine, hostingSetup,
+  agentSetupInstruction, agentSetupState, createHostingRegistration, dispatchOverview, forgetHostingMachine, hostingSetup,
   setDispatchPause,
 } from "./views/dispatch";
-import { deploymentAddresses, operationReader } from "./views/client";
+import { deploymentAddresses, operationReader, reportedPublicOrigin } from "./views/client";
 import { accessCredentials, revokeCredential } from "./views/routes";
 
 export const agentApi = {
@@ -13,6 +13,8 @@ export const agentApi = {
   pause: (request: DispatchPauseRequest): Promise<DispatchPauseReceipt> => setDispatchPause(operationReader(), request),
   /** How to connect an Agent, from the selected OC's own setup contract. */
   setupInstruction: (signal?: AbortSignal) => agentSetupInstruction(operationReader(), signal),
+  /** The same contract, as what the Agent page may copy or why it cannot (spec 8.1). */
+  setupState: async (signal?: AbortSignal) => agentSetupState(operationReader(), await reportedPublicOrigin(), signal),
   /** How a computer without a desktop joins hosting (托管), from this OC's setup contract. */
   hostingSetup: async (signal?: AbortSignal) => hostingSetup(operationReader(), (await deploymentAddresses()).publicOrigin, signal),
   /** A one-time install code for "添加没有桌面的电脑"; spent by the install command. */

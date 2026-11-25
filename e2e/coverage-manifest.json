@@ -131,6 +131,20 @@
       "paths": ["frontend/workspace/src/**", "frontend/workspace/tests/**", "frontend/workspace/package.json", "frontend/workspace/package-lock.json", "frontend/client/**", "frontend/web/index.html", "frontend/web/package-lock.json", "frontend/web/.storybook/**"],
       "journeys": ["J02", "J03", "J08", "J10"],
       "review_journeys": []
+    },
+    {
+      "id": "resource-actions",
+      "title": "资源页动作目录：功能区按钮、做法与适用条件",
+      "paths": ["frontend/contract/actions.ts", "oc_app/capabilities/actions.py", "oc_app/capabilities/action_catalog.py", "oc_app/capabilities/*/actions.py", "oc_app/capabilities/*/actions/**", "oc_app/bootstrap/runtime_instruction_reviews.py", "oc_app/tests/check_actions.py", "oc_app/tests/check_http_api.py"],
+      "journeys": ["J02", "J03", "J07", "J08"],
+      "review_journeys": []
+    },
+    {
+      "id": "instance-origin",
+      "title": "一台 OC 的对外地址：server-info 与 Agent 接入合同",
+      "paths": ["oc_app/http_api/public_origin.py", "oc_app/http_api/server_info.py", "oc_app/http_api/distribution.py", "oc_app/hosts/service/main.py", "oc_app/tests/test_public_origin.py"],
+      "journeys": ["J09", "J10"],
+      "review_journeys": []
     }
   ],
   "journeys": [

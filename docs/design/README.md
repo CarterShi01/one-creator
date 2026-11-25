@@ -83,7 +83,7 @@ Human ── Cockpit/HTTP ─────────────────┴
 | 文件 | 摘要 |
 |---|---|
 | [`20-modules/modules.md`](20-modules/modules.md) | 十个业务模块按事实权威分界并与前端一级入口对应；能力树、HTTP、文件视图和 Agent 动作都是公开面的投影，不产生重复业务模型。 |
-| &nbsp;&nbsp;↳ [`20-modules/automation.md`](20-modules/automation.md) | Automation 是一个模块五个组件：inbox（消息）、router（中控）、delivery（推送与唤醒）、sources（外部事件）、reports（Agent 上报）；别的模块只经 MessageSink 写消息，执行归 Work；OC 不带模型、不跑循环。 |
+| &nbsp;&nbsp;↳ [`20-modules/automation.md`](20-modules/automation.md) | Automation 是一个模块六个组件：inbox（消息）、router（中控）、schedules（定时）、delivery（推送与唤醒）、sources（外部事件）、reports（Agent 上报）；别的模块只经 MessageSink 写消息，执行归 Work；OC 不带模型，不为定时设计时器。托管（驾驶本机 Agent）不在本模块，在桌面应用的托管组件里。 |
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | Account 管身份凭据，Authorization 管实时资源裁决，Team 管可复用能力与审核草稿，Audit 管收据。 |
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | System 模块拥有实例地址与更新、健康、接入交付合同与套餐；Agent 的常驻上报归 Automation 的 reports 组件。 |
 | &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Automation 的 sources 组件拥有外部事件、分流轨迹和投递意图；外部处理器与连接目录的存在不等于现场连接成功。 |

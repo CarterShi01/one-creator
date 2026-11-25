@@ -314,8 +314,11 @@ test("Work filtered by a Project shows one Root per affair and keeps the filter 
   await page.locator('.oc-m5-board [data-task-row="305"]').click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice&task=305/);
   await expect(page.getByRole("heading", { level: 1, name: "DP 状态定义复盘" })).toBeVisible();
-  // The narrow column keeps the board's tasks; the object has 概况, 内容 and 进展.
-  await expect(page.getByRole("navigation", { name: "任务" }).locator('[data-task-row="305"]')).toHaveAttribute("aria-current", "true");
+  // The explorer's tree places the opened Task under its project and affair; the object has 概况, 内容 and 进展.
+  const workTree = page.getByRole("tree", { name: "工作" });
+  await expect(workTree.locator('[data-task-row="305"]').first()).toHaveAttribute("aria-selected", "true");
+  await expect(workTree.getByRole("treeitem", { name: /algorithm_practice/ })).toHaveAttribute("aria-level", "1");
+  await expect(page.getByRole("link", { name: "返回看板" })).toHaveAttribute("href", /v=work&project=algorithm_practice$/);
   await expect(page.locator(".oc-m5-lease")).toBeVisible();
   await page.getByRole("link", { name: "看依赖图 · 3 个 Task" }).click();
   await expect(page).toHaveURL(/v=work&work_view=dag&project=algorithm_practice&task=305$/);
@@ -338,14 +341,20 @@ test("Project page opens one object beside a keyboard-safe project tree", async 
   // One page: no 概况 / 内容 tabs and no separate directory drawer.
   await expect(page.getByRole("navigation", { name: "项目页面" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "项目目录", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "项目内容目录" })).toBeVisible();
+  // One explorer: a back arrow, a search that only filters the tree, and the tree.
+  await expect(page.getByRole("link", { name: "返回全部项目" })).toBeVisible();
   const tree = page.getByRole("tree", { name: "项目目录" });
   await expect(tree).toBeVisible();
   await expect(tree.getByRole("treeitem")).not.toHaveCount(0);
   await expect(tree.locator('[role="treeitem"][tabindex="0"]')).toHaveCount(1);
+  // The opened project's 概况 is the selected row and the tree's one Tab stop.
+  const overview = tree.getByRole("treeitem", { name: "概况" });
+  await expect(overview).toHaveAttribute("aria-selected", "true");
+  await expect(overview).toHaveAttribute("tabindex", "0");
   const selectedProject = tree.getByRole("treeitem", { name: /algorithm_practice/ });
-  await expect(selectedProject).toHaveAttribute("aria-current", "page");
-  await selectedProject.focus();
+  await overview.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(selectedProject).toBeFocused();
   await page.keyboard.press("ArrowUp");
   // The slug is no longer repeated under the title; it stays in the row's tooltip.
   const learning = tree.getByRole("treeitem", { name: /^学习/ });
@@ -381,20 +390,23 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
   test.setTimeout(120_000);
   await page.goto("/cockpit?v=agent&agent_view=connections");
   await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeVisible();
-  const agents = page.getByRole("region", { name: "已接入的 Agent" });
-  await expect(agents.getByRole("button", { name: /Claude Code · Singapore 2/ })).toBeVisible();
-  await expect(agents.getByRole("button", { name: /Codex/ })).toBeVisible();
-  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "接入 Agent", exact: true }).click();
+  const agents = page.getByRole("list", { name: "全部 Agent" });
+  await expect(agents.getByRole("link", { name: /Claude Code · Singapore 2/ })).toBeVisible();
+  await expect(agents.getByRole("link", { name: /Codex/ })).toBeVisible();
+  await page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: "接入 Agent", exact: true }).click();
   await expect(page).toHaveURL(/\?v=agent&agent_view=connect$/);
-  await expect(page.getByRole("heading", { name: "让 Agent 接入 OC" })).toBeVisible();
+  const connect = page.getByRole("article", { name: "接入 Agent" });
+  await expect(connect).toBeVisible();
   // With no announced public origin, the setup contract is the OC origin this browser is talking to.
   const origin = new URL(page.url()).origin;
-  await expect(page.getByRole("region", { name: "接入 Agent" })).toContainText(`${origin}/mcp`);
+  await expect(connect).toContainText(`${origin}/mcp`);
   await expect(page.getByText("curl -fsSL https://oc.example.test/oc | bash", { exact: true })).toHaveCount(0);
   await expect(page.locator('a[href*="oc.enjoyapier.cloud/setup"]')).toHaveCount(0);
   // 程序访问 was retired (round two): its link lands on 接入新 Agent, whose 已允许 list revokes access.
   await page.goto("/cockpit?v=onboarding&connection_view=programs");
   await expect(page).toHaveURL(/\?v=agent&agent_view=connect$/);
+  // 已允许的访问 is folded under the two steps.
+  await page.getByText("已允许的访问").click();
   await expect(page.getByRole("region", { name: "已允许" })).toBeVisible();
   await expect(page.getByRole("button", { name: "添加程序访问" })).toHaveCount(0);
 
@@ -437,21 +449,24 @@ test("Automation with no Provider cannot create or imply an execution host", asy
   await expect(page.getByRole("button", { name: "立即运行", exact: true })).toHaveCount(0);
 });
 
-test("M8 Team lists its members by group and decides a draft in Review through the single path", async ({ page }) => {
+test("M8 Team lists its members as ranked cards and decides a draft in Review through the single path", async ({ page }) => {
   const decisions: unknown[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/v1/team/draft-decision") decisions.push(request.postDataJSON());
   });
   await page.goto("/cockpit?v=team");
   await expect(page.getByRole("heading", { level: 1, name: "团队" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "培养中" })).toContainText("release-check");
-  await expect(page.getByRole("region", { name: "内置" }).locator("[data-member-row]")).toHaveText([/architect/, /operator/]);
+  // A candidate waits for the person, so it comes first; the built-in members follow.
+  const cards = page.locator(".oc-collection [data-member-row]");
+  await expect(cards).toHaveText([/release-check/, /architect|operator/, /architect|operator/]);
+  await expect(cards.first()).toContainText("培养中");
   await expect(page.getByRole("navigation", { name: /Role 分区/ })).toHaveCount(0);
-  // The filter narrows every group.
-  await page.getByRole("searchbox", { name: "搜索成员" }).fill("operator");
-  await expect(page.locator("[data-member-row]")).toHaveText([/operator/]);
-  await expect(page).toHaveURL(/\?v=team&q=operator$/);
-  await page.getByRole("searchbox", { name: "搜索成员" }).fill("");
+  // The first screen has no search box; 来源 narrows the wall.
+  await expect(page.getByRole("searchbox", { name: "搜索成员" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "来源" }).click();
+  await page.getByRole("option", { name: "内置" }).click();
+  await expect(page).toHaveURL(/\?v=team&group=builtin$/);
+  await expect(cards).toHaveCount(2);
   const card = page.locator('.oc-resource-review[data-kind="draft"]');
   await expect(card).toContainText("跨来源读取缺少拒绝态证据。");
   await card.getByRole("button", { name: "同意" }).click();
@@ -470,7 +485,7 @@ test("M8 one member shows its body, capabilities and versions, and edits through
     if (path === "/v1/graph/revert") reverts.push(request.postDataJSON());
   });
   await page.goto("/cockpit?v=team");
-  await page.locator('[data-member-row="architect"]').click();
+  await page.locator('.oc-collection [data-member-row="architect"]').click();
   await expect(page).toHaveURL(/\?v=team&obj=role%3Aarchitect$/);
   await expect(page.getByRole("heading", { level: 1, name: "architect" })).toBeVisible();
   // The roster's description of the member (the accepted node's).
@@ -480,7 +495,7 @@ test("M8 one member shows its body, capabilities and versions, and edits through
   // Accepted metadata only: no procedure is invented for a Skill.
   await body.locator(".oc-team-capability", { hasText: "source-grounding" }).locator("summary").click();
   await expect(body.getByText("这里只公开了它的摘要。").first()).toBeVisible();
-  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "历史版本", exact: true }).click();
+  await page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: "历史版本", exact: true }).click();
   const history = page.locator("#team-history");
   await expect(history).toBeFocused();
   await expect(history.locator("li")).toHaveCount(2);
@@ -489,7 +504,7 @@ test("M8 one member shows its body, capabilities and versions, and edits through
   await history.getByRole("button", { name: "退回", exact: true }).click();
   await expect(history.getByRole("status")).toHaveText("已退回。");
   expect(reverts).toEqual([{ target_revision: "1", reason: "退回成员到第 1 版", node_ids: [expect.stringContaining("architect")] }]);
-  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "编辑", exact: true }).click();
+  await page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: "编辑", exact: true }).click();
   const form = page.getByRole("dialog", { name: "编辑「architect」" });
   await form.getByLabel("正文").fill("先读证据，再核对边界。");
   await form.getByRole("button", { name: "提交草案" }).click();
@@ -537,7 +552,7 @@ test("M8 keeps graph engines out of the ordinary Team directory", async ({ page 
   await page.goto("/");
   expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("cytoscape")))).toBe(false);
   await page.goto("/cockpit?v=team");
-  await expect(page.locator('[data-member-row="architect"]')).toBeVisible();
+  await expect(page.locator('.oc-collection [data-member-row="architect"]')).toBeVisible();
   expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("cytoscape")))).toBe(false);
 });
 
@@ -563,9 +578,15 @@ test("M8 Team keeps a 500-member fixture operable while capabilities remain memb
   const started = Date.now();
   // The page's summary follows its name in the top bar.
   await expect(page.locator("#oc-page-summary")).toContainText("520 个内置", { timeout: 10_000 });
-  await page.getByRole("searchbox", { name: "搜索成员" }).fill("Role 519");
-  await expect(page.locator("[data-member-row]")).toHaveCount(1);
-  await page.locator("[data-member-row]").click();
+  // The first screen shows one batch and says how many there are.
+  await expect(page.locator(".oc-collection [data-member-row]")).toHaveCount(24);
+  await expect(page.locator(".oc-collection__more")).toContainText("已显示 24 / 520");
+  // Finding one by name happens in the explorer's tree (spec 6.3): open any member, then search.
+  await page.locator(".oc-collection [data-member-row]").first().click();
+  await page.getByRole("searchbox", { name: "查找成员" }).fill("Role 519");
+  const rows = page.getByRole("tree", { name: "团队成员" }).locator("[data-member-row]");
+  await expect(rows).toHaveCount(1);
+  await rows.click();
   await expect(page.getByRole("heading", { level: 1, name: /Role 519/ })).toBeVisible();
   await expect(page.locator(".oc-team-capability", { hasText: "Skill 519" })).toHaveCount(1);
   expect(Date.now() - started).toBeLessThan(12000);
@@ -592,7 +613,7 @@ test("M9 Agent domain answers only who can reach the space; running work lives u
   await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeVisible();
   // 接入新 Agent is the ribbon's action, not a second view: no Agent tabs.
   await expect(page.getByRole("navigation", { name: "Agent 视图" })).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "接入 Agent", exact: true })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: "接入 Agent", exact: true })).toBeVisible();
   const global = page.getByRole("navigation", { name: "业务导航" });
   await expect(global.getByRole("link", { name: "Agent", exact: true })).toBeVisible();
   const primaryLinks = global.locator(".oc-application-navigation__domain-row > a");
@@ -600,7 +621,7 @@ test("M9 Agent domain answers only who can reach the space; running work lives u
   await expect(primaryLinks.filter({ hasText: "自动化" })).toHaveCount(1);
   // One Agent can be renamed or disconnected on its own (round two, 08-C3/C4).
   await page.goto("/cockpit?v=agent&agent=agent-claude-studio");
-  const ribbon = page.getByRole("group", { name: "功能区" });
+  const ribbon = page.getByRole("toolbar", { name: "功能区" });
   await expect(ribbon.getByRole("button", { name: /盘点自己/ })).toBeVisible();
   await expect(ribbon.getByRole("button", { name: /^(改名|断开)$/ })).toHaveCount(2);
 });
@@ -611,8 +632,11 @@ test("M9 an Agent shows its sessions and self-description, and its 归档方案 
     if (new URL(request.url()).pathname === "/v1/reconciliation/decision") decisions.push(request.postDataJSON());
   });
   await page.goto("/cockpit?v=agent");
-  await expect(page.locator('.oc-agent-card[data-agent-row="agent-claude-studio"]')).toContainText("2 段 · 1 段待你批准");
-  await page.locator('.oc-agent-card[data-agent-row="agent-claude-studio"] .oc-agent-card__title').click();
+  // A filing plan waits for the person: the card says so and ranks first.
+  const studio = page.locator('.oc-collection [data-agent-row="agent-claude-studio"]');
+  await expect(studio).toContainText("1 段待归档");
+  await expect(page.locator(".oc-collection [data-agent-row]").first()).toHaveAttribute("data-agent-row", "agent-claude-studio");
+  await studio.click();
   await expect(page).toHaveURL(/\?v=agent&agent=agent-claude-studio$/);
   await expect(page.getByRole("heading", { level: 1, name: "Claude Code · Singapore 2" })).toBeVisible();
   const sessions = page.locator(".oc-agent-sessions");
@@ -648,17 +672,17 @@ test("M9 Agent connections show how each Agent takes work and offer no way to wa
   });
   await page.goto("/cockpit?v=agent&agent_view=connections");
   await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeVisible();
-  const cards = page.getByRole("region", { name: "已接入的 Agent" });
+  const cards = page.getByRole("list", { name: "全部 Agent" });
   // Only an online hosting computer takes work by itself; every other Agent is told by its person.
-  const claude = cards.locator(".oc-agent-card").filter({ hasText: "Claude Code · Singapore 2" });
-  await expect(claude.locator(".oc-agent-chip")).toHaveText("自动领取 · 托管中");
+  const claude = cards.locator("[data-agent-row]").filter({ hasText: "Claude Code · Singapore 2" });
+  await expect(claude.locator(".oc-card__state")).toHaveText("托管中");
   await expect(claude).toContainText("它自己来领");
-  const codex = cards.locator(".oc-agent-card").filter({ hasText: "Codex" });
-  await expect(codex.locator(".oc-agent-chip")).toHaveText("由你提醒");
+  const codex = cards.locator("[data-agent-row]").filter({ hasText: "Codex" });
+  await expect(codex.locator(".oc-card__state")).toHaveText("由你提醒");
   await expect(codex).toContainText("还没有调用过 OC");
   await expect(page.getByRole("button", { name: "叫一声" })).toHaveCount(0);
   await expect(page.getByText(/实测响应|定时查看|唤醒方式|随叫随到/)).toHaveCount(0);
-  await codex.locator(".oc-agent-card__title").click();
+  await codex.click();
   const object = page.getByRole("article", { name: "Codex" });
   await expect(object).toContainText("去 OC 领任务");
   await expect(object).toContainText("也不需要为 OC 设置定时任务");
@@ -732,7 +756,7 @@ test("M9 the ribbon adds a note, steers, pauses and stops the holder with confir
     if (path === "/v1/work/comments" && request.method() === "POST") notes.push(request.postDataJSON());
   });
   await page.goto("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305");
-  const ribbon = page.getByRole("group", { name: "功能区" });
+  const ribbon = page.getByRole("toolbar", { name: "功能区" });
   const lease = page.locator(".oc-m5-lease");
   await expect(lease).toContainText("Claude Code · Singapore 2");
   await ribbon.getByRole("button", { name: "补充说明", exact: true }).click();
@@ -770,8 +794,11 @@ test("M9 an unheld Task explains how an Agent claims it", async ({ page }) => {
   await page.goto("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305");
   const lease = page.locator(".oc-m5-lease");
   await expect(lease).toContainText("尚未被任何 Agent 领取");
-  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "停止", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "现在没有 Agent 在做这个任务，没有可停止的。" })).toBeVisible();
+  // Nobody holds it: 停止 stays in place, disabled, and says why before anyone presses it (spec 9.6).
+  const stop = page.getByRole("toolbar", { name: "功能区" }).locator('[data-action="work/stop"]');
+  await expect(stop).toHaveAttribute("aria-disabled", "true");
+  await stop.hover();
+  await expect(page.locator(".oc-ribbon-hover").filter({ hasText: "现在不能停止" })).toContainText("还没有 Agent 在做这个任务");
 });
 
 test("legacy Agent and project Automation links replace into 自动化 › 定时", async ({ page }) => {
@@ -806,7 +833,7 @@ test("M9 Agent connection selection survives refresh and Back", async ({ page })
   await page.goto("/cockpit?v=agent&agent_view=connections&agent=agent-claude-studio");
   await expect(page.getByRole("heading", { level: 1, name: "Claude Code · Singapore 2" })).toBeVisible();
   await page.reload(); await expect(page.getByRole("heading", { level: 1, name: "Claude Code · Singapore 2" })).toBeVisible();
-  await page.getByRole("navigation", { name: "全部 Agent" }).getByRole("button", { name: "Codex", exact: true }).click();
+  await page.getByRole("tree", { name: "全部 Agent" }).getByRole("treeitem", { name: /^Codex/ }).click();
   await expect(page).toHaveURL(/agent=agent-codex-laptop/);
   await page.goBack();
   await expect(page).toHaveURL(/agent=agent-claude-studio/);
@@ -816,12 +843,12 @@ test("M9 Agent connection selection survives refresh and Back", async ({ page })
 test("M5 completes the Project materials reading journey and continues into its Work", async ({ page }) => {
   test.slow();
   await page.goto("/cockpit?v=projects");
-  await expect(page.locator("[data-project-row]")).toHaveCount(2);
-  await page.locator('[data-project-row="algorithm_practice"] > button').click();
+  await expect(page.locator(".oc-collection [data-project-row]")).toHaveCount(2);
+  await page.locator('.oc-collection [data-project-row="algorithm_practice"]').click();
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
   await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
-  await page.locator('[data-resource-path="resources"]').click();
-  await page.locator('[data-resource-path="resources/memory.md"]').click();
+  await page.locator('.oc-explorer [data-resource-path="resources"]').click();
+  await page.locator('.oc-explorer [data-resource-path="resources/memory.md"]').click();
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
 
   await page.getByRole("link", { name: /^进行中 .* 卡住 .* 可以开始/ }).click();

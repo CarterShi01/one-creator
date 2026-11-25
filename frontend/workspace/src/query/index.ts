@@ -8,10 +8,19 @@ export { actionsApi, actionsQueries } from "./actions.api";
 export { actionSentence, actionsFor, actionTargetLabel } from "./views/agent-actions";
 export type { ActionTarget } from "./views/agent-actions";
 export {
-  actionCommandDetail, actionCommandId, actionIcon, actionGroupOf, actionKindOf, actionOrderOf,
-  emptyStateAction, ribbonActions, ribbonGroups, ribbonSentence, RIBBON_GROUP_LABELS,
+  actionAvailability, actionCommandDetail, actionCommandId, actionIcon, actionGroupOf, actionKindOf, actionOrderOf, actionVariants,
+  availableActions, emptyStateAction, ribbonActions, ribbonGroups, ribbonSentence, RIBBON_GROUP_LABELS, SENTENCE_BLANK, sentenceParts,
 } from "./views/resource-actions";
-export type { ActionIconName as ActionIconId, ResourceModule, RibbonGroup } from "./views/resource-actions";
+export type { ActionAvailability, ActionIconName as ActionIconId, ResourceModule, RibbonGroup } from "./views/resource-actions";
+export { planRibbon } from "./views/ribbon-layout";
+export type { RibbonColumn, RibbonGroupPlan, RibbonGroupSize, RibbonItemSize, RibbonMeasure, RibbonPlan } from "./views/ribbon-layout";
+export {
+  agentOnline, heatOf, lastActivityBy, mergeFrozen, rankAgents, rankMembers, rankOrder, rankProjects, updatedPhrase, waitingBy,
+} from "./views/resource-ranking";
+export type { CardRank, Heat } from "./views/resource-ranking";
+export { buildWorkTree, projectRowId, rootRowId } from "./views/work-tree";
+export { agentFacts, memberFacts, projectFacts, taskFacts } from "./views/resource-facts";
+export type { WorkTreeRow } from "./views/work-tree";
 export {
   filterReview, REVIEW_KIND_LABELS, reviewFromAttention, reviewFromDrafts, reviewFromSessions,
 } from "./views/resource-review";
@@ -48,7 +57,7 @@ export type { NotificationCapabilities, NotificationSubscriptionSummary } from "
 export { operationsApi } from "./operations.api";
 export { operationsQueries } from "./operations.queries";
 export type { GraphHistory, GraphRevision } from "./operations.api";
-export { hostingInstallCommand, durationLabel, instantLabel, leaseStateLabel, machineLoadLabel, reachabilityLabel, taskDetailHref, taskFromRef, taskProjectLabel, unattendedMachines, type AgentConnectCommand } from "./views/dispatch";
+export { hostingInstallCommand, durationLabel, instantLabel, leaseStateLabel, machineLoadLabel, reachabilityLabel, recommendedConnect, taskDetailHref, taskFromRef, taskProjectLabel, unattendedMachines, type AgentConnectCommand, type AgentSetupInstruction, type AgentSetupState } from "./views/dispatch";
 export { mobileNextQueries } from "./mobile-next.queries";
 export type { MutationReceipt, RemoteState } from "@frontend/frontend-core";
 export { spaceFilesApi } from "./space-files.api";

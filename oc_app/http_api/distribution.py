@@ -13,6 +13,8 @@ from oc_app.platform.http import HUMAN_SESSION_KINDS, BearerAuthenticator
 from oc_app.platform.http.operations import execute_operation
 from oc_app.modules.system.distribution.api import DistributionAPI, DistributionActor
 
+from .public_origin import instance_origin
+
 
 def _headers(scope: dict) -> dict[str, str]:
     return {bytes(key).decode("latin-1").lower(): bytes(value).decode("latin-1")
@@ -51,12 +53,8 @@ async def _bytes(send: Any, status: int, body: bytes, content_type: str, *, head
 
 
 def _public_base(scope: dict) -> str:
-    headers = _headers(scope)
-    forwarded = headers.get("x-forwarded-host", "").split(",", 1)[0].strip()
-    host = forwarded or headers.get("host", "")
-    proto = headers.get("x-forwarded-proto", "http").split(",", 1)[0].strip()
-    configured = __import__("os").environ.get("OC_APP_PUBLIC_URL", "").rstrip("/")
-    return configured or f"{proto}://{host}"
+    """This OC's address for launchers and the setup contract (one source with server-info)."""
+    return instance_origin(scope) or ""
 
 
 #: Old installer addresses and the one each now redirects to (06-F8).
@@ -144,7 +142,15 @@ class DistributionHttpApplication:
             if method in {"GET", "HEAD"} and path == "/v1/distribution/setup":
                 # The same contract as /api/setup for a signed-in client whose
                 # transport reaches only /v1 (the desktop app's Agent page).
-                contract = self.api.setup_contract(_public_base(scope))
+                base = _public_base(scope)
+                try:
+                    contract = self.api.setup_contract(base)
+                except ValueError as error:
+                    # Name the address that was refused so the page can say which one.
+                    # ``detail`` is what a client error keeps: "<code> <address>".
+                    await _json(send, 422, {"error": str(error), "origin": base,
+                                            "detail": f"{error} {base or '-'}"})
+                    return
                 await _bytes(send, 200, json.dumps(contract, ensure_ascii=False).encode(),
                              "application/json; charset=utf-8", head=head)
                 return

@@ -263,14 +263,14 @@ test("pages share one skeleton: tabs above operations, no title row", async ({ p
   await hostApis(page, { managed: true });
   await page.goto("/cockpit?v=work");
   const tabs = page.locator(".oc-resource-page__tabs");
-  const ribbon = page.locator(".oc-resource-ribbon");
+  const ribbon = page.getByRole("toolbar", { name: "功能区" });
   await expect(tabs).toBeVisible();
   const [tabsBox, ribbonBox] = [await tabs.boundingBox(), await ribbon.boundingBox()];
   expect(tabsBox!.y).toBeLessThan(ribbonBox!.y);
   await expect(page.locator(".oc-resource-page h1:not(.oc-visually-hidden)")).toHaveCount(0);
   await shot(page, "11-work-skeleton");
   await page.goto("/cockpit?v=agent");
-  await expect(page.locator(".oc-resource-ribbon")).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "功能区" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Agent 视图" })).toHaveCount(0);
   await shot(page, "12-agent-skeleton");
   await page.goto("/cockpit?v=automation&automation_view=messages");

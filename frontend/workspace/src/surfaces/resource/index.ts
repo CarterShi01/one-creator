@@ -4,6 +4,11 @@
  * Project, Work, Agent and Team move onto it in S6.
  */
 export { ResourcePage } from "./resource-page";
+export { ResourceExplorer } from "./explorer";
+export type { ExplorerSpec } from "./explorer";
+export { CollectionGrid } from "./collection-grid";
+export { ResourceCard } from "./resource-card";
+export { scrollerOf, useCollectionMemory } from "./collection-memory";
 export { FreshMark, ResourceEmpty } from "./empty-state";
 export { useResourcePage } from "./resource-context";
 export type { ResourcePageState } from "./resource-context";

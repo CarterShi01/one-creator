@@ -57,7 +57,7 @@ Account、OAuth、Session、Distribution、收件箱（`/v1/messages`）、推�
 ## 3. 动作不是执行 HTTP
 
 `GET /v1/actions` 返回 `ref/module/name/title/sentence/target`，另附功能区字段
-`kind/group/hint/command/order`；不返回过程正文，不创建运行。`target` 为空表示集合，
+`kind/group/hint/command/order/icon/prominent/variants/requires/danger`；不返回过程正文，不创建运行。`target` 为空表示集合，
 `project/task/agent/member` 表示选中的对象。不带 `kind` 时只返回 `agent` 动作，
 旧客户端看到的按钮不变；功能区用 `kind=all` 同时取得页面自己执行的 `direct` 动作，
 它们只有 `command`（如 `project.archive`），由客户端调用对应 owner 的操作。客户端把如 `project/organize` 的短句交给 Agent，

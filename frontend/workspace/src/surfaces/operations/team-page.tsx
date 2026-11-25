@@ -2,23 +2,27 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import { parseTeamGraphVersion, type TeamCandidateMember, type TeamGraphVersion } from "@oc/contract/team-tree";
-import { invalidateAfterReceipt, operationsApi, operationsQueries, queryKeys, useSeen } from "@/query";
+import {
+  invalidateAfterReceipt, lastActivityBy, memberFacts, operationsApi, operationsQueries, queryKeys, rankMembers, useSeen, waitingBy,
+} from "@/query";
 import type { ActionTarget } from "@/query";
-import { Skeleton } from "@/ui";
-import { registerDirectActions, ResourceEmpty, ResourcePage } from "../resource";
-import type { DirectActionContext, DirectActionHandler } from "../resource";
+import { AccessibleTree, ComboBox, Skeleton, type AccessibleTreeRow } from "@/ui";
+import { ActionIcon } from "@/ui/enterprise";
+import { CollectionGrid, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useResourcePage } from "../resource";
+import type { DirectActionContext, DirectActionHandler, ExplorerSpec } from "../resource";
 import { DisclosurePath, ProcedureDocument, ToolInputContract } from "./capability-detail";
 import { buildTeamGraph, type TeamGraphMember, type TeamGraphNode } from "./team-graph";
 import "./team-page.css";
 
 /**
- * 团队 on the resource template (design 5.4). The collection lists the
- * members in three groups — 培养中 (candidates a pending draft would add),
- * 我沉淀的 (members an approved draft added) and 内置 — with a filter. It reads
- * only `GET /v1/team/roster`: the server says each member's origin. One member
- * opens as 概况 + 正文与能力 + 历史版本; only then the served Team tree is read
- * for its body and capabilities. Team drafts wait in the Review rail and are
- * approved through the single decide path.
+ * 团队 on the resource template (resource-experience spec 7.2). The first
+ * screen is a card wall of members, candidates and members with drafts first,
+ * then by recent change; it reads only `GET /v1/team/roster` (the server says
+ * each member's origin). One member opens beside the explorer — members by
+ * origin, nested under their parent member where the accepted Team tree has
+ * one — as 概况 + 正文与能力 + 历史版本; only then the served Team tree is
+ * read. Team drafts wait in the Review rail and are approved through the
+ * single decide path.
  */
 
 type Group = "candidate" | "captured" | "builtin";
@@ -80,27 +84,97 @@ function updateDraftBody(name: string, description: string, instructions: string
 
 // ---- collection -------------------------------------------------------------------
 
-function MemberGroups({ members, query, selected, narrow, onOpen }: {
-  readonly members: readonly Member[]; readonly query: string; readonly selected: string; readonly narrow: boolean;
-  readonly onOpen: (name: string) => void;
+function teamHref(group: string): string {
+  const params = new URLSearchParams({ v: "team" });
+  if (group) params.set("group", group);
+  return `/cockpit?${params.toString()}`;
+}
+
+/** The first screen: every member as a card, ranked (spec 5.1); 加载更多 past 24. */
+function MemberWall({ members, group, onOpen }: {
+  readonly members: readonly Member[]; readonly group: string; readonly onOpen: (name: string) => void;
 }) {
+  const page = useResourcePage();
+  const visible = useMemo(() => members.filter((member) => !group || member.group === group), [members, group]);
+  const drafts = useMemo(() => waitingBy(page?.review ?? [], "member"), [page?.review]);
+  const last = useMemo(() => lastActivityBy(page?.activity ?? [], "member"), [page?.activity]);
+  const ranked = useMemo(() => rankMembers(visible.map((member) => ({
+    name: member.name, candidate: member.group === "candidate", drafts: member.group === "candidate" ? 0 : drafts.get(member.name) ?? 0,
+    last: last.get(member.name) ?? null,
+  }))), [visible, drafts, last]);
+  const byName = useMemo(() => new Map(visible.map((member) => [member.name, member] as const)), [visible]);
+  if (!visible.length) return <div className="oc-collection"><p className="oc-resource-muted">这一类里还没有成员。</p></div>;
+  return <CollectionGrid memoryKey={`team:${group}`} order={ranked.order} settled={Boolean(page)} label="全部成员"
+    heading={<>全部成员<small>需要你处理的在前，其余按最近改动</small></>}
+    renderCard={(name) => {
+      const member = byName.get(name)!;
+      return <ResourceCard initial={member.title} title={member.title} href={memberHref(name)} onOpen={() => onOpen(name)}
+        state={{ label: GROUP_LABEL[member.group], tone: member.group === "candidate" ? "attention" : member.group === "builtin" ? "muted" : undefined }}
+        summary={member.description || "还没有写职责"} rank={ranked.ranks.get(name)} data={{ "data-member-row": name }} />;
+    }} />;
+}
+
+/**
+ * The explorer's tree: members by origin; inside an origin, a member whose
+ * accepted node has a parent member hangs under it. Members without one stay
+ * at the origin's top level (no organisation is made up for them).
+ */
+function MemberTree({ members, model, selected, query, onOpen }: {
+  readonly members: readonly Member[]; readonly model: ReturnType<typeof buildTeamGraph> | null;
+  readonly selected: string; readonly query: string; readonly onOpen: (name: string) => void;
+}) {
+  const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
   const q = query.trim().toLocaleLowerCase();
-  const visible = members.filter((member) => !q || `${member.name} ${member.title} ${member.description} ${member.node?.searchText ?? ""}`.toLocaleLowerCase().includes(q));
-  if (!visible.length) return <p className="oc-resource-muted">没有匹配的成员。</p>;
-  return <div className="oc-team-groups" data-narrow={narrow || undefined}>
-    {(["candidate", "captured", "builtin"] as const).map((group) => {
-      const rows = visible.filter((member) => member.group === group);
-      if (!rows.length) return null;
-      return <section key={group} aria-label={GROUP_LABEL[group]}>
-        <h2>{GROUP_LABEL[group]} · {rows.length}</h2>
-        <ul>{rows.map((member) => <li key={member.name}>
-          <button type="button" data-member-row={member.name} aria-current={member.name === selected || undefined} onClick={() => onOpen(member.name)}>
-            <strong>{member.title}</strong>{narrow ? null : <span>{member.description || "还没有写职责"}</span>}
-          </button>
-        </li>)}</ul>
-      </section>;
-    })}
-  </div>;
+  const visible = members.filter((member) => !q || `${member.name} ${member.title} ${member.description}`.toLocaleLowerCase().includes(q));
+  // Parent member by name, from the accepted graph (role nodes only).
+  const parentOf = new Map<string, string>();
+  if (model) {
+    const nameOf = (id: string) => {
+      const node = model.byId.get(id);
+      return node && node.kind === "role" ? node.portalRole?.name ?? node.label : "";
+    };
+    for (const node of model.nodes) {
+      if (node.kind !== "role") continue;
+      const parent = node.parentIds.map(nameOf).find(Boolean);
+      if (parent) parentOf.set(node.portalRole?.name ?? node.label, parent);
+    }
+  }
+  const rows: AccessibleTreeRow[] = [];
+  for (const group of ["candidate", "captured", "builtin"] as const) {
+    const inGroup = visible.filter((member) => member.group === group);
+    if (!inGroup.length) continue;
+    const id = `group:${group}`;
+    const open = q ? true : !closed.has(id);
+    rows.push({ id, depth: 0, label: GROUP_LABEL[group], expandable: true, expanded: open, metadata: <span className="oc-tree-meta">{inGroup.length}</span>,
+      icon: <ActionIcon name={open ? "folder-open" : "folder"} size={15} />, className: "oc-team-tree__group" });
+    if (!open) continue;
+    const names = new Set(inGroup.map((member) => member.name));
+    const children = new Map<string, Member[]>();
+    const roots: Member[] = [];
+    for (const member of inGroup) {
+      const parent = parentOf.get(member.name);
+      if (parent && names.has(parent) && parent !== member.name) {
+        if (!children.has(parent)) children.set(parent, []);
+        children.get(parent)!.push(member);
+      } else roots.push(member);
+    }
+    const visit = (list: readonly Member[], depth: number, seen: ReadonlySet<string>) => {
+      for (const member of list) {
+        if (seen.has(member.name)) continue;
+        const rowId = `member:${member.name}`;
+        rows.push({ id: rowId, depth, label: member.title, selected: member.name === selected, current: member.name === selected ? "page" : undefined,
+          icon: <ActionIcon name="user" size={15} />, metadata: member.candidate ? <span className="oc-tree-meta">候选</span> : undefined,
+          restorationKey: rowId, dataAttributes: { "data-member-row": member.name } });
+        visit(children.get(member.name) ?? [], depth + 1, new Set([...seen, member.name]));
+      }
+    };
+    visit(roots, 1, new Set());
+  }
+  if (!rows.length) return <p className="oc-explorer__note">没有匹配的成员。</p>;
+  return <AccessibleTree rows={rows} label="团队成员" onSelect={(id) => {
+    if (id.startsWith("member:")) onOpen(id.slice("member:".length));
+    else setClosed((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }} onToggle={(id, expanded) => setClosed((current) => { const next = new Set(current); if (expanded) next.delete(id); else next.add(id); return next; })} />;
 }
 
 // ---- object -----------------------------------------------------------------------
@@ -287,39 +361,51 @@ export function TeamPage({ route, onNavigate }: {
   }, []);
 
   const query = route.params.q ?? "";
+  const group = ["candidate", "captured", "builtin"].includes(route.params.group ?? "") ? route.params.group! : "";
   const setQuery = (value: string) => {
     const params = new URLSearchParams({ v: "team" });
+    if (group) params.set("group", group);
     if (name) params.set("obj", `role:${name}`);
     if (value) params.set("q", value);
     window.history.replaceState(null, "", `/cockpit?${params.toString()}`);
     window.dispatchEvent(new Event("cockpit-route-change"));
   };
-  const counts = (["candidate", "captured", "builtin"] as const).map((group) => `${members.filter((member) => member.group === group).length} 个${GROUP_LABEL[group]}`);
+  const counts = (["candidate", "captured", "builtin"] as const).map((key) => `${members.filter((member) => member.group === key).length} 个${GROUP_LABEL[key]}`);
+  const open = (next: string) => {
+    const params = new URLSearchParams({ v: "team", obj: `role:${next}` });
+    if (group) params.set("group", group);
+    onNavigate(`/cockpit?${params.toString()}`);
+  };
 
   const loading = roster.isPending;
   const failed = roster.isError && !roster.data ? failure(roster.error, "团队目录暂时读不到。") : "";
-  const list = failed ? <div role="alert" className="oc-team-state"><h2>团队目录暂时读不到</h2><p>{failed}</p>
+  const collection = failed ? <div role="alert" className="oc-team-state"><h2>团队目录暂时读不到</h2><p>{failed}</p>
     <button type="button" onClick={() => { void roster.refetch(); }}>重新读取</button></div>
-    : loading ? <Skeleton label="正在读取团队" rows={6} />
-    : !members.length ? <ResourceEmpty title="团队里还没有成员" />
-    : <MemberGroups members={members} query={query} selected={name} narrow={Boolean(name)} onOpen={(next) => onNavigate(memberHref(next))} />;
+    : loading ? <div className="oc-collection"><Skeleton variant="cards" label="正在读取团队" rows={6} /></div>
+    : !members.length ? <div className="oc-collection"><ResourceEmpty title="团队里还没有成员" /></div>
+    : <MemberWall members={members} group={group} onOpen={open} />;
 
-  const collection = name
-    ? <div className="oc-team-narrow">
-      <button type="button" className="quiet" onClick={() => onNavigate("/cockpit?v=team")}>← 整个团队</button>
-      <input type="search" aria-label="搜索成员" placeholder="搜索" value={query} onChange={(event) => setQuery(event.target.value)} />
-      {list}
-    </div>
-    : <section className="oc-team-collection" aria-label="整个团队">{list}</section>;
+  const explorer: ExplorerSpec | undefined = name ? {
+    back: { label: "全部团队", href: teamHref(group) }, label: "团队成员",
+    search: { value: query, onChange: setQuery, placeholder: "查找成员…", label: "查找成员" },
+    tree: loading ? <Skeleton rows={6} label="正在读取团队" /> : <MemberTree members={members} model={model} selected={name} query={query} onOpen={open} />,
+  } : undefined;
 
   const object = !name ? null
     : selected ? <MemberObject member={selected} loading={!selected.candidate && tree.isPending} />
     : loading ? <Skeleton variant="page" label="正在读取成员" />
     : <div className="oc-team-state" role="alert"><p>找不到这个成员，它可能已被改名或移除。</p>
-      <button type="button" onClick={() => onNavigate("/cockpit?v=team")}>回到整个团队</button></div>;
+      <button type="button" onClick={() => onNavigate(teamHref(group))}>回到全部团队</button></div>;
 
+  const accepted = members.filter((member) => member.group !== "candidate").length;
+  const candidates = members.length - accepted;
   return <ResourcePage module="team" target={target} label="团队" onNavigate={onNavigate} primaryPending={loading}
+    facts={selected ? memberFacts(selected) : undefined}
     heading={{ title: "团队", summary: loading ? "" : counts.join(" · ") }}
-    filters={name ? undefined : <input type="search" aria-label="搜索成员" placeholder="搜索成员" value={query} onChange={(event) => setQuery(event.target.value)} />}
-    scope={selected?.title ?? (name || "整个团队")} collection={collection} object={object} />;
+    view={name || !members.length ? undefined : <label className="oc-team-filter"><span>来源</span>
+      <ComboBox label="来源" value={group} onChange={(value) => onNavigate(teamHref(value))}
+        options={[{ value: "", label: "全部成员" }, ...(["candidate", "captured", "builtin"] as const).map((key) => ({ value: key, label: GROUP_LABEL[key] }))]} /></label>}
+    scope={selected?.title ?? (name || (group ? `${GROUP_LABEL[group as Group]}的成员` : "全部团队"))}
+    scopeMeta={selected ? GROUP_LABEL[selected.group] : loading ? undefined : `${accepted} 位成员${candidates ? ` · ${candidates} 位候选` : ""}`}
+    collection={collection} explorer={explorer} object={object} />;
 }
