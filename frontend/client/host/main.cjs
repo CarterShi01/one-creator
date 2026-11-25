@@ -23,6 +23,7 @@ const { launchUpdateWorker } = require("./lib/desktop-updater.cjs");
 const { createHosting, hostingCommand, linuxAutostart, terminalLaunch } = require("./lib/hosting.cjs");
 const { createDiagnostics, diagnosticOperationId } = require("./lib/diagnostics.cjs");
 const { createDiagnosticRequest, createDiagnosticFetch } = require("./lib/diagnostic-request.cjs");
+const { createConnectionHeartbeat, probeLive } = require("./lib/connection-heartbeat.cjs");
 const { createQueryPersistence } = require("./lib/query-persistence.cjs");
 const { createResourceStream } = require("./lib/resource-stream.cjs");
 const { createWindowState, visibleBounds, workspaceRoute } = require("./lib/window-state.cjs");
@@ -1174,9 +1175,13 @@ else {
     if (appUpdates.channel() !== "stable" && desktopUpdater.status().phase !== "unsupported") {
       void desktopUpdater.check().catch(() => { /* The update panel reports a bounded error. */ });
     }
+    const heartbeat = createConnectionHeartbeat({
+      state: () => lastState, origin: () => currentOrigin, busy: () => runtimeOperations.busy,
+      probe: (origin) => probeLive(dataFetch, origin), refresh: () => invoke("status"),
+    });
     statusTimer = setInterval(() => {
       if (![...windows.values()].some((window) => window.isVisible()) || runtimeOperations.busy || !lastState.viewerOnly) return;
-      void invoke("status").catch(() => {
+      void heartbeat().catch(() => {
         notify("oc:connection-state", { ...lastState, phase: "error" });
       });
     }, 30_000);
