@@ -1,0 +1,147 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css"><script src="glyphs.js"></script></head><body>
+<script>
+const q = new URLSearchParams(location.search), V = q.get("v") || "team";
+document.documentElement.dataset.ocTheme = q.get("t") || "paper";
+const I = (n, s = 16) => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24">${G[n] || G.dot}</svg>`;
+const car = (s = 11) => `<span class="car">${I("chevron-down", s)}</span>`;
+
+/* item: [title, icon, kind a|d, flags] flags: v split, x danger, - disabled, h hover, p pressed, o open, f focus */
+const cls = (k, f = "") => `${k === "a" ? "agent" : "direct"}${f.includes("v") ? " split" : ""}${f.includes("x") ? " danger" : ""}${f.includes("-") ? " dis" : ""}${f.includes("h") ? " hover" : ""}${f.includes("p") ? " pressed" : ""}${f.includes("o") ? " open" : ""}${f.includes("f") ? " focus" : ""}`;
+const big = ([t, i, k, f = ""], id = "") => `<button class="big ${cls(k, f)}" ${id ? `id="${id}"` : ""}><span class="tile">${I(i, 20)}</span><span class="lb">${t}${f.includes("v") ? car(11) : ""}</span></button>`;
+const sm = ([t, i, k, f = ""], icon = false) => `<button class="sm ${cls(k, f)}${icon ? " icon" : ""}" data-t="${t}">${I(i, 15)}${icon ? "" : `<span>${t}</span>`}${f.includes("v") ? car(11) : ""}</button>`;
+const col = (items, icon) => `<div class="col c${items.length}">${items.map((x) => sm(x, icon)).join("")}</div>`;
+const chunk = (a) => { const o = []; for (let i = 0; i < a.length; i += 3) o.push(a.slice(i, i + 3)); return o; };
+function group(g) {
+  if (g.folded) return `<div class="rb-group"><div class="rb-body"><button class="grp-btn${g.open ? " open big" : ""}"><span class="stack">${g.folded.map((n) => I(n, 16)).join("")}</span><span>${g.name} ${car(10)}</span></button></div><div class="rb-cap">&nbsp;</div></div>`;
+  return `<div class="rb-group" data-g="${g.name}"><div class="rb-body">${(g.big || []).map((x) => big(x)).join("")}${chunk(g.sm || []).map((c) => col(c, g.icon)).join("")}</div><div class="rb-cap">${g.name}</div>${g.more ? `<span class="rb-more${g.more === "open" ? " open" : ""}">${I("chevron-down", 11)}</span>` : ""}</div>`;
+}
+const ribbon = (scope, groups, view, o = {}) => `<div class="rb"><div class="rb-scope${o.slim ? " slim" : ""}"><small>${scope[0]}</small><strong>${scope[1]}</strong><em>${scope[2] || ""}</em></div>${groups.map(group).join("")}${view === null ? "" : `<div class="rb-view"><div class="col">${view.join("")}</div><div class="rb-cap">&nbsp;</div></div>`}${o.extra || ""}</div>`;
+const vSel = (t, i = "tag") => `<span class="vw sel"><span style="display:flex;gap:7px;align-items:center">${I(i, 14)}${t}</span>${I("chevron-down", 12)}</span>`;
+const vRail = (t, n, i) => `<span class="vw">${I(i, 14)}${t}<span class="n${n ? "" : " zero"}">${n}</span></span>`;
+const VIEW = (sel, n = 2) => [sel || `<span></span>`, vRail("等你决定", n, "inbox"), `<span class="vw">${I("history", 14)}改动记录</span>`];
+const vIcon = [`<span class="vw sel" style="min-width:0">${I("funnel", 14)}筛选</span>`, vRail("等你决定", 2, "inbox"), `<span class="vw">${I("history", 14)}改动记录</span>`];
+
+const tip = (a, style) => `<div class="tip${a.warn ? " warn" : ""}" style="${style}"><h4>${a.title}<span class="pill ${a.kind === "d" ? "" : "t"}">${a.kind === "d" ? "直接执行" : "交给 Agent"}</span></h4><p>${a.hint}</p>${a.say ? `<div class="say">${a.say}</div>` : ""}<small>${a.foot || "点击复制 · 粘贴到你的任意 Agent 里发送"}</small></div>`;
+const menu = (rows, on, say, style) => `<div class="menu" style="${style}">${rows.map(([t, h], i) => `<div class="it${i === on ? " on" : ""}"><b>${t}</b>${i === 0 ? `<span class="pill g" style="grid-column:2;grid-row:1">默认</span>` : ""}<span>${h}</span></div>`).join("")}<div class="ft"><div class="say">${say}</div></div></div>`;
+const toast = (t, s, style = "") => `<div class="toast" style="${style}"><i>${I("check", 13)}</i>${t}<span>${s}</span></div>`;
+
+/* ---------- ribbons with the real catalog ---------- */
+const R = {
+  team: (f = {}) => ribbon(["作用于", "全部团队", "12 位成员 · 2 位候选"], [
+    { name: "New", big: [["招新成员", "user-plus", "a"], ["沉淀能力", "lightbulb", "a", "v"]] },
+    { name: "Use", big: [["问问谁合适", "message-circle-question-mark", "a", f.ask || ""], ["组织讨论", "messages-square", "a", "v"]] },
+    { name: "Organize", big: [["整理团队", "layers", "a", "v" + (f.org || "")], ["盘点缺什么", "clipboard", "a"]] },
+  ], VIEW(), f),
+  project: (f = {}) => ribbon(["作用于 · 项目", "开源发布计划", "进行中 · 3 个子项目"], [
+    { name: "New", big: [["记下对话", "message-square-plus", "a", f.save || ""]], sm: [["新建子项目", "folder-plus", "a"], ["新建一页", "file-plus", "d"], ["上传", "upload", "d"]] },
+    { name: "Use", big: [["带上开工", "briefcase", "a"], ["拆成任务", "list-tree", "a", "v"]] },
+    { name: "Organize", big: [["整理", "layers", "a", "v" + (f.org || "")]], sm: [["合并", "merge", "a"], ["提炼", "funnel", "a", "v"], ["编辑", "pencil", "d", f.edit || ""], ["移动", "folder-input", "d", f.edit || ""], ["回收", "trash-2", "d", f.edit || ""], ["暂停", "pause", "d"], ["归档", "archive", "d", "x"]] },
+    { name: "Review", sm: [["历史", "history", "d"]] },
+  ], VIEW(null, 2), f),
+  work: (f = {}) => ribbon(["作用于", "全部工作", "58 个任务 · 4 个等你"], [
+    { name: "New", big: [["规划", "target", "a", "v"], ["新建任务", "plus", "d"]] },
+    { name: "Use", big: [["去领任务", "hand", "a", "v"]] },
+    { name: "Organize", big: [["整理", "layers", "a"]] },
+  ], VIEW(vSel("全部项目", "folder"), 4), f),
+  task: (f = {}) => ribbon(["作用于 · 任务", "补齐安装文档", "待开始 · 没有 Agent 在做"], [
+    { name: "New", big: [["拆成子任务", "split", "a"]], sm: [["补充说明", "message-square-text", "d"]] },
+    { name: "Use", big: [["领这个任务", "hand", "a"], ["讲讲结果", "message-square-text", "a"]] },
+    { name: "Organize", big: [["改状态", "circle-dot", "d", "v"]], sm: [["暂停", "pause", "d", "-" + (f.pause || "")], ["停止", "square", "d", "-"], ["换到当前版本", "circle-arrow-up", "d"], ["归档", "archive", "d", "x"]] },
+  ], VIEW(null, 0), f),
+  agent: () => ribbon(["作用于", "全部 Agent", "5 个已接入 · 3 个在线"], [
+    { name: "New", big: [["接入 Agent", "plug", "d"]] },
+  ], VIEW(null, 1)),
+};
+
+/* ---------- shell ---------- */
+const NAV = [["agent", "Agent", "bot"], ["project", "项目", "folder"], ["team", "团队", "users", 1], ["work", "工作", "kanban", 1], ["auto", "自动化", "zap"], ["sys", "系统", "sliders"]];
+const shell = (on, crumb, sum, inner, tabs = "") => `<div class="app"><nav class="nav"><div class="brand"><i>OC</i>One Creator</div>${NAV.map(([k, t, i, d]) => `<a class="${k === on ? "on" : ""}">${I(i, 17)}${t}${d && k !== on ? "<b></b>" : ""}</a>`).join("")}<div class="foot">这台电脑上的 OC</div></nav><div class="main"><div class="top"><div class="crumb">${crumb}</div><div class="sum">${sum}</div><div class="bell">${I("bell", 14)}3 件事等你</div></div>${tabs}${inner}</div></div>`;
+const rail = (rv, acts) => `<aside class="rail"><section><h2>等你决定 <span class="n">${rv.length}</span></h2>${rv.map(([t, s]) => `<div class="rv"><b>${t}</b><span>${s}</span><div><button class="btn p">看一下</button><button class="btn">稍后</button></div></div>`).join("")}</section><section><h2>改动记录</h2>${acts.map(([t, s]) => `<div class="act"><div><b>${t}</b><span>${s}</span></div></div>`).join("")}</section></aside>`;
+const card = ([n, st, p, why, heat, mark, f]) => `<article class="card${f ? " focus" : ""}"><header><span class="av">${n.slice(0, 1)}</span><h3>${n}</h3>${st}</header><p>${p}</p><div class="tr ${heat}">${why}${mark ? `<span class="pill a">${mark}</span>` : ""}</div></article>`;
+
+const ACTS = [["整理了「审稿人」的能力说明", "Claude Code · 今天 14:20 · v7"], ["接纳了候选成员「发布经理」", "你 · 今天 11:02 · v1"], ["沉淀了一条能力：变更日志写法", "Codex · 昨天 · v3"], ["更新了「前端工程师」的资源清单", "Claude Code · 周一 · v12"]];
+
+const views = {
+  team: () => shell("team", "<b>团队</b>", "12 位成员 · 2 位候选", R.team() + `<div class="body coll"><div class="pane wall"><div class="wall-h"><h2>全部成员</h2><span>需要处理的在前，其余按最近更新</span></div><div class="grid">${[
+    ["审稿人", `<span class="pill">已接纳</span>`, "逐条核对改动与验收标准，指出证据不足的结论，不替作者改稿。", "1 份草稿待审 · 今天有更新", "hot", "待审"],
+    ["发布经理", `<span class="pill a">候选</span>`, "把一次发布拆成检查清单，盯住版本号、变更日志和回滚路径。", "等你接纳 · 昨天提出", "hot", "候选"],
+    ["前端工程师", `<span class="pill">已接纳</span>`, "按设计令牌实现界面，先写可访问性，再写样式；不引入新依赖。", "今天有更新", "warm", "", 1],
+    ["产品经理", `<span class="pill">已接纳</span>`, "把一句想法写成有边界、有验收标准的规格，并标出没想清楚的地方。", "昨天有更新", "warm"],
+    ["测试工程师", `<span class="pill">已接纳</span>`, "从验收标准反推用例，优先覆盖会让用户丢数据的路径。", "周一有更新", "warm"],
+    ["技术写作", `<span class="pill">已接纳</span>`, "把实现写成用户读得懂的说明：先结论，后步骤，最后是例外。", "上周更新", ""],
+    ["数据分析", `<span class="pill">已接纳</span>`, "先问清口径再出数；每个结论都带上它依据的那张表。", "上周更新", ""],
+    ["安全审查", `<span class="pill">已接纳</span>`, "只看权限边界、密钥和外发数据三件事，其余不评论。", "两周前更新", ""],
+    ["架构顾问", `<span class="pill">已接纳</span>`, "给出两个可行方案和各自的代价，明确推荐其中一个。", "上月更新", ""],
+  ].map(card).join("")}</div><div class="more">已显示 9 / 14<button class="btn">加载更多</button></div></div>${rail([["审稿人 · 能力说明有一份草稿", "Claude Code 提交 · 今天 14:20"], ["发布经理想加入团队", "由「招新成员」产生 · 昨天"]], ACTS)}</div>`),
+
+  project: () => shell("project", "项目<span>/</span><b>开源发布计划</b>", "进行中 · 3 个子项目 · 41 页", R.project({ org: "o", extra: menu([["按主题整理", "把讲同一件事的页面归到一个目录下"], ["按时间整理", "把过期的结论归档，只留现在仍然成立的"], ["只查重复", "只找出内容重复的页面，列给你决定，不动任何东西"]], 1, "请用 OC 的 project/organize 整理项目「开源发布计划」的资料，按时间整理：把过期的结论归档，只留现在仍然成立的。", "left:487px;top:112px") }) + `<div class="body obj"><aside class="exp"><button class="back">${I("arrow-left", 16)}全部项目</button><div class="find">${I("search", 14)}在项目里找…</div><div class="tree">
+    <div class="r" style="padding-left:6px"><span class="tw">${I("chevron-down", 12)}</span>${I("folder-open", 15)}开源发布计划</div>
+    <div class="r on" style="padding-left:26px"><span class="tw"></span>${I("house", 15)}概况</div>
+    <div class="r" style="padding-left:26px"><span class="tw">${I("chevron-down", 12)}</span>${I("folder-open", 15)}发布清单</div>
+    <div class="r" style="padding-left:46px"><span class="tw"></span>${I("file-text", 15)}版本号与变更日志</div>
+    <div class="r" style="padding-left:46px"><span class="tw"></span>${I("file-text", 15)}回滚路径</div>
+    <div class="r" style="padding-left:26px"><span class="tw">${I("chevron-right", 12)}</span>${I("folder", 15)}文档站<span class="m">12</span></div>
+    <div class="r" style="padding-left:26px"><span class="tw">${I("chevron-right", 12)}</span>${I("target", 15)}首发目标<span class="m">目标</span></div>
+    <div class="r" style="padding-left:26px"><span class="tw"></span>${I("file-text", 15)}决定记录</div>
+    <div class="r" style="padding-left:6px"><span class="tw">${I("chevron-right", 12)}</span>${I("folder", 15)}客户端外观</div>
+    <div class="r" style="padding-left:6px"><span class="tw">${I("chevron-right", 12)}</span>${I("folder", 15)}私有云部署<span class="m">已暂停</span></div>
+    <div class="r" style="padding-left:6px"><span class="tw">${I("chevron-right", 12)}</span>${I("folder", 15)}官网改版</div>
+  </div></aside><div class="pane doc"><div class="h"><h1>开源发布计划</h1><span class="pill t">进行中</span></div><div class="prov">Claude Code · 今天 15:42 · 第 23 版</div>
+  <div class="facts"><div><small>子项目</small><b>3</b></div><div><small>页面</small><b>41</b></div><div><small>相关任务</small><b>7 个进行中</b></div><div><small>等你决定</small><b>2</b></div></div>
+  <h2>现在的结论</h2><p>首发只支持本机和私有云两种形态，不提供托管版本。文档站在发布前一周冻结；变更日志由发布经理按合并记录起草，你确认后公开。</p>
+  <h2>最近更新的页面</h2><div class="files"><div>${I("file-text", 15)}版本号与变更日志<span>Claude Code · 今天 15:42</span></div><div>${I("file-text", 15)}回滚路径<span>Codex · 昨天</span></div><div>${I("file-text", 15)}决定记录<span>你 · 周一</span></div></div></div>${rail([["「回滚路径」有一处改动待你确认", "Codex 提交 · 昨天 18:05"], ["建议把「文档站」合并进「发布清单」", "由「整理」产生 · 周一"]], [["更新了「版本号与变更日志」", "Claude Code · 今天 15:42 · v23"], ["新建了一页「回滚路径」", "Codex · 昨天 · v1"], ["拆出了 4 个任务", "Claude Code · 周一 · —"], ["暂停后又继续", "你 · 上周五 · —"]])}</div>`),
+
+  work: () => { const T = (t, p, why, heat, mark) => `<div class="task"><b>${t}</b><span class="pj">${p}</span><div class="tr ${heat}">${why}${mark ? `<span class="pill a">${mark}</span>` : ""}</div></div>`;
+    return shell("work", "<b>工作</b>", "58 个任务 · 4 个等你", R.work() + `<div class="body coll"><div class="pane"><div class="board">
+    <section class="lane"><header>待开始<span>20 / 31</span></header>${T("补齐安装文档", "开源发布计划", "阻塞 2 小时 · 等上游", "hot") + T("写 Windows 升级说明", "开源发布计划", "昨天创建", "") + T("整理配色命名", "客户端外观", "周一创建", "") + T("核对许可证文件", "开源发布计划", "上周创建", "")}<button class="ld">加载本列更多</button></section>
+    <section class="lane"><header>进行中<span>6</span></header>${T("动作带改为三排分组", "客户端外观", "刚有进展 · Claude Code 在做", "hot") + T("统一对外地址来源", "私有云部署", "托管中 · build-01", "warm") + T("变更日志初稿", "开源发布计划", "40 分钟前有进展", "warm")}</section>
+    <section class="lane"><header>等你<span>4</span></header>${T("确认首发支持的系统版本", "开源发布计划", "等你回答 · 3 小时", "hot", "等你回答") + T("选一个文档站域名", "官网改版", "等你回答 · 昨天", "hot", "等你回答") + T("验收：接入页两步流程", "私有云部署", "等你验收", "hot", "待验收")}</section>
+    <section class="lane"><header>已完成<span>20 / 46</span></header>${T("四套配色", "客户端外观", "周一完成", "") + T("首开读取顺序", "客户端外观", "上周完成", "") + T("项目目录树搜索", "客户端外观", "上周完成", "")}<button class="ld">加载本列更多</button></section>
+    </div></div>${rail([["确认首发支持的系统版本", "Claude Code 在等你回答 · 3 小时"], ["选一个文档站域名", "Codex 在等你回答 · 昨天"]], [["「动作带改为三排分组」有进展", "Claude Code · 刚刚"], ["「统一对外地址来源」开始托管", "build-01 · 今天 13:10"], ["完成了「四套配色」", "Claude Code · 周一"]])}</div>`, `<div class="tabs"><span class="on">${I("kanban", 15)}看板</span><span>${I("network", 15)}依赖图</span></div>`); },
+
+  connect: () => shell("agent", "Agent<span>/</span><b>接入 Agent</b>", "5 个已接入 · 3 个在线", `<div class="body" style="grid-template-columns:264px 1fr"><aside class="exp"><button class="back">${I("arrow-left", 16)}全部 Agent</button><div class="tree" style="padding-top:10px">
+    <div class="r g" style="padding-left:8px">这台电脑</div><div class="r" style="padding-left:8px">${I("bot", 15)}Claude Code<span class="m dotl">在线</span></div><div class="r" style="padding-left:8px">${I("bot", 15)}Codex<span class="m dotl">在线</span></div>
+    <div class="r g" style="padding-left:8px">build-01</div><div class="r" style="padding-left:8px">${I("bot", 15)}Claude Code<span class="m dotl">在线</span></div>
+    <div class="r g" style="padding-left:8px">未标明机器</div><div class="r" style="padding-left:8px">${I("bot", 15)}Cursor<span class="m dotl off">2 天前</span></div><div class="r" style="padding-left:8px">${I("bot", 15)}Hermes<span class="m dotl off">上周</span></div>
+  </div></aside><div class="pane" style="background:var(--workspace);padding:0 40px;overflow:hidden"><div class="conn" style="max-width:720px"><h1>接入 Agent</h1><div class="at">当前接入到 <code>https://oc.lin-studio.example</code><span class="pill g">${I("shield-check", 12)}&nbsp;你的私有云</span></div>
+    <div class="step"><i>1</i><div><h3>复制到 Agent</h3><p>在要接入的那个 Agent 所在的终端里运行这一条。</p><div class="cmd"><code><small>Claude Code</small>claude mcp add --transport http oc https://oc.lin-studio.example/mcp</code><button class="btn p">${I("copy", 14)}复制</button></div><span class="fold">${I("chevron-right", 13)}其他接入方式（Codex、Cursor、通用一句话）</span></div></div>
+    <div class="step"><i>2</i><div><h3>在浏览器确认</h3><p>Agent 会打开一个授权页。确认它是谁、允许它做什么，接入就完成了。不需要在 Agent 那台机器上安装 OC。</p></div></div>
+    <div class="sec">${I("chevron-right", 13)}已允许的访问<span class="pill" style="margin-left:4px">5</span></div>
+    <div class="err"><b>地址有问题时，页面这样说（示意）</b><p>这台 OC 报告的地址是 <code>http://203.0.113.8</code>，Agent 只能通过 HTTPS 接入。请检查这台 OC 的对外地址设置。</p><div><button class="btn">查看连接详情</button><button class="btn">重新读取</button></div></div>
+  </div></div></div>`),
+
+  sheet: () => {
+    const fr = (w, html, pad = 0, extra = "") => `<div class="frame" style="width:${w}px;--pad:${pad}px">${html}<div class="pad"></div>${extra}</div>`;
+    const narrow1100 = ribbon(["作用于 · 项目", "开源发布计划", "进行中"], [
+      { name: "New", big: [["记下对话", "message-square-plus", "a"]], sm: [["新建子项目", "folder-plus", "a"], ["新建一页", "file-plus", "d"], ["上传", "upload", "d"]] },
+      { name: "Use", big: [["带上开工", "briefcase", "a"], ["拆成任务", "list-tree", "a", "v"]] },
+      { name: "Organize", big: [["整理", "layers", "a", "v"]], sm: [["合并", "merge", "a"], ["提炼", "funnel", "a", "v"], ["编辑", "pencil", "d"]], more: "open" },
+      { name: "Review", sm: [["历史", "history", "d"]] },
+    ], vIcon, { slim: true });
+    const fly = `<div class="fly" style="left:590px;top:104px"><h5>Organize 的更多操作</h5><div class="col">${[["移动", "folder-input", "d"], ["回收", "trash-2", "d"], ["暂停", "pause", "d"], ["归档", "archive", "d", "x"]].map((x) => sm(x)).join("")}</div></div>`;
+    const narrow860 = ribbon(["作用于 · 项目", "开源发布计划", "进行中"], [
+      { name: "New", big: [["记下对话", "message-square-plus", "a"]], sm: [["新建子项目", "folder-plus", "a"], ["新建一页", "file-plus", "d"], ["上传", "upload", "d"]] },
+      { name: "Use", big: [["带上开工", "briefcase", "a"], ["拆成任务", "list-tree", "a", "v"]] },
+      { name: "Organize", sm: [["整理", "layers", "a", "v"], ["合并", "merge", "a"], ["提炼", "funnel", "a", "v"]], more: 1 },
+      { name: "Review", sm: [["历史", "history", "d"]], icon: true },
+    ], vIcon, { slim: true });
+    const narrow640 = ribbon(["作用于", "开源发布计划", "进行中"], [
+      { name: "New", big: [["记下对话", "message-square-plus", "a"]], sm: [["新建子项目", "folder-plus", "a"], ["新建一页", "file-plus", "d"], ["上传", "upload", "d"]], icon: true },
+      { name: "Use", big: [["带上开工", "briefcase", "a"], ["拆成任务", "list-tree", "a", "v"]] },
+      { folded: ["layers", "merge", "funnel"], name: "Organize" }, { folded: ["history"], name: "Review" },
+    ], null, { slim: true });
+    return `<div class="sheet"><h1>动作带 · 设计稿</h1><p>全部使用现有令牌（暖白 paper 配色）、Inter 与现有 1.5 线宽图标；动作名称取自当前动作目录，做法菜单为示意。</p>
+    <div class="fig"><h3>01 结构与尺寸<span>项目 · 单项作用域 · 1280px</span></h3><p>范围标识 152px；内容区三排，每排 26px、间距 2px，共 82px；组名行 18px；整条 108px。大动作占满三排：36px 图标底 + 最多两行名称。小动作一排一个，三个一列。</p>${fr(1280, R.project(), 26, `<span class="dim v" style="left:-30px;top:0;height:108px">108</span><span class="dim v" style="left:1288px;top:7px;height:82px">82</span><span class="dim v" style="left:1288px;top:89px;height:18px">18</span><span class="dim h" style="left:0;top:116px;width:152px">152 范围</span><span class="dim h" style="left:162px;top:116px;width:62px">大 ≥58</span><span class="dim h" style="left:228px;top:116px;width:98px">小 26 高</span>`)}</div>
+    <div class="row2"><div class="fig"><h3>02 悬停：先看见要对 Agent 说什么</h3><p>浮层卡片，不占版面。标明这是“交给 Agent”，给出一句说明和将要复制的原文。</p>${fr(600, ribbon(["作用于", "全部团队", "12 位成员"], [{ name: "New", big: [["招新成员", "user-plus", "a"], ["沉淀能力", "lightbulb", "a", "v"]] }, { name: "Use", big: [["问问谁合适", "message-circle-question-mark", "a", "h"], ["组织讨论", "messages-square", "a", "v"]] }], null), 196, tip({ title: "问问谁合适", hint: "把手头的事讲给团队听，由它推荐最合适的一两位成员，并说明理由。", say: "请用 OC 的 team/consult，看看这件事团队里谁最合适：<u>＿</u>" , foot: "点击复制 · 粘贴后把 ＿ 补上" }, "left:296px;top:114px"))}</div>
+    <div class="fig"><h3>03 一个动作，多种做法</h3><p>名称后的小箭头打开做法菜单。第一项是默认，与直接点按钮等价；底部始终显示当前高亮做法将复制的句子。</p>${fr(600, ribbon(["作用于", "全部团队", "12 位成员"], [{ name: "Use", big: [["问问谁合适", "message-circle-question-mark", "a"], ["组织讨论", "messages-square", "a", "v"]] }, { name: "Organize", big: [["整理团队", "layers", "a", "vo"], ["盘点缺什么", "clipboard", "a"]] }], null), 196, menu([["按能力整理", "把职责相近的成员归到一组"], ["按项目整理", "看每个项目实际用到了谁"], ["按使用情况整理", "找出长期没被用到的成员"]], 0, "请用 OC 的 team/organize 整理团队，按能力整理：把职责相近的成员归到一组。", "left:250px;top:114px"))}</div></div>
+    <div class="row2"><div class="fig"><h3>04 复制之后</h3><p>按钮保持按下态约 8 秒；一条深色提示浮在内容上方，不推动页面。</p>${fr(600, ribbon(["作用于", "全部团队", "12 位成员"], [{ name: "New", big: [["招新成员", "user-plus", "a"], ["沉淀能力", "lightbulb", "a", "v"]] }, { name: "Use", big: [["问问谁合适", "message-circle-question-mark", "a"], ["组织讨论", "messages-square", "a", "v"]] }, { name: "Organize", big: [["整理团队", "layers", "a", "vp"], ["盘点缺什么", "clipboard", "a"]] }], null, { slim: true }), 112, toast("已复制「整理团队 · 按能力整理」", "粘贴到你的 Agent 里发送", "left:130px;top:118px"))}</div>
+    <div class="fig"><h3>05 现在做不了：禁用并说明原因</h3><p>只有页面直接执行的操作会禁用；禁用项仍可聚焦。危险操作排在组的最后，用危险色。</p>${fr(600, ribbon(["作用于 · 任务", "补齐安装文档", "待开始"], [{ name: "Use", big: [["领这个任务", "hand", "a"]] }, { name: "Organize", big: [["改状态", "circle-dot", "d", "v"]], sm: [["暂停", "pause", "d", "-f"], ["停止", "square", "d", "-"], ["换到当前版本", "circle-arrow-up", "d"], ["归档", "archive", "d", "x"]] }], null, { slim: true }), 112, tip({ title: "暂停", kind: "d", warn: 1, hint: "现在不能暂停：还没有 Agent 在做这个任务。", foot: "有 Agent 领取后可用" }, "left:262px;top:114px;width:290px"))}</div></div>
+    <div class="fig"><h3>06 组内“更多”<span>1100px · 只有摆不完的组才出现右下角小箭头</span></h3><p>排在最后的动作收进浮层，危险操作仍在最后。筛选收成一个按钮。</p>${fr(1100, narrow1100, 150, fly)}</div>
+    <div class="fig"><h3>07 再窄一些<span>860px · 大动作变小，直接执行的操作只留图标</span></h3>${fr(860, narrow860)}</div>
+    <div class="fig"><h3>08 最窄<span>640px · 靠右的组收成一个按钮，New 与 Use 最后才收</span></h3>${fr(640, narrow640)}</div>
+    <div class="fig"><h3>09 四个模块的集合态<span>动作少的时候就是少，不凑数</span></h3><div style="display:grid;gap:12px">${fr(1100, R.team())}${fr(1100, R.work())}${fr(1100, R.agent())}</div></div>
+    <div class="fig" data-oc-theme="ink" style="background:var(--workspace);margin:30px -40px -48px;padding:26px 40px 44px;color:var(--graphite)"><h3>10 暖黑配色<span>同一套令牌，无需单独设计</span></h3><div style="height:8px"></div>${fr(1280, R.project({ save: "h" }))}</div>
+    </div>`; },
+};
+document.body.innerHTML = views[V](); if (V === "connect") document.querySelector(".foot").textContent = "你的私有云 · oc.lin-studio.example";
+</script></body></html>
