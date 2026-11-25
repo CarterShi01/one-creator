@@ -6,7 +6,7 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from contexture.web import WebRequest
@@ -52,13 +52,19 @@ def _space_change_location(identity: str) -> tuple[str | None, str | None, str]:
 
 class ChangeStreamHttpApplication:
     def __init__(self, authenticate: Any, publisher: ChangePublisher, *,
-                 heartbeat_seconds: float = 15, bypass_token: str | None = None):
+                 heartbeat_seconds: float = 15, bypass_token: str | None = None,
+                 access_resolver: Callable[[str, Any], Any] | None = None):
         if heartbeat_seconds <= 0:
             raise ValueError("A positive stream heartbeat is required")
         self.authenticate = authenticate
         self.publisher = publisher
         self.heartbeat_seconds = heartbeat_seconds
         self.bypass_token = bypass_token
+        #: Live Authorization (``(principal_id, principal) -> AccessContext``),
+        #: the same resolver ``/v1/account/self`` projects ``/v1/me`` from.
+        #: When present, an open stream re-checks only the facts that can end
+        #: it instead of composing the whole ``/v1/me`` projection each time.
+        self.access_resolver = access_resolver
         self.handle: Handler | None = None
 
     async def _identity(self, request: WebRequest):
@@ -95,6 +101,34 @@ class ChangeStreamHttpApplication:
         if not isinstance(account, dict) or account.get("id") != subject.removeprefix("principal://"):
             return None, token, None
         revision = (account.get("permission_revision"), account.get("access_revision"))
+        return principal, token, revision
+
+    async def _current(self, request: WebRequest, subject: str):
+        """Re-check an open stream: same verdict as ``_active``, narrower reads.
+
+        The credential is verified again (signature, expiry, sign-out, account
+        status and session epoch) and live Authorization yields the revisions
+        ``/v1/me`` would report, normalized the same way. Without a resolver,
+        or for the development bypass token, the full projection is read.
+        """
+        if self.access_resolver is None:
+            return await self._active(request, subject)
+        principal, token = await self._identity(request)
+        if self.bypass_token is not None and token == self.bypass_token:
+            return await self._active(request, subject)
+        if principal is None or principal.subject != subject:
+            return None, token, None
+        try:
+            access = await asyncio.to_thread(self.access_resolver, principal.subject, principal)
+        except (PermissionError, ValueError):
+            # /v1/account/self refuses these, so /v1/me reports authed=false.
+            return None, token, None
+        except RuntimeError as error:
+            raise RuntimeError("Account authorization projection unavailable") from error
+        if (str(getattr(access, "principal_id", "")).removeprefix("principal://")
+                != subject.removeprefix("principal://")):
+            return None, token, None
+        revision = (int(access.permission_revision or 1), int(access.membership_revision or 0))
         return principal, token, revision
 
     async def _visible(self, change: ResourceChange, token: str | None, subject: str) -> bool:
@@ -232,7 +266,7 @@ class ChangeStreamHttpApplication:
                 event_task = asyncio.create_task(anext(subscription))
                 while True:
                     done, _ = await asyncio.wait({event_task}, timeout=self.heartbeat_seconds)
-                    current, token, current_revision = await self._active(request, subject)
+                    current, token, current_revision = await self._current(request, subject)
                     if current is None:
                         yield frame("reset", {"reason": "authorization_changed"})
                         return

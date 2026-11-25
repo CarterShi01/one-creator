@@ -188,7 +188,13 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
         ),
         server_info=ServerInfoHttpApplication(human),
         changes=(
-            ChangeStreamHttpApplication(human, channels.resource_changes)
+            ChangeStreamHttpApplication(
+                human, channels.resource_changes,
+                access_resolver=(
+                    getattr(channels, "access_resolver", None)
+                    if getattr(channels, "_authorization_enforced", False) else None
+                ),
+            )
             if getattr(channels, "resource_changes", None) is not None else None
         ),
         space=(SpaceHttpApplication(human, channels.space_api)
