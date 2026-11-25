@@ -157,7 +157,7 @@ export function MessagesSurface({ route, navigation, onNavigate, showBrowserPush
       meta={<span>{totals ? `${totals.you} 件等你 · ${totals.router} 件等中控 · ${totals.work} 件在做` : "每条消息都写明在等谁"}</span>} />}
     tertiaryNavigation={navigation}
     toolbar={<div className="oc-m6-today-toolbar">
-      <ModuleActions module="automation" />
+      <ModuleActions module="automation" inline />
       <span className="oc-toolbar-spacer" />
       <label>在等谁<ComboBox label="在等谁" value={filter} options={FILTERS} onChange={(value) => onNavigate(messagesHref({ f: value, kind }))} /></label>
       <label>类型<ComboBox label="类型" value={kind || "all"} options={[{ value: "all", label: "全部类型" }, ...types.map((type) => ({ value: type.id, label: type.name }))]}
