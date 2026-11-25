@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { mergeFrozen } from "@/query";
-import { useResourcePage } from "./resource-context";
 import { scrollerOf, useCollectionMemory } from "./collection-memory";
 
 /**
@@ -28,9 +27,10 @@ export function CollectionGrid({ memoryKey, order: ranked, settled, label, rende
   /** The line above the grid: title and how it is ordered. */
   readonly heading?: ReactNode;
 }) {
-  const page = useResourcePage();
   const memory = useCollectionMemory(memoryKey);
-  const initial = useRef(page?.visitFresh ? undefined : memory.read());
+  // Read once per mount: a module entered afresh has already forgotten it (ResourcePage).
+  const [remembered] = useState(() => memory.read());
+  const initial = useRef(remembered);
   const [frozen, setFrozen] = useState<readonly string[] | null>(initial.current?.order ?? null);
   const [shown, setShown] = useState(Math.max(batch, initial.current?.shown ?? batch));
   const [announcement, setAnnouncement] = useState("");

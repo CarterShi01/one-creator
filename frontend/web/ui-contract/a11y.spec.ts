@@ -71,7 +71,7 @@ test("mobile Mobile Next messages has no critical or serious axe violations", as
 test("Task lease stop confirmation has no critical or serious axe violations", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305");
-  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "停止", exact: true }).click();
+  await page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: "停止", exact: true }).click();
   await expect(page.getByRole("alertdialog", { name: "停止这次执行？" })).toBeVisible();
   await page.addScriptTag({ content: axe.source });
   const violations = await page.evaluate(async () => {
@@ -92,4 +92,27 @@ test("mobile M10 More sheet has no critical or serious axe violations", async ({
     return (await runner.run()).violations.filter((item) => item.impact === "critical" || item.impact === "serious");
   });
   expect(violations).toEqual([]);
+});
+
+test("resource pages: card wall, explorer, ribbon and its variant menu have no critical or serious axe violations", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const scan = async () => {
+    await page.addScriptTag({ content: axe.source });
+    return page.evaluate(async () => {
+      const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null; nodes: Array<{ target: string[] }> }> }> } }).axe;
+      return (await runner.run()).violations.filter((item) => item.impact === "critical" || item.impact === "serious")
+        .map((item) => ({ id: item.id, nodes: item.nodes.slice(0, 3).map((node) => node.target.join(" ")) }));
+    });
+  };
+  for (const href of ["/cockpit?v=projects", "/cockpit?v=projects&obj=project%3Aalgorithm_practice", "/cockpit?v=agent&agent_view=connect", "/cockpit?v=work&task=305"]) {
+    await page.goto(href);
+    await expect(page.getByRole("toolbar", { name: "功能区" })).toBeVisible();
+    await expect(page.locator(".oc-skeleton")).toHaveCount(0);
+    expect(await scan(), href).toEqual([]);
+  }
+  await page.goto("/cockpit?v=team");
+  await page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: "整理团队：选择做法" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  expect(await scan(), "variant menu").toEqual([]);
 });

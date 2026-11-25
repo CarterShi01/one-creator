@@ -95,7 +95,9 @@ export function ChoiceMenu({ trigger, items, label, footer, onChoose, open, onOp
           {item.detail ? <small>{item.detail}</small> : null}
         </button>
       </DropdownMenu.Item>)}
-      {footer ? <div className="oc-choice-menu__footer" aria-live="polite">{footer(highlighted)}</div> : null}
+      {/* A menu may hold only items: the preview is a disabled item, skipped by the keyboard, read as what will be copied. */}
+      {footer ? <DropdownMenu.Item disabled className="oc-choice-menu__footer" onSelect={(event) => event.preventDefault()}>
+        <span className="oc-visually-hidden">将复制：</span>{footer(highlighted)}</DropdownMenu.Item> : null}
     </DropdownMenu.Content></DropdownMenu.Portal>
   </DropdownMenu.Root>;
 }

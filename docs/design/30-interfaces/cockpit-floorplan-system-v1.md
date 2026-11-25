@@ -79,12 +79,13 @@ partial 仍保留已读内容，其他中断态显示状态面板。具体来源
 
 宽工作区可分栏显示详情；容器收窄后堆叠，再到手机宽度可只显示被选中详情并保留返回路径。
 并非所有详情都是模态框：frame 的详情是 `aside`，项目目录在窄窗口才使用原生 dialog。
-项目目录的搜索、树展开和位置独立于产品全局导航；可选目录不是第二条永久业务侧栏。
+项目目录的搜索、树展开和位置独立于产品全局导航；可选目录不是第二条永久业务侧栏。资源页的详情态把它放进左侧的
+资源浏览栏（返回箭头、只过滤树的搜索、树），见 [Cockpit 人类界面](cockpit.md)「资源页模板」。
 
 代码锚点：
 `frontend/workspace/src/floorplans/floorplans.tsx:86`、
 `frontend/workspace/src/floorplans/floorplans.css:1`、
-`frontend/workspace/src/surfaces/space/project-directory.tsx:1`、
+`frontend/workspace/src/surfaces/space/project-explorer.tsx:1`、
 `frontend/workspace/src/app/workspace/workspace-route.tsx:1`。
 
 ## 导航与端差异

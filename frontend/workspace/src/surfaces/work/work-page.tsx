@@ -11,7 +11,7 @@ import {
   workApi, workQueries,
 } from "@/query";
 import type { ActionTarget, WorkTreeRow } from "@/query";
-import { confirmAndCall, registerDirectActions, ResourceEmpty, ResourcePage, scrollerOf, useCollectionMemory, useResourcePage } from "../resource";
+import { confirmAndCall, registerDirectActions, ResourceEmpty, ResourcePage, scrollerOf, useCollectionMemory } from "../resource";
 import type { DirectActionContext, DirectActionHandler, ExplorerSpec } from "../resource";
 import { CreateTask } from "./create-task";
 import { LeasePanel } from "./lease-panel";
@@ -117,9 +117,9 @@ function Board({ route, onNavigate }: { readonly route: RouteSnapshot; readonly 
   const project = route.params.project ?? "";
   const query = route.params.q ?? "";
   const columns = useTaskBoard(project, query);
-  const page = useResourcePage();
   const memory = useCollectionMemory(`work:board:${project}:${query}`);
-  const initial = useRef(page?.visitFresh ? undefined : memory.read());
+  const [remembered] = useState(() => memory.read());
+  const initial = useRef(remembered);
   const root = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
   // Batches first: fetch the pages each column had, then scroll, then focus.

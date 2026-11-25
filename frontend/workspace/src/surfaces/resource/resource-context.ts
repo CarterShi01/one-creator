@@ -10,8 +10,6 @@ export interface ResourcePageState {
   run(action: OcAction, variant?: string): void;
   /** Paths the object view marks 「新」. */
   readonly fresh: ReadonlySet<string>;
-  /** The module was entered afresh: its first screen starts from a new order (spec 4.3). */
-  readonly visitFresh: boolean;
   /** Items waiting for the person on this page's scope (the rail's 等你决定). */
   readonly review: readonly ReviewItem[];
   /** The rail's 改动记录, newest first. */

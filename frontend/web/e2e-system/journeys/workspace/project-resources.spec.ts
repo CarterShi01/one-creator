@@ -8,7 +8,7 @@ import { enter, mode, persona, reloadVerified } from "../../support/persona";
 const resourceRoot = `/?v=projects&obj=project%3A${persona.project}&path=resources`;
 
 function treeRow(page: Page, path: string) {
-  return page.locator(`.oc-project-pages [data-resource-path="${path}"]`);
+  return page.locator(`.oc-explorer [data-resource-path="${path}"]`);
 }
 
 /**
@@ -16,14 +16,15 @@ function treeRow(page: Page, path: string) {
  * group's 更多 menu; open that menu first, the way a person would.
  */
 function ribbon(page: Page, title: string) {
-  const group = page.getByRole("group", { name: "功能区" });
+  const group = page.getByRole("toolbar", { name: "功能区" });
   const direct = group.getByRole("button", { name: title, exact: true });
   return {
     async click() {
       if (await direct.count()) { await direct.click(); return; }
-      for (const more of await group.getByRole("button", { name: /^更多.*操作$/ }).all()) {
-        await more.click();
-        const item = page.getByRole("menuitem", { name: title, exact: true });
+      // Folded actions sit in a group's 更多 or in a collapsed group's flyout (spec 9.10).
+      for (const opener of await group.locator(".oc-ribbon__group .oc-ribbon__more, .oc-ribbon__group button.oc-ribbon__group-button").all()) {
+        await opener.click();
+        const item = page.locator(".oc-ribbon-flyout").getByRole("button", { name: title, exact: true });
         if (await item.count()) { await item.click(); return; }
         await page.keyboard.press("Escape");
       }

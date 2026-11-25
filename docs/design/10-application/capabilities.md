@@ -33,7 +33,10 @@ OC 不转发外部 MCP 工具：内置成员名下没有经 gateway 转发到外
 `Action.__post_init__` 检查短句包含稳定 ref、目标占位符匹配，并禁止跨模块 `uses`。
 同一个声明同时进入所属 Role 和 `GET /v1/actions` 的按钮目录。
 声明还带功能区字段：`kind`（`agent` 复制短句，`direct` 由页面执行）、`group`
-（new/use/organize/review）、中文 `hint`、`order`。`direct` 动作必须有 `command`
+（new/use/organize/review）、中文 `hint`、`order`，以及 `icon`（`ui/enterprise/ActionIcon` 里的图标名）、
+`prominent`（在组里画成大动作）、`variants`（交给 Agent 的动作的几种做法，第一种就是默认、与 `sentence` 相同；
+只有 procedure 写明了这种做法才登记）、`requires`（选中对象必须成立的条件，名字取自前端合同 `ACTION_CONDITIONS`，
+交给 Agent 的动作只能用「适用」类条件）、`danger`（只用于直接执行、不能撤销或会中断执行的操作）。`direct` 动作必须有 `command`
 （`<module>.<name>`），没有短句和 `uses`，不生成 Skill、不增加 MCP 节点；
 `available=False` 的声明不进目录。
 `target` 是动作所在的位置：空表示模块的集合，`project`、`task`、`agent`、`member` 表示选中的那种对象。
@@ -42,9 +45,9 @@ OC 不转发外部 MCP 工具：内置成员名下没有经 gateway 转发到外
 | 模块 | 集合上的动作 | 对象上的动作 |
 |---|---|---|
 | `project` | Agent：新建项目、整理全部、组合审查 | Agent：记下对话、新建子项目、带上开工、拆成任务、整理、合并、提炼；直接：新建一页、上传、编辑、移动、回收、暂停、继续、归档、历史 |
-| `work` | Agent：规划、去领任务、整理；直接：新建任务 | Agent：领这个任务、拆成子任务、讲讲结果；直接：补充说明、改状态、暂停、停止、换到当前版本（只在派发报 `upgrade_required` 时出现）、归档 |
-| `agent` | 直接：接入 Agent | Agent：归档这次会话、盘点自己、接着上次干、整理会话；直接：改名、断开（按 OAuth client，`POST /v1/account/agents/{rename,disconnect}`） |
-| `team` | Agent：招新成员、沉淀能力、问问谁合适、组织讨论、整理团队、盘点缺什么 | Agent：让它来做、给它沉淀能力；直接：编辑、历史版本 |
+| `work` | Agent：规划、去领任务、整理；直接：新建任务 | Agent：领这个任务、拆成子任务（都只对没完成的任务出现）、讲讲结果；直接：补充说明、改状态、暂停、停止（有 Agent 在做时才可用）、换到当前版本（只在派发报 `upgrade_required` 时出现）、归档 |
+| `agent` | 直接：接入 Agent | Agent：盘点自己、接着上次干、归档这次会话、整理会话；直接：改名、断开（按 OAuth client，`POST /v1/account/agents/{rename,disconnect}`；只对 MCP 登录接入的 Agent 出现） |
+| `team` | Agent：招新成员、沉淀能力、问问谁合适、组织讨论、整理团队（全面整理 / 只查重叠 / 只查过时）、盘点缺什么 | Agent：让它来做、给它沉淀能力；直接：编辑、历史版本（都只对已接纳的成员出现） |
 | `automation` | Agent：审阅 | — |
 
 目录共 50 条声明：29 条交给 Agent（各是所属 Role 下的一个 Skill）、21 条直接执行，全部可用、全部进目录。

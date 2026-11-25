@@ -13,6 +13,7 @@ import { ResourceExplorer, type ExplorerSpec } from "./explorer";
 import { ReviewCard } from "./review-rail";
 import { CopyFailure, CopyToast, NoticeStrip, Ribbon, type CopyNotice, type RibbonPress } from "./ribbon";
 import { noteVisit } from "./collection-memory";
+import { useWorkspaceUiApi } from "@/state/workspace-ui/WorkspaceUiProvider";
 import "./resource.css";
 
 /** The last copy on this page; a receipt after it is labelled with the action. */
@@ -110,8 +111,10 @@ export function ResourcePage({ module, target, scope, scopeMeta, facts, heading,
    */
   readonly primaryPending?: boolean;
 }) {
-  // Entering a module afresh forgets where its first screen was left (spec 4.3).
-  const [fresh] = useState(() => noteVisit(module));
+  // Entering a module afresh forgets where its first screen was left (spec 4.3); moving between its
+  // collection and its details keeps it. Done once, before any grid reads its memory.
+  const ui = useWorkspaceUiApi();
+  useState(() => { if (noteVisit(module)) ui?.getState().forgetCollections(`${module}:`); return true; });
   const ready = useAfterPrimary(!primaryPending);
   const ribbon = useRibbon(module, target, ready);
   const review = useReview(module, target, ready);
@@ -181,9 +184,9 @@ export function ResourcePage({ module, target, scope, scopeMeta, facts, heading,
   }, []);
 
   const state = useMemo<ResourcePageState>(() => ({
-    module, target, run, focusRail, fresh: freshPaths(activity.entries), visitFresh: fresh,
+    module, target, run, focusRail, fresh: freshPaths(activity.entries),
     review: review.items, activity: activity.entries,
-  }), [module, target, run, focusRail, activity.entries, fresh, review.items]);
+  }), [module, target, run, focusRail, activity.entries, review.items]);
 
   const closeConfirm = (value: boolean) => { confirming?.resolve(value); setConfirming(null); };
   const detail = Boolean(explorer);

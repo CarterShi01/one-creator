@@ -7,7 +7,7 @@ import type { CardRank } from "@/query";
  * here, and at most one mark that needs the person. The whole card opens the
  * object; there are no buttons inside it.
  */
-export function ResourceCard({ initial, title, state, summary, rank, onOpen, href }: {
+export function ResourceCard({ initial, title, state, summary, rank, onOpen, href, data }: {
   /** One character for the avatar tile. */
   readonly initial: string;
   readonly title: string;
@@ -18,6 +18,8 @@ export function ResourceCard({ initial, title, state, summary, rank, onOpen, hre
   readonly onOpen: () => void;
   /** The object's address, so the card also works as a link (open in a new window). */
   readonly href?: string;
+  /** Stable hooks such as `data-project-row`, kept from the list the cards replaced. */
+  readonly data?: Readonly<Record<`data-${string}`, string>>;
 }) {
   const id = useId();
   const content: ReactNode = <>
@@ -34,12 +36,12 @@ export function ResourceCard({ initial, title, state, summary, rank, onOpen, hre
     </span> : null}
   </>;
   return href
-    ? <a className="oc-card" href={href} aria-labelledby={`${id}-title`} aria-describedby={rank ? `${id}-trace` : undefined}
+    ? <a className="oc-card" href={href} {...data} aria-labelledby={`${id}-title`} aria-describedby={rank ? `${id}-trace` : undefined}
       data-heat={rank?.heat} onClick={(event) => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         onOpen();
       }}>{content}</a>
-    : <button type="button" className="oc-card" aria-labelledby={`${id}-title`} aria-describedby={rank ? `${id}-trace` : undefined}
+    : <button type="button" className="oc-card" {...data} aria-labelledby={`${id}-title`} aria-describedby={rank ? `${id}-trace` : undefined}
       data-heat={rank?.heat} onClick={onOpen}>{content}</button>;
 }

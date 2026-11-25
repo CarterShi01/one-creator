@@ -77,8 +77,9 @@ function ActionButton({ action, availability, size, iconOnly, target, pressed, o
   const name = <span className="oc-ribbon__name">{action.title}</span>;
   const suffix = kind === "agent" ? <span className="oc-visually-hidden">（复制给 Agent）</span> : null;
   const run = () => { if (!disabled) onRun(action); };
+  // Measuring copies carry no identity: selectors and the keyboard only ever find the real button.
   const common = {
-    "data-ribbon-nav": "", "data-action": action.ref, "data-kind": kind, "data-size": size,
+    ...(measuring ? {} : { "data-ribbon-nav": "", "data-action": action.ref }), "data-kind": kind, "data-size": size,
     "data-danger": action.danger ? "true" : undefined, "data-icon-only": iconOnly ? "true" : undefined,
     "aria-disabled": disabled || undefined, tabIndex: -1,
   } as const;
@@ -91,7 +92,7 @@ function ActionButton({ action, availability, size, iconOnly, target, pressed, o
   }
   // A split button: the main part does the default way, ▾ opens the others.
   const items = variants.map((variant, index) => ({ id: variant.name, label: variant.title, detail: variant.hint, ...(index === 0 ? { badge: "默认" } : {}) }));
-  const caret = <button type="button" className="oc-ribbon__caret" data-ribbon-nav="" data-size={size} tabIndex={-1}
+  const caret = <button type="button" className="oc-ribbon__caret" data-ribbon-nav={measuring ? undefined : ""} data-size={size} tabIndex={-1}
     aria-haspopup="menu" aria-expanded={menu} aria-label={`${action.title}：选择做法`} data-open={menu || undefined}>
     {size === "big" && !iconOnly ? name : null}<ActionIcon name="chevron-down" size={11} /></button>;
   const footer = (id: string) => <Sentence text={ribbonSentence(action, target, id)} />;

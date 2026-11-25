@@ -126,14 +126,20 @@ function ConnectPanel({ agents, onNavigate }: { readonly agents: readonly Dispat
   const ready = state?.state === "ready" ? state : null;
   const choice = ready ? recommendedConnect(ready.setup, lastConnectWay()) : null;
   const local = ready ? /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|$)/.test(ready.origin) : false;
+  // Connection details: the desktop app's own connection settings; a browser has none, so 主机 › 概览.
+  const details = () => {
+    const bridge = getPlatformBridge();
+    if (bridge.capabilities.connectionSettings) void bridge.openConnection();
+    else onNavigate("/cockpit?v=system");
+  };
   return <article className="oc-connect" aria-labelledby="agent-connect-title">
     <h1 id="agent-connect-title" tabIndex={-1} data-restoration-key="surface-title">接入 Agent</h1>
     {setup.isPending ? <p className="oc-resource-muted" role="status">正在读取这台 OC 的地址…</p>
       : ready ? <p className="oc-connect__at">当前接入到 <code>{ready.origin}</code>
         <span className="oc-connect__where"><ActionIcon name={local ? "monitor" : "shield-check"} size={12} />{local ? "这台电脑上的 OC" : "你的私有云"}</span></p>
       : null}
-    {state && state.state !== "ready" ? <SetupProblem state={state} onRetry={() => void setup.refetch()} onDetails={() => onNavigate("/cockpit?v=system&system=connection")} />
-      : setup.isError ? <SetupProblem state={{ state: "unreadable", detail: "请求没有完成。" }} onRetry={() => void setup.refetch()} onDetails={() => onNavigate("/cockpit?v=system&system=connection")} />
+    {state && state.state !== "ready" ? <SetupProblem state={state} onRetry={() => void setup.refetch()} onDetails={details} />
+      : setup.isError ? <SetupProblem state={{ state: "unreadable", detail: "请求没有完成。" }} onRetry={() => void setup.refetch()} onDetails={details} />
       : null}
     {ready && choice ? <>
       <section className="oc-connect__step" aria-labelledby="connect-step-1">
@@ -231,7 +237,7 @@ function AgentWall({ agents, sessions, onOpen }: {
       return <ResourceCard initial={initialOf(agent)} title={agent.label || agent.agent} href={agentHref(key)} onOpen={() => onOpen(key)}
         state={{ label: unregistered(agent) ? "已连接" : agentOnline({ idleSeconds: agent.idle_seconds }) ? "在线" : agent.state === "on_call" ? "托管中" : "由你提醒",
           tone: agentOnline({ idleSeconds: agent.idle_seconds }) ? undefined : "muted" }}
-        summary={`${kindLabel(agent, names)}${where ? ` · ${where}` : ""} · ${takesWork(agent)}`} rank={ranked.ranks.get(key)} />;
+        summary={`${kindLabel(agent, names)}${where ? ` · ${where}` : ""} · ${takesWork(agent)}`} rank={ranked.ranks.get(key)} data={{ "data-agent-row": key, ...(unregistered(agent) ? { "data-registered": "false" } : {}) }} />;
     }} />;
 }
 

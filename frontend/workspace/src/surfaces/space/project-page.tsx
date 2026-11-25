@@ -93,7 +93,7 @@ function ProjectWall({ projects, route, loading, failed, onRetry, onNavigate }: 
       const parent = project.parent ? parents.get(project.parent) : undefined;
       return <ResourceCard initial={project.title} title={project.title} href={projectHref(route, slug)} onOpen={() => onNavigate(projectHref(route, slug))}
         state={{ label: STATUS_LABEL[project.status] ?? project.status, tone: project.status === "active" ? undefined : "muted" }}
-        summary={`${parent ? `${parent} › ` : ""}${project.description || "还没有写目的"}`} rank={ranked.ranks.get(slug)} />;
+        summary={`${parent ? `${parent} › ` : ""}${project.description || "还没有写目的"}`} rank={ranked.ranks.get(slug)} data={{ "data-project-row": slug }} />;
     }} />;
 }
 
@@ -242,7 +242,7 @@ function FolderListing({ project, path, onOpen, onFolder }: {
     {entries.map((entry) => {
       const rel = relative(project, entry.ref);
       const folder = entry.kind !== "file";
-      return <li key={entry.ref}><button type="button" data-resource-path={rel} onClick={() => folder ? onFolder(rel) : onOpen(entry)}>
+      return <li key={entry.ref}><button type="button" data-listing-path={rel} onClick={() => folder ? onFolder(rel) : onOpen(entry)}>
         <ActionIcon name={folder ? "folder" : "file-text"} size={15} />
         <span>{displayName(entry.name)}</span>
         {fresh(rel) ? <span className="oc-resource-new">新</span> : null}

@@ -16,17 +16,19 @@ test("J07 Founder 在团队名册里找到成员的做法，并看到待决定�
   try {
     await test.step("C064 从名册搜索内置成员并打开它的做法", async () => {
       await enter(page, "/?v=team", "团队");
-      const builtin = page.getByRole("region", { name: "内置" });
-      await expect(builtin).toBeVisible();
-      await page.getByRole("searchbox", { name: "搜索成员" }).fill("architect");
-      const architect = builtin.locator('[data-member-row="architect"]');
+      // The first screen is a card wall; 来源 narrows it to one origin (no search box on the first screen).
+      await page.getByRole("combobox", { name: "来源" }).click();
+      await page.getByRole("option", { name: "内置" }).click();
+      await expect(page).toHaveURL(/v=team&group=builtin/);
+      const architect = page.locator('.oc-collection [data-member-row="architect"]');
       await expect(architect).toBeVisible({ timeout: 10_000 });
       await architect.click();
       await expect(page).toHaveURL(/v=team&obj=role%3Aarchitect/);
+      await expect(page.getByRole("link", { name: "返回全部团队" })).toBeVisible();
       await expect(page.getByRole("heading", { level: 1, name: "architect" })).toBeVisible();
       await expect(page.locator(".oc-team-chip")).toHaveText("内置");
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C064", step: "team-member-located", visible: "名册按来源分组；搜索后在「内置」里打开 architect，详情标明它是内置成员",
+        case_id: "C064", step: "team-member-located", visible: "首屏按来源筛到「内置」，打开 architect 的卡片，详情标明它是内置成员，左上有返回全部团队",
         authority: { role: "architect", origin: "builtin", read: "GET /v1/team/roster" }, founder_review: "分组、搜索和成员详情是否构成清楚的发现路径",
       });
       const skill = page.locator(".oc-team-capability").filter({ hasText: "write-design-doc" });
@@ -44,8 +46,9 @@ test("J07 Founder 在团队名册里找到成员的做法，并看到待决定�
 
     await test.step("C065 待决定的草案在「培养中」出现，Review 里有它的决定卡片", async () => {
       await enter(page, "/?v=team", "团队");
-      const candidates = page.getByRole("region", { name: "培养中" });
-      const auditor = candidates.locator('[data-member-row="release-auditor"]');
+      // Candidates rank first on the card wall and say 培养中.
+      const auditor = page.locator('.oc-collection [data-member-row="release-auditor"]');
+      await expect(auditor).toContainText("培养中");
       await expect(auditor).toBeVisible();
       await auditor.click();
       await expect(page.getByRole("heading", { level: 1, name: "release-auditor" })).toBeVisible();

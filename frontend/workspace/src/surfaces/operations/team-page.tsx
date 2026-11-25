@@ -110,7 +110,7 @@ function MemberWall({ members, group, onOpen }: {
       const member = byName.get(name)!;
       return <ResourceCard initial={member.title} title={member.title} href={memberHref(name)} onOpen={() => onOpen(name)}
         state={{ label: GROUP_LABEL[member.group], tone: member.group === "candidate" ? "attention" : member.group === "builtin" ? "muted" : undefined }}
-        summary={member.description || "还没有写职责"} rank={ranked.ranks.get(name)} />;
+        summary={member.description || "还没有写职责"} rank={ranked.ranks.get(name)} data={{ "data-member-row": name }} />;
     }} />;
 }
 

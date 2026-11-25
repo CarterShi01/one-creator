@@ -189,16 +189,44 @@ test("private 接入新 Agent tab uses its configured selected OC, with no hardc
   // The server builds the contract from that public origin.
   await page.route("**/v1/distribution/setup", (route) => route.fulfill({ json: setupContractV3("https://selected.example.test") }));
   await page.goto("/cockpit?v=agent&agent_view=connect");
-  const drawer = page.getByRole("region", { name: "接入 Agent" });
-  // The exact commands come first, built from the selected OC's own address.
-  await expect(drawer.locator('[data-agent="claude"] code')).toHaveText("claude mcp add --transport http oc https://selected.example.test/mcp");
-  await expect(drawer.locator('[data-agent="codex"] code')).toContainText("codex mcp add oc --url https://selected.example.test/mcp");
-  await expect(drawer.locator('[data-agent="other"] code')).toContainText("work/claim/register-agent");
-  await expect(drawer).toContainText("你同意之后，这个 Agent 立刻出现在「已连接」里");
-  await expect(drawer).not.toContainText("--managed");
-  await expect(drawer).not.toContainText("oc agent");
-  await expect(drawer.getByRole("link", { name: "查看完整接入说明" })).toHaveAttribute("href", "https://selected.example.test/setup");
-  await expect(drawer).not.toContainText("oc.enjoyapier.cloud/setup");
+  const connect = page.getByRole("article", { name: "接入 Agent" });
+  // The page names the OC it connects to, and every copyable line is built from that address.
+  await expect(connect.locator(".oc-connect__at code")).toHaveText("https://selected.example.test");
+  await expect(connect.locator(".oc-connect__where")).toHaveText("你的私有云");
+  await expect(connect.locator('.oc-connect__step [data-agent="claude"] code')).toHaveText("claude mcp add --transport http oc https://selected.example.test/mcp");
+  await connect.locator(".oc-connect__others summary").click();
+  await expect(connect.locator('[data-agent="codex"] code')).toContainText("codex mcp add oc --url https://selected.example.test/mcp");
+  await expect(connect.locator('[data-agent="other"]')).toContainText("https://selected.example.test/mcp");
+  await expect(connect).not.toContainText("--managed");
+  await expect(connect).not.toContainText("oc agent");
+  await expect(connect.getByRole("link", { name: "查看完整接入说明" })).toHaveAttribute("href", "https://selected.example.test/setup");
+  await expect(connect).not.toContainText("oc.enjoyapier.cloud/setup");
+});
+
+test("the 接入 page names the address problem instead of offering a wrong line to copy", async ({ page }) => {
+  await mockProbeApi(page);
+  await mockM5Api(page);
+  await mockDispatchApi(page);
+  await page.route("**/v1/server-info", (route) => route.fulfill({ json: {
+    schema: "oc.server-info/1", product_version: "ui-contract", api_contract: 1, official_origin: null, public_origin: "https://a.example.test",
+  } }));
+  // 1. The server refuses to publish a plain-HTTP public address.
+  await page.route("**/v1/distribution/setup", (route) => route.fulfill({ status: 422,
+    json: { error: "invalid_setup_origin", origin: "http://203.0.113.8", detail: "invalid_setup_origin http://203.0.113.8" } }));
+  await page.goto("/cockpit?v=agent&agent_view=connect");
+  const connect = page.getByRole("article", { name: "接入 Agent" });
+  const problem = connect.getByRole("alert");
+  await expect(problem).toContainText("http://203.0.113.8");
+  await expect(problem).toContainText("只能通过 HTTPS 接入");
+  await expect(connect.getByRole("button", { name: "复制", exact: true })).toHaveCount(0);
+  await expect(problem.getByRole("button", { name: "重新读取" })).toBeVisible();
+  // 2. Two different addresses: nothing to copy, and both are named.
+  await page.unroute("**/v1/distribution/setup");
+  await page.route("**/v1/distribution/setup", (route) => route.fulfill({ json: setupContractV3("https://b.example.test") }));
+  await problem.getByRole("button", { name: "重新读取" }).click();
+  await expect(connect.getByRole("alert")).toContainText("https://b.example.test");
+  await expect(connect.getByRole("alert")).toContainText("https://a.example.test");
+  await expect(connect.getByRole("button", { name: "复制", exact: true })).toHaveCount(0);
 });
 
 test("setup tolerates an older contract with the retired managed tier, wake levels and entry targets", async ({ page }) => {
