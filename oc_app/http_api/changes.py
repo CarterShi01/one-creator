@@ -131,6 +131,9 @@ class ChangeStreamHttpApplication:
         identity = change.resource_id
         if change.resource == "account" and identity == f"principal://{subject.removeprefix('principal://')}":
             return True
+        if change.resource == "agent" and identity == f"principal://{subject.removeprefix('principal://')}":
+            # A person's own Agents and hosting computers came, went or changed.
+            return True
         if change.resource == "automation":
             # The seat, the definition and decisions belong to exactly one person.
             return identity == f"principal://{subject.removeprefix('principal://')}"

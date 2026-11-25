@@ -1732,9 +1732,14 @@ class WorkApplication:
 
     def _committed_task(self, task: dict, outcome: dict) -> None:
         self._invalidate_board_cache()
-        # ``origin`` marks a change to the Task itself, as opposed to its lease.
-        emit_change(self.changes, "work", str(task["id"]), outcome=outcome,
-                    scope={"origin": "task"})
+        # ``origin`` marks a change to the Task itself, as opposed to its lease;
+        # the rest lets a hosting computer's wake filter match without reading.
+        execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+        emit_change(self.changes, "work", str(task["id"]), outcome=outcome, scope={
+            "origin": "task", "project": str(task.get("project") or ""),
+            "unattended": execution.get("unattended") is True,
+            "machine": str(execution.get("machine") or ""),
+        })
 
     @staticmethod
     def _allocation_dispatchable(allocation: dict, execution_mode: str) -> bool:

@@ -40,7 +40,8 @@ from ..modules.work.adapters import (
     ObjectDbWorkStore,
 )
 from ..modules.work.application import (
-    LeaseMessages, WorkActor, WorkApplication, WorkLeaseApplication,
+    HostingConnections, HostingWake, LeaseMessages, WorkActor, WorkApplication,
+    WorkLeaseApplication,
 )
 from ..modules.work.application.lease_messages import PRODUCER_ID as WORK_DISPATCH_PRODUCER
 from ..modules.work.policies import LeaseSettings
@@ -362,7 +363,9 @@ class ApplicationServices:
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
             audit=WorkLeaseReceipts(self.audit_api, owner_ref=lambda: self.caller().ref),
             connections=self.agent.roster.authorized_agents,
+            hosting=HostingConnections(),
         )
+        self.hosting_wake = HostingWake(self.work_lease_api, self.work_lease_api.hosting)
         self.work_api.task_closed = self.work_lease_api.end_task_leases
         self.agent.presence = self.work_lease_api
         self.account_api.agent_disconnected = self.agent.disconnected

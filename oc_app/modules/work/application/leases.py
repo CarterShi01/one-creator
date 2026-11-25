@@ -60,6 +60,7 @@ PERMISSION_CHOICES = ("allow_once", "allow_always", "reject")
 
 #: How often a hosting computer's frequent calls may rewrite its presence row.
 _PRESENCE_TOUCH_SECONDS = 30
+from .hosting_connections import HostingConnections
 from .service import WorkActor
 
 TENANT_SCOPE = "tenant"
@@ -156,21 +157,49 @@ class WorkLeaseApplication:
     project_slugs: Callable[[], tuple[str, ...]] | None = None
     audit: Callable[[dict], object] | None = None
     changes: ChangePublisher | None = None
+    #: Which hosting computers hold a wake connection now (ADR 0173); their
+    #: online state follows the connection instead of the last call.
+    hosting: HostingConnections | None = None
     #: The current person's Agent connections that hold a live MCP
     #: authorization (``client_id``, ``label``, ``connected_at``,
     #: ``last_seen_at``).  Read from Account; Work never stores them.
     connections: Callable[[], list[dict]] | None = None
 
     # ------------------------------------------------------------ helpers
-    def _save_lease(self, lease: dict, *, expected_revision: int) -> dict:
+    def _save_lease(self, lease: dict, *, expected_revision: int,
+                    change: str | None = "state") -> dict:
+        """Write a lease; publish *change* unless it is a pure renewal (``None``)."""
+
         saved = self.repository.save(lease, expected_revision=expected_revision)
-        emit_change(self.changes, "work", str(saved["task_id"]))
+        if change is not None:
+            emit_change(self.changes, "work", str(saved["task_id"]),
+                        scope=_lease_scope(saved, change))
         return saved
 
-    def _save_presence(self, presence: dict) -> dict:
+    def _save_presence(self, presence: dict, *, previous: dict | None, now: str) -> dict:
+        """Write a presence row; publish only what a person can see change (ADR 0173).
+
+        A fresher ``last_seen_at`` alone is liveness and stays silent; a new row,
+        changed facts or coming back online are published as ``agent``.
+        """
+
         saved = self.repository.save_presence(presence)
-        emit_change(self.changes, "work", f"principal://{saved['principal']}")
+        if (previous is None or _facts(previous) != _facts(saved)
+                or self._online(saved, now) != self._online(previous, now)):
+            self._agents_changed(saved["principal"])
         return saved
+
+    def _agents_changed(self, principal: str) -> None:
+        emit_change(self.changes, "agent", f"principal://{principal}",
+                    scope={"origin": "presence"})
+
+    def _online(self, presence: dict, now: str) -> bool:
+        """A wake-connected hosting computer is online exactly while connected."""
+
+        if presence.get("wake_stream") and self.hosting is not None:
+            return self.hosting.connected(presence.get("principal"), presence.get("client_id"),
+                                          presence.get("machine"))
+        return _seen_recently(presence, now)
 
     def _now(self) -> str:
         """The current instant in the one format every stored time uses."""
@@ -535,7 +564,8 @@ class WorkLeaseApplication:
                         projects: tuple[str, ...] | None = None,
                         machine_facts: dict | None = None, frequent: bool = False) -> dict:
         key = self._presence_key(holder)
-        current = self.repository.presence(key) or {
+        previous = self.repository.presence(key)
+        current = previous or {
             "agent_key": key, "principal": holder["principal"],
             "client_id": holder["client_id"], "agent": holder["agent"],
             "label": holder["label"], "wake_level": "human", "created_at": now,
@@ -546,15 +576,19 @@ class WorkLeaseApplication:
             return current
         updated = {**current, "label": holder["label"], "last_seen_at": now}
         if holder.get("machine"):
-            updated.update(machine=holder["machine"],
-                           machine_label=holder.get("machine_label") or holder["machine"])
+            label = holder.get("machine_label") or holder["machine"]
+            if (current.get("machine_label")
+                    and label == holder["machine"].removeprefix("machine://")):
+                # A call that names no label keeps the one the computer registered.
+                label = current["machine_label"]
+            updated.update(machine=holder["machine"], machine_label=label)
         if machine_facts:
             updated.update(machine_facts)
         if level is not None:
             updated["wake_level"] = wake_level(level)
         if projects is not None:
             updated["projects"] = list(projects)
-        return self._save_presence(updated)
+        return self._save_presence(updated, previous=previous, now=now)
 
     # ------------------------------------------------------- Agent-facing
     def register_agent(self, agent: str, wake: str = "human", *,
@@ -735,7 +769,7 @@ class WorkLeaseApplication:
             "question": None, "answer": None, "last_progress": None, "close": None,
             "created_at": now, "updated_at": now,
         }, _token_hash(token))
-        emit_change(self.changes, "work", str(task["id"]))
+        emit_change(self.changes, "work", str(task["id"]), scope=_lease_scope(lease, "claim"))
         try:
             moved = self.work.lease_transition(
                 str(task["id"]), "running", expected_revision=str(task.get("revision")),
@@ -820,7 +854,8 @@ class WorkLeaseApplication:
                     updated["acked_control_revision"] = confirmed
                     acked = True
             try:
-                saved = self._save_lease(updated, expected_revision=int(held["revision"]))
+                saved = self._save_lease(updated, expected_revision=int(held["revision"]),
+                                         change="progress")
                 break
             except LeaseConflict:
                 continue
@@ -860,10 +895,11 @@ class WorkLeaseApplication:
                 and seconds_between(now, held["expires_at"])
                 < self.settings.ttl_seconds - self.settings.report_every_seconds):
             try:
+                # Renewal is liveness: nothing anyone sees has changed.
                 saved = self._save_lease(
                     {**held, "expires_at": later(now, self.settings.ttl_seconds),
                      "updated_at": now},
-                    expected_revision=int(held["revision"]),
+                    expected_revision=int(held["revision"]), change=None,
                 )
             except LeaseConflict:
                 saved = self.repository.get(held["lease_id"]) or held
@@ -932,7 +968,7 @@ class WorkLeaseApplication:
         saved = self._save_lease({
             **held, "state": "waiting_human", "question": asked, "answer": None,
             "expires_at": later(now, self.settings.wait_seconds), "updated_at": now,
-        }, expected_revision=int(held["revision"]))
+        }, expected_revision=int(held["revision"]), change="question")
         self._event(saved, "asked", text, detail={"question_id": asked["id"],
                                                    "options": choices}, at=now)
         self._attend("waiting", saved, at=now)
@@ -1099,7 +1135,7 @@ class WorkLeaseApplication:
             **lease, "control": control,
             "control_revision": int(lease.get("control_revision") or 0) + 1,
             "updated_at": now,
-        }, expected_revision=int(lease["revision"]))
+        }, expected_revision=int(lease["revision"]), change="control")
         self._event(saved, "control", text or selected,
                     detail={"action": selected, "control_revision": saved["control_revision"],
                             "via": self._via()},
@@ -1128,7 +1164,7 @@ class WorkLeaseApplication:
                        "answered_by": str(self.actor().principal_id), "answered_at": now,
                        "answered_via": self._via(), "delivered": False},
             "expires_at": later(now, self.settings.ttl_seconds), "updated_at": now,
-        }, expected_revision=int(lease["revision"]))
+        }, expected_revision=int(lease["revision"]), change="answer")
         self._event(saved, "answered", text,
                     detail={"question_id": asked["id"], "via": self._via()}, at=now)
         self._attend("resolve_waiting", saved, at=now)
@@ -1188,6 +1224,49 @@ class WorkLeaseApplication:
             if row.get("client_id") and (row.get("display_name") or row.get("label"))
         }
 
+    # ------------------------------------------------- hosting wake (ADR 0173)
+    def hosting_identity(self, machine: object) -> tuple[str, str, str, frozenset[str] | None]:
+        """The calling hosting computer: person, credential, machine and served Projects.
+
+        Only a hosting credential that registered *machine* may hold a wake
+        connection; served Projects are ``None`` when any of its Agents serves all.
+        """
+
+        facts = dict(self.credential() or {}) if self.credential is not None else {}
+        where = machine_value(machine)
+        if facts.get("kind") != "hand" or not where:
+            raise PermissionError("only a hosting computer may wait for work")
+        principal = str(self.actor().principal_id)
+        client = str(facts.get("client_id") or "")
+        rows = self._machine_rows(principal, client, where)
+        if not rows:
+            raise PermissionError("this computer is not registered for hosting")
+        served: set[str] | None = set()
+        for row in rows:
+            projects = row.get("projects") or ()
+            if not projects:
+                served = None
+                break
+            served.update(str(slug) for slug in projects)
+        return principal, client, where, None if served is None else frozenset(served)
+
+    def wake_connection_changed(self, machine: str, *, principal: str | None = None,
+                                client_id: str | None = None) -> None:
+        """A wake connection opened or closed: its online state follows (one write, one event)."""
+
+        if principal is None or client_id is None:
+            facts = dict(self.credential() or {}) if self.credential is not None else {}
+            principal = str(self.actor().principal_id)
+            client_id = str(facts.get("client_id") or "")
+        now = self._now()
+        for row in self._machine_rows(principal, client_id, machine):
+            self.repository.save_presence({**row, "wake_stream": True, "last_seen_at": now})
+        self._agents_changed(principal)
+
+    def _machine_rows(self, principal: str, client_id: str, machine: str) -> list[dict]:
+        return [row for row in self.repository.presences(principal, limit=200)
+                if str(row.get("client_id") or "") == client_id and row.get("machine") == machine]
+
     def forget_client(self, owner: str, client_id: str) -> dict:
         """An Agent was disconnected: its presence rows go (02-21); leases expire as usual."""
         principal = str(owner or "")
@@ -1196,7 +1275,7 @@ class WorkLeaseApplication:
                 if client and str(row.get("client_id") or "") == client]
         for row in rows:
             self.repository.delete_presence(row["agent_key"])
-        emit_change(self.changes, "work", f"principal://{principal}")
+        self._agents_changed(principal)
         return {"ok": True, "removed": len(rows)}
 
     def _agent_view(self, presence: dict, *, now: str) -> dict:
@@ -1208,15 +1287,14 @@ class WorkLeaseApplication:
             "label": presence.get("label"),
             "projects": list(presence.get("projects") or ()),
             **reachability(presence, now=now,
-                           online=bool(presence.get("machine")) and _online(presence, now)),
+                           online=bool(presence.get("machine")) and self._online(presence, now)),
         }
         if presence.get("machine"):
             view["machine"] = presence["machine"]
             view["machine_label"] = presence.get("machine_label") or presence["machine"]
         return view
 
-    @staticmethod
-    def _machines(presences: list[dict], held: list[dict], *, now: str) -> list[dict]:
+    def _machines(self, presences: list[dict], held: list[dict], *, now: str) -> list[dict]:
         """Hosting computers, derived from their Agents' presence; not an authority."""
 
         machines: dict[str, dict] = {}
@@ -1234,7 +1312,7 @@ class WorkLeaseApplication:
                 entry["last_seen_at"] = seen
                 entry["label"] = row.get("machine_label") or entry["label"]
                 entry["version"] = row.get("version") or entry["version"]
-            entry["online"] = entry["online"] or _online(row, now)
+            entry["online"] = entry["online"] or self._online(row, now)
             entry["agents"].append(row["agent"])
             entry["projects"] = sorted(set(entry["projects"]) | set(row.get("projects") or ()))
             entry["capacity"] = max(entry["capacity"], int(row.get("capacity") or 1))
@@ -1334,10 +1412,13 @@ class WorkLeaseApplication:
             actor=str(actor.principal_id), at=now,
         )
         if slug:
-            emit_change(self.changes, "work", f"project://{slug}")
+            emit_change(self.changes, "work", f"project://{slug}", scope={
+                "origin": "dispatch", "project": slug, "paused": pause,
+            })
         else:
             emit_change(self.changes, "work", "work://dispatch", scope={
                 "read_path": "/v1/work/dispatch", "aggregate": True,
+                "origin": "dispatch", "project": "", "paused": pause,
             })
         for selected in ((slug,) if slug else self._candidate_scopes(None)):
             self._refresh_attention(selected, now=now)
@@ -1369,7 +1450,7 @@ class WorkLeaseApplication:
                          for row in rows if str(row.get("client_id") or "").startswith("oc-hand-")})
         for row in rows:
             self.repository.delete_presence(row["agent_key"])
-        emit_change(self.changes, "work", f"principal://{principal}")
+        self._agents_changed(principal)
         if self.audit is not None:
             try:
                 self.audit({"action": "hosting-machine-removed", "machine": where,
@@ -1379,9 +1460,26 @@ class WorkLeaseApplication:
         return {"ok": True, "machine": where, "removed": len(rows), "credential_labels": labels}
 
 
-def _online(presence: dict, now: str) -> bool:
+def _seen_recently(presence: dict, now: str) -> bool:
     seen = presence.get("last_seen_at")
     return bool(seen) and seconds_between(seen, now) <= HOSTED_ONLINE_SECONDS
+
+
+#: Presence fields that are liveness, not facts a person sees.
+_LIVENESS = frozenset({"last_seen_at", "updated_at"})
+
+
+def _facts(presence: dict) -> dict:
+    return {key: value for key, value in presence.items() if key not in _LIVENESS}
+
+
+def _lease_scope(lease: dict, change: str) -> dict:
+    """What subscribers filter a lease change on, without reading it back."""
+
+    holder = lease.get("holder") or {}
+    return {"origin": "lease", "change": change, "project": lease.get("project") or "",
+            "client_id": str(holder.get("client_id") or ""),
+            "machine": str(holder.get("machine") or "")}
 
 
 
