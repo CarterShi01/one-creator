@@ -12,6 +12,10 @@ export const spaceQueries = {
   resource: (kind: "project" | "role" | "team-resource" | "infra", id: string, scope?: "identity") => queryOptions({
     queryKey: queryKeys.space.resource(kind, id, scope), queryFn: ({ signal }) => spaceApi.resource(kind, id, scope, signal), staleTime: 10_000,
   }),
+  /** One Project's Task totals, read on their own so the Project's facts never wait for them. */
+  taskCounts: (project: string) => queryOptions({
+    queryKey: queryKeys.space.taskCounts(project), queryFn: ({ signal }) => spaceApi.taskCounts(project, signal), staleTime: 10_000,
+  }),
   resources: (project: string, path = "") => queryOptions({
     queryKey: queryKeys.space.resources(project, path),
     queryFn: ({ signal }) => spaceApi.resources(project, path, signal),

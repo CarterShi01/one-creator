@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import type { DispatchOverview, DispatchProject, Lease } from "@oc/contract/work-dispatch";
 import { F5DenseOperations } from "@/floorplans";
-import { EvidenceFooter, IdentityBand } from "@/ui";
+import { EvidenceFooter, IdentityBand, Skeleton } from "@/ui";
 import { agentApi, agentQueries, queryKeys, taskDetailHref, taskFromRef, taskProjectLabel } from "@/query";
 import { agoLabel } from "./hub-labels";
 import { MachinesSection } from "./machines";
@@ -70,7 +70,7 @@ export function RunningSurface({ project, navigation, onNavigate }: {
     mutationFn: agentApi.pause,
     onSuccess: async () => { await client.invalidateQueries({ queryKey: queryKeys.agent.all }); },
   });
-  if (dispatch.isPending) return <section className="oc-agent-state" aria-busy="true"><h1>正在读取执行情况</h1></section>;
+  if (dispatch.isPending) return <section className="oc-agent-state"><Skeleton label="正在读取执行情况" rows={5} /></section>;
   if (dispatch.isError && dispatch.data === undefined) return <section className="oc-agent-state" role="alert"><h1>执行情况暂时读取不到</h1><p>{dispatch.error instanceof Error ? dispatch.error.message : "读取失败"}</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
   const page: DispatchOverview = dispatch.data;
   const queued = page.projects.reduce((total, row) => total + row.waiting, 0);

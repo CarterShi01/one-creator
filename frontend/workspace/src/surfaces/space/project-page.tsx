@@ -6,7 +6,7 @@ import type { ProjectDocumentEntry } from "@oc/contract/project-documents";
 import { queryKeys, spaceApi, spaceFilesApi, spaceQueries, useSeen, whenLabel } from "@/query";
 import type { ActionTarget } from "@/query";
 import { MAX_RESOURCE_WRITE_BYTES } from "@/query/views/authority";
-import { MarkdownView, isMarkdownPath } from "@/ui";
+import { MarkdownView, Skeleton, isMarkdownPath } from "@/ui";
 import { ActionIcon } from "@/ui/enterprise";
 import { FileDropReview } from "@/ui/patterns/FileDropReview";
 import { confirmAndCall, registerDirectActions, ResourceEmpty, ResourcePage, useResourcePage } from "../resource";
@@ -117,7 +117,7 @@ function ProjectCollection({ projects, total, route, loading, failed, onRetry, o
   void total;
   return <section className="oc-project-collection" aria-label="全部项目">
     {failed ? <div role="alert" className="oc-project-state"><p>项目暂时读不到：{failed}</p><button type="button" onClick={onRetry}>重新读取</button></div>
-      : loading ? <p className="oc-resource-muted" aria-busy="true">正在读取项目…</p>
+      : loading ? <Skeleton label="正在读取项目" rows={6} />
       : !projects.length ? <ResourceEmpty title="还没有项目" />
       : !visible.length ? <p className="oc-resource-muted">没有匹配的项目。</p>
       : <ProjectRows nodes={tree.roots} onOpen={(slug) => onNavigate(projectHref(route, slug))} />}
@@ -164,8 +164,8 @@ function updatedLabel(value: number | string | undefined | null): string {
 function ProjectFacts({ project, projects, onNavigate }: {
   readonly project: ProjectCard; readonly projects: readonly ProjectCard[]; readonly onNavigate: (href: string) => void;
 }) {
-  const detail = useQuery(spaceQueries.resource("project", project.slug));
-  const counted = detail.data?.projects.flatMap((group) => group.projects).find((item) => item.slug === project.slug);
+  // The totals are their own read: the facts render from the Project index at once.
+  const counted = useQuery(spaceQueries.taskCounts(project.slug)).data;
   const parent = project.parent ? projects.find((item) => item.slug === project.parent) : undefined;
   const workHref = `/cockpit?${new URLSearchParams({ v: "work", project: project.slug }).toString()}`;
   const parentHref = parent ? `/cockpit?${new URLSearchParams({ v: "projects", obj: `project:${parent.slug}` }).toString()}` : "";
@@ -408,7 +408,11 @@ export function ProjectsPage({ route, onNavigate }: {
   const index = useQuery(spaceQueries.index());
   // One project's own page also carries the whole project list; it keeps the object readable
   // when the index is not (yet) there, e.g. restored offline.
-  const detail = useQuery({ ...spaceQueries.resource("project", slug), enabled: Boolean(slug) });
+  // Only when the index cannot name it (unreadable, or restored without it) is the
+  // whole object page read; otherwise the index alone paints the Project.
+  const indexed = Boolean(slug) && Boolean(index.data?.projects.some((item) => item.slug === slug));
+  const detail = useQuery({ ...spaceQueries.resource("project", slug),
+    enabled: Boolean(slug) && !indexed && !index.isPending });
   const projects = useMemo(() => {
     const indexed = index.data?.projects ?? [];
     return indexed.length ? indexed : detail.data?.projects.flatMap((group) => group.projects) ?? [];
@@ -571,7 +575,7 @@ export function ProjectsPage({ route, onNavigate }: {
       onRetry={() => void index.refetch()} onNavigate={onNavigate} />;
 
   const object = !slug ? null
-    : !project ? index.isPending || detail.isPending ? <p className="oc-project-state oc-resource-muted" aria-busy="true">正在读取项目…</p>
+    : !project ? index.isPending || detail.isPending ? <Skeleton variant="page" label="正在读取项目" />
       : <div className="oc-project-state" role="alert"><p>找不到这个项目，它可能已被删除或改了名字。</p>
         <button type="button" onClick={() => onNavigate("/cockpit?v=projects")}>回到全部项目</button></div>
     : <>

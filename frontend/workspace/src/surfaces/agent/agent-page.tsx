@@ -4,9 +4,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { AgentSession } from "@oc/contract/agent-records";
 import type { DispatchAgent } from "@oc/contract/work-dispatch";
-import { agentApi, agentKnowledgeApi, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, reachabilityLabel, whenLabel } from "@/query";
+import { agentApi, agentKnowledgeApi, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, reachabilityLabel, useAfterPrimary, whenLabel } from "@/query";
 import type { ActionTarget, AllowedAccess } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
+import { Skeleton, SkeletonText } from "@/ui";
 import { navigateHandler, registerDirectActions, ResourceEmpty, ResourcePage } from "../resource";
 import type { DirectActionContext, DirectActionHandler } from "../resource";
 import "./agent-surface.css";
@@ -140,8 +141,8 @@ function AllowedList({ agents }: { readonly agents: readonly DispatchAgent[] }) 
 
 // ---- collection -------------------------------------------------------------------
 
-function AgentCard({ agent, sessions, onOpen }: {
-  readonly agent: DispatchAgent; readonly sessions: readonly AgentSession[]; readonly onOpen: () => void;
+function AgentCard({ agent, sessions, sessionsPending, onOpen }: {
+  readonly agent: DispatchAgent; readonly sessions: readonly AgentSession[]; readonly sessionsPending: boolean; readonly onOpen: () => void;
 }) {
   const pending = unregistered(agent);
   const names = useKindNames();
@@ -157,7 +158,7 @@ function AgentCard({ agent, sessions, onOpen }: {
       <div><dt>所在电脑</dt><dd>{agent.machine_label ?? agent.machine ?? "—"}</dd></div>
       <div><dt>最近调用</dt><dd>{idleLabel(agent)}</dd></div>
       <div><dt>领任务</dt><dd>{takesWork(agent)}</dd></div>
-      <div><dt>会话</dt><dd>{sessionCount(sessions)}</dd></div>
+      <div><dt>会话</dt><dd>{sessionsPending ? <SkeletonText label="正在读取会话" /> : sessionCount(sessions)}</dd></div>
     </dl>
   </article>;
 }
@@ -279,8 +280,10 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
 }) {
   const connect = surfaceId === "agent.connect";
   const dispatch = useQuery(agentQueries.dispatch());
+  // The archived sessions only add a count to each card: read them once the cards are there.
+  const sessionsReady = useAfterPrimary(!dispatch.isPending);
   const sessions = useQuery({
-    queryKey: queryKeys.agent.sessions(""), staleTime: 10_000, retry: false,
+    queryKey: queryKeys.agent.sessions(""), staleTime: 10_000, retry: false, enabled: sessionsReady,
     queryFn: ({ signal }) => agentKnowledgeApi.sessions("", signal, 200),
   });
   const agents = dispatch.data?.agents ?? [];
@@ -345,13 +348,13 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
   };
 
 
-  const cards = dispatch.isPending ? <p className="oc-resource-muted" aria-busy="true">正在读取已接入的 Agent…</p>
+  const cards = dispatch.isPending ? <Skeleton variant="cards" rows={3} label="正在读取已接入的 Agent" />
     : dispatch.isError && !dispatch.data ? <div role="alert" className="oc-agent-state"><p>Agent 连接暂时读不到。已有接入不会因此被删除，也不会被显示成“没有”。</p>
       <button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></div>
     : !agents.length ? <ResourceEmpty title="尚未接入 Agent"><p>接入只需要一个 MCP 地址和你在浏览器里同意一次。</p>
       <button type="button" onClick={() => onNavigate(CONNECT_HREF)}>查看接入方式</button></ResourceEmpty>
     : <section className="oc-agent-cards" aria-label="已接入的 Agent">{agents.map((agent) =>
-      <AgentCard key={agent.agent_key} agent={agent} sessions={all.filter((session) => belongs(session, agent))} onOpen={() => onNavigate(agentHref(agent.agent_key))} />)}</section>;
+      <AgentCard key={agent.agent_key} agent={agent} sessions={all.filter((session) => belongs(session, agent))} sessionsPending={sessions.isPending && !sessions.isError} onOpen={() => onNavigate(agentHref(agent.agent_key))} />)}</section>;
 
   const collection = key
     ? <nav className="oc-agent-list" aria-label="全部 Agent">
@@ -370,7 +373,7 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
   const object = !key ? null
     : selected ? <AgentObject agent={selected} sessions={all.filter((session) => belongs(session, selected))} pending={sessions.isPending}
       onDisconnect={() => { void disconnectSelected(); }} note={disconnectNote} />
-    : dispatch.isPending ? <p className="oc-agent-state oc-resource-muted" aria-busy="true">正在读取 Agent…</p>
+    : dispatch.isPending ? <Skeleton variant="page" label="正在读取 Agent" />
     : <div className="oc-agent-state" role="alert"><p>找不到这个 Agent，它的连接可能已被撤销。</p>
       <button type="button" onClick={() => onNavigate(CONNECTED_HREF)}>回到全部 Agent</button></div>;
 

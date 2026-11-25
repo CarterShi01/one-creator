@@ -3,10 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
 import { TASK_STATUS_LABEL, type ProjectTask, type TaskContextDocument, type TaskMutationRequest, type TaskStatus } from "@oc/contract/task";
-import { ComboBox, VirtualList } from "@/ui/primitives";
+import { ComboBox, Skeleton, VirtualList } from "@/ui/primitives";
 import { ViewNavigation } from "@/ui";
 import {
-  instantLabel, invalidateAfterReceipt, queryKeys, spaceQueries, taskProjectLabel, useSeen, workApi, workQueries,
+  instantLabel, invalidateAfterReceipt, queryKeys, spaceQueries, taskProjectLabel, useAfterPrimary, useReadsSettled, useSeen, workApi, workQueries,
 } from "@/query";
 import type { ActionTarget } from "@/query";
 import { confirmAndCall, registerDirectActions, ResourceEmpty, ResourcePage } from "../resource";
@@ -43,9 +43,9 @@ function failure(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-/** Every visible Project, for the filter and the create form. */
-export function useProjectOptions(): readonly ProjectCard[] {
-  const index = useQuery(spaceQueries.index("", ""));
+/** Every visible Project, for the filter and the create form. `enabled` holds the read back on a first open. */
+export function useProjectOptions(enabled = true): readonly ProjectCard[] {
+  const index = useQuery({ ...spaceQueries.index("", ""), enabled });
   return index.data?.projects ?? [];
 }
 
@@ -110,7 +110,7 @@ function Board({ route, onNavigate }: { readonly route: RouteSnapshot; readonly 
       const card = (task: ProjectTask) => <TaskCard key={task.id} task={task} selected={false} filtered={Boolean(project)}
         onOpen={() => onNavigate(workHref({ project: project || undefined, q: query || undefined, task: task.id }))} />;
       return <section key={status}><header><strong>{statusLabel[status]}</strong><span>{column.isPending ? "…" : <>{rows.length}{total > rows.length ? ` / ${total}` : ""}</>}</span></header>
-        {column.isPending ? <p aria-live="polite">正在读取本列…</p> : column.isError ? <p role="alert">本列暂时读不到。</p> : null}
+        {column.isPending ? <Skeleton rows={3} label="正在读取本列…" /> : column.isError ? <p role="alert">本列暂时读不到。</p> : null}
         {rows.length > 100 ? <VirtualList items={rows} itemKey={(task) => task.id} label="任务" estimateSize={100} restorationKey={`work:${status}`}>{card}</VirtualList> : rows.map(card)}
         {column.hasNextPage ? <button className="oc-m5-load-more" type="button" disabled={column.isFetchingNextPage} onClick={() => void column.fetchNextPage()}>{column.isFetchingNextPage ? "正在加载…" : "加载本列更多"}</button> : null}
       </section>;
@@ -319,12 +319,15 @@ function NoteForm({ task, steer, onDone }: {
   </form>;
 }
 
-function CreateTaskDialog({ project, projects, onDone, onCreated, onNavigate }: {
+function CreateTaskDialog({ project, projects: known, onDone, onCreated, onNavigate }: {
   readonly project: string; readonly projects: readonly ProjectCard[]; readonly onDone: () => void; readonly onCreated: (id: string) => void;
   readonly onNavigate: (href: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The form needs the Project list even if the page has not read it yet.
+  const read = useProjectOptions();
+  const projects = read.length ? read : known;
   return <>
     <CreateTask defaultProject={project} projects={projects} busy={busy} onCancel={onDone} onNavigate={(href) => { onDone(); onNavigate(href); }} onCreate={(request, target) => {
       setBusy(true); setError("");
@@ -345,10 +348,14 @@ function CreateTaskDialog({ project, projects, onDone, onCreated, onNavigate }: 
 export function WorkPage({ surfaceId, route, onNavigate }: {
   readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void;
 }) {
-  const projects = useProjectOptions();
   const view: WorkView = surfaceId === "work.dag" ? "dag" : "board";
   const objectId = view === "board" ? route.params.task ?? "" : route.params.sel ?? "";
   const object = useQuery({ ...workQueries.task(objectId), enabled: Boolean(objectId) });
+  // The Project list only fills the filter: on a first open the board (or the open
+  // Task) is read first, and the list follows once that has answered.
+  const boardSettled = useReadsSettled(queryKeys.work.board());
+  const primarySettled = objectId ? !object.isPending : view === "board" ? boardSettled : true;
+  const projects = useProjectOptions(useAfterPrimary(primarySettled));
   const dag = useQuery({ ...workQueries.dag(route.params.task ?? ""), enabled: view === "dag" && Boolean(objectId) && /^\d+$/.test(route.params.task ?? "") });
   const task = object.data;
   const target: ActionTarget | undefined = objectId ? { kind: "task", id: objectId, title: task?.title ?? `#${objectId}` } : undefined;
@@ -460,7 +467,7 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
     root: objectId === dag.data.root_id,
   } : undefined;
   const opened = !objectId ? null
-    : object.isPending ? <p className="oc-work-state oc-resource-muted" aria-busy="true">正在读取任务…</p>
+    : object.isPending ? <Skeleton variant="page" label="正在读取任务" />
     : object.isError && !task ? <div className="oc-work-state" role="alert"><h1>这件任务没有读到</h1><p>{failure(object.error, "请检查任务是否仍然存在。")}</p></div>
     : task ? <TaskObject task={task} mode={view === "dag" ? "dag" : "board"} relation={relation} filter={route.params.project || undefined} onNavigate={onNavigate} /> : null;
   return <ResourcePage module="work" target={target} label="工作" onNavigate={onNavigate}

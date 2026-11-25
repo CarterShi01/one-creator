@@ -6,7 +6,7 @@ import type { InstanceUpdate, InstanceUpdatePhase } from "@oc/contract/instance-
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { F10SettingsAdmission } from "@/floorplans";
 import { IdentityBand } from "@/ui";
-import { Dialog } from "@/ui/primitives";
+import { Dialog, SkeletonText } from "@/ui/primitives";
 import { queryKeys, safeOrigin, serverInfoQueries, systemApi, systemQueries } from "@/query";
 import { AddressEditor, CertificateLine, day } from "./instance-address";
 import "./overview-surface.css";
@@ -60,7 +60,7 @@ export function HostOverviewSurface({ route, onNavigate }: { readonly route: Rou
   const place = local ? "这台电脑" : host ?? "你自己的服务器";
   const busy = update.data ? working.has(update.data.phase) : false;
 
-  const location = address.isPending ? <dd>正在读取…</dd>
+  const location = address.isPending ? <dd><SkeletonText label="正在读取主机位置" width="14em" /></dd>
     : !address.data ? <dd>暂时读不到这台主机的位置。<button type="button" className="quiet" onClick={() => void address.refetch()}>重新读取</button></dd>
     : local ? <dd><strong>这台电脑</strong><small>只有这台电脑上的应用和 Agent 能访问，不对外开放任何端口。</small>
       {address.data.origin ? <small><code>{address.data.origin}</code></small> : null}
@@ -74,7 +74,7 @@ export function HostOverviewSurface({ route, onNavigate }: { readonly route: Rou
         ? <small role="alert">上一次换到 <code>{address.data.last_change.public_host}</code> 没有成功：{address.data.last_change.error}</small> : null}
     </dd>;
 
-  const version = update.isPending ? <dd>正在读取…</dd>
+  const version = update.isPending ? <dd><SkeletonText label="正在读取版本" width="10em" /></dd>
     : !update.data ? <dd>暂时读不到版本。<button type="button" className="quiet" onClick={() => void update.refetch()}>重新读取</button></dd>
     : local ? <dd><strong>OC {update.data.current_version ?? "—"}</strong><small>随 OC 应用一起更新，不需要单独操作。</small></dd>
     : <dd><strong>OC {update.data.current_version ?? "—"}</strong>

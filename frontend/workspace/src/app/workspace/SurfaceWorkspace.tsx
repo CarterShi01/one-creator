@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { formatRoute, resolveSurface, surfaceSupportsPlatform, type RouteSnapshot } from "@frontend/frontend-core";
 import { AppSettingsSurface, AutomationHubSurface, ConnectionSurface, M6SystemSurface, ProjectsPage, appSettingsLabel } from "@/surfaces";
-import { UnsupportedSurfaceHandoff } from "@/ui";
+import { Skeleton, UnsupportedSurfaceHandoff } from "@/ui";
 import { useSeen } from "@/query";
 import { breadcrumbFor, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
@@ -43,7 +43,7 @@ export function SurfaceWorkspace({ route, active }: {
   const isAppSettings = surface.surfaceId === "app.settings";
   const isConnection = surface.surfaceId === "app.connection";
   const isWork = surface.surfaceId.startsWith("work.");
-  const fallback = <section className="oc-next-recovery" aria-busy="true"><h1>正在载入工作面</h1><p>当前位置与服务端权限保持不变。</p></section>;
+  const fallback = <section className="oc-next-surface-loading"><Skeleton variant="page" label="正在载入工作面" /></section>;
   const props = { surfaceId: surface.surfaceId, route, onNavigate: navigateWorkspace };
   return <div className="oc-next-surface" data-workspace-surface={surface.surfaceId}>
     {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong></header> : null}

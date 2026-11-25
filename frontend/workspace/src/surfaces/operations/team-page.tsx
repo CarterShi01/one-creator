@@ -4,6 +4,7 @@ import type { RouteSnapshot } from "@frontend/frontend-core";
 import { parseTeamGraphVersion, type TeamCandidateMember, type TeamGraphVersion } from "@oc/contract/team-tree";
 import { invalidateAfterReceipt, operationsApi, operationsQueries, queryKeys, useSeen } from "@/query";
 import type { ActionTarget } from "@/query";
+import { Skeleton } from "@/ui";
 import { registerDirectActions, ResourceEmpty, ResourcePage } from "../resource";
 import type { DirectActionContext, DirectActionHandler } from "../resource";
 import { DisclosurePath, ProcedureDocument, ToolInputContract } from "./capability-detail";
@@ -299,7 +300,7 @@ export function TeamPage({ route, onNavigate }: {
   const failed = roster.isError && !roster.data ? failure(roster.error, "团队目录暂时读不到。") : "";
   const list = failed ? <div role="alert" className="oc-team-state"><h2>团队目录暂时读不到</h2><p>{failed}</p>
     <button type="button" onClick={() => { void roster.refetch(); }}>重新读取</button></div>
-    : loading ? <p className="oc-resource-muted" aria-busy="true">正在读取团队…</p>
+    : loading ? <Skeleton label="正在读取团队" rows={6} />
     : !members.length ? <ResourceEmpty title="团队里还没有成员" />
     : <MemberGroups members={members} query={query} selected={name} narrow={Boolean(name)} onOpen={(next) => onNavigate(memberHref(next))} />;
 
@@ -313,7 +314,7 @@ export function TeamPage({ route, onNavigate }: {
 
   const object = !name ? null
     : selected ? <MemberObject member={selected} loading={!selected.candidate && tree.isPending} />
-    : loading ? <p className="oc-team-state oc-resource-muted" aria-busy="true">正在读取成员…</p>
+    : loading ? <Skeleton variant="page" label="正在读取成员" />
     : <div className="oc-team-state" role="alert"><p>找不到这个成员，它可能已被改名或移除。</p>
       <button type="button" onClick={() => onNavigate("/cockpit?v=team")}>回到整个团队</button></div>;
 

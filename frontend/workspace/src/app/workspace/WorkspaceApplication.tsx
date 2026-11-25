@@ -11,6 +11,7 @@ import { useCommandPaletteOpen, useNavigationCommands } from "./commands";
 import { WorkspaceCommandPalette } from "../chrome/WorkspaceCommandPalette";
 import { currentCacheIdentity } from "../../query/persistence";
 import { useWorkspaceHistory } from "./history";
+import { WorkspaceShellPlaceholder } from "./WorkspacePlaceholder";
 import { peekRequestEpoch } from "../../platform/request-context";
 
 export interface WorkspaceShellProps {
@@ -92,7 +93,8 @@ export function WorkspaceApplication({ shell }: { readonly shell: ComponentType<
   }, [refetchPrincipal]);
   if (connection.compatibilityError) return <main className="oc-next-recovery" role="alert"><h1>服务端版本暂不兼容</h1><p>{connection.compatibilityError}</p><button type="button" onClick={() => { void getPlatformBridge().openConnection({ recovery: true }); }}>检查连接</button></main>;
   if (connection.transitioning) return <main className="oc-next-recovery" aria-busy={!principal.isError}><h1>正在确认当前账号</h1><p>连接或账号已改变，旧内容已隐藏。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button>{getPlatformBridge().capabilities.connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection({ recovery: true }); }}>检查连接</button> : null}</main>;
-  if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
+  // The frame only: no navigation, names or data until the session is verified.
+  if (principal.isPending) return <WorkspaceShellPlaceholder />;
   if (principal.isError && !principal.data) return <main className="oc-next-recovery"><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button>{getPlatformBridge().capabilities.connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>连接设置</button> : null}</main>;
   if (principal.data.login_required && !principal.data.authed) return <AdmissionGate />;
   const principalScope = `${currentCacheIdentity()?.server ?? window.location.origin}:${principal.data.principal?.kind ?? "account"}:${principal.data.principal?.id ?? principal.data.user ?? "anonymous"}`;

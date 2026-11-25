@@ -11,7 +11,7 @@ import {
 } from "@/query";
 import { AccessibleTree, HistoryTimeline, IdentityBand, LineDiffView, MarkdownView, isMarkdownPath, type AccessibleTreeRow } from "@/ui";
 import "./files-surface.css";
-import { ContextMenu, Dialog, type MenuItem } from "@/ui/primitives";
+import { ContextMenu, Dialog, Skeleton, type MenuItem } from "@/ui/primitives";
 import { FileDropReview } from "@/ui/patterns/FileDropReview";
 
 // Team versions have no page of their own since 治理 was removed (2026-11); link to the Team.
@@ -453,13 +453,13 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
     return out;
   }, [branches, expanded, expandedDirs, kind, localPath, parent, path]);
 
-  if (root.isPending) return <section className="oc-m6-system-state" role="status"><h1>正在读取空间</h1><p>不会用上次的结果填补当前未知。</p></section>;
+  if (root.isPending) return <section className="oc-m6-system-state"><Skeleton label="正在读取空间" rows={8} /></section>;
   if ((root.isError && root.data === undefined)) return <section className="oc-m6-system-state" role="alert"><h1>空间文件没有到达</h1><p>{textError(root.error)}</p><button type="button" onClick={() => void root.refetch()}>重新读取</button></section>;
 
   const hint = readOnlyHint(path);
   const missing = Boolean(path) && parentListing.isSuccess && !selectedEntry && (listing.isError && listing.data === undefined);
   const folderView = kind === "dir" && !missing;
-  const listingBody = listing.isPending ? <p aria-busy="true" className="oc-files-empty">正在读取文件夹…</p>
+  const listingBody = listing.isPending ? <Skeleton label="正在读取文件夹" rows={6} />
     : (listing.isError && listing.data === undefined) ? <p role="alert" className="oc-files-empty">{textError(listing.error)}<button type="button" onClick={() => void listing.refetch()}>重新读取</button></p>
     : <FileList entries={entries} actors={actors} selected={selected} filter={filter} onSelect={select} onOpen={open} onUp={up} onMenu={menuFor} />;
   const shown = filter.trim() ? entries.filter((entry) => entry.name.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())).length : entries.length;

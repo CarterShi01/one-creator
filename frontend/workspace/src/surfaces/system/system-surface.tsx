@@ -10,7 +10,7 @@ import { EvidenceFooter, IdentityBand, ViewSwitcher } from "@/ui";
 import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
 import "./system-surface.css";
 import { FilesSurface } from "./files-surface";
-import { Dialog } from "@/ui/primitives";
+import { Dialog, Skeleton } from "@/ui/primitives";
 import { StatusTabs } from "./status-tabs";
 import { HostOverviewSurface } from "./overview-surface";
 
@@ -40,6 +40,7 @@ function healthState(item: StorageHealthItem): "healthy" | "unavailable" | "fail
 const stateLabels = { healthy: "正常", empty: "空", unavailable: "不可达", failure: "异常", unknown: "未知" } as const;
 
 function SurfaceState({ pending, error, retry }: { readonly pending: boolean; readonly error?: unknown; readonly retry: () => void }) {
+  if (pending && !error) return <section className="oc-m6-system-state"><Skeleton variant="page" label="正在读取" /></section>;
   return <section className="oc-m6-system-state" role={error ? "alert" : "status"}>
     <h1>{error ? "没有读到" : "正在读取…"}</h1><p>{error ? textError(error) : "读到之前不会拿旧的结果来顶替。"}</p>
     {!pending && error ? <button type="button" onClick={retry}>重新读取</button> : null}</section>;

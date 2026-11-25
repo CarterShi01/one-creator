@@ -6,3 +6,5 @@ export type { MenuItem } from "./overlays";
 export { VirtualList } from "./VirtualList";
 export { SplitPane } from "./SplitPane";
 export { InlineEdit } from "./InlineEdit";
+export { Skeleton, SkeletonText } from "./Skeleton";
+export type { SkeletonVariant } from "./Skeleton";

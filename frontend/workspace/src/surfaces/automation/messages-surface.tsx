@@ -3,9 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { Answerable, AutomationOverview, HubMessage, WaitingOn } from "@oc/contract/automation";
 import { F1AttentionWorklist } from "@/floorplans";
-import { EvidenceFooter, IdentityBand } from "@/ui";
+import { EvidenceFooter, IdentityBand, Skeleton } from "@/ui";
 import { ComboBox, VirtualList } from "@/ui/primitives";
-import { hubApi, hubQueries, instantLabel, invalidateAfterReceipt, messageTarget, queryKeys, taskDetailHref, taskProjectLabel } from "@/query";
+import { hubApi, hubQueries, instantLabel, invalidateAfterReceipt, messageTarget, queryKeys, taskDetailHref, taskProjectLabel, useAfterPrimary } from "@/query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { messageDispositionMutation } from "@/query/message.mutations";
 import { ModuleActions } from "../actions";
@@ -131,8 +131,10 @@ export function MessagesSurface({ route, navigation, onNavigate, showBrowserPush
   const filter = route.params.f ?? "you";
   const kind = route.params.tag ?? "";
   const page = useQuery(hubQueries.messages(filter, kind));
-  const overview = useQuery(hubQueries.overview());
-  if (page.isPending) return <section className="oc-m6-today-state" aria-busy="true"><h1>正在读取消息</h1></section>;
+  // The totals and the type list only label the page: read them after the messages.
+  const labelsReady = useAfterPrimary(!page.isPending);
+  const overview = useQuery({ ...hubQueries.overview(), enabled: labelsReady });
+  if (page.isPending) return <section className="oc-m6-today-state">{navigation}<Skeleton label="正在读取消息" rows={6} /></section>;
   if (page.isError && page.data === undefined) return <section className="oc-m6-today-state" role="alert"><h1>消息暂时读取不到</h1><p>{page.error instanceof Error ? page.error.message : "连接失败"}</p><button type="button" onClick={() => void page.refetch()}>重新读取</button></section>;
   const rows = page.data.messages;
   const selected = route.params.msg ? rows.find((item) => item.message.message_id === route.params.msg) : undefined;

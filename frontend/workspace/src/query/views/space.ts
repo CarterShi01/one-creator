@@ -81,6 +81,32 @@ export async function spaceIndexPage(reader: OcReader, principal: ViewPrincipal,
 
 const SPACE_ID = /^[A-Za-z0-9._~-]{1,128}$/;
 
+export interface ProjectTaskCounts {
+  readonly running: number;
+  readonly blocked: number;
+  readonly ready: number;
+  readonly todo: number;
+}
+
+/**
+ * The four Task totals shown on one Project's header. Its own read, so the
+ * Project's facts never wait for them. A board this OC does not serve counts
+ * as no Tasks.
+ */
+export async function projectTaskCounts(reader: OcReader, id: string, signal?: AbortSignal): Promise<ProjectTaskCounts> {
+  if (!SPACE_ID.test(id)) throw rejected(404, "not_found");
+  const encoded = encodeURIComponent(id);
+  const [running, blocked, ready, todo] = await Promise.all(
+    ["running", "blocked", "ready", "todo"].map((status) => reader.get(
+      // Every Task of the Project, not only Root affairs: the labels count Tasks.
+      `/v1/work/board?project=${encoded}&status=${status}&limit=1&level=all`, signal,
+    ).catch((error) => (statusOf(error) === 404 ? null : Promise.reject(error)))),
+  );
+  const total = (row: unknown) => row != null && typeof row === "object"
+    && !Array.isArray(row) ? Number((row as Record<string, unknown>).total) || 0 : 0;
+  return { running: total(running), blocked: total(blocked), ready: total(ready), todo: total(todo) };
+}
+
 /** `/api/space/:kind/:id[?scope=identity]`: one Space object page. */
 export async function spaceResourcePage(
   reader: OcReader,
@@ -92,29 +118,13 @@ export async function spaceResourcePage(
   if (!SPACE_ID.test(id)) throw rejected(404, "not_found");
   const projectResource = kind === "project";
   const identityOnly = projectResource && scope === "identity";
-  const value = await readAuthorityResources(reader, principal, spaceObjectResources(kind));
+  // The authorities and the Task totals are independent reads: start them together.
+  const [value, taskCounts] = await Promise.all([
+    readAuthorityResources(reader, principal, spaceObjectResources(kind)),
+    projectResource && !identityOnly ? projectTaskCounts(reader, id) : Promise.resolve(null),
+  ]);
   const page = resourcePageOf(value, kind, id);
   if (projectResource && !identityOnly) {
-    let taskCounts: { running: number; blocked: number; ready: number; todo: number } | null = null;
-    try {
-      const encoded = encodeURIComponent(id);
-      const [runningValue, blockedValue, readyValue, todoValue] = await Promise.all(
-        ["running", "blocked", "ready", "todo"].map((status) => reader.get(
-          // Every Task of the Project, not only Root affairs: the labels count Tasks.
-          `/v1/work/board?project=${encoded}&status=${status}&limit=1&level=all`,
-        ).catch((error) => (statusOf(error) === 404 ? null : Promise.reject(error)))),
-      );
-      const total = (row: unknown) => row != null && typeof row === "object"
-        && !Array.isArray(row) ? Number((row as Record<string, unknown>).total) || 0 : 0;
-      taskCounts = {
-        running: total(runningValue),
-        blocked: total(blockedValue),
-        ready: total(readyValue),
-        todo: total(todoValue),
-      };
-    } catch (error) {
-      if (statusOf(error) !== 404) throw error;
-    }
     page.projects = page.projects.map((group) => ({
       ...group,
       projects: group.projects.map((project) => project.slug === id

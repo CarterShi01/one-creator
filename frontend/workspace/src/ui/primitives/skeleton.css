@@ -1,0 +1,39 @@
+/* Placeholders for content on its way. They appear only after a short delay,
+   so a read that answers quickly never flashes them, and they stay still for
+   people who ask for reduced motion. */
+.oc-skeleton { display: block; min-width: 0; padding-block: var(--oc-space-2); animation: oc-skeleton-in var(--oc-motion-standard) ease-out 160ms both; }
+.oc-skeleton__blocks { display: grid; gap: var(--oc-space-3); }
+.oc-skeleton[data-variant="cards"] .oc-skeleton__blocks { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--oc-space-4); }
+.oc-skeleton[data-variant="board"] .oc-skeleton__blocks { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--oc-space-4); }
+.oc-skeleton[data-variant="lines"] .oc-skeleton__blocks { gap: var(--oc-space-2); }
+.oc-skeleton__blocks > i,
+.oc-skeleton-text {
+  display: block;
+  border-radius: var(--oc-radius-medium);
+  background: var(--oc-color-selected);
+  animation: oc-skeleton-pulse 1.1s ease-in-out infinite alternate;
+}
+.oc-skeleton__blocks > i[data-shape="row"] { height: 44px; }
+.oc-skeleton__blocks > i[data-shape="card"] { height: 128px; border-radius: var(--oc-radius-large); }
+.oc-skeleton__blocks > i[data-shape="column"] { height: 220px; border-radius: var(--oc-radius-large); }
+.oc-skeleton__blocks > i[data-shape="line"] { height: 12px; }
+.oc-skeleton__blocks > i[data-shape="line-short"],
+.oc-skeleton__blocks > i[data-shape="line"][data-short] { width: 62%; height: 12px; }
+.oc-skeleton__blocks > i[data-shape="row"][data-short] { width: 86%; }
+.oc-skeleton__blocks > i[data-shape="title"] { width: 38%; height: 22px; margin-bottom: var(--oc-space-1); }
+.oc-skeleton__blocks > i[data-shape="block"] { height: 120px; border-radius: var(--oc-radius-large); }
+.oc-skeleton-text { position: relative; display: inline-block; max-width: 100%; height: 0.9em; vertical-align: middle; }
+
+@keyframes oc-skeleton-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes oc-skeleton-pulse { from { opacity: 0.55; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-skeleton { animation: none; }
+  .oc-skeleton__blocks > i,
+  .oc-skeleton-text { animation: none; }
+}
+
+@media (forced-colors: active) {
+  .oc-skeleton__blocks > i,
+  .oc-skeleton-text { border: 1px solid GrayText; background: transparent; }
+}

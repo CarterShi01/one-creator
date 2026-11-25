@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { spaceIndexPage, spaceResourcePage } from "../../src/query/views/space.ts";
+import { projectTaskCounts, spaceIndexPage, spaceResourcePage } from "../../src/query/views/space.ts";
 import { actionCatalog, allowedAccess } from "../../src/query/views/routes.ts";
 import { taskBoardColumnPage } from "../../src/query/views/work.ts";
 
@@ -60,6 +60,31 @@ test("project resource page counts board totals", async () => {
   assert.equal(alpha.blocked, 1);
   assert.equal(alpha.ready, 1);
   assert.equal(alpha.todo, 3);
+});
+
+test("a project's Task totals are their own read and start with its authorities, not after them", async () => {
+  const order = [];
+  let releaseProjects;
+  const projectsGate = new Promise((resolve) => { releaseProjects = resolve; });
+  const reader = fakeReader({
+    "/v1/projects": async () => { order.push("projects"); await projectsGate; return projects; },
+    "/v1/team/roster": { roles: [] },
+    "/v1/work/board": (path) => { order.push("board"); return { total: path.includes("status=blocked") ? 4 : 0 }; },
+  });
+  const pending = spaceResourcePage(reader, founder, "project", "alpha");
+  await new Promise((resolve) => setImmediate(resolve));
+  // The four board reads went out while the Project authority was still unanswered.
+  assert.equal(order.filter((name) => name === "board").length, 4);
+  releaseProjects();
+  const alpha = (await pending).projects.flatMap((group) => group.projects).find((row) => row.slug === "alpha");
+  assert.equal(alpha.blocked, 4);
+
+  const counts = await projectTaskCounts(fakeReader({ "/v1/work/board": { total: 2 } }), "alpha");
+  assert.deepEqual(counts, { running: 2, blocked: 2, ready: 2, todo: 2 });
+  // A board this OC does not serve counts as no Tasks, as before.
+  const missing = Object.assign(new Error("gone"), { status: 404 });
+  assert.deepEqual(await projectTaskCounts(fakeReader({ "/v1/work/board": missing }), "alpha"), { running: 0, blocked: 0, ready: 0, todo: 0 });
+  await assert.rejects(projectTaskCounts(fakeReader({}), "../x"), (error) => error.status === 404);
 });
 
 test("task board keeps Panel query bounds and maps to the root-level work board", async () => {

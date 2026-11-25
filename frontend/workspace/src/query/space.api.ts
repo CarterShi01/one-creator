@@ -4,7 +4,7 @@ import type { ProjectDocumentBody, ProjectDocumentListing, ProjectLifecycleActio
 import type { KnowledgePromotionDetail, KnowledgePromotionPage } from "@oc/contract/project-knowledge";
 import { apiClient } from "./api-client";
 import { currentPrincipal, operationReader } from "./views/client";
-import { spaceIndexPage, spacePage, spaceResourcePage } from "./views/space";
+import { projectTaskCounts, spaceIndexPage, spacePage, spaceResourcePage } from "./views/space";
 import {
   decideKnowledgePromotion, knowledgePromotion,
   knowledgePromotions, listProjectResources, mutateProjectResource,
@@ -20,6 +20,7 @@ export const spaceApi = {
   resource: async (kind: "project" | "role" | "team-resource" | "infra", id: string,
                    scope?: "identity", signal?: AbortSignal): Promise<ResourcePage> =>
     spaceResourcePage(operationReader(), await currentPrincipal(signal), kind, id, scope),
+  taskCounts: (project: string, signal?: AbortSignal) => projectTaskCounts(operationReader(), project, signal),
   resources: (project: string, path = "", signal?: AbortSignal) =>
     listProjectResources<ProjectDocumentListing>(operationReader(), project, path, signal),
   resourceBody: (project: string, ref: string, signal?: AbortSignal) =>
