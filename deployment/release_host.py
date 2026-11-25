@@ -33,6 +33,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -53,7 +54,8 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 _MAX_METADATA_BYTES = 64 * 1024
 _MAX_ARTIFACT_BYTES = 2 * 1024 ** 3
 _CURL_PARALLEL_THRESHOLD = 8 * 1024 * 1024
-_CURL_PARALLEL_RANGES = 8
+_CURL_PARALLEL_RANGES = 16
+_CURL_RANGE_ATTEMPTS = 8
 
 
 class ReleaseHostError(RuntimeError):
@@ -354,54 +356,91 @@ def _fetch_with_curl(curl: str, url: str, sink: Any, *, expected_size: int) -> d
 def _fetch_curl_range(curl: str, url: str, directory: Path, index: int,
                       start: int, end: int, total: int) -> tuple[Path, bool, bool]:
     segment = directory / f"{index:02d}.part"
-    headers_file = directory / f"{index:02d}.headers"
     length = end - start + 1
-    command = [
-        curl,
-        "--fail",
-        "--silent",
-        "--show-error",
-        "--proto", "=https",
-        "--tlsv1.2",
-        "--max-filesize", str(length),
-        "--range", f"{start}-{end}",
-        "--dump-header", str(headers_file),
-        "--output", str(segment),
-        "--", url,
-    ]
-    try:
-        completed = subprocess.run(command, stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.PIPE, check=False)
-    except OSError as error:
-        raise ReleaseHostError(f"public file is not retrievable: {url}") from error
-    if completed.returncode != 0:
-        detail = completed.stderr.decode("utf-8", "replace").strip()
+    immutable = True
+    hardened = True
+    last_detail = ""
+    for attempt in range(_CURL_RANGE_ATTEMPTS):
+        received = segment.stat().st_size if segment.exists() else 0
+        if received == length:
+            break
+        if received < 0 or received > length:
+            raise ReleaseHostError(f"public range exceeds its bound: {url}")
+        current = start + received
+        remaining = end - current + 1
+        attempt_file = directory / f"{index:02d}.{attempt:02d}.part"
+        headers_file = directory / f"{index:02d}.{attempt:02d}.headers"
+        command = [
+            curl,
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--proto", "=https",
+            "--tlsv1.2",
+            "--connect-timeout", "20",
+            "--speed-limit", "1024",
+            "--speed-time", "45",
+            "--max-time", "420",
+            "--max-filesize", str(remaining),
+            "--range", f"{current}-{end}",
+            "--dump-header", str(headers_file),
+            "--output", str(attempt_file),
+            "--", url,
+        ]
+        try:
+            completed = subprocess.run(command, stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.PIPE, check=False)
+        except OSError as error:
+            raise ReleaseHostError(f"public file is not retrievable: {url}") from error
+        last_detail = completed.stderr.decode("utf-8", "replace").strip()
+        try:
+            attempt_size = attempt_file.lstat().st_size
+        except FileNotFoundError:
+            attempt_size = 0
+        if attempt_size:
+            try:
+                status, headers = _curl_response_headers(
+                    headers_file.read_text(encoding="iso-8859-1"), url,
+                )
+            except OSError as error:
+                raise ReleaseHostError(f"public file returned no valid HTTP response: {url}") from error
+            if status != 206:
+                raise ReleaseHostError(f"public range did not return 206: {url}")
+            if headers.get("content-range", "") != f"bytes {current}-{end}/{total}":
+                raise ReleaseHostError(f"public file returned the wrong byte range: {url}")
+            try:
+                content_length = int(headers.get("content-length", ""))
+            except ValueError as error:
+                raise ReleaseHostError(f"public range has no valid Content-Length: {url}") from error
+            if content_length != remaining:
+                raise ReleaseHostError(f"public range has the wrong declared size: {url}")
+            info = attempt_file.lstat()
+            if (not attempt_file.is_file() or attempt_file.is_symlink() or info.st_nlink != 1
+                    or attempt_size > remaining):
+                raise ReleaseHostError(f"public range exceeds its bound: {url}")
+            with attempt_file.open("rb") as source, segment.open("ab") as target:
+                shutil.copyfileobj(source, target, 1024 * 1024)
+            cache = headers.get("cache-control", "").lower()
+            immutable = immutable and "immutable" in cache
+            hardened = hardened and bool(headers.get("strict-transport-security")) \
+                and headers.get("x-content-type-options", "").lower() == "nosniff"
+        attempt_file.unlink(missing_ok=True)
+        headers_file.unlink(missing_ok=True)
+        received = segment.stat().st_size if segment.exists() else 0
+        if received == length:
+            break
+        if completed.returncode == 0:
+            raise ReleaseHostError(f"public range ended before its declared size: {url}")
+        if attempt + 1 < _CURL_RANGE_ATTEMPTS:
+            time.sleep(min(attempt + 1, 3))
+    else:
         raise ReleaseHostError(f"public file is not retrievable: {url}"
-                               + (f" ({detail})" if detail else ""))
-    try:
-        status, headers = _curl_response_headers(
-            headers_file.read_text(encoding="iso-8859-1"), url,
-        )
-    except OSError as error:
-        raise ReleaseHostError(f"public file returned no valid HTTP response: {url}") from error
-    if status != 206:
-        raise ReleaseHostError(f"public range did not return 206: {url}")
-    if headers.get("content-range", "") != f"bytes {start}-{end}/{total}":
-        raise ReleaseHostError(f"public file returned the wrong byte range: {url}")
-    try:
-        content_length = int(headers.get("content-length", ""))
-    except ValueError as error:
-        raise ReleaseHostError(f"public range has no valid Content-Length: {url}") from error
-    if content_length != length:
-        raise ReleaseHostError(f"public range has the wrong declared size: {url}")
+                               + (f" ({last_detail})" if last_detail else ""))
     info = segment.lstat()
     if (not segment.is_file() or segment.is_symlink() or info.st_nlink != 1
             or info.st_size != length):
         raise ReleaseHostError(f"public range ended before its declared size: {url}")
-    cache = headers.get("cache-control", "").lower()
-    hardened = (bool(headers.get("strict-transport-security"))
-                and headers.get("x-content-type-options", "").lower() == "nosniff")
-    return segment, "immutable" in cache, hardened
+    return segment, immutable, hardened
 
 
 def _fetch_with_curl_ranges(curl: str, url: str, sink: Any, *, expected_size: int,
