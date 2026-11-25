@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect } from "react";
 import { formatRoute, resolveSurface, surfaceSupportsPlatform, type RouteSnapshot } from "@frontend/frontend-core";
-import { AutomationHubSurface, M6SystemSurface, ProjectsPage } from "@/surfaces";
+import { AppSettingsSurface, AutomationHubSurface, ConnectionSurface, M6SystemSurface, ProjectsPage, appSettingsLabel } from "@/surfaces";
 import { UnsupportedSurfaceHandoff } from "@/ui";
 import { useSeen } from "@/query";
-import { activeNavigationLeaf, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
+import { breadcrumbFor, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
 import { currentSurfacePlatform, getWorkspacePresentation } from "@/platform/presentation";
 import { navigateWorkspace } from "./workspace-route";
@@ -15,12 +15,11 @@ const WorkPage = lazy(() => import("@/surfaces/work").then((module) => ({ defaul
 
 export function SurfaceWorkspace({ route, active }: {
   readonly route: RouteSnapshot;
-  readonly active: DomainId;
+  readonly active: DomainId | null;
 }) {
   const surface = resolveSurface(formatRoute(route));
-  const domain = navigationBranches.find((item) => item.id === active) ?? navigationBranches[0]!;
-  const item = activeNavigationLeaf(domain, surface.surfaceId);
-  const title = item ? `${domain.label} / ${item.label}` : domain.label;
+  const crumbs = breadcrumbFor(navigationBranches, active, surface.surfaceId);
+  const title = surface.surfaceId === "app.settings" ? appSettingsLabel() : crumbs.map((node) => node.label).join(" / ") || PRODUCT_NAME;
   const desktop = getWorkspacePresentation() === "desktop";
   // Opening 系统 clears its unseen-change dot (自动化 clears its own).
   useSeen("system", active === "system" ? "oc-app://system" : null);
@@ -38,15 +37,19 @@ export function SurfaceWorkspace({ route, active }: {
   }
   const isM5Space = surface.surfaceId.startsWith("projects.");
   const isAutomation = surface.surfaceId.startsWith("automation.");
-  const isM6System = ["system.files", "system.settings", "system.health"].includes(surface.surfaceId);
+  const isM6System = ["system.overview", "system.files", "system.members", "system.health"].includes(surface.surfaceId);
   const isM8Operations = surface.surfaceId.startsWith("team.") || surface.surfaceId === "system.architecture";
   const isAgent = surface.surfaceId.startsWith("agent.");
+  const isAppSettings = surface.surfaceId === "app.settings";
+  const isConnection = surface.surfaceId === "app.connection";
   const isWork = surface.surfaceId.startsWith("work.");
   const fallback = <section className="oc-next-recovery" aria-busy="true"><h1>正在载入工作面</h1><p>当前位置与服务端权限保持不变。</p></section>;
   const props = { surfaceId: surface.surfaceId, route, onNavigate: navigateWorkspace };
   return <div className="oc-next-surface" data-workspace-surface={surface.surfaceId}>
     {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong></header> : null}
-    <SurfaceErrorBoundary resetKey={formatRoute(route)}>{isAgent ? <Suspense fallback={fallback}><AgentPage {...props} /></Suspense>
+    <SurfaceErrorBoundary resetKey={formatRoute(route)}>{isAppSettings ? <AppSettingsSurface route={route} onNavigate={navigateWorkspace} />
+      : isConnection ? <ConnectionSurface onNavigate={navigateWorkspace} />
+      : isAgent ? <Suspense fallback={fallback}><AgentPage {...props} /></Suspense>
       : isWork ? <Suspense fallback={fallback}><WorkPage {...props} /></Suspense>
       : isM8Operations ? <Suspense fallback={fallback}><M8OperationsSurface {...props} /></Suspense>
       : isAutomation ? <AutomationHubSurface {...props} showBrowserPushSetup={!desktop} />

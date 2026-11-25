@@ -57,12 +57,14 @@ test("the workspace leaves room for the macOS buttons and gives the window a str
   assert(darwin.some((line) => /__identity \{ -webkit-app-region: drag; \}/.test(line)));
   assert(darwin.some((line) => /__header \{ -webkit-app-region: drag; \}/.test(line)));
   assert(darwin.some((line) => /__header > \* \{ -webkit-app-region: no-drag; \}/.test(line)));
-  // Room for the buttons is kept only while macOS shows them: never in full screen.
-  const corner = darwin.filter((line) => /padding-left|display: none/.test(line));
-  assert.equal(corner.length, 3);
+  // Room for the buttons is kept only while macOS shows them: never in full screen. The top strip of the
+  // sidebar is the buttons' own and the host mark sits below it; collapsed, the mark steps aside.
+  const corner = darwin.filter((line) => /padding-left|padding-top|display: none|visibility: hidden|grid-template-rows/.test(line));
+  assert.equal(corner.length, 4);
   assert(corner.every((line) => line.startsWith("html:not([data-oc-fullscreen]) ")));
-  assert(corner.some((line) => /:not\(\[data-sidebar-collapsed="true"\]\) \.oc-desktop-workspace__identity \{ padding-left: 84px; \}/.test(line)));
+  assert(corner.some((line) => /:not\(\[data-sidebar-collapsed="true"\]\) \.oc-desktop-workspace__identity \{ align-items: start; padding-top: 40px; \}/.test(line)));
   assert(corner.some((line) => /data-sidebar-collapsed="true"\] \.oc-desktop-workspace__header \{ padding-left: 36px; \}/.test(line)));
+  assert(corner.some((line) => /data-sidebar-collapsed="true"\] \.oc-desktop-workspace__identity \.oc-host-mark \{ visibility: hidden; \}/.test(line)));
   const connection = fs.readFileSync(path.join(client, "connection", "connection.css"), "utf8");
   assert(connection.includes('html:not([data-oc-fullscreen]) .oc-connection[data-platform="darwin"] .oc-connection__header { padding-left: 88px; }'));
   // The Windows rules are the ones that were there before.

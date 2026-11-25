@@ -16,7 +16,7 @@ import { initializeWorkspacePresentation } from "@/platform/presentation";
 import { CONNECTION_PATH, createDesktopPlatformBridge } from "./platform-bridge";
 import { nativeFetch, nativeHost, operationHost } from "./native";
 import { ClientApplication } from "./App";
-import { DiagnosticsSettings } from "@/app/chrome/DiagnosticsPanel";
+import { DiagnosticsRequests } from "@/app/chrome/app-pages";
 import { flushQueryPersistence, initializeQueryPersistence } from "@/query/persistence";
 import { updateConnectionState } from "@/query/connection-state";
 import { initializeResourceChanges } from "@/query/resource-changes";
@@ -106,10 +106,10 @@ if (host) {
 
 createRoot(root).render(
   <StrictMode>
-    <DiagnosticsSettings>
+    <DiagnosticsRequests>
       <QueryClientProvider client={queryClient}>
         <ClientApplication host={host} />
       </QueryClientProvider>
-    </DiagnosticsSettings>
+    </DiagnosticsRequests>
   </StrictMode>,
 );

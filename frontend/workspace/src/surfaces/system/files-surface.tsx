@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import type { RouteSnapshot } from "@frontend/frontend-core";
@@ -9,9 +9,9 @@ import {
   spaceFileEditable, spaceFilesApi, spaceFilesQueries, spaceParent, spaceProject,
   type SpaceEntry, type SpaceFile, type SpaceHistoryEntry, type SpaceImportPreview, type SpaceImportReceipt,
 } from "@/query";
-import { AccessibleTree, EvidenceFooter, HistoryTimeline, IdentityBand, LineDiffView, MarkdownView, isMarkdownPath, type AccessibleTreeRow } from "@/ui";
+import { AccessibleTree, HistoryTimeline, IdentityBand, LineDiffView, MarkdownView, isMarkdownPath, type AccessibleTreeRow } from "@/ui";
 import "./files-surface.css";
-import { Dialog } from "@/ui/primitives";
+import { ContextMenu, Dialog, type MenuItem } from "@/ui/primitives";
 import { FileDropReview } from "@/ui/patterns/FileDropReview";
 
 // Team versions have no page of their own since 治理 was removed (2026-11); link to the Team.
@@ -65,39 +65,131 @@ function saveBytes(name: string, bytes: Uint8Array): Promise<boolean> {
   return Promise.resolve(true);
 }
 
-function Breadcrumb({ path, localPath, onNavigate }: { readonly path: string; readonly localPath: string | null; readonly onNavigate: (href: string) => void }) {
-  const [copied, setCopied] = useState<"" | "done" | "failed">("");
-  useEffect(() => setCopied(""), [path]);
-  const parts = path.split("/").filter(Boolean);
-  const copyValue = path || "/";
-  return <nav className="oc-files-breadcrumb" aria-label="当前路径">
-    <ol>
-      <li><a href={filesHref()} aria-current={!path ? "page" : undefined} onClick={(event) => { event.preventDefault(); onNavigate(filesHref()); }}>空间</a></li>
-      {parts.map((part, index) => {
-        const target = parts.slice(0, index + 1).join("/");
-        return <li key={target}><a href={filesHref(target)} aria-current={target === path ? "page" : undefined} onClick={(event) => { event.preventDefault(); onNavigate(filesHref(target)); }}>{part}</a></li>;
-      })}
-    </ol>
-    <code title={localPath ? localSpacePath(localPath, path) : undefined}>{copyValue}</code>
-    <button type="button" onClick={() => { void getPlatformBridge().copyText(copyValue).then(() => setCopied("done"), () => setCopied("failed")); }}>
-      {copied === "done" ? "已复制" : copied === "failed" ? "复制失败" : "复制路径"}
-    </button>
-  </nav>;
+/** Which entry was selected in each folder, so coming back from an opened file lands on it again. */
+const lastSelection = new Map<string, string>();
+
+type SortKey = "name" | "modified" | "actor" | "size";
+const SORT_LABELS: Record<SortKey, string> = { name: "名称", modified: "修改时间", actor: "修改者", size: "大小" };
+
+function compareEntries(sort: SortKey, ascending: boolean, actors: ReadonlyMap<string, string>) {
+  return (a: SpaceEntry, b: SpaceEntry): number => {
+    // Folders stay above files, as in the system file managers.
+    if (a.kind !== b.kind) return a.kind === "dir" ? -1 : 1;
+    const value = sort === "name" ? a.name.localeCompare(b.name, "zh-CN", { numeric: true })
+      : sort === "modified" ? (a.modified_at ?? "").localeCompare(b.modified_at ?? "")
+      : sort === "actor" ? (actors.get(a.path) ?? "").localeCompare(actors.get(b.path) ?? "", "zh-CN")
+      : (a.size ?? -1) - (b.size ?? -1);
+    return ascending ? value : -value;
+  };
 }
 
-function FolderListing({ entries, onNavigate }: { readonly entries: readonly SpaceEntry[]; readonly onNavigate: (href: string) => void }) {
+/** ← → ↑ and the clickable path of the current folder or file. */
+function PathBar({ path, onNavigate }: { readonly path: string; readonly onNavigate: (href: string) => void }) {
+  const parts = path.split("/").filter(Boolean);
+  const go = (target: string) => (event: { preventDefault(): void }) => { event.preventDefault(); onNavigate(filesHref(target)); };
+  return <div className="oc-files-pathbar">
+    <span className="oc-files-pathbar__buttons">
+      <button type="button" className="quiet" aria-label="后退" title="后退（Alt+←）" onClick={() => window.history.back()}>←</button>
+      <button type="button" className="quiet" aria-label="前进" title="前进（Alt+→）" onClick={() => window.history.forward()}>→</button>
+      <button type="button" className="quiet" aria-label="上一级" title="上一级（Alt+↑）" disabled={!path} onClick={() => onNavigate(filesHref(spaceParent(path)))}>↑</button>
+    </span>
+    <nav aria-label="当前路径"><ol>
+      <li><a href={filesHref()} aria-current={!path ? "page" : undefined} onClick={go("")}>空间</a></li>
+      {parts.map((part, index) => {
+        const target = parts.slice(0, index + 1).join("/");
+        return <li key={target}><a href={filesHref(target)} aria-current={target === path ? "page" : undefined} onClick={go(target)}>{part}</a></li>;
+      })}
+    </ol></nav>
+  </div>;
+}
+
+/**
+ * The folder's contents as the system file managers show them: sortable
+ * columns, folders first; click selects, double click or Enter opens,
+ * Backspace goes up, the right button opens the item's menu.
+ */
+function FileList({ entries, actors, selected, filter, onSelect, onOpen, onUp, onMenu }: {
+  readonly entries: readonly SpaceEntry[];
+  readonly actors: ReadonlyMap<string, string>;
+  readonly selected: string;
+  readonly filter: string;
+  readonly onSelect: (path: string) => void;
+  readonly onOpen: (entry: SpaceEntry) => void;
+  readonly onUp: () => void;
+  readonly onMenu: (entry: SpaceEntry) => readonly MenuItem[];
+}) {
+  const [sort, setSort] = useState<{ key: SortKey; ascending: boolean }>({ key: "name", ascending: true });
+  const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
+  const needle = filter.trim().toLocaleLowerCase();
+  const rows = useMemo(() => [...entries].filter((entry) => !needle || entry.name.toLocaleLowerCase().includes(needle))
+    .sort(compareEntries(sort.key, sort.ascending, actors)), [entries, needle, sort, actors]);
+  useEffect(() => { if (selected) rowRefs.current.get(selected)?.scrollIntoView({ block: "nearest" }); }, [selected]);
   if (!entries.length) return <p className="oc-files-empty" role="status">这个文件夹是空的。</p>;
-  return <div className="oc-files-table-wrap"><table className="oc-files-table">
-    <thead><tr><th scope="col">名称</th><th scope="col">类型</th><th scope="col">修改时间</th><th scope="col">大小</th></tr></thead>
-    <tbody>{entries.map((entry) => <tr key={entry.path} data-kind={entry.kind}>
-      <th scope="row"><a href={filesHref(entry.path)} onClick={(event) => { event.preventDefault(); onNavigate(filesHref(entry.path)); }}>
-        <span aria-hidden>{entry.kind === "dir" ? "▤" : "▫"}</span>{entry.name}{entry.kind === "dir" ? "/" : ""}</a>
-        {!entry.editable && entry.area !== "projects" ? <small className="oc-files-lock" aria-label="只读">只读</small> : null}</th>
-      <td>{typeLabel(entry)}</td>
-      <td>{entry.modified_at ? instantLabel(entry.modified_at) : "—"}</td>
-      <td>{entry.kind === "dir" ? "—" : sizeLabel(entry.size)}</td>
-    </tr>)}</tbody>
+  if (!rows.length) return <p className="oc-files-empty" role="status">这个文件夹里没有名字包含「{filter.trim()}」的项目。</p>;
+  const move = (step: number) => {
+    const index = rows.findIndex((entry) => entry.path === selected);
+    const next = rows[Math.min(rows.length - 1, Math.max(0, index < 0 ? 0 : index + step))];
+    if (next) { onSelect(next.path); rowRefs.current.get(next.path)?.focus(); }
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLTableSectionElement>) => {
+    const current = rows.find((entry) => entry.path === selected);
+    if (event.key === "ArrowDown") { event.preventDefault(); move(1); }
+    else if (event.key === "ArrowUp" && !event.altKey) { event.preventDefault(); move(-1); }
+    else if (event.key === "Home") { event.preventDefault(); move(-rows.length); }
+    else if (event.key === "End") { event.preventDefault(); move(rows.length); }
+    else if (event.key === "Enter" && current) { event.preventDefault(); onOpen(current); }
+    else if (event.key === "Backspace" || (event.key === "ArrowUp" && event.altKey)) { event.preventDefault(); onUp(); }
+  };
+  const header = (key: SortKey) => <th scope="col" aria-sort={sort.key === key ? (sort.ascending ? "ascending" : "descending") : "none"}>
+    <button type="button" onClick={() => setSort((value) => ({ key, ascending: value.key === key ? !value.ascending : true }))}>
+      {SORT_LABELS[key]}{sort.key === key ? <span aria-hidden>{sort.ascending ? " ▴" : " ▾"}</span> : null}</button></th>;
+  return <div className="oc-files-table-wrap"><table className="oc-files-table" aria-label="文件夹内容">
+    <thead><tr>{header("name")}{header("modified")}{header("actor")}{header("size")}</tr></thead>
+    <tbody onKeyDown={onKeyDown}>{rows.map((entry) => <ContextMenu key={entry.path} label={`${entry.name} 的操作`} items={onMenu(entry)}>
+      <tr ref={(element) => { if (element) rowRefs.current.set(entry.path, element); else rowRefs.current.delete(entry.path); }}
+        data-kind={entry.kind} data-space-area={entry.area} aria-selected={entry.path === selected} tabIndex={entry.path === selected || (!selected && entry === rows[0]) ? 0 : -1}
+        onClick={() => onSelect(entry.path)} onDoubleClick={() => onOpen(entry)} onContextMenu={() => onSelect(entry.path)}>
+        <th scope="row"><span className="oc-files-icon" data-kind={entry.kind} aria-hidden />{entry.name}
+          {!entry.editable && entry.area !== "projects" ? <small className="oc-files-lock" aria-label="只读">只读</small> : null}</th>
+        <td>{entry.modified_at ? instantLabel(entry.modified_at) : "—"}</td>
+        <td>{actors.get(entry.path) ?? "—"}</td>
+        <td>{entry.kind === "dir" ? "—" : sizeLabel(entry.size)}</td>
+      </tr>
+    </ContextMenu>)}</tbody>
   </table></div>;
+}
+
+/** The right-hand pane: what is selected, a look inside it, and its latest changes. */
+function PreviewPane({ entry, folder, onOpen, onNavigate }: {
+  readonly entry: SpaceEntry | undefined; readonly folder: string;
+  readonly onOpen: (entry: SpaceEntry) => void; readonly onNavigate: (href: string) => void;
+}) {
+  const target = entry?.path ?? folder;
+  const file = useQuery({ ...spaceFilesQueries.file(target), enabled: entry?.kind === "file" });
+  const history = useInfiniteQuery(spaceFilesQueries.history(target));
+  const recent = (history.data?.pages[0]?.entries ?? []).slice(0, 4);
+  const markdown = file.data ? isMarkdownPath(file.data.path, file.data.media_type) : false;
+  return <aside className="oc-files-preview" aria-label="预览">
+    <header>
+      <strong>{entry ? entry.name : folder ? folder.split("/").at(-1) : "空间"}</strong>
+      <small>{entry ? `${typeLabel(entry)}${entry.kind === "file" ? ` · ${sizeLabel(entry.size)}` : ""}` : "文件夹"}{readOnlyHint(target) ? " · 只读" : ""}</small>
+    </header>
+    {entry?.kind === "file" ? <div className="oc-files-preview__body">
+      {file.isPending ? <p aria-busy="true">正在读取…</p>
+        : file.isError && !file.data ? <p role="alert">{textError(file.error)}</p>
+        : typeof file.data?.text !== "string" ? <p>二进制文件，不在这里预览。</p>
+        : markdown ? <MarkdownView source={file.data.text.slice(0, 4000)} label={`${entry.name} 预览`} />
+        : <pre>{file.data.text.slice(0, 4000)}</pre>}
+    </div> : <p className="oc-files-preview__hint">{entry ? "双击或按 Enter 打开这个文件夹。" : "选中一个文件，在这里预览它。"}</p>}
+    {entry ? <button type="button" onClick={() => onOpen(entry)}>{entry.kind === "dir" ? "打开文件夹" : "打开"}</button> : null}
+    <section aria-label="最近变更">
+      <h3>最近变更</h3>
+      {history.isPending ? <p aria-busy="true">正在读取…</p>
+        : !recent.length ? <p>还没有变更记录。</p>
+        : <ol>{recent.map((item) => <li key={item.id}><span>{item.actor}</span><small>{opLabels[item.op] ?? item.op} · {instantLabel(item.at)}</small></li>)}</ol>}
+      {entry?.kind === "file" ? <a href={filesHref(entry.path)} onClick={(event) => { event.preventDefault(); onNavigate(filesHref(entry.path)); }}>全部变更记录 ›</a> : null}
+    </section>
+  </aside>;
 }
 
 function FileContent({ file, onSaved }: { readonly file: SpaceFile; readonly onSaved: () => Promise<void> }) {
@@ -227,7 +319,12 @@ function ImportDialog({ preview, receipt, busy, error, onConfirm, onClose }: {
   </Dialog>;
 }
 
-/** 系统 › 文件: the space as a plain folder (ADR 0157). */
+/**
+ * 主机 › 文件: the space as a plain folder (ADR 0157), laid out like the
+ * system file managers people already know: folders on the left, the path and
+ * the folder's contents in the middle, a preview on the right. Opening a file
+ * shows it on the whole page with its change history.
+ */
 export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const client = useQueryClient();
   const path = (route.params.path ?? "").replace(/\/+$/, "");
@@ -236,6 +333,9 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
   useEffect(() => { setExpanded((current) => new Set([...current, ...ancestors(path)])); }, [path]);
   const [withHistory, setWithHistory] = useState(false);
   const [notice, setNotice] = useState("");
+  const [filter, setFilter] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(true);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const root = useQuery(spaceFilesQueries.tree(""));
   const parentListing = useQuery({ ...spaceFilesQueries.tree(parent), enabled: Boolean(path) });
@@ -245,6 +345,24 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
   const file = useQuery({ ...spaceFilesQueries.file(path), enabled: kind === "file" });
   const expandedDirs = useMemo(() => [...expanded], [expanded]);
   const branches = useQueries({ queries: expandedDirs.map((dir) => spaceFilesQueries.tree(dir)) });
+  // Who changed each entry last, from the folder's own change history (one read, no guessing).
+  const folderHistory = useInfiniteQuery({ ...spaceFilesQueries.history(path), enabled: kind === "dir" });
+  const actors = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of folderHistory.data?.pages.flatMap((page) => page.entries) ?? []) {
+      const parts = entry.path.split("/");
+      const depth = path ? path.split("/").length + 1 : 1;
+      const child = parts.slice(0, depth).join("/");
+      if (child && !map.has(child)) map.set(child, entry.actor);
+    }
+    return map;
+  }, [folderHistory.data, path]);
+
+  const [selected, setSelected] = useState(() => lastSelection.get(path) ?? "");
+  useEffect(() => { setSelected(lastSelection.get(path) ?? ""); setFilter(""); }, [path]);
+  const select = (target: string) => { setSelected(target); lastSelection.set(path, target); };
+  const entries = listing.data?.entries ?? [];
+  const current = entries.find((entry) => entry.path === selected);
 
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: queryKeys.spaceFiles.all });
@@ -276,9 +394,35 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
   const bridge = getPlatformBridge();
   const localPath = root.data?.local_path ?? null;
   const openFolder = useMutation({
-    mutationFn: () => bridge.openPath(localSpacePath(localPath!, kind === "file" ? parent : path)),
+    mutationFn: (target: string) => bridge.openPath(localSpacePath(localPath!, target)),
     onSuccess: (opened) => setNotice(opened ? "" : "无法在文件管理器中打开这个位置。"),
   });
+  const copyPath = (target: string) => {
+    const value = target || "/";
+    void bridge.copyText(value).then(() => setNotice(`已复制路径：${value}`), () => setNotice("没有复制成功，请重试。"));
+  };
+  const open = (entry: SpaceEntry) => { lastSelection.set(path, entry.path); onNavigate(filesHref(entry.path)); };
+  const up = () => { if (path) onNavigate(filesHref(parent)); };
+  const canEdit = (entry: SpaceEntry | undefined) => entry?.kind === "file" && spaceFileEditable(entry.path, entry.editable);
+  const menuFor = (entry: SpaceEntry): readonly MenuItem[] => [
+    { id: "open", label: entry.kind === "dir" ? "打开文件夹" : "打开", onSelect: () => open(entry) },
+    ...(canEdit(entry) ? [{ id: "edit", label: "编辑", onSelect: () => onNavigate(filesHref(entry.path)) }] : []),
+    ...(entry.kind === "file" ? [{ id: "history", label: "变更记录", onSelect: () => onNavigate(filesHref(entry.path)) }] : []),
+    { id: "copy", label: "复制路径", separated: true, onSelect: () => copyPath(entry.path) },
+    ...(bridge.capabilities.openPath && localPath ? [{ id: "reveal", label: "在文件管理器中显示", onSelect: () => openFolder.mutate(entry.kind === "dir" ? entry.path : spaceParent(entry.path)) }] : []),
+  ];
+
+  useEffect(() => {
+    // Ctrl/Cmd+F searches this folder; Space opens or closes the preview. (Alt+← / Alt+→ are the application's 后退 / 前进.)
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName));
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "f" && kind === "dir") { event.preventDefault(); searchRef.current?.focus(); return; }
+      if (typing) return;
+      if (event.key === " " && kind === "dir" && event.target instanceof HTMLElement && event.target.closest(".oc-files-table")) { event.preventDefault(); setPreviewOpen((value) => !value); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [kind]);
 
   const rows = useMemo(() => {
     const byDir = new Map(expandedDirs.map((dir, index) => [dir, branches[index]] as const));
@@ -291,67 +435,87 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
       const branch = byDir.get(dir);
       if (!branch || branch.isPending) { out.push({ id: `loading:${dir}`, depth, label: "正在读取…", disabled: true }); return; }
       if (branch.isError) { out.push({ id: `error:${dir}`, depth, label: "读取失败", secondary: textError(branch.error), disabled: true }); return; }
-      for (const entry of branch.data.entries) {
+      // The tree lists folders only; their files are in the middle.
+      for (const entry of branch.data.entries.filter((item) => item.kind === "dir")) {
         const locked = entry.area === "team" || entry.area === "work" || entry.area === "agents";
         out.push({
-          id: entry.path, depth, label: entry.kind === "dir" ? `${entry.name}/` : entry.name,
-          expandable: entry.kind === "dir", expanded: entry.kind === "dir" ? expanded.has(entry.path) : undefined,
-          selected: entry.path === path, current: entry.path === path ? "page" : undefined,
-          icon: entry.kind === "dir" ? "▤" : "▫",
+          id: entry.path, depth, label: entry.name,
+          expandable: true, expanded: expanded.has(entry.path),
+          selected: entry.path === path || (kind === "file" && entry.path === parent), current: entry.path === path ? "page" : undefined,
+          icon: "▤",
           metadata: locked && depth === 1 ? <span className="oc-files-lock" aria-label="只读">只读</span> : undefined,
           dataAttributes: { "data-space-area": entry.area },
         });
-        if (entry.kind === "dir") visit(entry.path, depth + 1);
+        visit(entry.path, depth + 1);
       }
     };
     visit("", 1);
     return out;
-  }, [branches, expanded, expandedDirs, localPath, path]);
+  }, [branches, expanded, expandedDirs, kind, localPath, parent, path]);
 
   if (root.isPending) return <section className="oc-m6-system-state" role="status"><h1>正在读取空间</h1><p>不会用上次的结果填补当前未知。</p></section>;
   if ((root.isError && root.data === undefined)) return <section className="oc-m6-system-state" role="alert"><h1>空间文件没有到达</h1><p>{textError(root.error)}</p><button type="button" onClick={() => void root.refetch()}>重新读取</button></section>;
 
   const hint = readOnlyHint(path);
   const missing = Boolean(path) && parentListing.isSuccess && !selectedEntry && (listing.isError && listing.data === undefined);
+  const folderView = kind === "dir" && !missing;
+  const listingBody = listing.isPending ? <p aria-busy="true" className="oc-files-empty">正在读取文件夹…</p>
+    : (listing.isError && listing.data === undefined) ? <p role="alert" className="oc-files-empty">{textError(listing.error)}<button type="button" onClick={() => void listing.refetch()}>重新读取</button></p>
+    : <FileList entries={entries} actors={actors} selected={selected} filter={filter} onSelect={select} onOpen={open} onUp={up} onMenu={menuFor} />;
+  const shown = filter.trim() ? entries.filter((entry) => entry.name.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())).length : entries.length;
   const primary = kind === "unknown" ? <p aria-busy="true" className="oc-files-empty">正在定位 {path}…</p>
     : missing ? <p role="alert" className="oc-files-empty">{path} 不存在或当前身份不可见。</p>
-    : kind === "dir" ? listing.isPending ? <p aria-busy="true" className="oc-files-empty">正在读取文件夹…</p>
-      : (listing.isError && listing.data === undefined) ? <p role="alert" className="oc-files-empty">{textError(listing.error)}<button type="button" onClick={() => void listing.refetch()}>重新读取</button></p>
-      : <>{hint ? <p className="oc-files-lock" data-locked="true"><span aria-hidden>⊘</span>只读 · {hint}</p> : null}<FolderListing entries={listing.data.entries} onNavigate={onNavigate} /></>
+    : folderView ? <div className="oc-files-browser" data-preview={previewOpen || undefined}><div className="oc-files-folder">
+      <PathBar path={path} onNavigate={onNavigate} />
+      {hint ? <p className="oc-files-lock" data-locked="true"><span aria-hidden>⊘</span>只读 · {hint}</p> : null}
+      {listingBody}
+      <footer className="oc-files-status" aria-live="polite">{listing.data ? `${shown} 项${shown !== entries.length ? `（共 ${entries.length} 项）` : ""}` : ""}
+        {current ? ` · 选中 1 项${current.kind === "file" ? ` · ${sizeLabel(current.size)}` : ""}` : ""}</footer>
+    </div>{previewOpen ? <PreviewPane entry={current} folder={path} onOpen={open} onNavigate={onNavigate} /> : null}</div>
     : file.isPending ? <p aria-busy="true" className="oc-files-empty">正在读取文件…</p>
     : (file.isError && file.data === undefined) ? <p role="alert" className="oc-files-empty">{textError(file.error)}<button type="button" onClick={() => void file.refetch()}>重新读取</button></p>
-    : <FileContent file={file.data} onSaved={refresh} />;
+    : <div className="oc-files-folder"><PathBar path={path} onNavigate={onNavigate} /><FileContent file={file.data} onSaved={refresh} /></div>;
+
+  const selection = kind === "file" ? selectedEntry : current;
+  const toolbar = <div className="oc-files-toolbar">
+    {/* Left: the whole space. Then: the selected item (greyed out, never hidden, when nothing is selected). Right: search. */}
+    <button type="button" disabled={previewImport.isPending} data-diagnostic-action="导入" onClick={() => previewImport.mutate(undefined)}>{previewImport.isPending ? "正在预览…" : "导入"}</button>
+    <button type="button" disabled={exportArchive.isPending} data-diagnostic-action="导出" onClick={() => exportArchive.mutate()}>{exportArchive.isPending ? "正在导出…" : "导出"}</button>
+    <label className="oc-files-check"><input type="checkbox" checked={withHistory} onChange={(event) => setWithHistory(event.target.checked)} />含历史</label>
+    {bridge.capabilities.openPath && localPath ? <button type="button" disabled={openFolder.isPending} onClick={() => openFolder.mutate(kind === "file" ? parent : path)}>在文件管理器中打开</button> : null}
+    <span className="oc-files-toolbar__divider" aria-hidden />
+    {/* An opened file has its own 编辑 and its change history beside it; a folder acts on the selected entry. */}
+    {kind === "dir" ? <>
+      <button type="button" disabled={!current} onClick={() => current && open(current)}>打开</button>
+      <button type="button" disabled={!current || current.kind !== "file"} onClick={() => current && onNavigate(filesHref(current.path))}>变更记录</button>
+    </> : null}
+    <button type="button" disabled={!selection && !path} onClick={() => copyPath(selection?.path ?? path)}>复制路径</button>
+    <span className="oc-toolbar-spacer" />
+    {kind === "dir" ? <input ref={searchRef} type="search" className="oc-files-search" aria-label="在当前文件夹中筛选" placeholder="在当前文件夹中筛选"
+      value={filter} onChange={(event) => setFilter(event.target.value)} /> : null}
+    <button type="button" className="quiet" onClick={() => void refresh()}>刷新</button>
+    {exportArchive.isError || previewImport.isError || openFolder.isError || notice
+      ? <p className="oc-files-toolbar__note" role={exportArchive.isError || previewImport.isError || openFolder.isError ? "alert" : "status"}>
+        {exportArchive.isError ? textError(exportArchive.error) : previewImport.isError ? textError(previewImport.error) : openFolder.isError ? textError(openFolder.error) : notice}</p> : null}
+  </div>;
 
   return <>
     <FileDropReview target="空间压缩包预览" validate={(file) => !file.name.toLowerCase().endsWith(".zip") ? "请拖入空间 ZIP 压缩包。"
       : file.size > MAX_IMPORT_BYTES ? "导入包超过 64 MB，请拆分后再导入。" : null}
       onConfirm={(file) => previewImport.mutateAsync(file)} />
-    <F4HierarchyBrowser label="系统 · 文件" state={(listing.isError && listing.data === undefined) || (file.isError && file.data === undefined) ? "partial" : "normal"}
+    <F4HierarchyBrowser label="主机 · 文件" state={(listing.isError && listing.data === undefined) || (file.isError && file.data === undefined) ? "partial" : "normal"}
       route={{ canonicalHref: filesHref(path), restorationKey: "files-title", secondarySelectionActive: Boolean(path) }} onNavigate={onNavigate}
-      identity={<IdentityBand eyebrow="System · Space" title="文件" meta={<span>空间就是一个普通文件夹：projects/ 可编辑，team/ 与 work/ 只读。</span>} />}
-      toolbar={<div className="oc-files-toolbar">
-        <Breadcrumb path={path} localPath={localPath} onNavigate={onNavigate} />
-        <div className="oc-files-actions">
-          <label className="oc-files-check"><input type="checkbox" checked={withHistory} onChange={(event) => setWithHistory(event.target.checked)} />包含历史</label>
-          <button type="button" disabled={exportArchive.isPending} onClick={() => exportArchive.mutate()}>{exportArchive.isPending ? "正在导出…" : "导出"}</button>
-          <button type="button" disabled={previewImport.isPending} onClick={() => previewImport.mutate(undefined)}>{previewImport.isPending ? "正在预览…" : "导入"}</button>
-          {bridge.capabilities.openPath && localPath ? <button type="button" disabled={openFolder.isPending} onClick={() => openFolder.mutate()}>在文件管理器中打开</button> : null}
-          <button type="button" onClick={() => void refresh()}>刷新</button>
-        </div>
-        {exportArchive.isError ? <p role="alert">{textError(exportArchive.error)}</p> : null}
-        {previewImport.isError ? <p role="alert">{textError(previewImport.error)}</p> : null}
-        {openFolder.isError ? <p role="alert">{textError(openFolder.error)}</p> : null}
-        {notice ? <p role="status">{notice}</p> : null}
-      </div>}
-      // On a phone the tree is the index; choosing a path swaps to its listing or content (breadcrumb returns).
-      secondary={<section className="oc-files-tree" aria-label="空间目录">
-        <AccessibleTree label="空间目录树" rows={rows}
+      identity={<IdentityBand title="文件" meta={<span>{kind === "file" ? path : "projects/ 可以编辑，team/ 与 work/ 由 OC 生成，只能查看"}</span>} />}
+      toolbar={toolbar}
+      // On a phone the tree is the index; choosing a folder swaps to its contents (the path bar returns).
+      secondary={<section className="oc-files-tree" aria-label="文件夹">
+        <AccessibleTree label="文件夹" rows={rows}
           onSelect={(id) => { if (!id.startsWith("loading:") && !id.startsWith("error:")) onNavigate(filesHref(id)); }}
-          onToggle={(id, open) => setExpanded((current) => { const next = new Set(current); if (open) next.add(id); else next.delete(id); return next; })} />
+          onToggle={(id, isOpen) => setExpanded((value) => { const next = new Set(value); if (isOpen) next.add(id); else next.delete(id); return next; })} />
       </section>}
       primary={<section className="oc-files-main" id="files-title" tabIndex={-1}>{primary}</section>}
-      detail={kind === "unknown" || missing ? null : <HistoryPanel path={path} isFile={kind === "file"} current={file.data} onNavigate={onNavigate} onRestored={refresh} />}
-      evidence={<EvidenceFooter items={[{ label: "Space", value: localPath ?? "remote server" }, { label: "Selected", value: path || "root" }, { label: "Area", value: path ? spaceArea(path) : "root" }]} />} />
+      // A folder shows its preview inside the page (folders | list | preview); an opened file shows its change history beside it.
+      detail={kind === "file" && !missing ? <HistoryPanel path={path} isFile current={file.data} onNavigate={onNavigate} onRestored={refresh} /> : null} />
     {preview ? <ImportDialog preview={preview} receipt={receipt} busy={commitImport.isPending} error={commitImport.error}
       onConfirm={() => commitImport.mutate(preview.import_id)} onClose={() => { setPreview(null); setReceipt(null); commitImport.reset(); }} /> : null}
   </>;

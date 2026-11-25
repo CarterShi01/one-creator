@@ -58,9 +58,11 @@ test("native diagnostics join a click, HTTP request, server request id and expor
 
     await app.evaluate(({ Menu }) => {
       Menu.getApplicationMenu().items.find((item) => item.label === "帮助")
-        .submenu.items.find((item) => item.label === "设置 · 诊断").click();
+        .submenu.items.find((item) => item.label === "OC 应用诊断").click();
     });
-    const panel = page.getByRole("dialog", { name: "设置 › 诊断" });
+    // 应用设置 › 诊断 is a page, not a dialog.
+    await expect(page).toHaveURL(/v=settings&settings_view=diagnostics/);
+    const panel = page.getByRole("region", { name: "诊断" });
     await expect(panel).toBeVisible();
     await panel.getByLabel("按操作号筛选").fill(operationId);
     await panel.getByRole("button", { name: "刷新日志" }).click();

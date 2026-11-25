@@ -1,4 +1,5 @@
-import type { MouseEvent, ReactNode } from "react";
+import { useLayoutEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { VirtualList } from "../primitives/VirtualList";
 
 export interface PageTabItem {
@@ -83,6 +84,16 @@ export function ContextTrace({ segments, label = "当前位置" }: { readonly se
   );
 }
 
+/** Where the shell keeps the current page's one-line summary, right after its breadcrumb. */
+export const PAGE_SUMMARY_SLOT = "oc-page-summary";
+
+/**
+ * The page's name and its one-line summary. A page has no title row of its own:
+ * its name is the last part of the breadcrumb in the shell's top bar, so here it
+ * is a heading for assistive technology and focus restoration only, and the
+ * summary is shown after the breadcrumb. Where a shell has no such place (the
+ * phone), the summary stays on the page.
+ */
 export function IdentityBand({
   title, meta, actions,
 }: {
@@ -90,14 +101,25 @@ export function IdentityBand({
   readonly eyebrow?: string;
   readonly title: string;
   readonly meta?: ReactNode;
+  /** Kept for callers: page actions belong in the operations row, never in a title row. */
   readonly actions?: ReactNode;
 }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    // Only a slot that is on screen takes the summary (the phone's top bar hides it); re-check when the window resizes.
+    const find = () => {
+      const element = document.getElementById(PAGE_SUMMARY_SLOT);
+      const shown = element && (element.getClientRects().length > 0 || element.parentElement?.getClientRects().length) ? element : null;
+      setSlot((current) => current === shown ? current : shown);
+    };
+    find();
+    window.addEventListener("resize", find);
+    return () => window.removeEventListener("resize", find);
+  }, []);
   return (
-    <header className="oc-identity-band">
-      <div className="oc-identity-band__identity">
-        <h1 tabIndex={-1} data-restoration-key="surface-title">{title}</h1>
-        {meta ? <div className="oc-identity-band__meta">{meta}</div> : null}
-      </div>
+    <header className="oc-identity-band" data-page-heading data-summary-in-shell={slot ? true : undefined}>
+      <h1 className="oc-visually-hidden" tabIndex={-1} data-restoration-key="surface-title">{title}</h1>
+      {meta ? slot ? createPortal(<span className="oc-page-summary" data-page-summary>{meta}</span>, slot) : <div className="oc-identity-band__meta">{meta}</div> : null}
       {actions ? <div className="oc-identity-band__actions">{actions}</div> : null}
     </header>
   );

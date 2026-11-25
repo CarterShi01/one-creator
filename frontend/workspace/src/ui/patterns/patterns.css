@@ -206,3 +206,22 @@
 .oc-attention-mark[data-kind="count"] { min-width: 16px; height: 16px; padding: 0 4px; color: var(--oc-color-on-count); background: var(--oc-color-count); }
 /* An unseen change is quieter than something waiting: a small dot in the text colour. */
 .oc-attention-mark[data-kind="dot"] { width: 6px; height: 6px; border-radius: 50%; background: var(--oc-color-steel); }
+
+/*
+ * One page skeleton: ① top bar (module / page + summary) → ② tabs → ③ operations → ④ content.
+ * The page heading has no row of its own when the shell shows the breadcrumb; the
+ * summary sits right after it. Without a shell slot (the phone) the summary stays here.
+ */
+.oc-identity-band[data-page-heading] { min-height: 0; border-bottom: 0; padding: 0; background: transparent; }
+.oc-identity-band[data-summary-in-shell] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.oc-identity-band[data-page-heading]:not([data-summary-in-shell]) { display: block; padding: var(--oc-space-2) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-line); }
+.oc-identity-band[data-page-heading] .oc-identity-band__meta { white-space: normal; font-size: var(--oc-font-size-meta); }
+.oc-page-summary { min-width: 0; overflow: hidden; color: var(--oc-color-muted); font-size: var(--oc-font-size-meta); text-overflow: ellipsis; white-space: nowrap; }
+.oc-page-summary small { margin-left: var(--oc-space-2); }
+
+/* The tabs row reads the same on every page: on the page's own surface, one line under it. */
+.oc-floorplan__tertiary-navigation .oc-page-tabs, .oc-resource-page__tabs .oc-page-tabs { background: var(--oc-color-instrument); }
+.oc-resource-page__tabs { padding: 0; }
+.oc-resource-page__tabs .oc-page-tabs { border-bottom: 0; }
+/* Actions passed to a page heading still show (they belong in the operations row; this keeps them reachable). */
+.oc-identity-band[data-summary-in-shell]:has(.oc-identity-band__actions) { position: static; display: flex; width: auto; height: auto; justify-content: flex-end; padding: var(--oc-space-2) var(--oc-page-gutter); overflow: visible; clip-path: none; white-space: normal; }

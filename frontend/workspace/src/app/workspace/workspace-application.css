@@ -82,3 +82,12 @@
   .oc-admission-gate form,
   .oc-admission-gate > section { border: 0; border-radius: 0; box-shadow: none; }
 }
+
+/* Browser sidebar: the modules, then this page's own settings (外观) and help at the bottom. */
+.oc-web-navigation { display: flex; height: 100%; min-height: 0; flex-direction: column; }
+.oc-web-navigation > .oc-application-navigation { flex: 1 1 auto; min-height: 0; }
+.oc-web-navigation > .oc-app-corner { padding: var(--oc-space-2); border-top: 1px solid var(--oc-color-line); }
+@media (min-width: 1024px) {
+  /* Wide browser: the sidebar lists a module's pages, so the page does not repeat them as tabs. */
+  .oc-context-shell .oc-page-tabs[data-navigation-level="domain"] { display: none; }
+}

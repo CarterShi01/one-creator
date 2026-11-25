@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { OcAction } from "@oc/contract/actions";
 import { actionCommandDetail, actionCommandId, actionIcon, actionKindOf, ribbonSentence } from "@/query";
 import type { ActionTarget, RibbonGroup } from "@/query";
@@ -37,8 +37,10 @@ function ActionCard({ action, target, withSentence }: { readonly action: OcActio
 interface Fit { readonly stage: 0 | 1 | 2 | 3 | 4 | 5; readonly hidden: ReadonlySet<string> }
 const FULL: Fit = { stage: 0, hidden: new Set() };
 
-export function Ribbon({ groups, target, scope, reviewCount, active, onRun, onFocusRail, onPreview }: {
+export function Ribbon({ groups, target, scope, filters, reviewCount, active, onRun, onFocusRail, onPreview }: {
   readonly groups: readonly RibbonGroup[];
+  /** Search and filters of the current view: the right end of the operations row. */
+  readonly filters?: ReactNode;
   readonly target?: ActionTarget | undefined;
   readonly scope: string;
   readonly reviewCount: number;
@@ -152,7 +154,9 @@ export function Ribbon({ groups, target, scope, reviewCount, active, onRun, onFo
         </section>;
       })}
     </div>
-    <span className="oc-resource-ribbon__scope" title={`这些操作作用于：${scope}`}><span className="oc-visually-hidden">范围：</span>{scope}</span>
+    {/* With filters the scope is what they say; the chip would repeat it and take the commands' room. */}
+    {filters ? <span className="oc-resource-ribbon__filters">{filters}</span> : null}
+    {filters ? null : <span className="oc-resource-ribbon__scope" title={`这些操作作用于：${scope}`}><span className="oc-visually-hidden">范围：</span>{scope}</span>}
   </div>;
 }
 

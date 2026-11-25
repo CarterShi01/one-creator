@@ -31,15 +31,16 @@ test("installed native application opens without a backend and uses explicitly i
       await app.evaluate(({ Menu }) => {
         const updates = Menu.getApplicationMenu()?.items
           .flatMap((item) => item.submenu?.items ?? [])
-          .find((item) => item.label === "检查更新…");
+          .find((item) => item.label === "检查 OC 应用更新…");
         if (!updates) throw new Error("native update menu item is missing");
         updates.click();
       });
-      await expect(page).toHaveURL("oc-app://workspace/connect?updates=1");
-      const updates = page.locator("details.oc-update");
+      // Not connected yet, so the Workspace cannot open: the first-run screen shows the same application updater.
+      await expect(page).toHaveURL("oc-app://workspace/connect");
+      const updates = page.locator("details#app-updates");
       await expect(updates).toHaveJSProperty("open", true);
-      await expect(page.getByText(`当前版本：${await app.evaluate(({ app }) => app.getVersion())}`)).toBeVisible();
-      await expect(page.getByText("更新只从 OC 官网获取")).toBeVisible();
+      await expect(updates.getByText(`OC 应用 ${await app.evaluate(({ app }) => app.getVersion())} · 这台电脑`)).toBeVisible();
+      await expect(updates.getByText("更新只从 OC 官网获取")).toBeVisible();
     }
     // Opening the native update route remounts the connection screen and
     // starts its own status read. Wait for that read instead of racing the

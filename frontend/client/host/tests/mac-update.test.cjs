@@ -402,5 +402,6 @@ test("the packaged Mac application carries its own update script and the main pr
   const main = fs.readFileSync(path.join(__dirname, "..", "main.cjs"), "utf8");
   assert.match(main, /const desktopUpdater = createDesktopUpdater\(\{/);
   assert.match(main, /customStateRoot: data\.custom/);
-  assert.match(main, /if \(desktopUpdater\.status\(\)\.phase !== "unsupported"\) \{\n\s+void desktopUpdater\.check\(\)/);
+  // A preview build checks the transactional updater at start; a stable build schedules electron-updater instead.
+  assert.match(main, /if \(appUpdates\.channel\(\) !== "stable" && desktopUpdater\.status\(\)\.phase !== "unsupported"\) \{\n\s+void desktopUpdater\.check\(\)/);
 });

@@ -21,9 +21,10 @@ test.beforeEach(async ({ page }) => {
 
 test("Workspace keeps browser use and links Account settings to the official website", async ({ page }) => {
   await page.goto("/cockpit");
-  await expect(page.getByRole("link", { name: "ContextOctopus 首页" })).toHaveAttribute("href", "/cockpit");
+  // The top left names the host this page belongs to: in a browser, the address it was opened from.
+  await expect(page.getByRole("button", { name: new RegExp(`主机 ${new URL(page.url()).host}`) })).toBeVisible();
   await page.getByRole("button", { name: /builder@example.com.*账户菜单/ }).click();
-  await expect(page.getByRole("menuitem", { name: "账户与设置", exact: true })).toHaveAttribute("href", "https://contextoctopus.example/account");
+  await expect(page.getByRole("menuitem", { name: /OC 账户/ })).toHaveAttribute("href", "https://contextoctopus.example/account");
 });
 
 test("legacy Account entry paths hand off to the official website and preserve intent", async ({ page }) => {
@@ -33,22 +34,24 @@ test("legacy Account entry paths hand off to the official website and preserve i
   await expect(page.getByRole("heading", { name: "Official Account" })).toBeVisible();
 });
 
-test("the shell lists Agent · 项目 · 团队 · 工作 · 自动化 · 系统 and opens on 项目", async ({ page }) => {
+test("the shell lists Agent · 项目 · 团队 · 工作 · 自动化 · 主机 and opens on 项目", async ({ page }) => {
   await page.goto("/cockpit");
   const global = page.getByRole("navigation", { name: "业务导航" });
-  await expect(global.locator(".oc-application-navigation__domain-row > a > span:first-of-type")).toHaveText(["Agent", "项目", "团队", "工作", "自动化", "系统"]);
+  await expect(global.locator(".oc-application-navigation__domain-row > a > span:first-of-type")).toHaveText(["Agent", "项目", "团队", "工作", "自动化", "主机"]);
   await expect(global.getByRole("link", { name: /消息|工作台/ })).toHaveCount(0);
   // 项目 is the home.
   await expect(page.getByRole("heading", { level: 1, name: "项目", exact: true })).toBeVisible();
-  await global.getByRole("button", { name: "展开系统" }).click();
-  expect(await global.locator(".oc-application-navigation__sections").first().getByRole("link").allTextContents()).toEqual(["文件", "设置", "诊断"]);
+  await global.getByRole("button", { name: "展开主机" }).click();
+  expect(await global.locator(".oc-application-navigation__sections").first().getByRole("link").allTextContents()).toEqual(["概览", "文件", "成员", "运行状态"]);
   // Agent and 工作 list only their top level; their views are tabs on the page (08-A7).
   await expect(global.getByRole("button", { name: "展开工作" })).toHaveCount(0);
   await expect(global.getByRole("button", { name: "展开Agent" })).toHaveCount(0);
   await global.getByRole("link", { name: "自动化", exact: true }).click();
   await expect(page).toHaveURL(/\?v=automation$/);
   await expect(page.getByRole("heading", { level: 1, name: "中控" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "自动化", exact: true }).getByRole("link")).toHaveText(["中控", /^消息/, "执行", "定时"]);
+  // The sidebar lists 自动化's pages; the page does not repeat them as tabs.
+  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "中控" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('.oc-page-tabs[data-navigation-level="domain"]')).toBeHidden();
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1, name: "项目", exact: true })).toBeVisible();
 });
@@ -116,9 +119,10 @@ test("installed local OC explains that its address is loopback-only", async ({ p
     certificate: null, last_change: null, can_change: false,
   } }));
 
+  // The old 系统 › 设置 › 访问地址 link lands on 主机 › 概览; a host on this computer has no address to change.
   await page.goto("/cockpit?v=system&system=settings&settings_view=address");
-  await expect(page.getByRole("heading", { name: "这是本地版" })).toBeVisible();
-  await expect(page.getByText("OC 只在这台电脑上运行")).toBeVisible();
+  await expect(page.getByText("只有这台电脑上的应用和 Agent 能访问")).toBeVisible();
+  await expect(page.getByRole("button", { name: "修改访问地址" })).toHaveCount(0);
   await expect(page.getByText("http://127.0.0.1:8000", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "查看服务器安装方法" })).toHaveAttribute("href", "https://contextoctopus.example/#linux-headless");
   await expect(page.getByRole("textbox", { name: "换成新的地址" })).toHaveCount(0);
@@ -142,18 +146,19 @@ test("private-cloud OC exposes its public address and confirms an administrator 
     return route.fulfill({ json: current });
   });
 
+  // The old link opens 主机 › 概览 with the address form already open under 位置.
   await page.goto("/cockpit?v=system&system=settings&settings_view=address");
-  await expect(page.getByRole("heading", { name: "你的 OC 在这个地址" })).toBeVisible();
+  await expect(page.getByText("你自己的服务器", { exact: true })).toBeVisible();
   await expect(page.getByText("https://203.0.113.10", { exact: true })).toBeVisible();
   await expect(page.getByText("Workbench", { exact: true })).toHaveCount(0);
   await expect(page.getByText(/有效，到期时间.*Let's Encrypt/)).toBeVisible();
 
   await page.getByRole("textbox", { name: "换成新的地址" }).fill("oc.example.com");
   await page.getByRole("button", { name: "更换地址" }).click();
-  const confirmation = page.getByRole("alertdialog", { name: "确认更换访问地址" });
-  await expect(confirmation).toContainText("把访问地址换成 oc.example.com？");
-  await confirmation.getByRole("button", { name: "确认更换" }).click();
-  await expect(page.getByRole("heading", { name: "OC 正在换到新地址" })).toBeVisible();
+  const confirmation = page.getByRole("alertdialog", { name: "把这台主机的地址换成 oc.example.com？" });
+  await expect(confirmation).toContainText("项目和数据不受影响");
+  await confirmation.getByRole("button", { name: "更换地址" }).click();
+  await expect(page.getByRole("heading", { name: "这台主机正在换到新地址" })).toBeVisible();
   await expect(page.getByRole("link", { name: "https://oc.example.com" })).toBeVisible();
   expect(requested).toEqual({ public_host: "oc.example.com" });
 });
@@ -174,12 +179,17 @@ test("private-cloud OC requests a signed update without another sudo step", asyn
     return route.fulfill({ json: idle });
   });
 
+  // Version and automatic update are rows of 主机 › 概览; checking now is confirmed and names the host.
   await page.goto("/cockpit?v=system&system=settings&settings_view=update");
-  await expect(page.getByRole("heading", { name: "云端 OC 自动保持最新" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "版本更新" })).toContainText("OC 0.4.19");
-  await expect(page.getByText("已开启 · 每 6 小时（错峰执行）", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "立即检查并更新" }).click();
-  await expect(page.getByText("已提交，系统即将开始检查。", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/cockpit\?v=system$/);
+  await expect(page.getByRole("region", { name: "主机概览" })).toContainText("OC 0.4.19");
+  await expect(page.getByText("已开启 · 每 6 小时检查一次", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "现在检查" }).click();
+  const confirm = page.getByRole("alertdialog", { name: /^更新 .+ 上的 OC？$/ });
+  await expect(confirm).toContainText("这台电脑上的 OC 应用不会被更新");
+  expect(posts).toBe(0);
+  await confirm.getByRole("button", { name: /^更新 .+ 上的 OC$/ }).click();
+  await expect(page.getByText("已提交，马上开始检查。")).toBeVisible();
   expect(posts).toBe(1);
 });
 
@@ -387,11 +397,13 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
   await expect(page.getByRole("button", { name: "添加程序访问" })).toHaveCount(0);
 
   await page.goto("/cockpit?v=system&system=health");
-  await page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link", { name: /存储/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "存储健康" })).toBeVisible();
+  // 数据源 and 存储 narrow one ledger: a switch at the right end of 运行状态's operations row.
+  const kinds = page.getByRole("group", { name: "看哪一类" });
+  await kinds.getByRole("button", { name: "存储" }).click();
+  await expect(page).toHaveURL(/health_view=storage/);
   await page.getByRole("button", { name: /beijing/ }).click();
   await expect(page.getByRole("article").getByText("mount_ok=true · usage_percent=94")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link")).toHaveText(["数据源", "存储"]);
+  await expect(kinds.getByRole("button")).toHaveText(["数据源", "存储"]);
 });
 
 test("Project Resources preserve 390px list-to-reader navigation", async ({ page }) => {
@@ -547,7 +559,8 @@ test("M8 Team keeps a 500-member fixture operable while capabilities remain memb
   await page.route("**/v1/team/roster", (route) => route.fulfill({ json: teamRosterFromTree(stressed) }));
   await page.goto("/cockpit?v=team");
   const started = Date.now();
-  await expect(page.locator(".oc-team-collection > header")).toContainText("520 个内置", { timeout: 10_000 });
+  // The page's summary follows its name in the top bar.
+  await expect(page.locator("#oc-page-summary")).toContainText("520 个内置", { timeout: 10_000 });
   await page.getByRole("searchbox", { name: "搜索成员" }).fill("Role 519");
   await expect(page.locator("[data-member-row]")).toHaveCount(1);
   await page.locator("[data-member-row]").click();
@@ -575,8 +588,9 @@ test("M8 Architecture searches a 1100-Role tree while preserving its root ancest
 test("M9 Agent domain answers only who can reach the space; running work lives under 自动化", async ({ page }) => {
   await page.goto("/cockpit?v=agent");
   await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeVisible();
-  const views = page.getByRole("navigation", { name: "Agent 视图" });
-  await expect(views.getByRole("link")).toHaveText(["已连接 2", "接入新 Agent"]);
+  // 接入新 Agent is the ribbon's action, not a second view: no Agent tabs.
+  await expect(page.getByRole("navigation", { name: "Agent 视图" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "接入 Agent", exact: true })).toBeVisible();
   const global = page.getByRole("navigation", { name: "业务导航" });
   await expect(global.getByRole("link", { name: "Agent", exact: true })).toBeVisible();
   const primaryLinks = global.locator(".oc-application-navigation__domain-row > a");
@@ -763,7 +777,8 @@ test("legacy Agent and project Automation links replace into 自动化 › 定�
   await expect(page).toHaveURL(/v=automation&automation_view=schedules$/);
   await expect(page.getByRole("heading", { level: 1, name: "定时" })).toBeVisible();
   await expect(page.getByText("跑在 Agent 自己那边，OC 只显示")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "自动化", exact: true }).getByRole("link")).toHaveText(["中控", /^消息/, "执行", "定时"]);
+  // The sidebar lists 自动化's pages; the page does not repeat them as tabs.
+  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "定时" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("navigation", { name: "自动化类型" })).toHaveCount(0);
   await expect(page.getByText("每日复盘", { exact: true }).first()).toBeVisible();
   await page.goto("/cockpit?v=agent&agent_view=automation&automation_view=projects&project=algorithm_practice");
@@ -844,7 +859,7 @@ test("Mobile Next primary controls keep 44px touch targets", async ({ page }) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
-test("M10 mobile More reaches System with modal focus return", async ({ page }) => {
+test("M10 mobile More reaches 主机 with modal focus return", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const more = page.getByRole("button", { name: "更多" });
@@ -854,8 +869,8 @@ test("M10 mobile More reaches System with modal focus return", async ({ page }) 
   const dialog = page.getByRole("dialog", { name: "更多产品入口" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "关闭更多产品入口" })).toBeFocused();
-  await dialog.getByRole("link", { name: /系统/ }).click();
-  await expect(page).toHaveURL(/\?v=system&system=files$/);
+  await dialog.getByRole("link", { name: /主机/ }).click();
+  await expect(page).toHaveURL(/\?v=system$/);
   await more.click();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

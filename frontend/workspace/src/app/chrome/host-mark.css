@@ -1,0 +1,40 @@
+/* Top left: the host this window works on. Bottom left: this application. */
+.oc-host-mark { min-width: 0; }
+.oc-host-mark__trigger { position: relative; display: grid; width: 100%; grid-template-columns: 22px minmax(0, 1fr) 12px; gap: var(--oc-space-2); align-items: center;
+  padding: 6px var(--oc-space-2); border: 1px solid transparent; border-radius: var(--oc-radius-medium); color: var(--oc-color-graphite); background: transparent; text-align: left; cursor: pointer; }
+.oc-host-mark__trigger:hover, .oc-host-mark__trigger[data-state="open"] { border-color: var(--oc-color-line); background: var(--oc-color-instrument); }
+.oc-host-mark__trigger:focus-visible { outline: 2px solid var(--oc-color-focus); outline-offset: 2px; }
+.oc-host-mark__trigger svg, .oc-host-mark__trigger img { width: 22px; height: 22px; }
+.oc-host-mark__text { display: grid; min-width: 0; gap: 1px; }
+.oc-host-mark__text strong { overflow: hidden; font-size: var(--oc-font-size-reading); font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.oc-host-mark__text small { display: flex; min-width: 0; align-items: center; gap: 6px; overflow: hidden; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); white-space: nowrap; text-overflow: ellipsis; }
+.oc-host-mark__text small > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.oc-host-mark[data-tone="bad"] .oc-host-mark__text small { color: var(--oc-color-critical); }
+.oc-host-mark__chevron { color: var(--oc-color-muted); font-style: normal; font-size: 11px; }
+.oc-host-mark__dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--oc-color-success); }
+[data-tone="wait"] .oc-host-mark__dot, .oc-host-mark[data-tone="wait"] .oc-host-mark__dot { background: var(--oc-color-attention); }
+[data-tone="bad"] .oc-host-mark__dot, .oc-host-mark[data-tone="bad"] .oc-host-mark__dot { border: 1.5px solid var(--oc-color-critical); background: transparent; }
+.oc-host-mark__dot--corner { position: absolute; right: 4px; bottom: 4px; }
+.oc-host-mark[data-collapsed] .oc-host-mark__trigger { grid-template-columns: 22px; justify-items: center; }
+.oc-host-mark[data-collapsed] .oc-host-mark__text, .oc-host-mark[data-collapsed] .oc-host-mark__chevron { display: none; }
+.oc-host-mark__menu { min-width: 260px; }
+.oc-host-mark__header { display: grid; gap: var(--oc-space-1); }
+.oc-host-mark__heading { color: var(--oc-color-muted); font-size: var(--oc-font-size-utility); font-weight: 600; }
+.oc-host-mark__current { display: flex; align-items: center; gap: var(--oc-space-2); padding: var(--oc-space-2); border-radius: var(--oc-radius-small); background: var(--oc-color-chip); font-size: var(--oc-font-size-body); }
+.oc-host-mark__current small { margin-left: auto; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-host-mark__menu button { width: 100%; border: 0; background: transparent; color: var(--oc-color-graphite); font: inherit; text-align: left; }
+.oc-host-mark__menu .oc-host-mark__danger { color: var(--oc-color-critical); }
+.oc-host-mark__note { max-width: 16rem; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-host-mark__confirm h2 { margin: 0 0 var(--oc-space-2); font-size: var(--oc-font-size-reading); }
+.oc-host-mark__confirm p { color: var(--oc-color-steel); }
+.oc-host-mark__confirm > div { display: flex; justify-content: flex-end; gap: var(--oc-space-2); }
+
+.oc-app-corner { display: grid; gap: 2px; }
+.oc-app-corner a { position: relative; display: flex; min-height: 30px; align-items: center; gap: 9px; padding: 0 var(--oc-space-3); border-radius: var(--oc-radius-small); color: var(--oc-color-steel); font-size: var(--oc-font-size-body); text-decoration: none; }
+.oc-app-corner a:hover { color: var(--oc-color-graphite); background: var(--oc-color-selected); }
+.oc-app-corner a[aria-current="page"] { color: var(--oc-color-graphite); background: var(--oc-color-selected); font-weight: 650; }
+.oc-app-corner svg { width: 16px; height: 16px; flex: none; }
+.oc-app-corner__badge { margin-left: auto; padding: 0 8px; border: 1px solid var(--oc-color-attention-line); border-radius: 999px; color: var(--oc-color-attention); background: var(--oc-color-attention-soft); font-size: var(--oc-font-size-utility); font-weight: 600; }
+.oc-app-corner[data-collapsed] a { justify-content: center; padding: 0; }
+.oc-app-corner[data-collapsed] a > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.oc-app-corner[data-collapsed] .oc-app-corner__badge { position: absolute; top: 3px; right: 6px; width: 8px; height: 8px; padding: 0; overflow: hidden; border-radius: 50%; background: var(--oc-color-attention); font-size: 0; }

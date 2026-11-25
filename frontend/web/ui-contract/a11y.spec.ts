@@ -21,7 +21,7 @@ for (const viewport of [
   { name: "mobile", width: 390, height: 844 },
 ]) {
   for (const scenario of [
-    { name: "Home is Projects", path: "/", readyText: "全部项目" },
+    { name: "Home is Projects", path: "/", readyText: "algorithm_practice" },
     { name: "Automation messages", path: "/cockpit?v=automation&automation_view=messages", readyText: "决定是否调整动态规划训练配比" },
     { name: "Automation message detail", path: "/cockpit?v=automation&automation_view=messages&msg=msg_0123456789abcdef01234567", readyText: "处理经过" },
     { name: "Automation router", path: "/cockpit?v=automation", readyText: "选一个 Agent" },
@@ -32,7 +32,7 @@ for (const viewport of [
     { name: "Project Content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md", readyText: "三次卡顿都发生在状态定义阶段。" },
     { name: "Agent connections", path: "/cockpit?v=agent", readyText: "个 Agent 连着你的 OC" },
     { name: "Agent allowed access", path: "/cockpit?v=agent&agent_view=connect", readyText: "已允许" },
-    { name: "M6 health", path: "/cockpit?v=system&system=health", readyText: "数据源健康" },
+    { name: "M6 health", path: "/cockpit?v=system&system=health", readyText: "事实台账" },
     { name: "Automation schedules", path: "/cockpit?v=automation&automation_view=schedules", readyText: "每日复盘" },
     { name: "M8 Team directory", path: "/cockpit?v=team", readyText: "个内置" },
     { name: "M8 Team Object", path: "/cockpit?v=team&obj=role%3Aarchitect", readyText: "约束系统边界。" },

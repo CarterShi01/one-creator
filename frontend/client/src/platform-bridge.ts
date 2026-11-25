@@ -1,9 +1,27 @@
 import { createBrowserPlatformBridge, type PlatformBridge } from "@/platform";
+import type { AppUpdateBridge } from "@/platform/app-updates";
 import type { NativeHost } from "./native";
+import { createConnectionBridge } from "./connection/connection-bridge";
 import { navigateClient } from "./router";
 
-/** The client's connection screen, bundled with the Workspace in the same app. */
+/** The client's first-run screen, bundled with the Workspace in the same app. */
 export const CONNECTION_PATH = "/connect";
+/** 连接 and 应用设置 › 关于与更新 inside the Workspace. */
+export const CONNECTION_PAGE = "/cockpit?v=connection";
+export const APP_UPDATES_PAGE = "/cockpit?v=settings&settings_view=updates";
+
+/** The one application updater; only installed Windows and macOS clients have one. */
+function appUpdates(host: NativeHost | null): AppUpdateBridge | null {
+  const updates = host?.updates;
+  if (!updates || !["win32", "darwin"].includes(host.platform)) return null;
+  return {
+    status: () => updates.status(),
+    check: () => updates.check(),
+    download: () => updates.download(),
+    install: () => updates.install(),
+    observe: (listener) => updates.onChange(listener),
+  };
+}
 
 /**
  * Platform bridge for the OC desktop client.
@@ -18,10 +36,12 @@ export function createDesktopPlatformBridge(target: Window = window, host: Nativ
     ...browser,
     kind: "desktop",
     capabilities: { ...browser.capabilities, notifications: host ? !!host.desktop : browser.capabilities.notifications,
-      updates: !!host?.desktop, globalShortcut: !!host?.desktop, fileDrop: host !== null,
+      updates: appUpdates(host) !== null, globalShortcut: !!host?.desktop, fileDrop: host !== null,
       commands: !!host?.commands, windows: !!host?.windows, resourceChanges: host ? !!host.resourceChanges : browser.capabilities.resourceChanges, queryPersistence: host ? !!host.queryPersistence : browser.capabilities.queryPersistence, diagnostics: !!host?.diagnostics, connectionSettings: host !== null, openPath: typeof host?.openPath === "function" },
     desktop: host?.desktop ?? null,
     hosting: host?.hosting ?? null,
+    updates: appUpdates(host),
+    connection: host ? createConnectionBridge(host, target) : null,
     observeFileDrop: (listener) => {
       if (!host) return () => {};
       const drag = (event: DragEvent) => { if (event.dataTransfer?.types.includes("Files")) event.preventDefault(); };
@@ -55,7 +75,8 @@ export function createDesktopPlatformBridge(target: Window = window, host: Nativ
       try { return (await host.openPath(path)).opened; } catch { return false; }
     },
     openConnection: async (options) => {
-      if (host) navigateClient(options?.updates ? `${CONNECTION_PATH}?updates=1` : CONNECTION_PATH, target);
+      if (!host) return;
+      navigateClient(options?.recovery ? `${CONNECTION_PATH}?stay=1` : options?.updates ? APP_UPDATES_PAGE : CONNECTION_PAGE, target);
     },
     openWindow: async (href) => host?.windows ? (await host.windows.open(href)).opened : false,
     notify: async (input) => {

@@ -86,7 +86,13 @@
 .oc-resource-page__collection[data-narrow="true"] {
   padding: var(--oc-space-3); border-right: 1px solid var(--oc-color-line); background: var(--oc-color-workspace);
 }
-.oc-resource-page__tabs { margin-bottom: var(--oc-space-4); }
+.oc-resource-page__tabs { grid-row: 1; padding: 0 var(--oc-space-6); border-bottom: 1px solid var(--oc-color-line); background: var(--oc-color-instrument); }
+.oc-resource-page__tabs .oc-page-tabs { border-bottom: 0; }
+.oc-resource-page > .oc-resource-ribbon { grid-row: 2; }
+.oc-resource-ribbon__filters { display: flex; flex: none; align-items: center; gap: var(--oc-space-2); margin-left: auto; padding-left: var(--oc-space-3); }
+.oc-resource-ribbon__filters + .oc-resource-ribbon__scope { margin-left: var(--oc-space-2); }
+.oc-resource-ribbon__filters input[type="search"] { width: 9rem; height: 28px; min-height: 28px; padding: 0 var(--oc-space-2); border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-small); background: var(--oc-color-instrument); font-size: var(--oc-font-size-meta); }
+.oc-resource-ribbon__filters select, .oc-resource-ribbon__filters button { height: 28px; min-height: 28px; font-size: var(--oc-font-size-meta); }
 .oc-resource-page__object { min-width: 0; min-height: 0; overflow: auto; background: var(--oc-color-instrument); }
 .oc-resource-page__rail {
   display: grid; align-content: start; gap: var(--oc-space-6); min-height: 0; padding: var(--oc-space-4); overflow: auto;
@@ -158,3 +164,5 @@
   .oc-resource-page[data-selected="true"] .oc-resource-page__collection { max-height: 14rem; border-right: 0; border-bottom: 1px solid var(--oc-color-line); }
   .oc-resource-page__rail { border-left: 0; border-top: 1px solid var(--oc-color-line); }
 }
+/* With a tabs row above the ribbon, the floating strips start under the ribbon, not over it. */
+.oc-resource-page:has(> .oc-resource-page__tabs) > .oc-resource-strip { top: calc(44px + var(--oc-page-tabs-height) + 1px); }

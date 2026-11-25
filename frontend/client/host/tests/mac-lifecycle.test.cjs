@@ -70,7 +70,7 @@ test("the Dock menu carries the tray's entries and leaves Quit to the system", (
   const calls = [];
   const menu = dockMenuTemplate({ resume: () => calls.push("resume"), connection: () => calls.push("connection"),
     updates: () => calls.push("updates") });
-  assert.deepEqual(menu.map((item) => item.label), ["打开 OC", "连接与运行状态", "检查更新"]);
+  assert.deepEqual(menu.map((item) => item.label), ["打开 OC", "连接", "检查 OC 应用更新…"]);
   for (const item of menu) item.click();
   assert.deepEqual(calls, ["resume", "connection", "updates"]);
 });

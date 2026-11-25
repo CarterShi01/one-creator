@@ -7,7 +7,15 @@
   background: var(--oc-color-instrument);
   border-bottom: 1px solid var(--oc-color-line);
 }
-.oc-system-top-bar__brand { display: flex; min-width: 0; height: 100%; align-items: center; gap: var(--oc-space-2); padding: 0 var(--oc-space-4); color: inherit; text-decoration: none; }
+.oc-system-top-bar__brand { display: flex; min-width: 0; height: 100%; align-items: center; padding: 0 var(--oc-space-2); }
+.oc-system-top-bar__brand .oc-host-mark { flex: 1; min-width: 0; }
+.oc-system-top-bar__page { display: flex; min-width: 0; align-items: baseline; gap: var(--oc-space-3); overflow: hidden; }
+.oc-system-top-bar__breadcrumb { display: flex; min-width: 0; align-items: center; gap: var(--oc-space-2); color: var(--oc-color-steel); font-size: var(--oc-font-size-body); white-space: nowrap; }
+.oc-system-top-bar__breadcrumb > span { display: flex; align-items: center; gap: var(--oc-space-2); }
+.oc-system-top-bar__breadcrumb i { color: var(--oc-color-line-strong); font-style: normal; }
+.oc-system-top-bar__breadcrumb a { color: inherit; text-decoration: none; }
+.oc-system-top-bar__breadcrumb strong { color: var(--oc-color-graphite); font-weight: 600; }
+.oc-system-top-bar__summary { display: flex; min-width: 0; overflow: hidden; }
 .oc-system-top-bar__brand > .oc-brand-mark { width: 26px; height: 26px; flex: 0 0 26px; }
 .oc-system-top-bar__brand strong { overflow: hidden; color: var(--oc-color-graphite); font: 600 var(--oc-font-size-reading)/1 var(--oc-font-display); text-overflow: ellipsis; white-space: nowrap; }
 .oc-system-top-bar__navigation-toggle { display: inline-grid; width: 34px; min-height: 34px; height: 34px; place-items: center; padding: 0; border: 0; border-radius: var(--oc-radius-medium); color: var(--oc-color-steel); background: transparent; cursor: pointer; }
@@ -26,8 +34,8 @@
 @media (max-width: 767px) {
   .oc-system-top-bar { height: calc(var(--oc-shell-topbar-height) + var(--oc-safe-top)); padding-top: var(--oc-safe-top); }
   .oc-system-top-bar__brand { padding: 0 var(--oc-space-2) 0 var(--oc-space-3); }
-  .oc-system-top-bar__brand strong,
-  .oc-system-top-bar__status span { display: none; }
+  .oc-system-top-bar__status span, .oc-system-top-bar__page { display: none; }
+  .oc-system-top-bar__brand .oc-host-mark__text, .oc-system-top-bar__brand .oc-host-mark__chevron { display: none; }
   .oc-system-top-bar__navigation-toggle { width: 44px; height: 44px; }
   .oc-system-top-bar > .oc-account-menu { margin-right: var(--oc-space-2); }
 }

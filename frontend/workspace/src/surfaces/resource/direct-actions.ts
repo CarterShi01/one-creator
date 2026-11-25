@@ -119,7 +119,7 @@ export function confirmAndCall(options: {
   };
 }
 
-/** `project.history`: the project's folder in 系统 › 文件, where its history and restore live. */
+/** `project.history`: the project's folder in 主机 › 文件, where its history and restore live. */
 export function projectHistoryHref(target: ActionTarget | undefined): string | null {
   return target?.kind === "project" ? `/cockpit?v=system&system=files&path=projects/${encodeURIComponent(target.id)}` : null;
 }

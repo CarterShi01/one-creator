@@ -35,10 +35,14 @@ const surfaces = [
   ["automation.messages", "F1-attention-worklist", ["v", "automation_view", "f", "tag", "msg"]],
   ["automation.running", "F5-dense-operations", ["v", "automation_view", "project"]],
   ["automation.schedules", "F5-dense-operations", ["v", "automation_view", "job", "sel", "act"]],
+  ["system.overview", "F10-settings-admission", ["v", "system", "settings_view"]],
   ["system.files", "F4-hierarchy-browser", ["v", "system", "path"]],
-  ["system.settings", "F10-settings-admission", ["v", "system", "settings_view"]],
+  ["system.members", "F10-settings-admission", ["v", "system"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
   ["system.architecture", "F4-hierarchy-browser", ["v", "system", "role_surface", "role_ref"]],
+  // This application, not the host: its settings, and its connection to the host.
+  ["app.settings", "F10-settings-admission", ["v", "settings_view"]],
+  ["app.connection", "F10-settings-admission", ["v"]],
 ] as const;
 
 /**
@@ -48,8 +52,11 @@ const surfaces = [
  * these lists later without touching routing.
  */
 const MOBILE_SURFACES: ReadonlySet<string> = new Set([
-  "automation.messages", "automation.running", "work.board", "work.dag", "system.files",
+  "automation.messages", "automation.running", "work.board", "work.dag", "system.files", "app.settings",
 ]);
+
+/** Only the installed desktop application has a connection of its own to show. */
+const DESKTOP_ONLY_SURFACES: ReadonlySet<string> = new Set(["app.connection"]);
 
 const supportBySurface: Readonly<Record<string, SupportState>> = Object.fromEntries(
   surfaces.map(([id]) => [id, "complete"]),
@@ -59,7 +66,7 @@ export const SURFACE_MANIFEST: readonly SurfaceDefinition[] = surfaces.map(([id,
   id,
   floorplan,
   routeParams,
-  platforms: MOBILE_SURFACES.has(id) ? ["desktop", "web", "mobile"] : ["desktop", "web"],
+  platforms: DESKTOP_ONLY_SURFACES.has(id) ? ["desktop"] : MOBILE_SURFACES.has(id) ? ["desktop", "web", "mobile"] : ["desktop", "web"],
   migration: "migrate",
   support: supportBySurface[id] ?? "pending",
 }));
@@ -96,12 +103,15 @@ function surfaceId(route: RouteSnapshot): string {
     return "agent.connections";
   }
   if (p.v === "system") {
-    // 系统: 文件 · 设置 · 诊断 (健康 and 架构 are the two pages of 诊断).
-    if (p.system === "settings") return "system.settings";
+    // 主机: 概览 · 文件 · 成员 · 运行状态 (健康 and 架构 are the two tabs of 运行状态).
+    if (p.system === "files") return "system.files";
+    if (p.system === "members") return "system.members";
     if (p.system === "health") return "system.health";
     if (p.system === "architecture") return "system.architecture";
-    return "system.files";
+    return "system.overview";
   }
+  if (p.v === "settings") return "app.settings";
+  if (p.v === "connection") return "app.connection";
   if (!p.v || p.v === "projects") {
     if (!p.obj?.startsWith("project:")) return "projects.index";
     return "projects.overview";

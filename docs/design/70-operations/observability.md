@@ -73,7 +73,7 @@ Service Host 在认证与路由之前绑定请求号，向响应写回同一编�
 代码锚点：`frontend/workspace/src/platform/diagnostics.ts:1`、
 `frontend/client/host/lib/diagnostics.cjs:1`、
 `frontend/client/host/lib/diagnostic-request.cjs:1`、
-`frontend/workspace/src/app/chrome/DiagnosticsPanel.tsx:1`、
+`frontend/workspace/src/surfaces/app/app-settings-surface.tsx:1`、
 `oc_app/platform/http/diagnostics.py:1`。
 验证边界：`frontend/client/host/tests/diagnostics.test.cjs`、
 `frontend/client/host/ui-tests/diagnostics.spec.cjs`、

@@ -4,12 +4,11 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { PlatformBridge } from "../../platform/contract";
 import { observeConnectionState, updateConnectionState } from "../../query/connection-state";
 import { commandMetadata, commandsChanged, executeCommand, installCommandShortcuts, observeCommands, registerCommands, type WorkspaceCommand } from "../commands";
-import { openDiagnostics } from "../chrome/DiagnosticsPanel";
 import type { NavigationBranch, NavigationNode } from "../navigation/navigation.model";
 import { currentWorkspaceHref, navigateWorkspace } from "./workspace-route";
 import { currentOperationId } from "../../platform/diagnostics";
 import { createAppSessionStore } from "../../state/app-session/app-session.store";
-import { openDesktopSettings } from "../chrome/DesktopSettings";
+import { openAppSettings, openConnectionPage } from "../chrome/app-pages";
 
 const session = createAppSessionStore();
 let paletteFocus: HTMLElement | null = null;
@@ -43,9 +42,12 @@ export function initializeCommands(client: QueryClient, bridge: PlatformBridge):
   stopCurrent?.();
   const host = (id: string) => bridge.commands?.invokeHost(id, currentOperationId());
   const values: WorkspaceCommand[] = [
-    { id: "app.connection", label: "连接与运行状态", group: "application", available: () => bridge.capabilities.connectionSettings, run: () => bridge.openConnection() },
-    { id: "app.account", label: "账户与设置", group: "application", run: () => bridge.openAccount() },
-    { id: "app.quit", label: "退出…", group: "application", shortcut: "Mod+Q", available: () => bridge.commands !== null, run: () => host("app.quit") },
+    // Each command names the thing it acts on: this application, its connection, the account or the host.
+    { id: "app.settings", label: bridge.desktop ? "应用设置…" : "外观…", group: "application", shortcut: "Mod+,", run: () => openAppSettings() },
+    { id: "connection.open", label: "连接", group: "application", available: () => bridge.connection !== null, run: openConnectionPage },
+    { id: "connection.switch", label: "换一台主机…", group: "application", available: () => bridge.connection !== null, run: openConnectionPage },
+    { id: "account.open", label: "OC 账户（在浏览器中打开）", group: "application", run: () => bridge.openAccount() },
+    { id: "app.quit", label: "退出 OC 应用…", group: "application", shortcut: "Mod+Q", available: () => bridge.commands !== null, run: () => host("app.quit") },
     { id: "app.palette", label: "前往", group: "view", shortcut: "Mod+K", available: () => window.location.pathname === "/cockpit", run: () => {
       if (commandPaletteOpen()) closeCommandPalette();
       else { paletteRestoreFocus = true; paletteFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null; session.getState().setCommandPaletteOpen(true); commandsChanged(); }
@@ -54,17 +56,16 @@ export function initializeCommands(client: QueryClient, bridge: PlatformBridge):
     { id: "app.forward", label: "前进", group: "view", shortcut: "Alt+ArrowRight", run: () => { window.dispatchEvent(new Event("cockpit-before-navigate")); window.history.forward(); } },
     { id: "app.refresh", label: "刷新", group: "view", shortcut: "Mod+R", run: () => client.invalidateQueries() },
     { id: "app.new-window", label: "在新窗口打开", group: "window", shortcut: "Mod+Shift+N", available: () => bridge.capabilities.windows && window.location.pathname === "/cockpit", run: () => bridge.openWindow(currentWorkspaceHref()) },
-    { id: "app.diagnostics", label: "设置 · 诊断", group: "help", shortcut: "Mod+Shift+L", available: () => bridge.diagnostics !== null, run: openDiagnostics },
-    { id: "app.desktop-settings", label: "桌面设置", group: "application", available: () => bridge.desktop !== null, run: openDesktopSettings },
-    { id: "app.check-updates", label: "检查更新…", group: "help", available: () => bridge.capabilities.updates,
-      run: () => bridge.openConnection({ updates: true }) },
-    // 色调 (系统 › 设置 › 外观), also in the View menu.
+    { id: "app.diagnostics", label: "OC 应用诊断", group: "help", shortcut: "Mod+Shift+L", available: () => bridge.diagnostics !== null, run: () => openAppSettings("diagnostics") },
+    { id: "app.update", label: "检查 OC 应用更新…", group: "help", available: () => bridge.updates !== null,
+      run: () => { openAppSettings("updates"); void bridge.updates?.check().catch(() => undefined); } },
+    // 色调 (应用设置 › 外观), also in the View menu.
     ...THEMES.map((theme) => ({
       id: `appearance.theme.${theme.id}`, label: `色调：${theme.label}`, group: "view" as const,
       run: () => writeAppearance({ ...readAppearance(), followSystem: false, theme: theme.id }),
     })),
     { id: "appearance.follow-system", label: "色调：跟随系统明暗", group: "view", run: () => writeAppearance({ ...readAppearance(), followSystem: true }) },
-    { id: "app.export-logs", label: "导出诊断日志", group: "help", available: () => bridge.diagnostics !== null, run: () => host("app.export-logs") },
+    { id: "app.export-logs", label: "导出 OC 应用诊断日志", group: "help", available: () => bridge.diagnostics !== null, run: () => host("app.export-logs") },
     ...(["undo", "redo", "cut", "copy", "paste", "select-all"] as const).map((id, index) => ({
       id: `edit.${id}`, label: ["撤销", "重做", "剪切", "复制", "粘贴", "全选"][index]!, group: "edit" as const,
       shortcut: ["Mod+Z", "Mod+Shift+Z", "Mod+X", "Mod+C", "Mod+V", "Mod+A"][index]!,

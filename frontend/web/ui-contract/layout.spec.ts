@@ -36,7 +36,10 @@ test("desktop shell reserves a compact level-zero bar and a 224px unified naviga
   const workspace = page.locator(".oc-context-shell__workspace");
   const identity = page.locator(".oc-identity-band");
   await expect.poll(async () => (await topbar.boundingBox())?.height).toBe(48);
-  await expect.poll(async () => (await identity.boundingBox())?.height).toBe(72);
+  // The page has no title row: the name is the breadcrumb, the summary follows it in the top bar.
+  expect(await identity.evaluate((element) => getComputedStyle(element).position)).toBe("absolute");
+  await expect(page.getByRole("navigation", { name: "工作面路径" })).toContainText("中控");
+  await expect(page.locator(".oc-system-top-bar #oc-page-summary")).not.toBeEmpty();
   await expect(page.locator(".oc-identity-band__judgement")).toHaveCount(0);
   await expect(page.getByText("对话负责判断，Authority 负责动作")).toHaveCount(0);
   await expect.poll(async () => Math.round((await navigation.boundingBox())?.width ?? 0)).toBe(224);
@@ -65,11 +68,11 @@ test("团队 has no sub-items; the collection fills the middle and one member na
   await capture(page, "team-object-desktop");
 });
 
-test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 系统 and Work owns board and graph", async ({ page }) => {
+test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 主机 and Work owns board and graph", async ({ page }) => {
   test.slow();
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await page.goto("/cockpit?v=work&project=algorithm_practice");
-  await expect(navigation.locator(".oc-application-navigation__domains > li > .oc-application-navigation__domain-row > a > span:first-of-type")).toHaveText(["Agent", "项目", "团队", "工作", "自动化", "系统"]);
+  await expect(navigation.locator(".oc-application-navigation__domains > li > .oc-application-navigation__domain-row > a > span:first-of-type")).toHaveText(["Agent", "项目", "团队", "工作", "自动化", "主机"]);
   // 工作 has no sidebar children since round two (08-A7); its page tabs carry 看板 and 依赖图.
   await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveCount(0);
   const taskTabs = page.getByRole("navigation", { name: "工作视图" });
@@ -89,10 +92,11 @@ test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 系统 a
   await taskTabs.getByRole("link", { name: "看板" }).click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice&task=305/);
   await page.goto("/cockpit?v=system&system=architecture");
-  // 系统 is 文件 · 设置 · 诊断 (round two); 架构 is a page of 诊断.
-  await expect(navigation.getByRole("link", { name: "诊断" })).toHaveAttribute("aria-current", "page");
+  // 主机 is 概览 · 文件 · 成员 · 运行状态, with no 设置 layer; 架构 is a tab of 运行状态.
+  await expect(navigation.getByRole("link", { name: "运行状态" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "文件" })).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "设置" })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "成员" })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "设置" })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "信息集成" })).toHaveCount(0);
 });
@@ -215,10 +219,10 @@ test("an opened project returns to the collection with its tag filter", async ({
 test("自动化 › 执行 and Infra expose stable focused work modes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=automation&automation_view=running");
-  const runtime = page.getByRole("navigation", { name: "自动化", exact: true });
-  await expect(runtime.getByRole("link")).toHaveText(["中控", /^消息/, "执行", "定时"]);
-  await expect(runtime.locator("small")).toHaveCount(0);
+  // The sidebar lists 自动化's pages; the page does not repeat them as tabs while the sidebar shows.
+  const runtime = page.getByRole("navigation", { name: "业务导航" });
   await expect(runtime.getByRole("link", { name: "执行" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('.oc-page-tabs[data-navigation-level="domain"]')).toBeHidden();
   await expect(page.locator(".oc-running-row").filter({ hasText: "任务 #305" })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "agent-dispatch-desktop");
@@ -237,16 +241,19 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   await page.goto("/cockpit?v=agent");
   await expect(page.getByRole("region", { name: "已接入的 Agent" })).toBeVisible();
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
-  await page.getByRole("navigation", { name: "Agent 视图" }).getByRole("link", { name: "接入新 Agent" }).click();
+  // 接入新 Agent is an action in the ribbon, not a second view of the page.
+  await expect(page.getByRole("navigation", { name: "Agent 视图" })).toHaveCount(0);
+  await page.goto("/cockpit?v=agent&agent_view=connect");
   await expect(page.getByRole("heading", { name: "让 Agent 接入 OC" })).toBeVisible();
   // With no announced public origin, the setup contract is the OC origin this browser is talking to.
   await expect(page.getByRole("region", { name: "接入 Agent" })).toContainText(`${new URL(page.url()).origin}/mcp`);
   await expect(page.locator('a[href*="oc.enjoyapier.cloud/setup"]')).toHaveCount(0);
 
+  // The old 系统 › 设置 address lands on 主机 › 概览; 成员 is its own page in the sidebar.
   await page.goto("/cockpit?v=system&system=settings");
-  const settings = page.getByRole("navigation", { name: "设置", exact: true });
-  await expect(settings.getByRole("link", { name: "成员与权限" })).toHaveAttribute(
-    "href", "/cockpit?v=system&system=settings",
+  await expect(page).toHaveURL(/\/cockpit\?v=system$/);
+  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "成员" })).toHaveAttribute(
+    "href", "/cockpit?v=system&system=members",
   );
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -257,12 +264,13 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
   await page.goto("/cockpit?v=onboarding&connection_view=external-tools");
-  await expect(page).toHaveURL(/\?v=system&system=settings$/);
+  await expect(page).toHaveURL(/\?v=system$/);
 
   await page.goto("/cockpit?v=system&system=health&health_view=connections");
   await expect(page).toHaveURL(/system=health$/);
-  await expect(page.getByRole("navigation", { name: "诊断", exact: true }).getByRole("link")).toHaveText(["健康", "架构"]);
-  await expect(page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link")).toHaveText(["数据源", "存储"]);
+  // One row of tabs (健康 · 架构); 数据源 and 存储 are a switch in the operations row.
+  await expect(page.getByRole("navigation", { name: "运行状态", exact: true }).getByRole("link")).toHaveText(["健康", "架构"]);
+  await expect(page.getByRole("group", { name: "看哪一类" }).getByRole("button")).toHaveText(["数据源", "存储"]);
 });
 
 test("optional receipt detail opens as a dismissible drawer without reserving workspace width", async ({ page }) => {
@@ -308,7 +316,7 @@ test("desktop business tree scrolls independently while the OC version stays fix
   await page.setViewportSize({ width: 1440, height: 420 });
   await page.goto("/cockpit?v=team");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
-  for (const label of ["自动化", "系统"]) {
+  for (const label of ["自动化", "主机"]) {
     await navigation.getByRole("button", { name: `展开${label}` }).click();
   }
   const scroll = page.locator(".oc-application-navigation__scroll");

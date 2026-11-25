@@ -7,7 +7,6 @@ import type { DispatchAgent } from "@oc/contract/work-dispatch";
 import { agentApi, agentKnowledgeApi, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, reachabilityLabel, whenLabel } from "@/query";
 import type { ActionTarget, AllowedAccess } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
-import { ViewNavigation } from "@/ui";
 import { navigateHandler, registerDirectActions, ResourceEmpty, ResourcePage } from "../resource";
 import type { DirectActionContext, DirectActionHandler } from "../resource";
 import "./agent-surface.css";
@@ -345,10 +344,6 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     }
   };
 
-  const tabs = <ViewNavigation label="Agent 视图" current={connect ? "connect" : "connected"} onNavigate={onNavigate} items={[
-    { id: "connected", label: dispatch.data ? `已连接 ${agents.length}` : "已连接", href: CONNECTED_HREF },
-    { id: "connect", label: "接入新 Agent", href: CONNECT_HREF },
-  ]} />;
 
   const cards = dispatch.isPending ? <p className="oc-resource-muted" aria-busy="true">正在读取已接入的 Agent…</p>
     : dispatch.isError && !dispatch.data ? <div role="alert" className="oc-agent-state"><p>Agent 连接暂时读不到。已有接入不会因此被删除，也不会被显示成“没有”。</p>
@@ -365,12 +360,12 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
         aria-current={agent.agent_key === key || undefined} onClick={() => onNavigate(agentHref(agent.agent_key))}>
         <i aria-hidden>{(agent.label || agent.agent).slice(0, 1).toUpperCase()}</i>{agent.label || agent.agent}</button>)}
     </nav>
-    : <>
-      <header className="oc-agent-head"><h1 tabIndex={-1} data-restoration-key="surface-title">Agent</h1>
-        <span>{dispatch.data ? `${agents.length} 个 Agent 连着你的 OC` : ""}</span></header>
-      {tabs}
-      {connect ? <><ConnectSteps onDone={() => onNavigate(CONNECTED_HREF)} /><AllowedList agents={agents} /></> : cards}
-    </>;
+    // 接入新 Agent is an action (the ribbon's 接入 Agent), not a second view of the list.
+    : connect ? <>
+      <button type="button" className="quiet oc-agent-back" onClick={() => onNavigate(CONNECTED_HREF)}>← 全部 Agent</button>
+      <ConnectSteps onDone={() => onNavigate(CONNECTED_HREF)} /><AllowedList agents={agents} />
+    </> : cards;
+  const summary = dispatch.data ? `${agents.length} 个 Agent 连着你的 OC` : "";
 
   const object = !key ? null
     : selected ? <AgentObject agent={selected} sessions={all.filter((session) => belongs(session, selected))} pending={sessions.isPending}
@@ -380,5 +375,6 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
       <button type="button" onClick={() => onNavigate(CONNECTED_HREF)}>回到全部 Agent</button></div>;
 
   return <ResourcePage module="agent" target={target} label="Agent" onNavigate={onNavigate}
+    heading={connect && !key ? { title: "接入新 Agent", summary: "一个 MCP 地址，加上你在浏览器里同意一次" } : { title: "Agent", summary }}
     scope={target?.title ?? "全部 Agent"} collection={collection} object={object} />;
 }

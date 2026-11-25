@@ -1,0 +1,28 @@
+/* 连接: this computer → the connection → the host, as three status cards on one line. */
+.oc-connection-page { max-width: 68rem; padding: 0 0 var(--oc-space-10); display: grid; gap: var(--oc-space-4); }
+.oc-connection-page__empty { padding: var(--oc-space-6) var(--oc-page-gutter); color: var(--oc-color-steel); }
+.oc-connection-page__chain { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem minmax(0, 1fr) 2.75rem minmax(0, 1fr); align-items: stretch; }
+.oc-connection-page__segment { display: grid; gap: var(--oc-space-1); align-content: start; padding: var(--oc-space-4); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large); background: var(--oc-color-workspace); }
+.oc-connection-page__segment h2 { margin: 0 0 var(--oc-space-1); color: var(--oc-color-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.oc-connection-page__segment strong { font-size: var(--oc-font-size-reading); overflow-wrap: anywhere; }
+.oc-connection-page__segment p { margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-connection-page__segment a { margin-top: var(--oc-space-3); color: var(--oc-color-trace); font-size: var(--oc-font-size-meta); font-weight: 600; text-decoration: none; }
+.oc-connection-page__segment[data-tone="bad"] { border-color: color-mix(in srgb, var(--oc-color-critical) 35%, var(--oc-color-line)); background: color-mix(in srgb, var(--oc-color-critical) 5%, var(--oc-color-instrument)); }
+.oc-connection-page__segment[data-tone="bad"] p { color: var(--oc-color-critical); }
+.oc-connection-page__segment[data-tone="wait"] { border-color: var(--oc-color-attention-line); }
+.oc-connection-page__wire { position: relative; align-self: center; height: 2px; background: var(--oc-color-line-strong); }
+.oc-connection-page__wire::after { content: ""; position: absolute; left: 50%; top: -3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--oc-color-success); }
+.oc-connection-page__wire[data-tone="bad"] { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--oc-color-critical) 50%, transparent) 0 4px, transparent 4px 8px); }
+.oc-connection-page__wire[data-tone="bad"]::after { border: 1.5px solid var(--oc-color-critical); background: var(--oc-color-instrument); }
+.oc-connection-page__wire[data-tone="wait"]::after { background: var(--oc-color-attention); }
+.oc-connection-page__problem { margin: 0; padding: var(--oc-space-3) var(--oc-space-4); border: 1px solid var(--oc-color-attention-line); border-radius: 8px; color: var(--oc-color-attention); background: var(--oc-color-attention-soft); font-size: var(--oc-font-size-meta); }
+.oc-connection-page__actions { display: flex; flex-wrap: wrap; gap: var(--oc-space-2); align-items: center; }
+.oc-connection-page__spacer { flex: 1 1 auto; }
+.oc-connection-page__note, .oc-connection-page__hint { margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-connection-page__confirm h2 { margin: 0 0 var(--oc-space-2); font-size: var(--oc-font-size-reading); }
+.oc-connection-page__confirm p { color: var(--oc-color-steel); }
+.oc-connection-page__confirm > div { display: flex; justify-content: flex-end; gap: var(--oc-space-2); }
+@media (max-width: 860px) {
+  .oc-connection-page__chain { grid-template-columns: minmax(0, 1fr); gap: var(--oc-space-2); }
+  .oc-connection-page__wire { display: none; }
+}

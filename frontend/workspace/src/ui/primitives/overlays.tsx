@@ -1,5 +1,5 @@
 import { Dialog as DialogBehavior, DropdownMenu, ContextMenu as ContextBehavior, Popover as PopoverBehavior, Tooltip as TooltipBehavior, Select } from "radix-ui";
-import { useId, useRef, type ComponentProps, type ReactElement, type ReactNode, type RefObject } from "react";
+import { Fragment, useId, useRef, type ComponentProps, type ReactElement, type ReactNode, type RefObject } from "react";
 import "./primitives.css";
 
 export function Dialog({ open, onOpenChange, title, children, className = "", initialFocus, container, modal = true, ...props }: {
@@ -39,22 +39,30 @@ export function Dialog({ open, onOpenChange, title, children, className = "", in
 export interface MenuItem {
   readonly id: string; readonly label: string; readonly disabled?: boolean;
   readonly onSelect?: () => void; readonly href?: string; readonly shortcut?: string;
+  /** A quiet note after the label, e.g. where the item opens. */
+  readonly detail?: string;
+  /** Draw a line above this item, starting a new group. */
+  readonly separated?: boolean;
+  /** A destructive item is drawn in the critical colour. */
+  readonly tone?: "danger";
 }
-export function Menu({ trigger, items, label, header, side = "bottom", className = "", open, onOpenChange }: {
+export function Menu({ trigger, items, label, header, side = "bottom", align = "end", className = "", open, onOpenChange }: {
   readonly trigger: ReactElement; readonly items: readonly MenuItem[]; readonly label: string;
-  readonly header?: ReactNode; readonly side?: "top" | "bottom";
+  readonly header?: ReactNode; readonly side?: "top" | "bottom"; readonly align?: "start" | "end";
   readonly className?: string; readonly open?: boolean; readonly onOpenChange?: (open: boolean) => void;
 }) {
   const source = useRef<HTMLButtonElement>(null);
   const select = (item: MenuItem) => { source.current?.focus({ preventScroll: true }); item.onSelect?.(); };
   return <DropdownMenu.Root open={open} onOpenChange={onOpenChange} modal={false}><DropdownMenu.Trigger ref={source} asChild>{trigger}</DropdownMenu.Trigger>
-    <DropdownMenu.Portal><DropdownMenu.Content className={`oc-menu ${className}`} aria-label={label} side={side} align="end" sideOffset={8} collisionPadding={12}>
+    <DropdownMenu.Portal><DropdownMenu.Content className={`oc-menu ${className}`} aria-label={label} side={side} align={align} sideOffset={8} collisionPadding={12}>
       {header ? <DropdownMenu.Label className="oc-menu__header">{header}</DropdownMenu.Label> : null}
-      {items.map((item) => item.href
-        ? <DropdownMenu.Item key={item.id} asChild disabled={item.disabled} onSelect={() => select(item)}><a href={item.href}>{item.label}</a></DropdownMenu.Item>
-        : <DropdownMenu.Item key={item.id} asChild disabled={item.disabled} onSelect={() => select(item)}>
-          <button type="button" disabled={item.disabled}>{item.label}{item.shortcut ? <kbd>{item.shortcut}</kbd> : null}</button>
-        </DropdownMenu.Item>)}
+      {items.map((item) => <Fragment key={item.id}>
+        {item.separated ? <DropdownMenu.Separator className="oc-menu__separator" /> : null}
+        {item.href
+        ? <DropdownMenu.Item asChild disabled={item.disabled} onSelect={() => select(item)}><a href={item.href}>{item.label}{item.detail ? <small>{item.detail}</small> : null}</a></DropdownMenu.Item>
+        : <DropdownMenu.Item asChild disabled={item.disabled} onSelect={() => select(item)}>
+          <button type="button" disabled={item.disabled} data-tone={item.tone}>{item.label}{item.detail ? <small>{item.detail}</small> : null}{item.shortcut ? <kbd>{item.shortcut}</kbd> : null}</button>
+        </DropdownMenu.Item>}</Fragment>)}
     </DropdownMenu.Content></DropdownMenu.Portal>
   </DropdownMenu.Root>;
 }

@@ -327,9 +327,9 @@ export function SchedulesSurface({ route, navigation, onNavigate }: {
   return <F5DenseOperations label="定时" state="normal"
     route={{ canonicalHref: schedulesHref(), detailParam: scheduleId ? "sel" : "job", selectionActive: Boolean(scheduleId || jobRef), restorationKey: "schedules-title" }}
     identity={<IdentityBand title="定时"
-      meta={<span>{data.schedules.length ? `${data.schedules.length} 条定时` : "到点要做的事"}</span>}
-      actions={<button type="button" data-variant="primary" onClick={() => openForm()}>＋ 新建定时</button>} />}
+      meta={<span>{data.schedules.length ? `${data.schedules.length} 条定时` : "到点要做的事"}</span>} />}
     tertiaryNavigation={navigation}
+    toolbar={<button type="button" data-variant="primary" onClick={() => openForm()}>＋ 新建定时</button>}
     primary={<main className="oc-schedules" id="schedules-title" tabIndex={-1}>
       <Notice page={data} onNavigate={onNavigate} />
       {formOpen ? <section className="oc-schedules__new" aria-labelledby="schedule-new-title"><h2 id="schedule-new-title">新建定时</h2>

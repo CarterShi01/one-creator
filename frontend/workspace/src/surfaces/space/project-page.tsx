@@ -114,6 +114,19 @@ function ProjectCollection({ projects, total, route, loading, failed, onRetry, o
     && (!query || `${project.title} ${project.slug} ${project.description ?? ""} ${project.tags.join(" ")}`.toLocaleLowerCase().includes(query)));
   // A matching child keeps its place in the tree; a parent that is filtered out simply leaves it a root.
   const tree = buildProjectTree(visible);
+  void total;
+  return <section className="oc-project-collection" aria-label="全部项目">
+    {failed ? <div role="alert" className="oc-project-state"><p>项目暂时读不到：{failed}</p><button type="button" onClick={onRetry}>重新读取</button></div>
+      : loading ? <p className="oc-resource-muted" aria-busy="true">正在读取项目…</p>
+      : !projects.length ? <ResourceEmpty title="还没有项目" />
+      : !visible.length ? <p className="oc-resource-muted">没有匹配的项目。</p>
+      : <ProjectRows nodes={tree.roots} onOpen={(slug) => onNavigate(projectHref(route, slug))} />}
+  </section>;
+}
+
+/** 项目's search and tag filter: the right end of the operations row. */
+function ProjectFilters({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  const tag = route.params.tag ?? "";
   const setQuery = (value: string) => {
     const params = new URLSearchParams({ v: "projects" });
     if (tag) params.set("tag", tag);
@@ -121,19 +134,10 @@ function ProjectCollection({ projects, total, route, loading, failed, onRetry, o
     window.history.replaceState(null, "", `/cockpit?${params.toString()}`);
     window.dispatchEvent(new Event("cockpit-route-change"));
   };
-  return <section className="oc-project-collection" aria-labelledby="project-collection-title">
-    <header>
-      <h1 id="project-collection-title" tabIndex={-1} data-restoration-key="surface-title">项目</h1>
-      <span>{loading ? "正在读取…" : `${total} 个项目`}</span>
-      {tag ? <button type="button" className="oc-project-chip" onClick={() => onNavigate(projectHref({ ...route, params: { ...route.params, tag: "" } }, ""))}>#{tag} ✕</button> : null}
-      <input type="search" aria-label="搜索项目" placeholder="搜索项目" value={route.params.q ?? ""} onChange={(event) => setQuery(event.target.value)} />
-    </header>
-    {failed ? <div role="alert" className="oc-project-state"><p>项目暂时读不到：{failed}</p><button type="button" onClick={onRetry}>重新读取</button></div>
-      : loading ? <p className="oc-resource-muted" aria-busy="true">正在读取项目…</p>
-      : !projects.length ? <ResourceEmpty title="还没有项目" />
-      : !visible.length ? <p className="oc-resource-muted">没有匹配的项目。</p>
-      : <ProjectRows nodes={tree.roots} onOpen={(slug) => onNavigate(projectHref(route, slug))} />}
-  </section>;
+  return <>
+    {tag ? <button type="button" className="oc-project-chip" onClick={() => onNavigate(projectHref({ ...route, params: { ...route.params, tag: "" } }, ""))}>#{tag} ✕</button> : null}
+    <input type="search" aria-label="搜索项目" placeholder="搜索项目" value={route.params.q ?? ""} onChange={(event) => setQuery(event.target.value)} />
+  </>;
 }
 
 // ---- object: 概况 ---------------------------------------------------------------
@@ -579,5 +583,7 @@ export function ProjectsPage({ route, onNavigate }: {
     </>;
 
   return <ResourcePage module="project" target={target} scope={project?.title ?? (slug || "全部项目")} label="项目"
+    heading={{ title: "项目", summary: index.isPending ? "正在读取…" : `${total} 个项目` }}
+    filters={slug ? undefined : <ProjectFilters route={route} onNavigate={onNavigate} />}
     collection={collection} object={object} onNavigate={onNavigate} />;
 }

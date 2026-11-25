@@ -18,7 +18,7 @@
 .oc-desktop-workspace[data-sidebar-collapsed="true"] { --oc-active-navigation-width: 56px; grid-template-columns: var(--oc-shell-navigation-collapsed-width) minmax(0, 1fr); }
 .oc-desktop-workspace__sidebar { display: grid; min-height: 0; grid-template-rows: 40px minmax(0, 1fr) auto; border-right: 1px solid var(--oc-color-line); background: var(--oc-color-canvas); }
 .oc-desktop-workspace__identity { display: flex; min-width: 0; align-items: center; gap: var(--oc-space-2); padding-inline: var(--oc-space-4); }
-.oc-desktop-workspace__identity > .oc-brand-mark { width: 22px; height: 22px; }
+.oc-desktop-workspace__identity .oc-brand-mark { width: 22px; height: 22px; }
 .oc-desktop-workspace__identity > strong { overflow: hidden; font: 600 var(--oc-font-size-reading)/1 var(--oc-font-display); text-overflow: ellipsis; white-space: nowrap; }
 .oc-desktop-workspace .oc-application-navigation { grid-template-rows: minmax(0, 1fr); background: transparent; }
 .oc-desktop-workspace__footer { display: grid; gap: 2px; padding: var(--oc-space-2); border-top: 1px solid var(--oc-color-line); }
@@ -40,13 +40,15 @@
 .oc-desktop-workspace:is([data-platform="win32"], [data-platform="darwin"]) .oc-desktop-workspace__identity { -webkit-app-region: drag; }
 .oc-desktop-workspace:is([data-platform="win32"], [data-platform="darwin"]) .oc-desktop-workspace__header { -webkit-app-region: drag; }
 .oc-desktop-workspace:is([data-platform="win32"], [data-platform="darwin"]) .oc-desktop-workspace__header > * { -webkit-app-region: no-drag; }
+.oc-desktop-workspace:is([data-platform="win32"], [data-platform="darwin"]) .oc-desktop-workspace__identity .oc-host-mark__trigger { -webkit-app-region: no-drag; }
 /* Windows draws its window controls over the top-right corner of the client. */
 .oc-desktop-workspace[data-platform="win32"] .oc-desktop-workspace__header { padding-right: 148px; }
 /* macOS keeps its window buttons at the top-left corner, over the sidebar. */
-/* Beside the window buttons there is room for the name or the mark, not both; the Dock already
-   shows the mark. In full screen macOS takes the buttons away and the corner is free again. */
-html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"]:not([data-sidebar-collapsed="true"]) .oc-desktop-workspace__identity { padding-left: 84px; }
-html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__identity > .oc-brand-mark { display: none; }
+/* The top strip of the sidebar is the buttons' own, as in Finder; the host mark sits whole just below
+   it (the sidebar's first row grows by the strip). In full screen macOS takes the buttons away and
+   the mark moves back up. Collapsed, the narrow sidebar is all buttons and the mark steps aside. */
+html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"]:not([data-sidebar-collapsed="true"]) .oc-desktop-workspace__sidebar { grid-template-rows: 88px minmax(0, 1fr) auto; }
+html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"]:not([data-sidebar-collapsed="true"]) .oc-desktop-workspace__identity { align-items: start; padding-top: 40px; }
 /* The screens shown before the shell (restoring the session, sign-in required) have no header of
    their own; while one of them is showing, a strip of the same height moves the window. */
 .oc-mac-drag-strip { display: none; }
@@ -95,3 +97,16 @@ html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"][dat
   .oc-desktop-workspace .oc-floorplan[data-detail-open="true"][data-detail-presentation="split"] .oc-floorplan__detail { grid-column: 1; grid-row: 2; }
 }
 .oc-desktop-workspace__sync { display: flex; margin-left: auto; padding-right: var(--oc-space-2); }
+
+/* The sidebar already lists a module's pages; the page does not repeat them as tabs. */
+.oc-desktop-workspace .oc-page-tabs[data-navigation-level="domain"] { display: none; }
+/* The host mark sits in the window-drag strip; the button itself must take clicks. */
+.oc-desktop-workspace__identity .oc-host-mark { flex: 1; min-width: 0; }
+.oc-desktop-workspace__summary { display: flex; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+
+/* The host mark fills the identity strip; its own padding is the strip's. */
+.oc-desktop-workspace__identity .oc-host-mark__trigger { padding-inline: 0; border: 0; background: transparent; }
+.oc-desktop-workspace__identity .oc-host-mark__trigger:hover { background: transparent; }
+.oc-desktop-workspace__identity .oc-host-mark__trigger:hover strong { color: var(--oc-color-trace); }
+/* Collapsed on macOS the narrow sidebar is all window buttons: the host mark steps aside (the header still names the page). */
+html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"][data-sidebar-collapsed="true"] .oc-desktop-workspace__identity .oc-host-mark { visibility: hidden; }

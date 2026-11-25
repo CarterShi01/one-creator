@@ -41,8 +41,8 @@ function presentForDialog(window, platform = process.platform) {
 function dockMenuTemplate({ resume, connection, updates }) {
   return [
     { label: "打开 OC", click: resume },
-    { label: "连接与运行状态", click: connection },
-    { label: "检查更新", click: updates },
+    { label: "连接", click: connection },
+    { label: "检查 OC 应用更新…", click: updates },
   ];
 }
 

@@ -70,31 +70,9 @@ export interface RuntimeResult {
   readonly [key: string]: unknown;
 }
 
-export type UpdatePhase = "unsupported" | "idle" | "checking" | "up-to-date"
-  | "available" | "downloading" | "downloaded" | "installing" | "error";
-
-export interface UpdateState {
-  readonly phase: UpdatePhase;
-  readonly currentVersion: string;
-  readonly availableVersion: string | null;
-  readonly channel: string | null;
-  readonly releaseNotes: readonly string[];
-  readonly progress: number;
-  readonly rollbackReady: boolean;
-  readonly rollbackIssue: string | null;
-  readonly lastUpdate: {
-    readonly status: "started" | "accepted" | "rolled-back" | "interrupted" | "rollback-failed" | "failed";
-    readonly observedAt: string;
-    readonly candidateVersion: string;
-    readonly rollbackVersion: string;
-    readonly failure: string | null;
-  } | null;
-  readonly error: string | null;
-  /** A plain statement that is not an error, e.g. that this release has no installer for this system yet. */
-  readonly notice?: string | null;
-  /** Windows reports Authenticode status; macOS reports NotSigned, AdHoc or DeveloperID:<team>. */
-  readonly signature?: string;
-}
+/** The OC application updater's state (see @/platform/app-updates). */
+export type { AppUpdatePhase as UpdatePhase, AppUpdateState as UpdateState } from "@/platform/app-updates";
+import type { AppUpdateState as UpdateState } from "@/platform/app-updates";
 
 export interface NativeHost {
   readonly desktop?: import("@/platform/desktop").DesktopBridge;
@@ -165,9 +143,6 @@ function bindHost(host: NativeHost, operation: () => string | null, peer = reque
       state: (id = operation(), epoch = peer()) => track(host.desktop!.state(id, epoch)),
       configure: (input: import("@/platform/desktop").DesktopConfiguration, id = operation(), epoch = peer()) => track(host.desktop!.configure(input, id, epoch)),
       notify: (id = operation(), epoch = peer()) => track(host.desktop!.notify(id, epoch)),
-      checkUpdate: (id = operation(), epoch = peer()) => track(host.desktop!.checkUpdate(id, epoch)),
-      downloadUpdate: (id = operation(), epoch = peer()) => track(host.desktop!.downloadUpdate(id, epoch)),
-      installUpdate: (id = operation(), epoch = peer()) => track(host.desktop!.installUpdate(id, epoch)),
     } } : {}),
     ...(host.hosting ? { hosting: {
       ...host.hosting,

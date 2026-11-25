@@ -2,54 +2,56 @@ import { useEffect, useState } from "react";
 import type { WorkspaceShellProps } from "@frontend/workspace";
 import { selectContextNavCollapsed, usePreferences, useWorkspaceUi } from "@/state";
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
-import { activeNavigationPath, type DomainId } from "@/app/navigation/navigation.model";
+import { activeNavigationPath, breadcrumbFor, type DomainId } from "@/app/navigation/navigation.model";
 import { AccountMenu } from "@/app/chrome/AccountMenu";
+import { AppCorner } from "@/app/chrome/AppCorner";
 import { AttentionBell } from "@/app/chrome/AttentionBell";
+import { HostMark } from "@/app/chrome/HostMark";
+import { useHostIdentity } from "@/app/chrome/host-identity";
+import { openConnectionPage } from "@/app/chrome/app-pages";
 import { QueryCacheStatus, SyncStatus } from "@/app/chrome/QueryCacheStatus";
-import { openDesktopSettings } from "@/app/chrome/DesktopSettings";
-import { openDiagnostics } from "@/app/chrome/DiagnosticsPanel";
 import { executeCommand } from "@/app/commands";
 import { useCommandPaletteOpen } from "@/app/workspace/commands";
 import { handbookLink } from "@/app/handbook";
 import { SurfaceWorkspace } from "@/app/workspace/SurfaceWorkspace";
 import { WorkspaceLink, navigateWorkspace } from "@/app/workspace/workspace-route";
 import { getPlatformBridge } from "@/platform/runtime";
-import { PRODUCT_NAME } from "@/platform/product-entry";
-import { BrandMark } from "@/ui/primitives";
-import { NavigationIcon } from "@/ui/enterprise";
+import { PAGE_SUMMARY_SLOT } from "@/ui";
 import { nativeHost } from "../../native";
 import "./desktop-workspace-shell.css";
 
+/**
+ * The installed application's window. Three corners, one object each: the top
+ * left names the host this window works on (and opens 连接), the bottom left is
+ * this application (应用设置, 帮助), the top right is the person. The sidebar's
+ * sixth module, 主机, is the host itself.
+ */
 export function DesktopWorkspaceShell({ principal, onLogout, controller }: WorkspaceShellProps) {
   const { surface, active, branches, online } = controller;
   const collapsed = usePreferences(selectContextNavCollapsed);
   const setCollapsed = usePreferences((state) => state.setContextNavCollapsed);
   const paletteOpen = useCommandPaletteOpen();
-  const diagnostics = getPlatformBridge().diagnostics;
-  const [expandedDomain, setExpandedDomain] = useState<DomainId | undefined>(active);
+  const host = useHostIdentity();
+  const [expandedDomain, setExpandedDomain] = useState<DomainId | undefined>(active ?? undefined);
   const expandedNodes = useWorkspaceUi((state) => state.expandedNodeIds);
-  const branch = branches.find((item) => item.id === active);
+  const branch = active ? branches.find((item) => item.id === active) : undefined;
   const localPath = branch ? activeNavigationPath(branch, surface.surfaceId) : [];
-  const path = branch ? [branch, ...localPath] : [];
-  const activeNavigationVisible = !collapsed && expandedDomain === active
+  const path = breadcrumbFor(branches, active, surface.surfaceId);
+  const activeNavigationVisible = !collapsed && Boolean(active) && expandedDomain === active
     && localPath.slice(0, -1).every((node) => expandedNodes.has(`navigation:${active}:${node.id}`));
   const handbook = handbookLink(surface.surfaceId, surface.route);
-  // Only the native client has its own connection screen; elsewhere these controls would be inert.
-  const connectionSettings = getPlatformBridge().capabilities.connectionSettings;
-  useEffect(() => { setExpandedDomain(active); }, [active, surface.surfaceId]);
+  const connectionPage = getPlatformBridge().connection !== null;
+  useEffect(() => { if (active) setExpandedDomain(active); }, [active, surface.surfaceId]);
   const email = principal.principal?.identity?.email ?? "";
   const accountName = principal.principal?.identity?.display_name || email || (principal.bypass ? "本地预览" : "本机账户");
   return <div className="oc-desktop-workspace" data-workspace-shell="desktop" data-platform={nativeHost(window)?.platform} data-sidebar-collapsed={collapsed} data-active-navigation-visible={activeNavigationVisible}>
     <a className="oc-skip-link" href="#oc-next-workspace">跳到主要工作面</a>
-    <aside className="oc-desktop-workspace__sidebar" data-desktop-sidebar aria-label="Workspace 导航与账户">
-      <header className="oc-desktop-workspace__identity" title={PRODUCT_NAME}><BrandMark /><strong>{PRODUCT_NAME}</strong></header>
+    <aside className="oc-desktop-workspace__sidebar" data-desktop-sidebar aria-label="主机、导航与应用">
+      <header className="oc-desktop-workspace__identity" data-desktop-host><HostMark collapsed={collapsed} /></header>
       <ApplicationNavigation active={active} currentSurfaceId={surface.surfaceId} branches={branches} collapsed={collapsed}
         version="" buildRevision="" presentation="desktop" onNavigate={navigateWorkspace} expandedDomain={expandedDomain} onExpandDomain={setExpandedDomain} />
-      <footer className="oc-desktop-workspace__footer">
-        <div className="oc-desktop-workspace__utilities">
-          {connectionSettings ? <button type="button" title="连接设置" onClick={() => { void getPlatformBridge().openConnection(); }}><NavigationIcon name="connection" /><span>连接设置</span></button> : null}
-          <a href={handbook.href} title="帮助与文档" aria-label="帮助与文档"><NavigationIcon name="help" />{connectionSettings ? null : <span>帮助与文档</span>}</a>
-        </div>
+      <footer className="oc-desktop-workspace__footer" data-desktop-app-corner>
+        <AppCorner handbookHref={handbook.href} current={surface.surfaceId === "app.settings"} collapsed={collapsed} />
       </footer>
     </aside>
     <div className="oc-desktop-workspace__work">
@@ -60,22 +62,22 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
         <nav aria-label="工作面路径" className="oc-desktop-workspace__breadcrumb">
           {path.map((node, index) => <span key={node.id}>{index ? <i aria-hidden="true">/</i> : null}{index === path.length - 1 ? <strong aria-current="page">{node.label}</strong> : <WorkspaceLink href={node.href}>{node.label}</WorkspaceLink>}</span>)}
         </nav>
+        {/* The page's one-line summary lands here (the page itself has no title row). */}
+        <span className="oc-desktop-workspace__summary" id={PAGE_SUMMARY_SLOT} />
         <span className="oc-desktop-workspace__sync"><SyncStatus /></span>
         <button type="button" className="oc-desktop-workspace__jump" data-desktop-command-trigger aria-haspopup="dialog" aria-expanded={paletteOpen} onClick={() => { void executeCommand("app.palette", "button"); }}>
           前往<kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
         </button>
         {getPlatformBridge().capabilities.windows ? <button type="button" onClick={() => { void executeCommand("app.new-window", "button"); }} aria-label="在新窗口打开">新窗口</button> : null}
         <AttentionBell onNavigate={navigateWorkspace} />
-        {/* Once the person is in, their account lives at the top right. */}
+        {/* The top right is the person only. */}
         <div className="oc-desktop-workspace__account" data-desktop-account>
           <AccountMenu email={email} displayName={accountName} onManage={() => { void getPlatformBridge().openAccount(); }}
-            onDiagnostics={diagnostics ? openDiagnostics : undefined}
-            onDesktopSettings={getPlatformBridge().desktop ? openDesktopSettings : undefined}
-            managementLabel="账户与设置" handbookHref={handbook.href} onLogout={onLogout} />
+            hostLabel={host.label} onLogout={onLogout} />
         </div>
       </header>
       <QueryCacheStatus />
-      {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线，可继续查看上次读取的内容，写入不会提交。{connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>检查连接</button> : null}</div> : null}
+      {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线，可继续查看上次读取的内容，写入不会提交。{connectionPage ? <button type="button" onClick={openConnectionPage}>检查连接</button> : null}</div> : null}
       <div id="oc-next-workspace" className="oc-desktop-workspace__canvas" data-desktop-canvas tabIndex={-1}>
         <SurfaceWorkspace route={surface.route} active={active} />
       </div>

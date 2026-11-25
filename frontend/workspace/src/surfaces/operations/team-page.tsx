@@ -309,14 +309,7 @@ export function TeamPage({ route, onNavigate }: {
       <input type="search" aria-label="搜索成员" placeholder="搜索" value={query} onChange={(event) => setQuery(event.target.value)} />
       {list}
     </div>
-    : <section className="oc-team-collection" aria-labelledby="team-collection-title">
-      <header>
-        <h1 id="team-collection-title" tabIndex={-1} data-restoration-key="surface-title">团队</h1>
-        <span>{loading ? "" : counts.join(" · ")}</span>
-        <input type="search" aria-label="搜索成员" placeholder="搜索成员" value={query} onChange={(event) => setQuery(event.target.value)} />
-      </header>
-      {list}
-    </section>;
+    : <section className="oc-team-collection" aria-label="整个团队">{list}</section>;
 
   const object = !name ? null
     : selected ? <MemberObject member={selected} loading={!selected.candidate && tree.isPending} />
@@ -325,5 +318,7 @@ export function TeamPage({ route, onNavigate }: {
       <button type="button" onClick={() => onNavigate("/cockpit?v=team")}>回到整个团队</button></div>;
 
   return <ResourcePage module="team" target={target} label="团队" onNavigate={onNavigate}
+    heading={{ title: "团队", summary: loading ? "" : counts.join(" · ") }}
+    filters={name ? undefined : <input type="search" aria-label="搜索成员" placeholder="搜索成员" value={query} onChange={(event) => setQuery(event.target.value)} />}
     scope={selected?.title ?? (name || "整个团队")} collection={collection} object={object} />;
 }

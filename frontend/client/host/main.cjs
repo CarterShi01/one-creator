@@ -18,6 +18,7 @@ const { openPathRequest } = require("./lib/open-path.cjs");
 const { createCredentialStore } = require("./lib/credential-store.cjs");
 const { createDeviceAuth, deviceLabel } = require("./lib/device-auth.cjs");
 const { createDesktopUpdater } = require("./lib/mac-updater.cjs");
+const { createAppUpdates, installConfirmation } = require("./lib/app-updates.cjs");
 const { launchUpdateWorker } = require("./lib/desktop-updater.cjs");
 const { createHosting, hostingCommand, linuxAutostart, terminalLaunch } = require("./lib/hosting.cjs");
 const { createDiagnostics, diagnosticOperationId } = require("./lib/diagnostics.cjs");
@@ -93,8 +94,6 @@ function desktopStatus() {
   return {
     notifications: { enabled: desktopSettings?.state.notifications ?? false, supported: Notification.isSupported(), error: notificationError },
     shortcut: globalKey?.state() ?? { accelerator: "CommandOrControl+Shift+Space", registered: false, error: null },
-    updates: { ...(updaterService?.state ?? { supported: false, phase: "unsupported", version: null, percent: null, error: null }),
-      ...(updateResumeError ? { error: updateResumeError } : {}) },
     storageError: desktopSettings?.error ?? null,
   };
 }
@@ -242,11 +241,20 @@ function notify(channel, value, except = null) {
   }
 }
 
+/** The one OC application updater the page sees (see lib/app-updates.cjs); set right below. */
+let appUpdates = null;
+function publishAppUpdate(fallback) {
+  notify("oc:update-state", appUpdates ? appUpdates.status() : fallback);
+}
 const desktopUpdater = createDesktopUpdater({
   fetcher: (url, init) => net.fetch(url, init),
   currentVersion: app.getVersion(), userData: app.getPath("userData"),
   packaged: app.isPackaged, resourcesPath: process.resourcesPath, executablePath: process.execPath,
-  onChange: (state) => notify("oc:update-state", state),
+  onChange: (state) => publishAppUpdate(state),
+});
+appUpdates = createAppUpdates({
+  stable: () => updaterService, transactional: desktopUpdater, currentVersion: app.getVersion(),
+  resumeError: () => updateResumeError,
 });
 function rememberState(state) {
   const previous = currentOrigin;
@@ -556,14 +564,22 @@ function resumeWindow() {
   window.focus();
 }
 
+/** 连接: a connected computer shows it inside the workspace; otherwise the first-run screen. */
 function showConnection() {
   resumeWindow();
-  navigate("/connect");
+  navigate(lastState.mode ? "/cockpit?v=connection" : "/connect");
 }
 
+/**
+ * 检查 OC 应用更新: the page's own command, so it opens 应用设置 › 关于与更新 in the
+ * Workspace, or the same updater on the first-run screen before this computer is connected.
+ */
 function showUpdates() {
   resumeWindow();
-  void load("/connect?updates=1");
+  const target = activeWindow();
+  if (target && windowCommands.get(target.id)?.some((candidate) => candidate.id === "app.update" && candidate.enabled)) {
+    target.webContents.send("oc:command", "app.update");
+  } else navigate("/cockpit?v=settings&settings_view=updates");
 }
 
 function background() {
@@ -580,9 +596,9 @@ function background() {
     tray.setToolTip("OC 正在后台运行");
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: "打开 OC", click: resumeWindow },
-      { label: "连接与运行状态", click: showConnection },
-      { label: "检查更新", click: showUpdates },
-      { label: "退出 OC…", click: () => { void quitApplication(); } },
+      { label: "连接", click: showConnection },
+      { label: "检查 OC 应用更新…", click: showUpdates },
+      { label: "退出 OC 应用…", click: () => { void quitApplication(); } },
     ]));
     tray.on("click", resumeWindow);
   }
@@ -817,7 +833,7 @@ else {
       try {
         await restoreUpdateRuntime(updateRuntime);
       } catch {
-        updateResumeError = "更新后的本机 OC 自动恢复未完成，请到连接设置确认运行状态。";
+        updateResumeError = "更新后，这台电脑上的 OC 没有自动恢复。请到「连接」启动它。";
         log("error", { event: "native-update", error: "Error" });
       }
     }
@@ -828,7 +844,7 @@ else {
       // signed stable release also publishes its standard latest.yml feed.
       packaged: app.isPackaged && packageMetadata.ocReleaseChannel === "stable",
       origin: packageMetadata.ocUpdateOrigin,
-      changed: desktopChanged, log,
+      changed: () => publishAppUpdate(), log,
       beforeInstall: async () => {
         await prepareUpdateRuntime(updateRuntime);
         saveWindows();
@@ -993,10 +1009,7 @@ else {
         log("host", { event: "native-notification", state: "connected" });
         return { shown: true };
       }
-      if (!updaterService) throw new Error("当前客户端尚未提供更新能力。");
-      if (value.action === "check-update") { await updaterService.check(); return desktopStatus(); }
-      if (value.action === "download-update") { await updaterService.download(); return desktopStatus(); }
-      if (value.action === "install-update") { await updaterService.install(); return desktopStatus(); }
+      // Updating this application is `oc:update`, one updater for every release channel.
       throw new TypeError("桌面操作无效。");
     });
     handle("oc:update", async (event, value) => {
@@ -1007,16 +1020,24 @@ else {
         throw new Error("不支持的更新操作。");
       }
       if (Object.keys(value).length !== 1) throw new Error("更新操作包含多余字段。");
-      if (value.action === "status") return desktopUpdater.status();
-      if (value.action === "check") return desktopUpdater.check();
-      if (value.action === "download") return desktopUpdater.download();
+      if (value.action === "status") return appUpdates.status();
+      if (value.action === "check") return appUpdates.check();
+      if (value.action === "download") return appUpdates.download();
 
-      const { response } = await dialog.showMessageBox(window, {
-        type: "question", buttons: ["取消", "升级并重启"], defaultId: 1, cancelId: 0,
-        message: "安装已验证的 OC 更新？",
-        detail: "OC 将关闭并重新启动。你的项目、账户登录和中心 OC 连接会保留；健康检查失败时会自动回滚。",
+      // The main process asks; the page cannot install without this answer.
+      const confirmation = installConfirmation({
+        local: lastState?.mode === "create",
+        host: (() => { try { return currentOrigin ? new URL(currentOrigin).host : null; } catch { return null; } })(),
       });
-      if (response !== 1) return desktopUpdater.status();
+      const { response } = await dialog.showMessageBox(window, {
+        type: "question", buttons: ["取消", confirmation.confirm], defaultId: 1, cancelId: 0,
+        message: confirmation.message, detail: confirmation.detail,
+      });
+      if (response !== 1) return appUpdates.status();
+      if (appUpdates.channel() === "stable") {
+        await updaterService.install();
+        return appUpdates.status();
+      }
       const plan = await desktopUpdater.installPlan({
         resourcesPath: process.resourcesPath, installDirectory: path.dirname(process.execPath),
         stateRoot: data.root, executablePath: process.execPath,
@@ -1148,7 +1169,7 @@ else {
     }
     // Hosting the person left on comes back with the application.
     void hosting.resume().catch(() => {});
-    if (desktopUpdater.status().phase !== "unsupported") {
+    if (appUpdates.channel() !== "stable" && desktopUpdater.status().phase !== "unsupported") {
       void desktopUpdater.check().catch(() => { /* The update panel reports a bounded error. */ });
     }
     statusTimer = setInterval(() => {

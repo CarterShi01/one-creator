@@ -9,6 +9,7 @@ export {
   ContextTrace,
   EvidenceFooter,
   IdentityBand,
+  PAGE_SUMMARY_SLOT,
   MobileAppFrame,
   UnsupportedSurfaceHandoff,
 } from "./patterns";

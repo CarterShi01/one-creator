@@ -29,7 +29,7 @@ test("one desktop sidebar contains all registered primary and nested product des
   await expect(page.locator(".oc-system-top-bar, .oc-next-mobile-nav")).toHaveCount(0);
   const navigation = page.getByRole("navigation", { name: "业务导航", exact: true });
   await expect(navigation).toHaveCount(1);
-  const ids = ["agent", "projects", "team", "work", "automation", "system", "automation-router", "automation-messages", "automation-running", "automation-schedules", "system-files", "system-settings", "system-diagnostics"];
+  const ids = ["agent", "projects", "team", "work", "automation", "system", "automation-router", "automation-messages", "automation-running", "automation-schedules", "system-overview", "system-files", "system-members", "system-status"];
   const found = new Set<string>();
   const collect = async () => {
     for (const destination of await navigation.locator("[data-navigation-id]:visible").all()) {
@@ -42,7 +42,7 @@ test("one desktop sidebar contains all registered primary and nested product des
   await collect();
   await navigation.getByRole("button", { name: "展开自动化", exact: true }).click();
   await collect();
-  await navigation.getByRole("button", { name: "展开系统", exact: true }).click();
+  await navigation.getByRole("button", { name: "展开主机", exact: true }).click();
   await collect();
   expect([...found].sort()).toEqual([...ids].sort());
   await expect(navigation.getByRole("link", { name: "已连接", exact: true })).toHaveCount(0);
@@ -64,26 +64,26 @@ test("desktop category preview keeps one branch open without changing the curren
   await expect(navigation.getByRole("button", { name: "展开工作", exact: true })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "依赖图", exact: true })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "接入新 Agent", exact: true })).toHaveCount(0);
-  await navigation.getByRole("button", { name: "展开系统", exact: true }).click();
+  await navigation.getByRole("button", { name: "展开主机", exact: true }).click();
   await expect(navigation.getByRole("link", { name: "执行", exact: true })).toHaveCount(0);
-  await expect(navigation.getByRole("link", { name: "诊断", exact: true })).toBeVisible();
-  await navigation.getByRole("link", { name: "诊断", exact: true }).click();
+  await expect(navigation.getByRole("link", { name: "运行状态", exact: true })).toBeVisible();
+  // 主机 has no 设置 layer; the only 设置 is this application's, at the bottom left.
+  await expect(navigation.getByRole("link", { name: "设置", exact: true })).toHaveCount(0);
+  await navigation.getByRole("link", { name: "运行状态", exact: true }).click();
   await expect(page).toHaveURL(/system=health/);
 });
 
 test("domain navigation remains available when the sidebar or its branch is collapsed", async ({ page }) => {
   await page.goto(desktop("/cockpit?v=agent"));
   const navigation = page.getByRole("navigation", { name: "业务导航" });
-  // Agent's two tabs live in the page itself, so collapsing the branch or the sidebar loses nothing.
-  const views = page.getByRole("navigation", { name: "Agent 视图" });
-  await expect(views.getByRole("link")).toHaveText(["已连接 2", "接入新 Agent"]);
+  // 接入新 Agent is an action in the operations row, not a second view; collapsing loses nothing.
+  await expect(page.getByRole("navigation", { name: "Agent 视图" })).toHaveCount(0);
   await expect(navigation.getByRole("button", { name: "收起Agent", exact: true })).toHaveCount(0);
-  await views.getByRole("link", { name: "接入新 Agent", exact: true }).click();
-  await expect(page).toHaveURL(/agent_view=connect/);
+  await page.goto(desktop("/cockpit?v=agent&agent_view=connect"));
   await page.locator("[data-desktop-collapse]").click();
-  await expect(views).toBeVisible();
-  await views.getByRole("link", { name: "已连接 2", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "← 全部 Agent" }).click();
+  await expect(page).not.toHaveURL(/agent_view=connect/);
+  await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeAttached();
   // 自动化 keeps its own four views in the same place when its branch is collapsed.
   await page.goto(desktop("/cockpit?v=automation&automation_view=schedules"));
   await expect(page.getByRole("heading", { name: "定时", exact: true, level: 1 })).toBeVisible();
@@ -121,7 +121,7 @@ test("desktop Messages omits browser Push enrollment while retaining the actual 
 });
 
 const scenarios = [
-  { name: "home", path: "/cockpit", surface: "projects.index", text: "全部项目" },
+  { name: "home", path: "/cockpit", surface: "projects.index", text: "algorithm_practice" },
   { name: "messages", path: "/cockpit?v=automation&automation_view=messages", surface: "automation.messages", text: "决定是否调整动态规划训练配比" },
   { name: "router", path: "/cockpit?v=automation", surface: "automation.router", text: "三步设好中控" },
   { name: "running", path: "/cockpit?v=automation&automation_view=running", surface: "automation.running", text: "algorithm_practice · Task #305" },
@@ -129,15 +129,17 @@ const scenarios = [
   { name: "agent-object", path: "/cockpit?v=agent&agent=agent-claude-studio", surface: "agent.connections", text: "DP 复盘会话" },
   { name: "agent-connect", path: "/cockpit?v=agent&agent_view=connect", surface: "agent.connect", text: "让 Agent 接入 OC" },
   { name: "schedules", path: "/cockpit?v=automation&automation_view=schedules", surface: "automation.schedules", text: "每日复盘" },
-  { name: "projects", path: "/cockpit?v=projects", surface: "projects.index", text: "全部项目" },
+  { name: "projects", path: "/cockpit?v=projects", surface: "projects.index", text: "algorithm_practice" },
   { name: "project-overview", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", surface: "projects.overview", text: "建立可复盘的算法训练闭环。" },
   { name: "project-content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md", surface: "projects.overview", text: "三次卡顿都发生在状态定义阶段。" },
   { name: "project-work", path: "/cockpit?v=work&project=algorithm_practice", surface: "work.board", text: "DP 状态定义复盘" },
   { name: "team-roles", path: "/cockpit?v=team", surface: "team.roles", text: "个内置" },
   { name: "team-object", path: "/cockpit?v=team&obj=role%3Aarchitect", surface: "team.object", text: "约束系统边界。" },
   { name: "architecture", path: "/cockpit?v=system&system=architecture", surface: "system.architecture", text: "Role 架构与运行边界" },
-  { name: "system-settings", path: "/cockpit?v=system&system=settings", surface: "system.settings", text: "成员与权限" },
-  { name: "system-health", path: "/cockpit?v=system&system=health", surface: "system.health", text: "数据源健康" },
+  { name: "host-overview", path: "/cockpit?v=system", surface: "system.overview", text: "版本" },
+  { name: "host-members", path: "/cockpit?v=system&system=members", surface: "system.members", text: "成员" },
+  { name: "system-health", path: "/cockpit?v=system&system=health", surface: "system.health", text: "事实台账" },
+  { name: "app-settings", path: "/cockpit?v=settings", surface: "app.settings", text: "色调" },
   { name: "work-dag", path: "/cockpit?v=work&work_view=dag&task=305&sel=305", surface: "work.dag", text: "这是最后一步" },
 ];
 
@@ -305,8 +307,8 @@ test("top-right account opens downward with official native management, safe con
   const trigger = page.getByRole("button", { name: /builder@example.com.*账户菜单/ });
   await trigger.click();
   const popover = page.locator(".oc-account-menu__popover");
-  await expect(popover.getByRole("menuitem", { name: "账户与设置" })).toBeVisible();
-  // Without a native host there is no connection screen, so no inert control is offered.
+  // The top right is the person only: the OC account and signing out.
+  await expect(popover.getByRole("menuitem")).toHaveText([/OC 账户 ↗/, "退出登录"]);
   await expect(page.getByRole("button", { name: "连接设置", exact: true })).toHaveCount(0);
   // The account sits in the header's top-right corner, outside the sidebar, and opens downward.
   await expect(page.locator("[data-desktop-header] [data-desktop-account]")).toHaveCount(1);
@@ -322,11 +324,16 @@ test("top-right account opens downward with official native management, safe con
   // Without a native host, Account management opens the official site's Account page in a new window.
   await page.context().route("https://contextoctopus.example/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Official Account</title>" }));
   await trigger.click();
-  const [account] = await Promise.all([page.waitForEvent("popup"), popover.getByRole("menuitem", { name: "账户与设置" }).click()]);
+  const [account] = await Promise.all([page.waitForEvent("popup"), popover.getByRole("menuitem", { name: /OC 账户/ }).click()]);
   await account.waitForURL("https://contextoctopus.example/account");
   await account.close();
   await trigger.click();
   await popover.getByRole("menuitem", { name: "退出登录" }).click();
+  // Signing out is confirmed by a sentence that names what it does and does not touch.
+  const confirm = page.getByRole("alertdialog", { name: "在这台电脑上退出登录？" });
+  await expect(confirm).toContainText("你的 OC 账户、其他设备和所有数据都不受影响");
+  expect(logout).toBe(0);
+  await confirm.getByRole("button", { name: "退出登录" }).click();
   await expect.poll(() => logout).toBe(1);
 });
 

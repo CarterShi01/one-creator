@@ -153,3 +153,4 @@
 | [0169](0169-modules-follow-the-entries-ten-modules-six-mcp-roots.md) | 收拢之后的模块边界：十个业务模块，六个 MCP 根；自动化是一个模块五个组件，别的模块只经 MessageSink 写消息 | ✅ accepted | 2026-11-23 | founder, architect |  |
 | [0170](0170-appearance-is-a-device-setting-four-palettes-paper-by-default.md) | 客户端外观是设备设置：四套色调，默认暖白；一个字族、六档字号、两档字重 | ✅ accepted | 2026-11-24 | founder, architect |  |
 | [0171](0171-automation-has-two-lines-hosting-drives-over-acp-router-pulls-over-mcp.md) | 自动化分两条线：托管经 ACP 驾驶本机 Agent，中控经 MCP 自己来取；定时是 OC 里的数据，只在有人来取时结算 | ✅ accepted | 2026-11-24 | founder, architect |  |
+| [0172](0172-every-management-action-names-its-object-host-app-connection-account-one-page-skeleton.md) | 每个管理动作先说对象：主机、OC 应用、连接、OC 账户各占一处；三个角；全产品一个页面骨架 | ✅ accepted | 2026-11-24 | founder, architect |  |

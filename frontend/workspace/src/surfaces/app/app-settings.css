@@ -1,0 +1,33 @@
+/* 应用设置: one column of labelled rows per tab, like the operating system's own settings. */
+.oc-app-settings__page { max-width: 60rem; padding: 0 0 var(--oc-space-10); }
+.oc-app-settings { display: grid; gap: var(--oc-space-4); }
+.oc-app-settings__row { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--oc-space-5); padding: var(--oc-space-5) var(--oc-space-6); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large); background: var(--oc-color-instrument); }
+.oc-app-settings__label { display: grid; gap: var(--oc-space-1); align-content: start; }
+.oc-app-settings__label strong { font-size: var(--oc-font-size-body); }
+.oc-app-settings__label span { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); line-height: 1.55; }
+.oc-app-settings__control { display: grid; gap: var(--oc-space-3); align-content: start; min-width: 0; font-size: var(--oc-font-size-body); }
+.oc-app-settings__control p { margin: 0; color: var(--oc-color-steel); }
+.oc-app-settings__control p[role="alert"], .oc-app-settings p[role="alert"] { color: var(--oc-color-critical); }
+.oc-app-settings__check { display: inline-flex; align-items: center; gap: var(--oc-space-2); }
+.oc-app-settings__inline { display: flex; flex-wrap: wrap; gap: var(--oc-space-2); align-items: center; }
+.oc-app-settings__inline input { min-width: 16rem; min-height: 32px; padding: 0 var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); border-radius: 6px; background: var(--oc-color-workspace); }
+.oc-app-settings__control > button, .oc-app-settings__buttons { justify-self: start; }
+.oc-app-settings__buttons { display: flex; gap: var(--oc-space-2); }
+.oc-app-settings__log-controls { display: grid; gap: var(--oc-space-3); margin: 0; padding: 0; border: 0; }
+.oc-app-settings__log { max-height: 18rem; overflow: auto; margin: 0; padding: var(--oc-space-3); border: 1px solid var(--oc-color-line); border-radius: 6px; background: var(--oc-color-workspace); font: 11px/1.5 var(--oc-font-code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.oc-app-settings__facts { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: var(--oc-space-2) var(--oc-space-4); margin: 0; }
+.oc-app-settings__facts dt { color: var(--oc-color-steel); }
+.oc-app-settings__facts dd { margin: 0; }
+.oc-app-settings__card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--oc-space-4); align-items: start; padding: var(--oc-space-5) var(--oc-space-6); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large); background: var(--oc-color-instrument); }
+.oc-app-settings__card[data-tone="attention"] { border-color: var(--oc-color-attention-line); background: var(--oc-color-attention-soft); }
+.oc-app-settings__card > div { display: grid; gap: var(--oc-space-2); min-width: 0; font-size: var(--oc-font-size-body); }
+.oc-app-settings__card strong { font-size: var(--oc-font-size-reading); }
+.oc-app-settings__card p, .oc-app-settings__card ul { margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-app-settings__ok { color: var(--oc-color-success) !important; }
+.oc-app-settings__note, .oc-app-settings__empty, .oc-app-settings__missing { margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-app-settings__missing { margin-bottom: var(--oc-space-4); padding: var(--oc-space-3) var(--oc-space-4); border: 1px solid var(--oc-color-attention-line); border-radius: 8px; color: var(--oc-color-attention); background: var(--oc-color-attention-soft); }
+.oc-app-settings .oc-appearance { padding: 0; }
+@media (max-width: 760px) {
+  .oc-app-settings__page { padding-inline: var(--oc-space-4); }
+  .oc-app-settings__row, .oc-app-settings__card { grid-template-columns: minmax(0, 1fr); }
+}

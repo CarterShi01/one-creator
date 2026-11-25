@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { operationHost, type AuthState, type ConnectionState, type NativeHost, type RuntimeResult, type ServerCompatibility, type UpdateState } from "../native";
+import { operationHost, type AuthState, type ConnectionState, type NativeHost, type RuntimeResult, type ServerCompatibility } from "../native";
+import { DiagnosticsSettings, UpdateSettings } from "@/surfaces/app/app-settings-surface";
+import { OPEN_APP_PART_EVENT } from "@/app/chrome/app-pages";
+import { APP_UPDATES_PAGE, CONNECTION_PAGE } from "../platform-bridge";
 import { currentOperationId } from "@/platform/diagnostics";
 import { BrandMark, Dialog } from "@/ui/primitives";
 import { navigateClient } from "../router";
 import { useConnectionState } from "@/query/connection-state";
-import { onboardingPhases, redactedState } from "./phases";
+import { ONBOARDED_KEY, onboardingPhases, redactedState } from "./phases";
 import "./connection.css";
 
 /**
@@ -25,8 +28,11 @@ import "./connection.css";
  *    never goes through this application. As soon as an Agent is connected the
  *    client opens the Workspace on Agent › 连接.
  *
- * Someone who has finished this before sees the same screen as plain connection
- * settings; management, uninstall preparation and diagnostics stay below.
+ * Someone who has finished this before is sent on to 连接 inside the Workspace.
+ * While the Workspace cannot open (the host is stopped, unreachable, not yet
+ * allowed or on another version) this screen keeps what is needed to fix it:
+ * starting the OC on this computer, signing in again, the one OC application
+ * updater, uninstall preparation and the diagnostics.
  */
 
 const PHASE_NAMES: Record<string, string> = {
@@ -61,7 +67,6 @@ const STEPS = ["启动或连接", "在浏览器确认"] as const;
  * anything; it is removed on sight and never read as a state.
  */
 const LEGACY_SIGNED_IN_KEY = "oc.client.first-run.signed-in";
-const ONBOARDED_KEY = "oc.client.first-run.done";
 const OWNER_POLL_MS = 3000;
 
 interface Feedback { readonly message: string; readonly error: boolean }
@@ -113,6 +118,8 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const query = new URLSearchParams(window.location.search);
   const linkedEndpoint = query.get("endpoint") ?? "";
   const showUpdatesByDefault = query.get("updates") === "1";
+  /** Opened because the Workspace could not open: stay here even when connected, with everything needed to fix it. */
+  const stay = query.get("stay") === "1";
   const autoEnter = useRef(query.get("auto") === "1");
   const [state, setState] = useState<ConnectionState | null>(null);
   const [lastResult, setLastResult] = useState<RuntimeResult | null>(null);
@@ -234,6 +241,25 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
 
   const finishOnboarding = useCallback(() => { remember(ONBOARDED_KEY); setOnboarded(true); }, []);
   const enterWorkspace = () => { finishOnboarding(); navigateClient("/cockpit"); };
+
+  // Ctrl+Shift+L, the native 诊断 menu and 检查 OC 应用更新 open their part of this screen.
+  const [openPart, setOpenPart] = useState<string | null>(showUpdatesByDefault ? "updates" : null);
+  useEffect(() => {
+    const show = (event: Event) => {
+      const part = event instanceof CustomEvent && typeof event.detail === "string" ? event.detail : null;
+      if (!part) return;
+      setOpenPart(part);
+      window.setTimeout(() => document.getElementById(`app-${part}`)?.scrollIntoView({ block: "start" }));
+    };
+    window.addEventListener(OPEN_APP_PART_EVENT, show);
+    return () => window.removeEventListener(OPEN_APP_PART_EVENT, show);
+  }, []);
+
+  useEffect(() => {
+    // A computer that is connected and allowed manages its connection on 连接 inside the Workspace.
+    // Someone who asked for the application update (an old /connect?updates=1 link) lands there instead.
+    if (stage === "settings" && !autoEnter.current && !stay) navigateClient(showUpdatesByDefault ? APP_UPDATES_PAGE : CONNECTION_PAGE);
+  }, [stage, showUpdatesByDefault, stay]);
 
   useEffect(() => {
     // The same roster the Workspace Agent page shows (05-F3 / 08-A3): every
@@ -492,10 +518,9 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
 
   const management = configured ? <details className="step" id="management"><summary>管理</summary>
     <div className="actions">
-      {local ? <button className="secondary" type="button" disabled={busy} onClick={() => { void operation("正在启动 OC", () => host.server.invoke("start")); }}>启动 OC</button> : null}
+      {local ? <button className="secondary" type="button" disabled={busy} onClick={() => { void operation("正在启动这台电脑上的 OC", () => host.server.invoke("start")); }}>启动这台电脑上的 OC</button> : null}
       {local ? <button className="quiet" type="button" disabled={busy}
-        onClick={() => setConfirmAction("stop")}>停止 OC</button> : null}
-      <button className="quiet" type="button" onClick={() => { void host.openAccount(); }}>账户与设置</button>
+        onClick={() => setConfirmAction("stop")}>停止这台电脑上的 OC</button> : null}
       {signedIn ? <button className="quiet" type="button" disabled={busy}
         onClick={() => setConfirmAction("signout")}>退出登录</button> : null}
       <button id="disconnect" className="quiet" type="button" disabled={busy}
@@ -604,7 +629,19 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       </section> : null}
 
       {management}
-      {stage === "settings" || showUpdatesByDefault ? <UpdateControl host={host} defaultOpen={showUpdatesByDefault} /> : null}
+      {/* The same OC application updater as 应用设置 › 关于与更新, for when the Workspace cannot open. */}
+      {stage === "finish" || stay || openPart === "updates" ? <details id="app-updates" className="step oc-update" open={openPart === "updates" || compatibility?.compatible === false || undefined}>
+        <summary>OC 应用更新</summary><UpdateSettings />
+      </details> : null}
+      {/* The same OC application diagnostics as 应用设置 › 诊断. */}
+      <details id="app-diagnostics" className="step" open={openPart === "diagnostics" || undefined}
+        onToggle={(event) => {
+          const opened = (event.currentTarget as HTMLDetailsElement).open;
+          if (opened && openPart !== "diagnostics") setOpenPart("diagnostics");
+          else if (!opened && openPart === "diagnostics") setOpenPart(null);
+        }}>
+        <summary>OC 应用诊断</summary>{openPart === "diagnostics" ? <DiagnosticsSettings uninstall={false} /> : <p>本机日志只保存在这台电脑上，不会自动上传。</p>}
+      </details>
       {/* The two circles stand alone; a failure there still offers the diagnostics in its message. */}
       {stage === "choose" && !showJoin ? null : <details><summary>诊断信息</summary>
         <pre id="diagnostics">{diagnostics}</pre>
@@ -612,10 +649,10 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
         <p role="status" aria-live="polite">{copyNote}</p>
       </details>}
     </main>
-    {confirmAction ? <Dialog open title={{ stop: "确认停止 OC", signout: "确认退出登录", disconnect: "确认断开连接" }[confirmAction]} role="alertdialog"
+    {confirmAction ? <Dialog open title={{ stop: "停止这台电脑上的 OC？", signout: "在这台电脑上退出登录？", disconnect: "断开这台电脑与这个 OC 的连接？" }[confirmAction]} role="alertdialog"
       onOpenChange={(open) => { if (!open && !busy) setConfirmAction(null); }}>
-      <p>{confirmAction === "stop" ? "停止后，你的 Agent 和其他设备会暂时无法使用 OC。数据不会删除。"
-        : confirmAction === "signout" ? "退出这台电脑的登录？你的数据和其他设备不受影响。"
+      <p>{confirmAction === "stop" ? "停止后，你的 Agent 和其他设备暂时用不了这台电脑上的 OC。数据不会删除。"
+        : confirmAction === "signout" ? "这台电脑将不能再访问这个 OC，下次使用需要重新在浏览器里确认。你的 OC 账户、其他设备和所有数据都不受影响。"
           : local ? "断开后这台电脑不再显示这个 OC，数据会完整保留，可以随时重新开始使用。"
             : "断开与这个 OC 的连接？那边的数据不受影响。"}</p>
       <button type="button" disabled={busy} onClick={() => setConfirmAction(null)}>取消</button>
@@ -632,81 +669,9 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
           setShowJoin(false); setJoinTarget("");
           void operation("正在断开", () => connection.server.invoke("disconnect-view", { confirmed: true })).then(() => refreshAccess(connection));
         }
-      }}>确认</button>
+      }}>{{ stop: "停止", signout: "退出登录", disconnect: "断开" }[confirmAction]}</button>
     </Dialog> : null}
   </div>;
-}
-
-function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: boolean }) {
-  const [update, setUpdate] = useState<UpdateState | null>(null);
-  const [working, setWorking] = useState(false);
-
-  useEffect(() => {
-    if (!host.updates) return;
-    const off = host.updates.onChange(setUpdate);
-    void host.updates.status().then(setUpdate, () => undefined);
-    return off;
-  }, [host]);
-
-  if (!host.updates || !["win32", "darwin"].includes(host.platform)) return null;
-
-  async function act(task: () => Promise<UpdateState>) {
-    if (!host.updates || working) return;
-    setWorking(true);
-    try { setUpdate(await task()); } catch { /* The native state contains the safe user-facing error. */ }
-    finally { setWorking(false); }
-  }
-
-  const phase = update?.phase ?? "idle";
-  return <details className="step oc-update" open={defaultOpen || undefined}>
-    <summary>应用更新{phase === "available" || phase === "downloaded" ? ` · ${update?.availableVersion} 可用` : ""}</summary>
-    <div className="oc-update__body" role="status" aria-live="polite">
-      <p>当前版本：{update?.currentVersion ?? "正在读取"}。更新只从 OC 官网获取，并验证发布签名、文件大小和 SHA-256。</p>
-      {update?.lastUpdate?.status === "accepted" ? <p className="oc-connection__success">
-        上次升级到 {update.lastUpdate.candidateVersion} 已通过健康检查，数据和登录状态均已保留。
-      </p> : null}
-      {update?.lastUpdate?.status === "rolled-back" ? <p className="oc-connection__error">
-        上次候选版本未通过健康检查，OC 已自动恢复到 {update.lastUpdate.rollbackVersion}。
-      </p> : null}
-      {update?.lastUpdate?.status === "interrupted" ? <p className="oc-connection__error">
-        上次升级被打断（例如注销或关机），OC 已放回 {update.lastUpdate.rollbackVersion}，可以重新升级。
-      </p> : null}
-      {update?.lastUpdate?.status === "rollback-failed" ? <p className="oc-connection__error">
-        上次升级及自动回滚均未完成，请停止继续升级并导出诊断信息。
-      </p> : null}
-      {update?.lastUpdate?.status === "failed" ? <p className="oc-connection__error">
-        上次升级在修改当前安装前已安全停止：{update.lastUpdate.failure ?? "前置检查未通过"}
-      </p> : null}
-      {update?.lastUpdate?.status === "started" ? <p className="oc-connection__error">
-        上次升级没有生成完成回执，请先检查当前版本和诊断信息。
-      </p> : null}
-      {update?.error ? <p className="oc-connection__error">{update.error}</p> : null}
-      {update?.notice ? <p>{update.notice}</p> : null}
-      {phase === "available" || phase === "downloading" || phase === "downloaded" ? <>
-        <h2>OC {update?.availableVersion}</h2>
-        <ul>{update?.releaseNotes.map((note) => <li key={note}>{note}</li>)}</ul>
-      </> : null}
-      {phase === "checking" ? <p>正在检查官网版本…</p> : null}
-      {phase === "up-to-date" ? <p className="oc-connection__success">已是最新版本。</p> : null}
-      {update?.rollbackReady
-        ? <p className="oc-connection__success">当前版本已建立安全回滚基线。</p> : null}
-      {update?.rollbackIssue
-        ? <p className="oc-connection__error">暂不能一键升级：{update.rollbackIssue}</p> : null}
-      {phase === "downloading" ? <p>正在下载并校验：{Math.round((update?.progress ?? 0) * 100)}%</p> : null}
-      {phase === "downloaded" ? <p className="oc-connection__success">
-        安装包已完成发布描述签名、文件大小和 SHA-256 校验；平台签名状态符合当前发布通道要求，可以升级。
-      </p> : null}
-      {phase === "installing" ? <p>正在关闭 OC 并安装更新…</p> : null}
-      <div className="actions">
-        {["idle", "up-to-date", "error"].includes(phase)
-          ? <button className="secondary" type="button" disabled={working} onClick={() => { void act(() => host.updates!.check()); }}>检查更新</button> : null}
-        {phase === "available"
-          ? <button type="button" disabled={working} onClick={() => { void act(() => host.updates!.download()); }}>下载更新</button> : null}
-        {phase === "downloaded"
-          ? <button type="button" disabled={working || !update?.rollbackReady} onClick={() => { void act(() => host.updates!.install()); }}>升级并重启</button> : null}
-      </div>
-    </div>
-  </details>;
 }
 
 function UninstallControl({ busy, onPrepare }: { busy: boolean; onPrepare: (confirmed: boolean) => Promise<void> }) {

@@ -34,13 +34,35 @@ export const navigationBranches: readonly NavigationBranch[] = [
     { id: "automation-running", label: "执行", href: "/cockpit?v=automation&automation_view=running" },
     { id: "automation-schedules", label: "定时", href: "/cockpit?v=automation&automation_view=schedules" },
   ] },
-  // 设置 holds 成员与权限, 访问地址 and 版本更新; 诊断 holds 健康 and 架构.
-  { id: "system", label: "系统", href: "/cockpit?v=system&system=files", icon: "system", attention: "system", children: [
+  // 主机: the computer or server this OC runs on. 概览 holds its place, address and
+  // version; 运行状态 holds 健康 and 架构 as tabs. There is no 设置 layer here:
+  // the one place called 设置 is this application's own (bottom left).
+  { id: "system", label: "主机", href: "/cockpit?v=system", icon: "system", attention: "system", children: [
+    { id: "system-overview", label: "概览", href: "/cockpit?v=system" },
     { id: "system-files", label: "文件", href: "/cockpit?v=system&system=files" },
-    { id: "system-settings", label: "设置", href: "/cockpit?v=system&system=settings" },
-    { id: "system-diagnostics", label: "诊断", href: "/cockpit?v=system&system=health" },
+    { id: "system-members", label: "成员", href: "/cockpit?v=system&system=members" },
+    { id: "system-status", label: "运行状态", href: "/cockpit?v=system&system=health" },
   ] },
 ] as const;
+
+/**
+ * Pages of this application rather than of the host. They are not in the
+ * sidebar tree: 应用设置 sits at the bottom left, 连接 opens from the host
+ * mark at the top left. Their breadcrumb is their own name.
+ */
+export interface ApplicationPage { readonly id: string; readonly label: string; readonly href: string }
+export const applicationPages: Readonly<Record<string, ApplicationPage>> = {
+  "app.settings": { id: "app-settings", label: "应用设置", href: "/cockpit?v=settings" },
+  "app.connection": { id: "app-connection", label: "连接", href: "/cockpit?v=connection" },
+};
+
+/** The breadcrumb of the current page: module / page, or an application page alone. */
+export function breadcrumbFor(branches: readonly NavigationBranch[], active: DomainId | null, surfaceId: string): readonly NavigationNode[] {
+  const page = applicationPages[surfaceId];
+  if (page) return [page];
+  const branch = active ? branches.find((item) => item.id === active) : undefined;
+  return branch ? [branch, ...activeNavigationPath(branch, surfaceId)] : [];
+}
 
 function nodeOnPlatform(node: NavigationNode, platform: SurfacePlatform | undefined): boolean {
   return !platform || surfaceSupportsPlatform(resolveSurface(node.href).surfaceId, platform);
@@ -62,7 +84,9 @@ const domainByView: Readonly<Record<string, DomainId>> = {
   system: "system",
 };
 
-export function activeDomain(route: RouteSnapshot): DomainId {
+export function activeDomain(route: RouteSnapshot): DomainId | null {
+  // 应用设置 and 连接 belong to no module of the sidebar.
+  if (route.params.v === "settings" || route.params.v === "connection") return null;
   // 项目 is the home: an address without a view opens it.
   return route.params.v ? domainByView[route.params.v] ?? "projects" : "projects";
 }
@@ -74,7 +98,7 @@ export function navigationNodeIsCurrent(item: NavigationNode, currentSurfaceId: 
   if (item.id === "team" && currentSurfaceId === "team.object") return true;
   if (item.id === "work" && currentSurfaceId.startsWith("work.")) return true;
   if (item.id === "agent" && currentSurfaceId.startsWith("agent.")) return true;
-  return item.id === "system-diagnostics" && currentSurfaceId === "system.architecture";
+  return item.id === "system-status" && currentSurfaceId === "system.architecture";
 }
 
 export const navigationLeafIsCurrent = navigationNodeIsCurrent;

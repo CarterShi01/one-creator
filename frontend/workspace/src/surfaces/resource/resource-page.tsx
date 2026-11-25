@@ -4,6 +4,7 @@ import { actionKindOf, actorLabel, freshPaths, ribbonSentence, whenLabel } from 
 import type { ActionTarget, ActivityEntry, ResourceModule } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { Dialog } from "@/ui/primitives";
+import { IdentityBand } from "@/ui/patterns";
 import { BUILTIN_DIRECT_ACTIONS, registerDirectActions, runDirectAction } from "./direct-actions";
 import type { ConfirmRequest, DirectActionContext } from "./direct-actions";
 import { ResourcePageContext, type ResourcePageState } from "./resource-context";
@@ -66,14 +67,18 @@ function ActivityRows({ entries, self, lastCopy }: {
  * - Task status words come from `TASK_STATUS_LABEL` (@oc/contract/task); the
  *   unattended run on a person's computer is called 托管 everywhere on 工作.
  */
-export function ResourcePage({ module, target, scope, tabs, collection, object, onNavigate, label }: {
+export function ResourcePage({ module, target, scope, heading, tabs, filters, collection, object, onNavigate, label }: {
   readonly module: ResourceModule;
   /** The selected object; absent on the collection. */
   readonly target?: ActionTarget | undefined;
   /** 范围 chip: 「全部项目」, or the selected object's name. */
   readonly scope: string;
-  /** Second-level tabs (only Agent and Work use them). */
+  /** The page's name (the breadcrumb already shows it) and its one-line summary for the top bar. */
+  readonly heading?: { readonly title: string; readonly summary?: ReactNode };
+  /** Views of this page (only 工作 has them): the row above the operations. */
   readonly tabs?: ReactNode;
+  /** Search and filters of the current view: the right end of the operations row. */
+  readonly filters?: ReactNode;
   readonly collection: ReactNode;
   /** The opened object; rendered only while `target` is set. */
   readonly object?: ReactNode;
@@ -143,7 +148,10 @@ export function ResourcePage({ module, target, scope, tabs, collection, object, 
 
   return <ResourcePageContext.Provider value={state}>
     <div className="oc-resource-page" data-module={module} data-selected={selected} aria-label={label} role="region">
-      <Ribbon groups={ribbon.groups} target={target} scope={scope} reviewCount={review.items.length}
+      {heading ? <IdentityBand title={heading.title} meta={heading.summary} /> : null}
+      {/* One page skeleton: tabs, then the operations row, then the content. */}
+      {tabs ? <div className="oc-resource-page__tabs">{tabs}</div> : null}
+      <Ribbon groups={ribbon.groups} target={target} scope={scope} filters={filters} reviewCount={review.items.length}
         active={copied && !copied.failed ? copied.ref : ""} onRun={run} onFocusRail={focusRail} onPreview={setPreviewing} />
       {/* The strips float over the page under the ribbon; they never push the content down. */}
       {previewing && !copied && !notice ? <SentencePreview action={previewing} target={target} /> : null}
@@ -152,7 +160,6 @@ export function ResourcePage({ module, target, scope, tabs, collection, object, 
       {notice ? <NoticeStrip text={notice.text} failed={notice.failed} onClose={() => setNotice(null)} /> : null}
       <div className="oc-resource-page__body">
         <div className="oc-resource-page__collection" data-narrow={selected}>
-          {tabs ? <div className="oc-resource-page__tabs">{tabs}</div> : null}
           {collection}
         </div>
         {selected ? <div className="oc-resource-page__object">{object}</div> : null}

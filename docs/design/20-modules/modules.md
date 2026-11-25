@@ -52,16 +52,18 @@ Runtime MCP 有六个根：`agent`、`project`、`work`、`team`、`automation`�
 | **工作** | 看板 · 依赖图、任务、租约 | `work` | `automation`（任务来源 `task-origin`、中控代答） |
 | **团队** | 整个团队、一个成员、草案 | `team` | — |
 | **自动化** | 中控 · 消息 · 执行 · 定时；通知设置 | `automation`（中控 = `router`，消息 = `inbox`，定时 = `reports`，推送设置 = `delivery`） | `work`（执行页的租约与派发） |
-| **系统 › 文件** | 空间文件夹、导入导出、历史 | `space` | `project`、`work`、`agent`、`team` 的只读投影 |
-| **系统 › 设置** | 成员与权限、访问地址、版本更新 | 成员与权限：`account` + `authorization`；访问地址与版本更新：`system/instance` | `system/plan`（套餐状态） |
-| **系统 › 诊断** | 健康、架构 | `system/health`（存储健康）；架构图：`system`（`/v1/system/role-map`，HTTP 层组合） | `audit`（`GET /v1/receipts` 作为记录来源） |
-| **账户与设置**（右上角菜单） | 账户与设置（跳官网）、官网、帮助与文档、设置 · 诊断、桌面设置、退出登录 | 账户本身在官网（不是本实例）；退出登录：`account`（会话撤销） | — |
+| **主机 › 概览** | 位置与访问地址、版本、自动更新 | `system/instance` | `system/plan`（套餐状态） |
+| **主机 › 文件** | 空间文件夹、导入导出、历史 | `space` | `project`、`work`、`agent`、`team` 的只读投影 |
+| **主机 › 成员** | 成员、角色、能力、项目访问 | `account` + `authorization` | — |
+| **主机 › 运行状态** | 健康 · 架构 | `system/health`（存储健康）；架构图：`system`（`/v1/system/role-map`，HTTP 层组合） | `audit`（`GET /v1/receipts` 作为记录来源） |
+| **右上角菜单** | OC 账户 ↗（跳官网）、退出登录（先确认） | 账户本身在官网（不是本实例）；退出登录：`account`（这台设备的会话撤销） | — |
+| **应用设置**（左下）、**连接**（左上） | 通用 · 外观 · 关于与更新 · 诊断；这台电脑 → 连接 → 主机 | 这个应用本身（原生宿主），不是本实例 | `system/instance`（连接页读主机版本） |
 | **登录** | 浏览器登录、设备授权、OAuth 同意页 | `account`（会话、设备、OAuth） | `authorization`（登录后的授权投影） |
 | 页头铃铛与导航红点 | — | `automation/router`（`GET /v1/attention`） | `inbox` |
 
-`space`、`authorization`、`account` 没有自己的一级入口：`space` 显示在 系统 › 文件；`authorization` 显示在
-系统 › 设置 › 成员与权限（以及登录后的权限判定，没有独立页面）；`account` 显示在 登录、Agent › 接入新 Agent 的「已允许」、
-系统 › 设置 › 成员，以及右上角菜单的退出登录。
+`space`、`authorization`、`account` 没有自己的一级入口：`space` 显示在 主机 › 文件；`authorization` 显示在
+主机 › 成员（以及登录后的权限判定，没有独立页面）；`account` 显示在 登录、Agent › 接入新 Agent 的「已允许」、
+主机 › 成员，以及右上角菜单的退出登录。
 
 ## 3. 模块内部
 
