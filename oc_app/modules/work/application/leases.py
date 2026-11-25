@@ -1179,9 +1179,14 @@ class WorkLeaseApplication:
             return []
 
     def _renamed(self) -> dict[str, str]:
-        """client id -> the name the person gave that Agent (Account owns it)."""
-        return {str(row.get("client_id") or ""): clean_text(row.get("display_name"), 120)
-                for row in self._connections() if row.get("display_name")}
+        """client id -> its public Account-owned name, never its OAuth id."""
+        return {
+            str(row.get("client_id") or ""): clean_text(
+                row.get("display_name") or row.get("label"), 120,
+            )
+            for row in self._connections()
+            if row.get("client_id") and (row.get("display_name") or row.get("label"))
+        }
 
     def forget_client(self, owner: str, client_id: str) -> dict:
         """An Agent was disconnected: its presence rows go (02-21); leases expire as usual."""
@@ -1267,7 +1272,17 @@ class WorkLeaseApplication:
         actor = self.actor()
         slugs = self._candidate_scopes(project)
         presences = self.repository.presences(str(actor.principal_id))
-        held = [self._public(row) for row in self.repository.open_all(slugs)]
+        stored = self.repository.open_all(slugs)
+        held = [self._public(row) for row in stored]
+        # A lease retains the credential identity that claimed it; its current
+        # human-readable name is an Account projection. This also repairs old
+        # leases whose credential claim carried only the opaque OAuth id.
+        names = self._renamed()
+        for lease, source in zip(held, stored, strict=True):
+            holder = lease.get("holder") or {}
+            label = names.get(str((source.get("holder") or {}).get("client_id") or ""))
+            if label:
+                holder["label"] = label
         projects = []
         for slug in slugs:
             waiting = self._claimable(slug)

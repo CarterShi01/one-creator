@@ -396,6 +396,11 @@ def check() -> None:
                           "client_name": "Claude Code", "connected_at": clock(), "last_seen_at": None})
         # The connection that already registered is not listed twice.
         connected.append({"client_id": "oc-hand-phone", "label": "Phone", "connected_at": clock()})
+        connected.append({"client_id": "oc-hand-laptop", "label": "Codex on laptop",
+                          "client_name": "Codex", "connected_at": clock()})
+        projected = next(row for row in leases.dispatch_status()["held"]
+                         if row["lease_id"] == final["lease"]["lease_id"])
+        assert projected["holder"]["label"] == "Codex on laptop"
         connected.append({"client_id": "oc_client_odd", "label": "Some tool", "client_name": "Some tool",
                           "connected_at": clock()})
         roster = leases.dispatch_status()["agents"]
