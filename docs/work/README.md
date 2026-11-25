@@ -10,5 +10,5 @@
 <!-- WORK-INDEX:START (auto, gen-work-index.py) -->
 | 单元 | 摘要 | 文档状态 | owner / 标记 |
 |---|---|---|---|
-| [`wi_20261125-resource-experience-unification/`](wi_20261125-resource-experience-unification/) | 统一 Agent、项目、团队、工作的首屏、详情、返回、Action 与增量加载，并修正 Agent 接入地址来源。 | context/spec:🟢 | pm  |
+| [`wi_20261125-resource-experience-unification/`](wi_20261125-resource-experience-unification/) | 统一 Agent、项目、团队、工作的首屏、详情、返回与分批加载；把 Action 做成 Word 式多排动作带（两个作用域、变体下拉、可用性）；统一 Agent 接入地址来源。 | context/spec:🟢 | pm  |
 <!-- WORK-INDEX:END -->
