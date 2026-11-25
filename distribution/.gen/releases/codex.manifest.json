@@ -1,15 +1,15 @@
 {
   "bootstrap_source": {
-    "capability_manifest_digest": "sha256:86b74f737f86fb332bbdaed7d9377ab60634b02bf6e68a0ca6e4ff12461763e0",
+    "capability_manifest_digest": "sha256:0645447f69e2b9c83a8c4c9ed52d5bd68c25483b7f6e61147ba03cbdf98898c8",
     "profile": "runtime",
     "schema": "oc.distribution-bootstrap-source/1",
     "server_ref": "mcp-server://oc-app"
   },
   "files": 4,
-  "installation_plan_digest": "sha256:4d5c4850c5899cee377fcd24dff762448feee08e544f851bc7f1460530da630d",
+  "installation_plan_digest": "sha256:de2a80107a91be73048d6ff02c8c863f55a52e778b2b537bbaf8a9fb1a23da54",
   "schema": "oc.bundle/2",
   "tar": "codex.tar.gz",
-  "tar_digest": "sha256:8109917f2ad39cbc83dba6b780cfcf2ab46d89d86be3ed6cd2cee4f5e41093bd",
+  "tar_digest": "sha256:7132e5c40b29d5aeb32060796b2e90d6e34deaf2b9e139b161141d49f7e3ffe8",
   "target": "codex",
-  "version": "sha256:3695b4d03ac5e28f462bf5e9957878674ec486655a223c224ee7580f3ec7790a"
+  "version": "sha256:73d6a86dd1b3fd636f78062a6738f2e9fc69814c6a528b75d2c16c143d57c7b2"
 }

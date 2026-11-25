@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:86b74f737f86fb332bbdaed7d9377ab60634b02bf6e68a0ca6e4ff12461763e0",
+  "content_digest": "sha256:0645447f69e2b9c83a8c4c9ed52d5bd68c25483b7f6e61147ba03cbdf98898c8",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -118,6 +118,14 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "agent/prepare-session-archive",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/agent/prepare-session-archive",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "agent/read-self-description",
       "primitive": "tool",
       "read_only": true,
@@ -130,6 +138,14 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/agent/record-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "agent/report-session-scan",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/agent/report-session-scan",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -971,5 +987,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:06bfd4aafa7519c46023ca13273f5b3b01c75aa6f9b38e3729163cab1eb1141a"
+  "source_revision": "sha256:27e055b708da29fd62a3925514bec416e9d5afca3f95621683bfe1c419f81d69"
 }

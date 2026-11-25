@@ -1,15 +1,15 @@
 {
   "bootstrap_source": {
-    "capability_manifest_digest": "sha256:86b74f737f86fb332bbdaed7d9377ab60634b02bf6e68a0ca6e4ff12461763e0",
+    "capability_manifest_digest": "sha256:0645447f69e2b9c83a8c4c9ed52d5bd68c25483b7f6e61147ba03cbdf98898c8",
     "profile": "architecture",
     "schema": "oc.distribution-bootstrap-source/1",
     "server_ref": "mcp-server://oc-architecture"
   },
   "files": 4,
-  "installation_plan_digest": "sha256:0a3b4c0d1a1bc37dd2949b748b9a8f5b21bdb79f91279c1f35432671d5105576",
+  "installation_plan_digest": "sha256:a73959de48ca6c6d659964a88c66fa834f98b443ce3ebb89083c555129223870",
   "schema": "oc.bundle/2",
   "tar": "codex-architecture.tar.gz",
-  "tar_digest": "sha256:ffaacc8f2762df5980a5030582617ace6ca0801be6842026c7d2adefca8cce4a",
+  "tar_digest": "sha256:457f30f0fbd1771363f19742215de1defd4dc7d1079569922453bb49aa0a3342",
   "target": "codex",
-  "version": "sha256:60fa34729db31925c3fff0d5a4b47c7658715f18e0eb136e13ede6ad88133798"
+  "version": "sha256:0fdfd6308a66071570d18f8e11a90fdf9cb90ac80909fe5a9afd5c2f6cb6a608"
 }
