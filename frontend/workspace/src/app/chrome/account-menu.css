@@ -37,3 +37,5 @@
 .oc-account-menu__confirm h2 { margin: 0 0 var(--oc-space-2); font-size: var(--oc-font-size-reading); }
 .oc-account-menu__confirm p { margin: 0 0 var(--oc-space-2); color: var(--oc-color-steel); }
 .oc-account-menu__confirm > div { display: flex; justify-content: flex-end; gap: var(--oc-space-2); margin-top: var(--oc-space-4); }
+/* The menu's own header already frames the identity; the inner header adds no second box. */
+.oc-account-menu__popover .oc-menu__header > header { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
