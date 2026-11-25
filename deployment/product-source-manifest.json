@@ -50,7 +50,17 @@
       "oc_app/runtime/graph-seed.runtime.json",
       "storage/core/layout.yaml",
       "hands/adapters/agents.json",
-      "hands/adapters/directory.json"
+      "hands/adapters/directory.json",
+      "distribution/.gen/releases/claude-code.manifest.json",
+      "distribution/.gen/releases/claude-code.tar.gz",
+      "distribution/.gen/releases/claude-code-architecture.manifest.json",
+      "distribution/.gen/releases/claude-code-architecture.tar.gz",
+      "distribution/.gen/releases/codex.manifest.json",
+      "distribution/.gen/releases/codex.tar.gz",
+      "distribution/.gen/releases/codex-architecture.manifest.json",
+      "distribution/.gen/releases/codex-architecture.tar.gz",
+      "distribution/.gen/releases/client.manifest.json",
+      "distribution/.gen/releases/client.tar.gz"
     ],
     "native": [
       "deployment/native/__main__.py",
@@ -159,6 +169,8 @@
         "distribution/resolve/**/*.py",
         "distribution/cli/oc",
         "distribution/cli/oc.ps1",
+        "distribution/.gen/releases/*.manifest.json",
+        "distribution/.gen/releases/*.tar.gz",
         "deployment/__init__.py",
         "deployment/personal_owner_bootstrap.py",
         "oc_app/capabilities/**/*.json",

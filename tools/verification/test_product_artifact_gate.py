@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from pathlib import Path
 import sys
 import tempfile
@@ -407,6 +408,20 @@ class ProductBoundaryTests(unittest.TestCase):
         self.assertGreaterEqual({row["id"] for row in document["agents"]},
                                 {"claude", "codex"})
         self.assertNotIn("hermes", {row["id"] for row in document["agents"]})
+
+    def test_oc_app_payload_carries_every_distribution_release(self):
+        files = select(ROOT, "oc-app")[1]
+        releases = "distribution/.gen/releases"
+        for target in ("claude-code", "claude-code-architecture", "codex",
+                       "codex-architecture", "client"):
+            manifest_name = f"{releases}/{target}.manifest.json"
+            archive_name = f"{releases}/{target}.tar.gz"
+            self.assertIn(manifest_name, files)
+            self.assertIn(archive_name, files)
+            manifest = json.loads(files[manifest_name])
+            self.assertEqual(manifest["tar"], f"{target}.tar.gz")
+            self.assertEqual(manifest["tar_digest"],
+                             "sha256:" + hashlib.sha256(files[archive_name]).hexdigest())
 
 
 if __name__ == "__main__":
