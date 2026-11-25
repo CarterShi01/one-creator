@@ -43,6 +43,9 @@ superseded_by: null
 7. **改名。** 租约的 `wake="resident"` 改为 `hosted`；`autopilot/`、`oc-autopilot` 改为 `hosting/`、`oc-hosting`；
    登记路由改为 `/v1/account/hosting/*`；界面上的任务模式名「自动驾驶」改为「托管」。都不留别名：现有数据都是测试数据。
 
+8. **Claude 的接法与主流开源一致（2026-11-25 补充）。** 与 T3 Code、Paseo 相同：经 Agent SDK 的适配器驾驶用户本机已登录的 `claude`，
+   用量计入用户自己的套餐，不要求 API key。条款上的不确定性已知，所有者选择与业界主流做法保持一致。
+
 ## 修改的规则
 
 - 2026-11-10 的「自动化不属于 OC，OC 只记录」改为：OC 不运行、不触发 Agent 那边的自动化；
