@@ -12,9 +12,14 @@ test("native diagnostics join a click, HTTP request, server request id and expor
   const server = http.createServer((request, response) => {
     const pathname = new URL(request.url, "http://127.0.0.1").pathname;
     if (["/v1/me", "/v1/work/tasks"].includes(pathname)) ids.push(request.headers["x-request-id"]);
+    const body = pathname === "/v1/server-info"
+      ? { schema: "oc.server-info/1", api_contract: 1, product_version: "fixture" }
+      : pathname === "/v1/me"
+        ? { login_required: false, authed: false, principal: null, private: "not for the log" }
+        : { ok: true, private: "not for the log" };
     response.writeHead(pathname === "/v1/work/tasks" ? 409 : 200, {
       "content-type": "application/json", "x-request-id": request.headers["x-request-id"],
-    }).end('{"ok":true,"private":"not for the log"}');
+    }).end(JSON.stringify(body));
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const state = info.outputPath("profile");
@@ -56,9 +61,9 @@ test("native diagnostics join a click, HTTP request, server request id and expor
     expect(ids).toHaveLength(2);
     for (const id of ids) expect(id).toMatch(/^[a-f0-9-]{36}$/);
 
-    await app.evaluate(({ Menu }) => {
-      Menu.getApplicationMenu().items.find((item) => item.label === "帮助")
-        .submenu.items.find((item) => item.label === "OC 应用诊断").click();
+    await page.evaluate(() => {
+      window.history.pushState(null, "", "/cockpit?v=settings&settings_view=diagnostics");
+      window.dispatchEvent(new Event("cockpit-route-change"));
     });
     // 应用设置 › 诊断 is a page, not a dialog.
     await expect(page).toHaveURL(/v=settings&settings_view=diagnostics/);

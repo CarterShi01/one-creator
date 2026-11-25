@@ -152,6 +152,7 @@ test("private-cloud OC exposes its public address and confirms an administrator 
   await expect(page.getByText("https://203.0.113.10", { exact: true })).toBeVisible();
   await expect(page.getByText("Workbench", { exact: true })).toHaveCount(0);
   await expect(page.getByText(/有效，到期时间.*Let's Encrypt/)).toBeVisible();
+  await expect(page.locator(".oc-host-overview dd dd")).toHaveCount(0);
 
   await page.getByRole("textbox", { name: "换成新的地址" }).fill("oc.example.com");
   await page.getByRole("button", { name: "更换地址" }).click();

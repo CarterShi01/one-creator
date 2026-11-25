@@ -22,7 +22,7 @@ test("J09 已允许列表显示程序钥匙但不显示秘密，撤销立即生�
     await test.step("C080 旧的程序访问地址落到「接入新 Agent」，接入只给 MCP 说明", async () => {
       await enter(page, "/?v=onboarding&connection_view=programs", "已允许");
       await expect(page).toHaveURL(/[?&]v=agent&agent_view=connect(&|$)/);
-      await expect(page.getByRole("region", { name: "接入 Agent" })).toContainText("一个 MCP 地址");
+      await expect(page.getByRole("region", { name: "接入 Agent" })).toContainText("一句话或一条命令");
       await expect(page.getByRole("button", { name: "添加程序访问" })).toHaveCount(0);
       const issued = await page.request.post("/v1/account/hands", {
         data: { label, engine: "codex" },

@@ -5,7 +5,17 @@
 // crosses this boundary.
 
 const { contextBridge, ipcRenderer } = require("electron");
-const { userFacingIpcError } = require("./lib/ipc-error.cjs");
+
+// A sandboxed Electron preload cannot load application-local CommonJS modules.
+// Keep this tiny boundary formatter self-contained so one helper import can
+// never prevent the entire native bridge from reaching the renderer.
+function userFacingIpcError(value) {
+  const raw = value instanceof Error ? value.message : String(value ?? "");
+  const message = raw
+    .replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/, "")
+    .trim();
+  return new Error(message || "操作没有完成，请重试。");
+}
 let connectionEpoch = null;
 ipcRenderer.on("oc:query-cache", (_event, value) => {
   if (Number.isSafeInteger(value?.epoch) && value.epoch >= 0) connectionEpoch = value.epoch;

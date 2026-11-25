@@ -26,7 +26,7 @@
 | 7 | 复杂团队能力 | Team Draft、taskset、provider、能力优化 | J07 | 2026-11-05 J07 已改为验证 Team 只消费 Reconciliation Draft；Session 来源采集已退役到 Agent → 知识同步 |
 | 8 | 项目深度管理 | 意图、记忆、知识提升、执行材料 | J02、J03、J06 | 2026-09-22 contract 预审通过；新增 C013/C014 补齐意图图与项目记忆正文，知识提升和执行材料边界复核成立 |
 | 9 | Goal 管理 | 空间 → 目标；Agent/authority 写入边界 | J02 | 2026-09-22 J02/C015 contract 通过；Agent 完整草案、Founder 单次批准、幂等 Authority 写入与 Goal owner 页刷新回读已接受 |
-| 10 | 自动化记录 | 自动化页（只读） | J15 | OC 不再创建或运行定时任务；J15/C140–C144 现在只验证未连接 Provider 时的空态和页面上不存在日程控制 |
+| 10 | 自动化记录 | 自动化 › 定时 | J15 | OC 保存定时并在有人来取时结算成任务；Agent 自己运行的定时只读上报。J15/C140–C144 验证未连接 Provider 时两者仍诚实分开 |
 | 11 | Hermes 外部媒体/IM/录音闭环 | 信息集成、消息分诊、移动语音、Notebook/Outbox | J06、J14 部分覆盖 | 2026-10-13 真实 Lark A/B 面、OAuth 滚动续期、腾讯 TokenHub ASR/TTS、手机物理麦克风转写、移动播报及聊天恢复体验均已闭合，Founder 实机验收接受 |
 | 12 | 受治理的自进化闭环 | Agent 知识同步 → Team Draft → taskset/eval → apply receipt | J07 部分覆盖 | 2026-11-05 采集、Coverage 和 Draft 边界已实现；真实 Provider 的候选质量、held-out eval 与 canary 仍按独立验收，不冒充为自动修改 live prompt |
 

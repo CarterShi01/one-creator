@@ -123,8 +123,8 @@ test("desktop Messages omits browser Push enrollment while retaining the actual 
 const scenarios = [
   { name: "home", path: "/cockpit", surface: "projects.index", text: "algorithm_practice" },
   { name: "messages", path: "/cockpit?v=automation&automation_view=messages", surface: "automation.messages", text: "决定是否调整动态规划训练配比" },
-  { name: "router", path: "/cockpit?v=automation", surface: "automation.router", text: "三步设好中控" },
-  { name: "running", path: "/cockpit?v=automation&automation_view=running", surface: "automation.running", text: "algorithm_practice · Task #305" },
+  { name: "router", path: "/cockpit?v=automation", surface: "automation.router", text: "设一个中控" },
+  { name: "running", path: "/cockpit?v=automation&automation_view=running", surface: "automation.running", text: "algorithm_practice · 任务 #305" },
   { name: "agent-connections", path: "/cockpit?v=agent", surface: "agent.connections", text: "Claude Code · Singapore 2" },
   { name: "agent-object", path: "/cockpit?v=agent&agent=agent-claude-studio", surface: "agent.connections", text: "DP 复盘会话" },
   { name: "agent-connect", path: "/cockpit?v=agent&agent_view=connect", surface: "agent.connect", text: "让 Agent 接入 OC" },

@@ -6,6 +6,30 @@ const http = require("node:http");
 const fs = require("node:fs");
 
 const APP_ORIGIN = "oc-app://workspace";
+const AGENT_CONNECT = `${APP_ORIGIN}/cockpit?v=agent&agent_view=connect`;
+
+function setupContract(origin) {
+  const endpoint = `${origin}/mcp`;
+  return {
+    schema_version: "oc.agent-setup/4", product: "ContextOctopus", oc_origin: origin,
+    setup_url: `${origin}/setup`, contract_url: `${origin}/api/setup`,
+    direct_mcp: {
+      schema: "oc.direct-mcp-setup/1", endpoint, transport: "streamable-http",
+      authorization: "oauth-authorization-code-pkce", browser_confirmation: true,
+      clients: [
+        { id: "claude", label: "Claude Code", connection_name: "oc",
+          add_command: `claude mcp add --transport http oc ${endpoint}`, login_command: "",
+          lines: [`claude mcp add --transport http oc ${endpoint}`], then: "然后在 Claude Code 里输入 /mcp，在浏览器里同意一次。" },
+        { id: "codex", label: "Codex", connection_name: "oc",
+          add_command: `codex mcp add oc --url ${endpoint}`, login_command: "codex mcp login oc",
+          lines: [`codex mcp add oc --url ${endpoint}`, "codex mcp login oc"], then: "第二行会打开浏览器，在里面同意一次。" },
+      ],
+      instruction: `请把 ${endpoint} 添加为名为 oc 的 MCP 服务，并发起 MCP 登录。完整说明在 ${origin}/setup 。`,
+    },
+    agents: [{ name: "claude", label: "Claude Code", mcp: "supported" }, { name: "codex", label: "Codex", mcp: "supported" }],
+    consent: { mcp: { required: true, scope: "当前机器和当前 Agent 的 MCP 访问" } }, limitations: [],
+  };
+}
 
 async function launchElectron(env) {
   const app = await electron.launch({
@@ -47,7 +71,7 @@ test("overlapping startup checks share one status read without an internal IPC b
   });
   try {
     await firstScreen(app, page);
-    await expect(page.locator("#feedback")).not.toHaveAttribute("data-error", "true");
+    await expect(page.locator("#feedback")).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText("oc:invoke");
     const saved = JSON.parse(fs.readFileSync(
       path.join(info.outputPath("overlapping-startup-status"), "connection", "fixture.json"), "utf8",
@@ -64,11 +88,6 @@ async function joinByAddress(page, origin) {
   await page.getByRole("button", { name: "连接", exact: true }).click();
 }
 
-async function openManagement(page) {
-  const details = page.locator("details", { has: page.locator("summary", { hasText: "管理" }) });
-  if (!(await details.evaluate((node) => node.open))) await details.locator("summary").first().click();
-}
-
 /** A minimal OC server: server facts, the desktop login endpoints and a session probe. */
 function fakeServer() {
   const token = "oc_app_session_fixture";
@@ -77,6 +96,8 @@ function fakeServer() {
     const url = new URL(request.url, "http://127.0.0.1");
     const json = (status, body) => { response.writeHead(status, { "content-type": "application/json" }); response.end(JSON.stringify(body)); };
     if (url.pathname === "/v1/server-info") return json(200, { schema: "oc.server-info/1", api_contract: 1, product_version: "fixture" });
+    if (url.pathname === "/v1/distribution/setup") return json(200, setupContract(`http://${request.headers.host}`));
+    if (url.pathname === "/v1/account/hands") return json(200, { hands: [] });
     if (url.pathname === "/v1/auth/client/start") {
       const target = new URL(url.searchParams.get("redirect_uri"));
       target.searchParams.set("code", "fixture-code");
@@ -101,7 +122,8 @@ function fakeServer() {
       return json(200, {
         paused: false,
         control: { scope: "tenant", paused: false, revision: 1, note: null, updated_by: null, updated_at: null },
-        projects: [], held: [], agents: [], machines: [],
+        projects: [{ project: "demo", paused: false, accepting: true, waiting: 0, oldest_waiting_task: null }],
+        held: [], agents: [], machines: [],
         settings: { lease_seconds: 900, report_every_seconds: 300, unclaimed_after_seconds: 3600 },
         observed_at: "2026-11-21T00:00:00Z",
       });
@@ -185,24 +207,19 @@ test("a joined client signs this device in through the server and enters the bun
     // consistently follow a redirect from the fixture OC to the loopback
     // callback on every CI platform.
     await completeBrowserDeviceAuth(app);
-    // The first screen shows exactly two choices and nothing to fill in.
-    await expect(page.locator(".oc-connection__ripple")).toHaveCount(2);
+    // The first screen has one primary local path; joining a server stays the secondary action.
+    await expect(page.locator(".oc-connection__ripple")).toHaveCount(1);
     await expect(page.locator("#endpoint, #agent-prompt, #enter-workspace")).toHaveCount(0);
     await joinByAddress(page, origin);
-    // Having chosen, the person is not asked to click again: this device's authorization opens by itself.
-    await expect(page.locator("#phase")).toHaveText("运行中");
-    await expect(page.locator("#role-label")).toHaveText("已连接其他电脑上的 OC");
-    await expect(page.locator("#skip-agent")).toBeVisible();
+    // Having chosen, device authorization opens by itself and onboarding ends
+    // in the Workspace's single Agent connection surface.
+    await expect(page).toHaveURL(AGENT_CONNECT, { timeout: 20_000 });
+    await expect(page.locator('[data-workspace-shell="desktop"]')).toBeVisible();
+    await expect(page.getByRole("heading", { name: "接入新 Agent", exact: true })).toBeVisible();
     expect(server.lastStart.searchParams.get("code_challenge_method")).toBe("S256");
-    // Step three: the exact command for the chosen Agent comes first; a sentence serves any other Agent.
-    await expect(page.locator("#agent-command")).toHaveText(`claude mcp add --transport http oc ${origin}/mcp`);
-    await page.locator("#agent-codex").click();
-    await expect(page.locator("#agent-command")).toContainText(`codex mcp add oc --url ${origin}/mcp`);
-    await page.locator("#agent-other").click();
-    await expect(page.locator("#agent-prompt")).toContainText(`${origin}/mcp`);
-    await expect(page.locator("#agent-prompt")).toContainText(`${origin}/setup`);
-    await expect(page.locator("#agent-prompt")).toContainText("work/claim/register-agent");
-    await expect(page.locator("#enter-workspace")).toHaveCount(0);
+    await expect(page.locator('[data-agent="claude"] code')).toHaveText(`claude mcp add --transport http oc ${origin}/mcp`);
+    await expect(page.locator('[data-agent="codex"] code')).toContainText(`codex mcp add oc --url ${origin}/mcp`);
+    await expect(page.locator('[data-agent="other"] code')).toContainText(`${origin}/setup`);
     const state = await page.evaluate(() => window.oc.server.invoke("status"));
     expect(state.viewerOnly).toBe(true);
     for (const action of ["join", "connect-agent"]) {
@@ -221,25 +238,29 @@ test("a joined client signs this device in through the server and enters the bun
     expect(JSON.stringify(probe)).not.toContain(token);
     expect(server.cookies ?? 0).toBe(0);
 
-    // A person without an Agent at hand is not stuck on step three.
-    await page.locator("#skip-agent").click();
-    await expect(page).toHaveURL(`${APP_ORIGIN}/cockpit`);
-    await expect(page.locator('[data-workspace-shell="desktop"]')).toBeVisible();
+    // A person without an Agent at hand is not stuck: this is an ordinary
+    // Workspace action and “完成” returns to the Agent collection.
+    await page.getByRole("button", { name: "完成", exact: true }).click();
+    await expect(page).toHaveURL(`${APP_ORIGIN}/cockpit?v=agent`);
     await expect(page.locator("[data-desktop-header] [data-desktop-account]")).toBeVisible();
     await page.screenshot({ path: info.outputPath("bundled-workspace.png") });
 
-    // Afterwards the same screen is plain connection settings.
+    // Afterwards /connect is only a compatibility entry and routes to the
+    // Workspace's connection status surface.
     await page.goto(`${APP_ORIGIN}/connect`);
-    await expect(page.locator("#enter-workspace")).toBeEnabled();
-    await expect(page.locator("#skip-agent")).toHaveCount(0);
-    await openManagement(page);
-    await page.getByRole("button", { name: "退出登录", exact: true }).click();
-    await page.getByRole("alertdialog", { name: "确认退出登录" }).getByRole("button", { name: "确认", exact: true }).click();
+    await expect(page).toHaveURL(`${APP_ORIGIN}/cockpit?v=connection`);
+    await expect(page.getByRole("article", { name: "连接" })).toContainText("已授权");
+    await page.getByRole("button", { name: "在这台电脑上退出登录", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "在这台电脑上退出登录？" }).getByRole("button", { name: "退出登录", exact: true }).click();
+    await expect.poll(() => server.revoked).toBe(`Bearer ${token}`);
+    // Signing out correctly leaves the protected Workspace. The compatibility
+    // connection screen still lets the person forget this host completely.
+    await expect(page).toHaveURL(`${APP_ORIGIN}/connect`);
     await expect(page.locator("#sign-in")).toBeVisible();
-    expect(server.revoked).toBe(`Bearer ${token}`);
-    await openManagement(page);
+    await page.locator("#management > summary").click();
     await page.locator("#disconnect").click();
-    await page.getByRole("alertdialog", { name: "确认断开连接" }).getByRole("button", { name: "确认", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "断开这台电脑与这个 OC 的连接？" })
+      .getByRole("button", { name: "断开", exact: true }).click();
     await expect(page.locator("#phase")).toHaveText("尚未开始");
   } finally {
     if (app) await app.close();
@@ -260,21 +281,36 @@ test("the Electron host turns Agent hosting on and off through its sealed bridge
     const page = loaded.page;
     await completeBrowserDeviceAuth(app);
     await joinByAddress(page, origin);
-    await expect(page.locator("#skip-agent")).toBeVisible();
-    await page.locator("#skip-agent").click();
-    await expect(page).toHaveURL(`${APP_ORIGIN}/cockpit`);
+    await expect(page).toHaveURL(AGENT_CONNECT, { timeout: 20_000 });
+
+    const projectFolder = info.outputPath("hosted-project");
+    fs.mkdirSync(projectFolder, { recursive: true });
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+    }, projectFolder);
+
+    const enableHosting = async () => {
+      await page.locator("#hosting-enable").click();
+      await expect(page.getByRole("heading", { name: "① 这台电脑上的 Agent" })).toBeVisible();
+      await expect(page.locator('.oc-hosting__agents li[data-state="ready"]')).toContainText("Claude Code");
+      if (await page.locator("#hosting-project").count()) {
+        await page.locator("#hosting-project").selectOption("demo");
+        await page.locator("#hosting-add-project").click();
+        await expect(page.locator(".oc-hosting__projects")).toContainText("demo");
+      }
+      await page.getByRole("button", { name: "完成，开始托管", exact: true }).click();
+      await expect(page.locator("#hosting-phase")).toHaveText("托管中", { timeout: 10_000 });
+    };
 
     await page.goto(`${APP_ORIGIN}/cockpit?v=automation&automation_view=running`);
     await expect(page.locator("#hosting-phase")).toHaveText("未开启");
-    await page.locator("#hosting-enable").click();
-    await expect(page.locator("#hosting-phase")).toHaveText("托管中", { timeout: 10_000 });
+    await enableHosting();
     expect(server.registrations).toBe(1);
     expect(server.registrationAuthorization).toBe(`Bearer ${token}`);
 
     await page.locator("#hosting-disable").click();
     await expect(page.locator("#hosting-phase")).toHaveText("未开启");
-    await page.locator("#hosting-enable").click();
-    await expect(page.locator("#hosting-phase")).toHaveText("托管中", { timeout: 10_000 });
+    await enableHosting();
     expect(server.registrations).toBe(1);
     await page.locator("#hosting-disable").click();
     await expect(page.locator("#hosting-phase")).toHaveText("未开启");
@@ -290,8 +326,8 @@ test("one click starts OC on this computer; a failed start is explained and chan
     await firstScreen(app, page);
     // There is no form, release, model or key to fill in.
     await expect(page.locator("#choose-create, #create-consent, #indexing-config, #index-key")).toHaveCount(0);
-    await expect(page.locator("#create-submit")).toContainText("本地启动");
-    await expect(page.locator("#choose-join")).toContainText("连接我的 OC");
+    await expect(page.locator("#create-submit")).toContainText("在这台电脑上开始");
+    await expect(page.locator("#choose-join")).toContainText("连接它");
     await page.locator("#create-submit").click();
     await expect(page.locator("#feedback")).toContainText("未建立本地主脑");
     await expect(page.locator("#feedback")).toHaveAttribute("data-error", "true");
@@ -431,8 +467,7 @@ test("connect my OC: the OC picked on the account page comes back and connects w
     // The person picks an OC there; the browser hands its address to the app.
     await app.evaluate(({ app: electronApp }, link) => electronApp.emit("second-instance", {}, [link]),
       `contextoctopus://connect?origin=${encodeURIComponent(origin)}`);
-    await expect(page.locator("#role-label")).toHaveText("已连接其他电脑上的 OC");
-    await expect(page.locator("#skip-agent")).toBeVisible();
+    await expect(page).toHaveURL(AGENT_CONNECT, { timeout: 20_000 });
     // Signed in only because that OC exchanged a one-time code for this device.
     expect(server.exchange.code).toBe("fixture-code");
     expect(await page.evaluate(() => window.oc.auth.status())).toMatchObject({ phase: "signed_in", origin });

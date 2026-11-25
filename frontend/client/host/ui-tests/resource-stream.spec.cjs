@@ -25,6 +25,23 @@ async function launch(backend, profile) {
   });
 }
 
+async function waitForSettledReads(backend, quietMilliseconds = 3_000, timeoutMilliseconds = 12_000) {
+  const started = Date.now();
+  let quietSince = started;
+  let previous = await backend.reads();
+  while (Date.now() - started < timeoutMilliseconds) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const current = await backend.reads();
+    if (JSON.stringify(current) !== JSON.stringify(previous)) {
+      previous = current;
+      quietSince = Date.now();
+    } else if (Date.now() - quietSince >= quietMilliseconds) {
+      return current;
+    }
+  }
+  throw new Error(`Business reads did not settle: ${JSON.stringify(previous)}`);
+}
+
 /** 自动化 › 消息 with every filter off, reached in-app so the document is not reloaded. */
 async function openAllMessages(page) {
   await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "自动化", exact: true })).toBeVisible();
@@ -33,6 +50,7 @@ async function openAllMessages(page) {
     window.dispatchEvent(new Event("cockpit-route-change"));
   });
   await expect(page.getByRole("heading", { name: "消息", exact: true })).toBeVisible();
+  await expect(page.locator(".oc-sync-status")).toHaveAttribute("data-live", "live");
 }
 
 test("native main-process SSE delivers a real MCP write in 2s without business polling or renderer credentials", async ({}, info) => {
@@ -57,7 +75,10 @@ test("native main-process SSE delivers a real MCP write in 2s without business p
     await expect(page.getByRole("heading", { name: "消息", exact: true })).toBeVisible();
     expect(await page.evaluate(() => window.clientDocumentId)).toBe(documentId);
     await app.evaluate(({ Menu }) => {
-      const settings = Menu.getApplicationMenu().items[0].submenu.items.find((item) => item.label === "连接");
+      const settings = Menu.getApplicationMenu().items[0].submenu.items.find((item) => item.id === "connection.open");
+      if (!settings) throw new Error(JSON.stringify(Menu.getApplicationMenu().items.map((item) => ({
+        id: item.id, label: item.label, children: item.submenu?.items.map((child) => ({ id: child.id, label: child.label })),
+      }))));
       settings.click();
     });
     await expect(page).toHaveURL("oc-app://workspace/cockpit?v=connection");
@@ -70,10 +91,13 @@ test("native main-process SSE delivers a real MCP write in 2s without business p
     await expect(page.getByRole("dialog", { name: "前往工作面" })).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(connectionButton).toBeFocused();
-    await page.waitForTimeout(500);
-    const before = await backend.reads();
+    // Two deliberate trips to Connection remount the Automation start strip.
+    // Let those navigation reads finish before measuring the live stream's
+    // steady state; the following 16 seconds still cross its 15-second poll.
+    const before = await waitForSettledReads(backend);
     expect(before._streams).toMatchObject({ active: 1, total: 1, peak: 1 });
     await page.waitForTimeout(16_000);
+    await expect(page.locator(".oc-sync-status")).toHaveAttribute("data-live", "live");
     expect(await backend.reads()).toEqual(before);
     const key = "native-live";
     const started = Date.now();

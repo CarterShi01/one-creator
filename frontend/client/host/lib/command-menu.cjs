@@ -17,7 +17,7 @@ function commandMetadata(value) {
       throw new TypeError("命令定义无效。");
     }
     if (command.shortcut !== undefined && (typeof command.shortcut !== "string"
-      || !/^(?:(?:Mod|Alt|Shift)\+){0,3}(?:[A-Za-z0-9]|ArrowLeft|ArrowRight|F[1-9][0-2]?)$/.test(command.shortcut))) {
+      || !/^(?:(?:Mod|Alt|Shift)\+){0,3}(?:[A-Za-z0-9,]|ArrowLeft|ArrowRight|F[1-9][0-2]?)$/.test(command.shortcut))) {
       throw new TypeError("命令快捷键无效。");
     }
     ids.add(command.id);

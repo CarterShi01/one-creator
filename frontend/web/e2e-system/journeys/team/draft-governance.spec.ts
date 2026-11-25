@@ -52,7 +52,7 @@ test("J07 Founder 在团队名册里找到成员的做法，并看到待决定�
       await expect(page.getByText(/它还在培养中：草案「系统 E2E：补充发布审计职责」通过后成为正式成员/)).toBeVisible();
       const card = page.locator('.oc-resource-review[data-kind="draft"]').filter({ hasText: "验证创始人在 Cockpit Next 中审核真实 Team Draft 的闭环" });
       await expect(card).toBeVisible();
-      await expect(card.getByRole("button", { name: "Accept" })).toBeEnabled();
+      await expect(card.getByRole("button", { name: "同意" })).toBeEnabled();
       await card.getByRole("button", { name: "看改动" }).click();
       await expect(card).toContainText("系统 E2E：补充发布审计职责");
       await checkpoint(page, testInfo, timeline, {

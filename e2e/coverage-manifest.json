@@ -284,17 +284,17 @@
       "id": "J15",
       "area": "automation",
       "title": "Public Provider automation empty-state and execution boundary",
-      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--automation--cron-lifecycle.spec.ts.txt", "note": "C140-C144 now check no connected Provider and no native schedule controls. They do not prove the archived native scheduler CRUD/run lifecycle." },
+      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--automation--cron-lifecycle.spec.ts.txt", "note": "C140-C144 now distinguish OC-owned schedule data from read-only Agent-reported schedules when no Provider is connected. They do not prove the archived external scheduler CRUD/run lifecycle." },
       "risk": "critical",
       "modes": ["contract"],
       "evidence": "contract",
       "spec": "frontend/web/e2e-system/journeys/automation/cron-lifecycle.spec.ts",
       "cases": [
         { "id": "C140", "title": "public Provider and automation lists truthfully report empty", "state": "covered" },
-        { "id": "C141", "title": "schedule creation is disabled without a connected Provider", "state": "covered" },
-        { "id": "C142", "title": "no native run control or mutation is offered", "state": "covered" },
-        { "id": "C143", "title": "no native pause or resume authority is offered", "state": "covered" },
-        { "id": "C144", "title": "reload preserves empty Provider state without scheduler writes", "state": "covered" }
+        { "id": "C141", "title": "OC-owned schedule creation remains available without a connected Provider", "state": "covered" },
+        { "id": "C142", "title": "no Agent-side run control or mutation is offered", "state": "covered" },
+        { "id": "C143", "title": "no Agent-side pause or resume authority is offered", "state": "covered" },
+        { "id": "C144", "title": "reload preserves the unsaved OC schedule form without writes while Agent schedules remain empty", "state": "covered" }
       ],
       "paths": ["oc_app/modules/automation/reports/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/workspace/src/surfaces/automation/schedules-surface.tsx"]
     },

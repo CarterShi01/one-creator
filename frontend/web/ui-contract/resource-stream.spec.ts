@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { startResourceFixture } from "../../client/host/ui-tests/resource-fixture.cjs";
-import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockProbeApi } from "./fixtures";
+import { mockDispatchApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockProbeApi } from "./fixtures";
 
 for (const phone of [false, true]) {
   test(`${phone ? "phone" : "Web"} receives real MCP facts within 2s without polling and recovers a disconnected gap`, async ({ page, context }, testInfo) => {
@@ -14,8 +14,10 @@ for (const phone of [false, true]) {
       await mockM5Api(page);
       await mockM6TodayApi(page);
       await mockM6KnowledgeSystemApi(page);
+      await mockDispatchApi(page);
       await page.unroute("**/v1/changes");
-      await page.route(/\/v1\/(?:me|server-info|actions|messages|attention|automation)(?:\/|\?|$)/, async (route) => {
+      await page.route((url) => /\/v1\/(?:me|messages|attention|automation)(?:\/|$)/.test(url.pathname)
+        && url.pathname !== "/v1/automation/schedules", async (route) => {
         const url = new URL(route.request().url());
         const response = await route.fetch({ url: `${fixture.origin}${url.pathname}${url.search}` });
         await route.fulfill({ response });

@@ -19,8 +19,8 @@ export function day(value: string): string {
 
 export function CertificateLine({ address }: { readonly address: InstanceAddress }) {
   const certificate = address.certificate;
-  if (!certificate) return <dd>还没有拿到证书。刚换地址后通常需要一两分钟；如果一直没有，请确认服务器的 80 和 443 端口对外开放。</dd>;
-  return <dd data-valid={certificate.valid}>{certificate.valid ? "有效" : "已过期"}，到期时间 {day(certificate.not_after)}，由 {certificate.issuer || "证书机构"} 签发。OC 会自动续期，不需要你操作。</dd>;
+  if (!certificate) return <span>还没有拿到证书。刚换地址后通常需要一两分钟；如果一直没有，请确认服务器的 80 和 443 端口对外开放。</span>;
+  return <span data-valid={certificate.valid}>{certificate.valid ? "有效" : "已过期"}，到期时间 {day(certificate.not_after)}，由 {certificate.issuer || "证书机构"} 签发。OC 会自动续期，不需要你操作。</span>;
 }
 
 /**

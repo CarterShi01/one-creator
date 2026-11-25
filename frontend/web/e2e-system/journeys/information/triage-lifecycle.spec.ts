@@ -84,7 +84,7 @@ test("J06 Founder 复核 Information owner、未接入处理器与项目页里�
 
       const approved = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/project-knowledge/decision");
-      await card.getByRole("button", { name: "Accept" }).click();
+      await card.getByRole("button", { name: "同意" }).click();
       const response = await approved;
       expect(response.status()).toBe(200);
       expect(response.request().postDataJSON()).toMatchObject({ promotion_id: promotionId, decision: "approve" });

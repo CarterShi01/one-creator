@@ -48,6 +48,23 @@ test("resource notices refetch matching reads only and never execute a mutation"
   stopMessage(); stopWork(); f.close();
 });
 
+test("a live stream cancels an already scheduled fallback poll", async () => {
+  const f = setup();
+  let calls = 0;
+  const observer = new QueryObserver(f.client, {
+    queryKey: ["hub", "poll-cancellation"],
+    queryFn: async () => ++calls,
+    refetchInterval: () => fallbackPoll(30),
+  });
+  const stop = observer.subscribe(() => {});
+  await tick();
+  f.port.emit({ type: "state", state: "live", epoch: 1 });
+  const settled = calls;
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(calls, settled);
+  stop(); f.close();
+});
+
 test("each fresh connection ready invalidates all current reads", async () => {
   const f = setup();
   let calls = 0;

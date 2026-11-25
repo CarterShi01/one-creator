@@ -7,7 +7,7 @@
 .oc-host-overview__row dd { display: grid; gap: var(--oc-space-1); margin: 0; font-size: var(--oc-font-size-body); min-width: 0; }
 .oc-host-overview__row dd strong { font-weight: 500; }
 .oc-host-overview__row dd small { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); line-height: 1.55; }
-.oc-host-overview__row dd small dd { display: inline; margin-left: var(--oc-space-2); }
+.oc-host-overview__row dd small > span { display: inline; margin-left: var(--oc-space-2); }
 .oc-host-overview__row dd small[role="alert"] { color: var(--oc-color-critical); }
 .oc-host-overview__row code { overflow-wrap: anywhere; font: .8125rem/1.4 var(--oc-font-data); }
 .oc-host-overview__action { display: flex; justify-content: flex-end; min-width: 6rem; }

@@ -23,7 +23,7 @@ test("back and forward restore the selected message, actual scroll and focus wit
     return route.fulfill({ json: { ok: true, ...hub.find((item) => item.message.ref === ref), decisions: [] } });
   });
   await page.goto("/cockpit?v=automation&automation_view=messages");
-  const rows = page.locator(".oc-m6-attention-list > button");
+  const rows = page.locator(".oc-m6-attention-list > .oc-message-item > .oc-message-row");
   await expect(rows).toHaveCount(80);
   const documentId = await page.evaluate(() => {
     document.documentElement.dataset.journey = crypto.randomUUID();
