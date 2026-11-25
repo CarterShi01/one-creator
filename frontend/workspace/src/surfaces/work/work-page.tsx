@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
 import { TASK_STATUS_LABEL, type ProjectTask, type TaskContextDocument, type TaskMutationRequest, type TaskStatus } from "@oc/contract/task";
-import { ComboBox, Skeleton, VirtualList } from "@/ui/primitives";
+import { AccessibleTree, ComboBox, Skeleton, VirtualList, type AccessibleTreeRow } from "@/ui/primitives";
 import { ViewNavigation } from "@/ui";
+import { ActionIcon } from "@/ui/enterprise";
 import {
-  instantLabel, invalidateAfterReceipt, queryKeys, spaceQueries, taskProjectLabel, useAfterPrimary, useReadsSettled, useSeen, workApi, workQueries,
+  buildWorkTree, instantLabel, invalidateAfterReceipt, queryKeys, spaceQueries, taskFacts, taskProjectLabel, useAfterPrimary, useReadsSettled, useSeen,
+  workApi, workQueries,
 } from "@/query";
-import type { ActionTarget } from "@/query";
-import { confirmAndCall, registerDirectActions, ResourceEmpty, ResourcePage } from "../resource";
-import type { DirectActionContext, DirectActionHandler } from "../resource";
+import type { ActionTarget, WorkTreeRow } from "@/query";
+import { confirmAndCall, registerDirectActions, ResourceEmpty, ResourcePage, scrollerOf, useCollectionMemory, useResourcePage } from "../resource";
+import type { DirectActionContext, DirectActionHandler, ExplorerSpec } from "../resource";
 import { CreateTask } from "./create-task";
 import { LeasePanel } from "./lease-panel";
 import { useTaskBoard } from "./task-board";
@@ -88,58 +90,79 @@ function taskActionLabel(task: ProjectTask, status: "todo" | "running" | "blocke
 
 // ---- collection ------------------------------------------------------------------
 
-function TaskCard({ task, selected, filtered, onOpen }: {
-  readonly task: ProjectTask; readonly selected: boolean; readonly filtered: boolean; readonly onOpen: () => void;
+/** Why a card stands where it does, from what the board knows about it (status and size). */
+function cardTrace(task: ProjectTask): { readonly heat: "hot" | "warm" | "cold"; readonly reason: string } {
+  const size = task.dag.size && task.dag.size > 1 ? ` · ${task.dag.size} 个任务` : "";
+  if (task.status === "blocked") return { heat: "hot", reason: `卡住了${size}` };
+  if (task.status === "running") return { heat: "warm", reason: `${task.execution.unattended ? "托管中" : "正在执行"}${size}` };
+  if (task.status === "ready") return { heat: "warm", reason: `可以开始${size}` };
+  if (task.status === "todo") return { heat: "cold", reason: `${task.dependencies.length ? "等前置完成" : "待办"}${size}` };
+  return { heat: "cold", reason: `已完成${size}` };
+}
+
+function TaskCard({ task, filtered, onOpen }: {
+  readonly task: ProjectTask; readonly filtered: boolean; readonly onOpen: () => void;
 }) {
-  return <button type="button" className="oc-work-card" data-task-row={task.id} data-dag-role={task.dag.role}
-    data-restoration-key={`task:${task.id}`} aria-current={selected || undefined} onClick={onOpen}>
-    <small>任务 #{task.id}{filtered ? "" : ` · ${taskProjectLabel(task.project)}`}</small><strong>{task.title}</strong>
-    <small>{task.dag.size ?? 1} 个执行 Task</small>
+  const trace = cardTrace(task);
+  return <button type="button" className="oc-work-card" data-task-row={task.id} data-card-id={task.id} data-dag-role={task.dag.role}
+    data-restoration-key={`task:${task.id}`} onClick={onOpen}>
+    <strong>{task.title}</strong>
+    <small>{filtered ? `#${task.id}` : `${taskProjectLabel(task.project)} · #${task.id}`}</small>
+    <span className="oc-card__trace" data-heat={trace.heat}><span className="oc-card__trace-line" aria-hidden /><span>{trace.reason}</span></span>
   </button>;
 }
 
+/** 看板: the first screen of 工作. Each column loads on its own; coming back restores pages and scroll (spec 6.2). */
 function Board({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const project = route.params.project ?? "";
   const query = route.params.q ?? "";
   const columns = useTaskBoard(project, query);
+  const page = useResourcePage();
+  const memory = useCollectionMemory(`work:board:${project}:${query}`);
+  const initial = useRef(page?.visitFresh ? undefined : memory.read());
+  const root = useRef<HTMLDivElement>(null);
+  const restored = useRef(false);
+  // Batches first: fetch the pages each column had, then scroll, then focus.
+  useEffect(() => {
+    const wanted = initial.current?.pages ?? {};
+    for (const { status, query: column } of columns) {
+      const loaded = column.data?.pages.length ?? 0;
+      if (loaded && loaded < (wanted[status] ?? 0) && column.hasNextPage && !column.isFetchingNextPage) void column.fetchNextPage();
+    }
+  });
+  const settled = columns.every(({ status, query: column }) => column.isError || (column.data && (column.data.pages.length >= (initial.current?.pages?.[status] ?? 0) || !column.hasNextPage)));
+  useLayoutEffect(() => {
+    if (restored.current || !settled) return;
+    restored.current = true;
+    const remembered = initial.current;
+    if (!remembered) return;
+    const scroller = scrollerOf(root.current);
+    if (scroller && remembered.scrollTop !== undefined) scroller.scrollTop = remembered.scrollTop;
+    if (root.current && remembered.scrollLeft !== undefined) root.current.scrollLeft = remembered.scrollLeft;
+    if (remembered.focus) root.current?.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(remembered.focus)}"]`)?.focus({ preventScroll: true });
+    memory.write({ focus: "" });
+  });
+  const remember = (id: string) => memory.write({
+    focus: id, scrollTop: scrollerOf(root.current)?.scrollTop ?? 0, scrollLeft: root.current?.scrollLeft ?? 0,
+    pages: Object.fromEntries(columns.map(({ status, query: column }) => [status, column.data?.pages.length ?? 1])),
+  });
   const empty = columns.every((column) => column.query.data && !column.query.data.pages[0]?.tasks.length) && !query;
-  if (empty) return <ResourceEmpty title="还没有任务" />;
-  return <div className="oc-m5-board" id="tasks-title" tabIndex={-1}>
+  if (empty) return <div className="oc-collection"><ResourceEmpty title="还没有任务" /></div>;
+  return <div ref={root} className="oc-m5-board" id="tasks-title" tabIndex={-1}>
     {columns.map(({ status, query: column }) => {
       const rows = column.data?.pages.flatMap((value) => value.tasks) ?? [], total = column.data?.pages[0]?.total ?? rows.length;
-      const card = (task: ProjectTask) => <TaskCard key={task.id} task={task} selected={false} filtered={Boolean(project)}
-        onOpen={() => onNavigate(workHref({ project: project || undefined, q: query || undefined, task: task.id }))} />;
-      return <section key={status}><header><strong>{statusLabel[status]}</strong><span>{column.isPending ? "…" : <>{rows.length}{total > rows.length ? ` / ${total}` : ""}</>}</span></header>
+      const card = (task: ProjectTask) => <TaskCard key={task.id} task={task} filtered={Boolean(project)}
+        onOpen={() => { remember(task.id); onNavigate(workHref({ project: project || undefined, q: query || undefined, task: task.id })); }} />;
+      return <section key={status} data-column={status} aria-label={statusLabel[status]}>
+        <header><strong>{statusLabel[status]}</strong><span>{column.isPending ? "…" : <>{rows.length}{total > rows.length ? ` / ${total}` : ""}</>}</span></header>
         {column.isPending ? <Skeleton rows={3} label="正在读取本列…" /> : column.isError ? <p role="alert">本列暂时读不到。</p> : null}
         {rows.length > 100 ? <VirtualList items={rows} itemKey={(task) => task.id} label="任务" estimateSize={100} restorationKey={`work:${status}`}>{card}</VirtualList> : rows.map(card)}
-        {column.hasNextPage ? <button className="oc-m5-load-more" type="button" disabled={column.isFetchingNextPage} onClick={() => void column.fetchNextPage()}>{column.isFetchingNextPage ? "正在加载…" : "加载本列更多"}</button> : null}
+        {column.hasNextPage ? <button className="oc-m5-load-more" type="button" disabled={column.isFetchingNextPage}
+          onClick={() => { void column.fetchNextPage().then(() => memory.write({ pages: { [status]: (column.data?.pages.length ?? 1) + 1 } })); }}>
+          {column.isFetchingNextPage ? "正在加载…" : `加载本列更多${total > rows.length ? ` · 尚有 ${total - rows.length} 项` : ""}`}</button> : null}
       </section>;
     })}
   </div>;
-}
-
-/** The narrow column beside an opened Task: the same tasks, grouped by status. */
-function TaskList({ groups, selected, onOpen, header }: {
-  readonly groups: readonly { readonly status: TaskStatus; readonly tasks: readonly ProjectTask[] }[];
-  readonly selected: string; readonly onOpen: (id: string) => void; readonly header?: ReactNode;
-}) {
-  return <nav className="oc-work-list" aria-label="任务">
-    {header}
-    {groups.filter((group) => group.tasks.length).map((group) => <section key={group.status}>
-      <h2>{statusLabel[group.status]} · {group.tasks.length}</h2>
-      {group.tasks.map((task) => <button type="button" key={task.id} data-task-row={task.id} aria-current={task.id === selected || undefined}
-        onClick={() => onOpen(task.id)}>{task.title}</button>)}
-    </section>)}
-  </nav>;
-}
-
-function BoardList({ route, selected, onNavigate }: { readonly route: RouteSnapshot; readonly selected: string; readonly onNavigate: (href: string) => void }) {
-  const project = route.params.project ?? "";
-  const query = route.params.q ?? "";
-  const columns = useTaskBoard(project, query);
-  const groups = columns.map(({ status, query: column }) => ({ status, tasks: column.data?.pages.flatMap((value) => value.tasks) ?? [] }));
-  return <TaskList groups={groups} selected={selected}
-    onOpen={(id) => onNavigate(workHref({ project: project || undefined, q: query || undefined, task: id }))} />;
 }
 
 function Dag({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
@@ -160,16 +183,51 @@ function Dag({ route, onNavigate }: { readonly route: RouteSnapshot; readonly on
   </section>;
 }
 
-function DagList({ route, selected, onNavigate }: { readonly route: RouteSnapshot; readonly selected: string; readonly onNavigate: (href: string) => void }) {
-  const project = route.params.project || undefined;
-  const q = route.params.q || undefined;
-  const task = route.params.task ?? "";
-  const dag = useQuery({ ...workQueries.dag(task), enabled: /^\d+$/.test(task) });
-  const cards = dag.data?.cards ?? [];
-  const groups = (["blocked", "running", "ready", "todo", "done"] as const).map((status) => ({ status, tasks: cards.filter((card) => card.status === status) }));
-  return <TaskList groups={groups} selected={selected}
-    header={<button type="button" className="quiet oc-work-list__back" onClick={() => onNavigate(workHref({ view: "dag", project, q, task }))}>← 回到依赖图</button>}
-    onOpen={(id) => onNavigate(workHref({ view: "dag", project, q, task, sel: id }))} />;
+const TREE_ICON: Readonly<Record<WorkTreeRow["kind"], "folder" | "target" | "circle-dot" | "dot">> = { project: "folder", root: "target", task: "circle-dot", loose: "circle-dot" };
+
+/**
+ * The explorer of an opened Task (spec 7.4): 项目 → 一件完整工作 → what must be
+ * done first. A family is read in full when its root is opened (always for the
+ * opened Task's own); the board's loaded cards fill the rest.
+ */
+function WorkTree({ route, view, selected, task, projects, query, onNavigate }: {
+  readonly route: RouteSnapshot; readonly view: WorkView; readonly selected: string; readonly task: ProjectTask | undefined;
+  readonly projects: readonly ProjectCard[]; readonly query: string; readonly onNavigate: (href: string) => void;
+}) {
+  const project = route.params.project ?? "";
+  const q = route.params.q ?? "";
+  const columns = useTaskBoard(project, q);
+  const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const loaded = columns.flatMap(({ query: column }) => column.data?.pages.flatMap((value) => value.tasks) ?? []);
+  const tasks = task && !loaded.some((item) => item.id === task.id) ? [...loaded, task] : loaded;
+  const roots = [...new Set([...(task?.dag.root_ids.length ? task.dag.root_ids : task ? [task.dag.root_id ?? task.id] : []),
+    ...[...toggled].filter(([id, open]) => open && id.startsWith("root:")).map(([id]) => id.slice("root:".length))])];
+  const dags = useQueries({ queries: roots.map((root) => ({ ...workQueries.dag(root), enabled: /^\d+$/.test(root) })) });
+  const families = new Map(roots.flatMap((root, index) => dags[index]?.data ? [[root, dags[index]!.data!] as const] : []));
+  const titles = useMemo(() => new Map(projects.map((item) => [item.slug, item.title] as const)), [projects]);
+  const built = buildWorkTree({ tasks, families, selected, toggled, projectTitles: titles });
+  const needle = query.trim().toLocaleLowerCase();
+  const matching = needle ? built.filter((row) => row.kind === "project" || row.label.toLocaleLowerCase().includes(needle) || row.taskId.includes(needle)) : built;
+  const rows: AccessibleTreeRow[] = matching.map((row) => ({
+    id: row.id, depth: row.depth, label: row.label, expandable: row.expandable, expanded: row.expanded,
+    selected: Boolean(row.taskId) && row.taskId === selected, current: row.taskId && row.taskId === selected ? "page" : undefined,
+    icon: <ActionIcon name={TREE_ICON[row.kind]} size={15} />,
+    ...(row.kind !== "project" ? { title: `#${row.taskId} · ${statusLabel[row.status ?? "todo"]}${row.alsoBefore.length
+      ? ` · 也是 ${row.alsoBefore.map((item) => `#${item.id} ${item.title}`).join("、")} 的前置` : ""}` } : {}),
+    metadata: row.alsoBefore.length ? <span className="oc-tree-meta" data-tone="also">⤴ 也在 #{row.alsoBefore[0]!.id}{row.alsoBefore.length > 1 ? ` 等 ${row.alsoBefore.length} 处` : ""}</span>
+      : row.shared ? <span className="oc-tree-meta">共用</span>
+      : row.kind !== "project" ? <span className="oc-tree-meta" data-status={row.status}>{statusLabel[row.status ?? "todo"]}</span> : undefined,
+    className: `oc-work-tree__${row.kind}`, restorationKey: row.id, dataAttributes: { "data-task-row": row.taskId, "data-explorer-row": row.id },
+  }));
+  const open = (id: string) => {
+    const row = built.find((item) => item.id === id);
+    if (!row?.taskId) { if (row) setToggled((current) => new Map(current).set(row.id, !row.expanded)); return; }
+    onNavigate(view === "dag"
+      ? workHref({ view: "dag", project: project || undefined, q: q || undefined, task: route.params.task, sel: row.taskId })
+      : workHref({ project: project || undefined, q: q || undefined, task: row.taskId }));
+  };
+  if (!rows.length) return <p className="oc-explorer__note">{needle ? "没有匹配的任务。" : "正在读取任务…"}</p>;
+  return <AccessibleTree rows={rows} label="工作" onSelect={open} onToggle={(id, expanded) => setToggled((current) => new Map(current).set(id, expanded))} />;
 }
 
 // ---- object ------------------------------------------------------------------------
@@ -348,15 +406,15 @@ function CreateTaskDialog({ project, projects: known, onDone, onCreated, onNavig
 export function WorkPage({ surfaceId, route, onNavigate }: {
   readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void;
 }) {
-  const view: WorkView = surfaceId === "work.dag" ? "dag" : "board";
-  const objectId = view === "board" ? route.params.task ?? "" : route.params.sel ?? "";
+  const viewKind: WorkView = surfaceId === "work.dag" ? "dag" : "board";
+  const objectId = viewKind === "board" ? route.params.task ?? "" : route.params.sel ?? "";
   const object = useQuery({ ...workQueries.task(objectId), enabled: Boolean(objectId) });
   // The Project list only fills the filter: on a first open the board (or the open
   // Task) is read first, and the list follows once that has answered.
   const boardSettled = useReadsSettled(queryKeys.work.board());
-  const primarySettled = objectId ? !object.isPending : view === "board" ? boardSettled : true;
+  const primarySettled = objectId ? !object.isPending : viewKind === "board" ? boardSettled : true;
   const projects = useProjectOptions(useAfterPrimary(primarySettled));
-  const dag = useQuery({ ...workQueries.dag(route.params.task ?? ""), enabled: view === "dag" && Boolean(objectId) && /^\d+$/.test(route.params.task ?? "") });
+  const dag = useQuery({ ...workQueries.dag(route.params.task ?? ""), enabled: viewKind === "dag" && Boolean(objectId) && /^\d+$/.test(route.params.task ?? "") });
   const task = object.data;
   const target: ActionTarget | undefined = objectId ? { kind: "task", id: objectId, title: task?.title ?? `#${objectId}` } : undefined;
 
@@ -418,19 +476,19 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
         const task = await current(context);
         if (!task) return;
         await confirmAndCall({
-          confirm: () => ({ title: `归档「${task.title}」？`, body: "归档后它不再出现在看板上。", confirmLabel: "归档" }),
+          confirm: () => ({ title: `归档「${task.title}」？`, body: "归档后它不再出现在看板上，也不再派给 Agent；它的记录还在，可以从依赖图的历史链接重新打开查看。", confirmLabel: "归档", danger: true }),
           call: async () => {
             await workApi.mutate({ action: "archive", task_id: task.id });
             await invalidateAfterReceipt([queryKeys.work.all, queryKeys.space.all]);
             const at = live.current.route;
-            onNavigate(workHref({ view: view === "dag" ? "dag" : "board", project: at.params.project || undefined, q: at.params.q || undefined, task: view === "dag" ? at.params.task : undefined }));
+            onNavigate(workHref({ view: viewKind === "dag" ? "dag" : "board", project: at.params.project || undefined, q: at.params.q || undefined, task: viewKind === "dag" ? at.params.task : undefined }));
           },
           done: "已归档。",
         })(context);
       },
     };
     return registerDirectActions("work", handlers);
-  }, [onNavigate, view]);
+  }, [onNavigate, viewKind]);
 
   // 换到当前版本 exists only while the selected Task reports upgrade_required (R1-4).
   const upgradeRequired = task?.upgrade_required === true;
@@ -452,28 +510,40 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
     });
   }, [upgradeRequired]);
 
-  // 工作's project filter and search: the right end of the operations row.
-  const filters = objectId ? undefined : <>
-    <ProjectFilter route={route} view={view} projects={projects} onNavigate={onNavigate} />
-    {view === "board" ? <input type="search" aria-label="查找任务" placeholder="查找任务" value={route.params.q ?? ""}
+  // The loaded Task's own id: the address may name it differently (a redirected or renumbered link).
+  const leaseId = task?.id ?? objectId;
+  const lease = useQuery({ ...workQueries.lease(leaseId), enabled: Boolean(leaseId) });
+  const [treeQuery, setTreeQuery] = useState("");
+  // 工作's view area: the project filter and the board's search. They change what is shown, never what an action acts on (spec 9.6).
+  const view = objectId ? undefined : <>
+    <ProjectFilter route={route} view={viewKind} projects={projects} onNavigate={onNavigate} />
+    {viewKind === "board" ? <input type="search" aria-label="查找任务" placeholder="查找任务" value={route.params.q ?? ""}
       onChange={(event) => onNavigate(workHref({ project: route.params.project || undefined, q: event.target.value || undefined }))} /> : null}
   </>;
-  const tabs = <WorkTabs route={route} current={view} task={view === "dag" ? route.params.task : objectId || undefined} onNavigate={onNavigate} />;
-  const collection = objectId
-    ? view === "dag" ? <DagList route={route} selected={objectId} onNavigate={onNavigate} /> : <BoardList route={route} selected={objectId} onNavigate={onNavigate} />
-    : view === "dag" ? <Dag route={route} onNavigate={onNavigate} /> : <Board route={route} onNavigate={onNavigate} />;
-  const relation = view === "dag" && dag.data ? {
+  const tabs = <WorkTabs route={route} current={viewKind} task={viewKind === "dag" ? route.params.task : objectId || undefined} onNavigate={onNavigate} />;
+  const collection = viewKind === "dag" ? <Dag route={route} onNavigate={onNavigate} /> : <Board route={route} onNavigate={onNavigate} />;
+  const backHref = viewKind === "dag"
+    ? workHref({ view: "dag", project: route.params.project || undefined, q: route.params.q || undefined, task: route.params.task })
+    : workHref({ project: route.params.project || undefined, q: route.params.q || undefined });
+  const explorer: ExplorerSpec | undefined = objectId ? {
+    back: { label: viewKind === "dag" ? "返回依赖图" : "返回看板", href: backHref }, label: "工作",
+    search: { value: treeQuery, onChange: setTreeQuery, placeholder: "查找任务…", label: "在工作树里查找任务" },
+    tree: <WorkTree route={route} view={viewKind} selected={task?.id ?? objectId} task={task} projects={projects} query={treeQuery} onNavigate={onNavigate} />,
+  } : undefined;
+  const relation = viewKind === "dag" && dag.data ? {
     downstream: dag.data.links.filter((link) => link.parent === objectId).map((link) => link.child),
     root: objectId === dag.data.root_id,
   } : undefined;
   const opened = !objectId ? null
     : object.isPending ? <Skeleton variant="page" label="正在读取任务" />
     : object.isError && !task ? <div className="oc-work-state" role="alert"><h1>这件任务没有读到</h1><p>{failure(object.error, "请检查任务是否仍然存在。")}</p></div>
-    : task ? <TaskObject task={task} mode={view === "dag" ? "dag" : "board"} relation={relation} filter={route.params.project || undefined} onNavigate={onNavigate} /> : null;
+    : task ? <TaskObject task={task} mode={viewKind === "dag" ? "dag" : "board"} relation={relation} filter={route.params.project || undefined} onNavigate={onNavigate} /> : null;
+  const filtered = route.params.project ? `看板只显示「${route.params.project === "none" ? "无项目" : projects.find((item) => item.slug === route.params.project)?.title ?? route.params.project}」` : "";
   return <ResourcePage module="work" target={target} label="工作" onNavigate={onNavigate} primaryPending={!primarySettled}
-    heading={{ title: "工作", summary: route.params.project ? `只看 ${route.params.project === "none" ? "无项目" : route.params.project}` : "" }}
-    tabs={tabs} filters={filters}
-    scope={task?.title ?? (objectId ? `#${objectId}` : route.params.project ? `项目 ${route.params.project === "none" ? "无项目" : route.params.project}` : "全部任务")}
-    collection={collection} object={opened} />;
+    facts={task ? taskFacts(task, lease.data?.lease ?? null) : undefined}
+    heading={{ title: "工作", summary: filtered }}
+    tabs={tabs} view={view}
+    scope={task?.title ?? (objectId ? `#${objectId}` : "全部工作")}
+    scopeMeta={task ? `#${task.id} · ${lease.data?.lease?.state === "waiting_human" ? "等你回答" : statusLabel[task.status]}` : filtered || undefined}
+    collection={collection} explorer={explorer} object={opened} />;
 }
-

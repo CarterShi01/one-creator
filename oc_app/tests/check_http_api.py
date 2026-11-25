@@ -289,7 +289,8 @@ async def check() -> None:
         "work/plan", "work/take", "work/take-task", "work/split", "work/explain", "work/tidy"}
     # The original six keys keep their meaning; the ribbon fields are added.
     assert all(set(row) == {"ref", "module", "name", "title", "sentence", "target",
-                            "kind", "group", "hint", "command", "order"}
+                            "kind", "group", "hint", "command", "order",
+                            "icon", "prominent", "variants", "requires", "danger"}
                for row in work_actions["actions"])
     assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 29
     status, collection = await request(app, "GET", "/v1/actions?module=project&target=&kind=all")

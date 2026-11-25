@@ -64,6 +64,32 @@ KINDS = ("agent", "direct")
 #: Ribbon groups, in display order. They only decide where a button sits.
 GROUPS = ("new", "use", "organize", "review")
 _COMMAND = re.compile(r"\A[a-z]+\.[a-z][a-z-]*\Z")
+_NAME = re.compile(r"\A[a-z][a-z0-9-]*\Z")
+#: A condition is ``<object>.<fact>``; the vocabulary and what each one means to
+#: a person live in ``frontend/contract/actions.ts`` (``ACTION_CONDITIONS``).
+_CONDITION = re.compile(r"\A[a-z]+\.[a-z][a-z-]*\Z")
+
+
+@dataclass(frozen=True, slots=True)
+class Variant:
+    """One way of doing an Agent action: its own name, menu line and sentence.
+
+    The first variant of an action is its default and copies exactly the
+    action's own sentence, so pressing the button and picking the first line
+    say the same thing. A variant exists only when the action's procedure
+    really distinguishes it.
+    """
+
+    name: str
+    #: The menu line, e.g. 「只查重叠」.
+    title: str
+    #: One short Chinese sentence under the title.
+    hint: str
+    #: What the person copies for this way; names the action like ``sentence``.
+    sentence: str
+
+    def public(self) -> dict[str, str]:
+        return {"name": self.name, "title": self.title, "hint": self.hint, "sentence": self.sentence}
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +117,16 @@ class Action:
     order: int = 0
     #: False keeps a declared button out of the catalog until what it needs exists.
     available: bool = True
+    #: Icon name from the client's icon set (``ui/enterprise/ActionIcon``).
+    icon: str = ""
+    #: Drawn large (icon above, name below) in its ribbon group.
+    prominent: bool = False
+    #: Other ways of doing an Agent action; the first is the default.
+    variants: tuple[Variant, ...] = ()
+    #: Facts about the selected object that must hold (``ACTION_CONDITIONS``).
+    requires: tuple[str, ...] = ()
+    #: Cannot be undone or interrupts running work: last in its group, confirmed first.
+    danger: bool = False
 
     @property
     def ref(self) -> str:
@@ -103,6 +139,12 @@ class Action:
             raise ValueError(f"{self.ref}: group must be one of {GROUPS}")
         if self.target not in TARGETS:
             raise ValueError(f"{self.ref}: target must be one of {TARGETS}")
+        if self.icon and not _NAME.match(self.icon):
+            raise ValueError(f"{self.ref}: icon must be a plain icon name")
+        if len(set(self.requires)) != len(self.requires) or not all(_CONDITION.match(item) for item in self.requires):
+            raise ValueError(f"{self.ref}: requires names distinct <object>.<fact> conditions")
+        if self.requires and not self.target:
+            raise ValueError(f"{self.ref}: only an action on a selected object has conditions")
         if self.kind == "direct":
             self._check_direct()
             return
@@ -117,6 +159,27 @@ class Action:
             raise ValueError(f"{self.ref}: uses must stay inside its own module, not {foreign}")
         if bool(self.target) != ("{target}" in self.sentence):
             raise ValueError(f"{self.ref}: a targeted action names {{target}} exactly when it has a target")
+        if self.danger:
+            raise ValueError(f"{self.ref}: only a direct action is dangerous; an Agent asks before it writes")
+        self._check_variants()
+
+    def _check_variants(self) -> None:
+        if not self.variants:
+            return
+        if not 2 <= len(self.variants) <= 7:
+            raise ValueError(f"{self.ref}: an action has two to seven variants, or none")
+        names = [variant.name for variant in self.variants]
+        if len(set(names)) != len(names) or not all(_NAME.match(name) for name in names):
+            raise ValueError(f"{self.ref}: variant names are distinct plain names")
+        if self.variants[0].sentence != self.sentence:
+            raise ValueError(f"{self.ref}: the first variant is the default and copies the action's sentence")
+        for variant in self.variants:
+            if not variant.title or not variant.hint:
+                raise ValueError(f"{self.ref}: variant {variant.name} needs a title and a hint")
+            if self.ref not in variant.sentence:
+                raise ValueError(f"{self.ref}: variant {variant.name} must name the action it opens")
+            if bool(self.target) != ("{target}" in variant.sentence):
+                raise ValueError(f"{self.ref}: variant {variant.name} names {{target}} exactly when the action has one")
 
     def _check_direct(self) -> None:
         if self.command != f"{self.module}.{self.name}" or not _COMMAND.match(self.command):
@@ -126,17 +189,24 @@ class Action:
         # A direct action is never said to an Agent: its text must not send one to an OC action.
         if "OC 的" in self.sentence or "/" in self.sentence or "{target}" in self.sentence:
             raise ValueError(f"{self.ref}: a direct action has no sentence for an Agent")
+        if self.variants:
+            raise ValueError(f"{self.ref}: a direct action has no variants")
 
     def public(self) -> dict[str, object]:
         """What a client needs to render the button; never the procedure.
 
         The first six keys are the original contract and keep their meaning,
-        so a client that knows only those still renders its buttons.
+        so a client that knows only those still renders its buttons; the
+        ribbon keys after ``order`` only decide how a button looks and when
+        it applies.
         """
         return {"ref": self.ref, "module": self.module, "name": self.name,
                 "title": self.title, "sentence": self.sentence, "target": self.target,
                 "kind": self.kind, "group": self.group, "hint": self.hint,
-                "command": self.command, "order": self.order}
+                "command": self.command, "order": self.order,
+                "icon": self.icon, "prominent": self.prominent,
+                "variants": [variant.public() for variant in self.variants],
+                "requires": list(self.requires), "danger": self.danger}
 
 
 def _body(directory: Path, name: str) -> str:
@@ -155,4 +225,4 @@ def skills(actions: tuple[Action, ...], declared_in: str) -> list[Skill]:
             for action in actions if action.kind == "agent"]
 
 
-__all__ = ["Action", "ENTRY", "GROUPS", "KINDS", "TARGETS", "skills"]
+__all__ = ["Action", "ENTRY", "GROUPS", "KINDS", "TARGETS", "Variant", "skills"]

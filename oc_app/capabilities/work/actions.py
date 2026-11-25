@@ -4,6 +4,7 @@ from ..actions import Action, skills
 ACTIONS = (
     Action(
         module="work", name="plan", title="规划",
+        icon="target", prominent=True,
         group="new", order=10,
         hint="让 Agent 把你想做的一件事拆成几个能单独验收的任务。你同意预览后才建。",
         description=(
@@ -16,6 +17,7 @@ ACTIONS = (
     ),
     Action(
         module="work", name="take", title="去领任务",
+        icon="hand", prominent=True,
         group="use", order=10,
         hint="把这句话发给一个 Agent，它到 OC 领一个能做的任务，先告诉你是什么，你同意后再动手。",
         description=(
@@ -29,6 +31,7 @@ ACTIONS = (
     ),
     Action(
         module="work", name="take-task", title="领这个任务", target="task",
+        icon="hand", prominent=True, requires=("task.unfinished",),
         group="use", order=10,
         hint="让 Agent 领下这个任务。它先说打算怎么做，你同意后才开始，做完先给你看再提交。",
         description=(
@@ -42,6 +45,7 @@ ACTIONS = (
     ),
     Action(
         module="work", name="split", title="拆成子任务", target="task",
+        icon="split", prominent=True, requires=("task.unfinished",),
         group="new", order=10,
         hint="让 Agent 把这个任务拆成几个小任务，原任务等它们做完再继续。你同意后才建。",
         description=(
@@ -54,6 +58,7 @@ ACTIONS = (
     ),
     Action(
         module="work", name="explain", title="讲讲结果", target="task",
+        icon="message-square-text", prominent=True,
         group="use", order=20,
         hint="让 Agent 照这个任务的记录，用大白话讲清它做成了什么、凭什么算做成、还差什么。只读。",
         description=(
@@ -66,6 +71,7 @@ ACTIONS = (
     ),
     Action(
         module="work", name="tidy", title="整理",
+        icon="layers", prominent=True,
         group="organize", order=10,
         hint="让 Agent 清理任务列表：做完没更新的、不再成立的、重复的。每一项先给你看再动。",
         description=(
@@ -80,26 +86,31 @@ ACTIONS = (
     # What the page does itself: no sentence, no Skill, no MCP node.
     Action(
         module="work", name="new-task", title="新建任务", kind="direct",
+        icon="plus", prominent=True,
         command="work.new-task", group="new", order=20,
         hint="自己填写标题、目标和完成标准，新建一个任务。",
     ),
     Action(
         module="work", name="add-note", title="补充说明", target="task", kind="direct",
+        icon="message-square-text",
         command="work.add-note", group="new", order=20,
         hint="给这个任务补一句说明。它记在任务的进展里，做这个任务的 Agent 读任务时会看到。",
     ),
     Action(
         module="work", name="change-status", title="改状态", target="task", kind="direct",
+        icon="circle-dot", prominent=True,
         command="work.change-status", group="organize", order=10,
         hint="把这个任务改成待办、进行中、卡住或完成。",
     ),
     Action(
         module="work", name="pause", title="暂停", target="task", kind="direct",
+        icon="pause", requires=("task.held",),
         command="work.pause", group="organize", order=20,
         hint="让正在做这个任务的 Agent 先停下，之后可以继续。",
     ),
     Action(
         module="work", name="stop", title="停止", target="task", kind="direct",
+        icon="square", requires=("task.held",), danger=True,
         command="work.stop", group="organize", order=30,
         hint="结束 Agent 对这个任务的这次执行，任务转为卡住。",
     ),
@@ -107,11 +118,13 @@ ACTIONS = (
         # POST /v1/work/tasks/upgrade-profiles; the page offers it only while the
         # Task reports upgrade_required (a pinned member changed since planning).
         module="work", name="upgrade-profiles", title="换到当前版本", target="task", kind="direct",
+        icon="circle-arrow-up", requires=("task.upgrade-required",),
         command="work.upgrade-profiles", group="organize", order=35,
         hint="这个任务的成员已有新版本，派发在等你确认：把它换到成员的当前版本。",
     ),
     Action(
         module="work", name="archive", title="归档", target="task", kind="direct",
+        icon="archive", danger=True,
         command="work.archive", group="organize", order=40,
         hint="把这个任务收起来，不再出现在看板上。",
     ),

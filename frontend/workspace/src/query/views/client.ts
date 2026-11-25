@@ -54,6 +54,17 @@ export interface DeploymentAddresses {
   readonly publicOrigin: string;
 }
 
+/**
+ * The address this OC reports for itself (`/v1/server-info` `public_origin`), or
+ * null when it reports none. Unlike `deploymentAddresses` there is no fallback:
+ * the Agent page compares it with the setup contract and must not compare
+ * against a guess (resource-experience spec 8.1).
+ */
+export async function reportedPublicOrigin(): Promise<string | null> {
+  const info = await queryClient.fetchQuery(serverInfoQueries.get()).catch(() => null);
+  return safeOrigin(info?.public_origin);
+}
+
 /** The deployment addresses formerly injected into Panel through its environment. */
 export async function deploymentAddresses(): Promise<DeploymentAddresses> {
   const info = await queryClient.fetchQuery(serverInfoQueries.get()).catch(() => null);

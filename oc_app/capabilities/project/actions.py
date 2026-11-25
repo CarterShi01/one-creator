@@ -4,6 +4,7 @@ from ..actions import Action, skills
 ACTIONS = (
     Action(
         module="project", name="save", title="记下对话", target="project",
+        icon="message-square-plus", prominent=True,
         group="new", order=10,
         hint="把这次对话里值得留的内容存进这个项目。Agent 先把要写的全文列给你，同意后才写。",
         description=(
@@ -17,6 +18,7 @@ ACTIONS = (
     ),
     Action(
         module="project", name="organize", title="整理", target="project",
+        icon="layers", prominent=True,
         group="organize", order=10,
         hint="让 Agent 理顺这个项目的资料：标出过时的、列出重复的、补一页总览。改动先给你看。",
         description=(
@@ -29,6 +31,7 @@ ACTIONS = (
     ),
     Action(
         module="project", name="merge", title="合并", target="project",
+        icon="merge",
         group="organize", order=20,
         hint="让 Agent 把讲同一件事的几页并成一页。互相矛盾的地方它会停下来问你。",
         description=(
@@ -41,6 +44,7 @@ ACTIONS = (
     ),
     Action(
         module="project", name="distill", title="提炼", target="project",
+        icon="funnel",
         group="organize", order=30,
         hint="让 Agent 从这个项目的资料和做完的任务里挑出下次还能照着做的经验，由你选哪些留下。",
         description=(
@@ -53,6 +57,7 @@ ACTIONS = (
     ),
     Action(
         module="project", name="create", title="新建项目",
+        icon="folder-plus", prominent=True,
         group="new", order=10,
         hint="让 Agent 帮你新建一个项目。它带着建议问清目的、名称和放在哪，你点头后才建。",
         description=(
@@ -65,6 +70,7 @@ ACTIONS = (
         # A declaration sits on one place, so the sub-Project button on a
         # selected Project is its own action with the parent fixed.
         module="project", name="create-sub", title="新建子项目", target="project",
+        icon="folder-plus",
         group="new", order=15,
         hint="让 Agent 在这个项目下面建一个子项目。它带着建议问清目的和名称，你点头后才建。",
         description=(
@@ -76,6 +82,7 @@ ACTIONS = (
     ),
     Action(
         module="project", name="use", title="带上开工", target="project",
+        icon="briefcase", prominent=True,
         group="use", order=10,
         hint="让 Agent 开工前先读这个项目的总览、决定和没做完的任务，再告诉你它读到了什么。只读。",
         description=(
@@ -89,6 +96,7 @@ ACTIONS = (
     Action(
         # Tasks belong to Work: the procedure hands over to work/planning by name.
         module="project", name="plan", title="拆成任务", target="project",
+        icon="list-tree", prominent=True,
         group="use", order=20,
         hint="让 Agent 把这个项目要做的一件事拆成几个任务，挂在这个项目下。你同意预览后才建。",
         description=(
@@ -100,6 +108,7 @@ ACTIONS = (
     ),
     Action(
         module="project", name="organize-all", title="整理全部",
+        icon="layers", prominent=True,
         group="organize", order=10,
         hint="让 Agent 把全部项目过一遍，指出描述不清、位置不对、像是结束了的，再由你挑要细整理的。",
         description=(
@@ -113,6 +122,7 @@ ACTIONS = (
     Action(
         # Work is another module: the procedure opens work/list-tasks by name.
         module="project", name="review-portfolio", title="组合审查",
+        icon="search", prominent=True,
         group="review", order=10,
         hint="让 Agent 看一遍全部项目，建议哪些该继续、暂停、拆分或合并。只提建议，不改项目。",
         description=(
@@ -126,47 +136,56 @@ ACTIONS = (
     # carries out ``command``; a command it does not know is not shown.
     Action(
         module="project", name="new-page", title="新建一页", target="project", kind="direct",
+        icon="file-plus",
         command="project.new-page", group="new", order=20,
         hint="在这个项目的资料里新建一页，直接写正文。",
     ),
     Action(
         module="project", name="upload", title="上传", target="project", kind="direct",
+        icon="upload",
         command="project.upload", group="new", order=30,
         hint="把电脑上的文件上传到这个项目的资料里。",
     ),
     Action(
         module="project", name="edit", title="编辑", target="project", kind="direct",
+        icon="pencil", requires=("project.page-selected",),
         command="project.edit", group="organize", order=40,
         hint="就地修改当前打开的这一页。",
     ),
     Action(
         module="project", name="move", title="移动", target="project", kind="direct",
+        icon="folder-input", requires=("project.page-selected",),
         command="project.move", group="organize", order=50,
         hint="把当前这一页或目录移到项目里的另一个位置。",
     ),
     Action(
         module="project", name="trash", title="回收", target="project", kind="direct",
+        icon="trash-2", requires=("project.item-selected",), danger=True,
         command="project.trash", group="organize", order=60,
         hint="回收当前这一页或目录：它记进项目的历史，可以从历史恢复。",
     ),
     Action(
         # The page calls POST /v1/projects/pause; resume and archive sit beside it.
         module="project", name="pause", title="暂停", target="project", kind="direct",
+        icon="pause", requires=("project.active",),
         command="project.pause", group="organize", order=64,
         hint="暂停这个项目：它不再算作进行中，资料照常可读写，随时可以继续。",
     ),
     Action(
         module="project", name="resume", title="继续", target="project", kind="direct",
+        icon="play", requires=("project.paused",),
         command="project.resume", group="organize", order=66,
         hint="让暂停的项目回到进行中。",
     ),
     Action(
         module="project", name="archive", title="归档", target="project", kind="direct",
+        icon="archive", requires=("project.open",), danger=True,
         command="project.archive", group="organize", order=70,
         hint="把这个项目归档：不能撤回，资料变为只读，它不再出现在进行中的项目里。",
     ),
     Action(
         module="project", name="history", title="历史", target="project", kind="direct",
+        icon="history",
         command="project.history", group="review", order=10,
         hint="查看这个项目资料的每一次改动，需要时恢复到早先的版本。",
     ),

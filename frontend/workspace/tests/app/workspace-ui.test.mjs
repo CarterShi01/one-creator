@@ -70,3 +70,35 @@ test("identity resets erase private view metadata and an old UI continuation can
     assert.equal(entries.size, 2);
   } finally { globalThis.window = prior; }
 });
+
+test("a resource's first screen is remembered per OC and account, trimmed and cleaned", () => {
+  const entries = new Map();
+  const prior = globalThis.window;
+  globalThis.window = { sessionStorage: {
+    getItem: (key) => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, value),
+    removeItem: (key) => entries.delete(key),
+  } };
+  try {
+    const first = createWorkspaceUiStore({}, "https://one.example:account:alice");
+    first.getState().rememberCollection("project:", { order: ["b", "a"], shown: 48, scrollTop: 640 });
+    first.getState().rememberCollection("project:", { focus: "a" });
+    first.getState().rememberCollection("work:", { pages: { todo: 3, done: 0, bad: 1.5 } });
+    const restored = createWorkspaceUiStore({}, "https://one.example:account:alice");
+    assert.deepEqual(restored.getState().collections["project:"], { order: ["b", "a"], shown: 48, scrollTop: 640, focus: "a" });
+    assert.deepEqual(restored.getState().collections["work:"], { pages: { todo: 3 } });
+    assert.deepEqual(createWorkspaceUiStore({}, "https://two.example:account:alice").getState().collections, {});
+    // Entering the module afresh forgets its screens only.
+    restored.getState().forgetCollections("project:");
+    assert.deepEqual(Object.keys(restored.getState().collections), ["work:"]);
+    // Many collections: only the most recent are kept.
+    for (let index = 0; index < 40; index += 1) restored.getState().rememberCollection(`team:${index}`, { shown: index + 1 });
+    assert.equal(Object.keys(restored.getState().collections).length, 24);
+    assert.ok("team:39" in restored.getState().collections && !("team:0" in restored.getState().collections));
+    // A state written before collections existed still loads.
+    entries.set([...entries.keys()][0], JSON.stringify({ state: { expandedNodeIds: ["x"], detailPaneSize: 500 }, version: 1 }));
+    const older = createWorkspaceUiStore({}, "https://one.example:account:alice");
+    assert.equal(older.getState().detailPaneSize, 500);
+    assert.deepEqual(older.getState().collections, {});
+  } finally { globalThis.window = prior; }
+});

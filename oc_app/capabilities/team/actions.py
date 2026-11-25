@@ -1,9 +1,10 @@
 """What a person can ask an Agent to do with the Team."""
-from ..actions import Action, skills
+from ..actions import Action, Variant, skills
 
 ACTIONS = (
     Action(
         module="team", name="consult", title="问问谁合适",
+        icon="message-circle-question-mark", prominent=True,
         group="use", order=10,
         hint="让 Agent 帮你看一件事适合交给哪个团队成员、还缺什么。只读。",
         description=(
@@ -15,6 +16,7 @@ ACTIONS = (
     ),
     Action(
         module="team", name="discuss", title="组织讨论",
+        icon="messages-square", prominent=True,
         group="use", order=20,
         hint="让 Agent 请几位团队成员就一个问题轮流发言，收成一份纪要：共识、分歧、建议。不派活。",
         description=(
@@ -26,6 +28,7 @@ ACTIONS = (
     ),
     Action(
         module="team", name="capture", title="沉淀能力",
+        icon="lightbulb", prominent=True,
         group="new", order=20,
         hint="让 Agent 把这次对话里证明好用的方法写成团队能力的草案。你在团队页采纳后才生效。",
         description=(
@@ -38,6 +41,7 @@ ACTIONS = (
     ),
     Action(
         module="team", name="capture-member", title="给它沉淀能力", target="member",
+        icon="lightbulb", prominent=True, requires=("member.accepted",),
         group="new", order=30,
         hint="让 Agent 把这次证明好用的方法写成这个成员的一项能力的草案。你采纳后才生效。",
         description=(
@@ -49,6 +53,7 @@ ACTIONS = (
     ),
     Action(
         module="team", name="hire", title="招新成员",
+        icon="user-plus", prominent=True,
         group="new", order=10,
         hint="让 Agent 带着建议问清你要什么样的成员，再拟一份草案。它先显示为「培养中」，你采纳后转正。",
         description=(
@@ -61,6 +66,7 @@ ACTIONS = (
     ),
     Action(
         module="team", name="assign", title="让它来做", target="member",
+        icon="send", prominent=True, requires=("member.accepted",),
         group="use", order=10,
         hint="让你的 Agent 以这个成员的身份、照它的说明来做你手上的事。动手前它会先说打算怎么做。",
         description=(
@@ -72,6 +78,7 @@ ACTIONS = (
     ),
     Action(
         module="team", name="organize", title="整理团队",
+        icon="layers", prominent=True,
         group="organize", order=10,
         hint="让 Agent 理顺团队：职责重叠、说明不清、过时的能力。每项改动都是草案，你采纳后才生效。",
         description=(
@@ -79,11 +86,20 @@ ACTIONS = (
             "draft the person decides on; removals are suggestions only."
         ),
         sentence="请用 OC 的 team/organize 整理我的团队。",
+        variants=(
+            Variant(name="all", title="全面整理", hint="重叠、说不清、过时、没人用的，都看一遍。",
+                    sentence="请用 OC 的 team/organize 整理我的团队。"),
+            Variant(name="overlap", title="只查重叠", hint="只找职责重叠的成员和写重复的能力。",
+                    sentence="请用 OC 的 team/organize 整理我的团队，只看职责重叠的成员和能力。"),
+            Variant(name="stale", title="只查过时", hint="只找过时或没人用的能力。",
+                    sentence="请用 OC 的 team/organize 整理我的团队，只看过时或没人用的能力。"),
+        ),
         uses=("team/list-roster", "team/get-role", "team/list-resources", "team/list-drafts",
               "team/create-draft"),
     ),
     Action(
         module="team", name="gaps", title="盘点缺什么",
+        icon="clipboard", prominent=True,
         group="organize", order=20,
         hint="让 Agent 对照你的项目和任务，看团队还缺哪些成员和能力，并说先补哪个。只读。",
         description=(
@@ -96,12 +112,14 @@ ACTIONS = (
     # What the page does itself: no sentence, no Skill, no MCP node.
     Action(
         module="team", name="edit", title="编辑", target="member", kind="direct",
+        icon="pencil", requires=("member.accepted",),
         command="team.edit", group="organize", order=10,
         hint="修改这个成员的说明。改动先成为草案，你确认后才生效。",
     ),
     Action(
         module="team", name="history", title="历史版本", target="member", kind="direct",
-        command="team.history", group="organize", order=20,
+        icon="history", requires=("member.accepted",),
+        command="team.history", group="review", order=10,
         hint="查看团队的历次版本和这个成员改过什么，需要时退回早先的版本。",
     ),
 )

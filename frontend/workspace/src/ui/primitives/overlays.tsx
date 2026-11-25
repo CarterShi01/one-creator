@@ -1,5 +1,5 @@
 import { Dialog as DialogBehavior, DropdownMenu, ContextMenu as ContextBehavior, Popover as PopoverBehavior, Tooltip as TooltipBehavior, Select } from "radix-ui";
-import { Fragment, useId, useRef, type ComponentProps, type ReactElement, type ReactNode, type RefObject } from "react";
+import { Fragment, useId, useRef, useState, type ComponentProps, type ReactElement, type ReactNode, type RefObject } from "react";
 import "./primitives.css";
 
 export function Dialog({ open, onOpenChange, title, children, className = "", initialFocus, container, modal = true, ...props }: {
@@ -63,6 +63,39 @@ export function Menu({ trigger, items, label, header, side = "bottom", align = "
         : <DropdownMenu.Item asChild disabled={item.disabled} onSelect={() => select(item)}>
           <button type="button" disabled={item.disabled} data-tone={item.tone}>{item.label}{item.detail ? <small>{item.detail}</small> : null}{item.shortcut ? <kbd>{item.shortcut}</kbd> : null}</button>
         </DropdownMenu.Item>}</Fragment>)}
+    </DropdownMenu.Content></DropdownMenu.Portal>
+  </DropdownMenu.Root>;
+}
+/** One line of a `ChoiceMenu`: a name, a sentence under it and an optional badge. */
+export interface ChoiceItem {
+  readonly id: string;
+  readonly label: string;
+  readonly detail?: string;
+  readonly badge?: string;
+}
+/**
+ * A menu of ways to do one thing. Each line has a name and a sentence; the
+ * footer shows what the highlighted line will do (`footer(id)`), so a person
+ * sees the result before choosing. Keyboard: arrows move, Enter chooses,
+ * Escape closes and returns focus to the trigger.
+ */
+export function ChoiceMenu({ trigger, items, label, footer, onChoose, open, onOpenChange, className = "" }: {
+  readonly trigger: ReactElement; readonly items: readonly ChoiceItem[]; readonly label: string;
+  readonly footer?: (id: string) => ReactNode; readonly onChoose: (id: string) => void;
+  readonly open?: boolean; readonly onOpenChange?: (open: boolean) => void; readonly className?: string;
+}) {
+  const [highlighted, setHighlighted] = useState(items[0]?.id ?? "");
+  return <DropdownMenu.Root open={open} onOpenChange={(next) => { if (next) setHighlighted(items[0]?.id ?? ""); onOpenChange?.(next); }} modal={false}>
+    <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+    <DropdownMenu.Portal><DropdownMenu.Content className={`oc-menu oc-choice-menu ${className}`} aria-label={label} side="bottom" align="start"
+      sideOffset={6} collisionPadding={12}>
+      {items.map((item) => <DropdownMenu.Item key={item.id} asChild onSelect={() => onChoose(item.id)} onFocus={() => setHighlighted(item.id)}>
+        <button type="button" className="oc-choice-menu__item" data-highlighted-choice={highlighted === item.id || undefined}>
+          <span className="oc-choice-menu__label">{item.label}{item.badge ? <em>{item.badge}</em> : null}</span>
+          {item.detail ? <small>{item.detail}</small> : null}
+        </button>
+      </DropdownMenu.Item>)}
+      {footer ? <div className="oc-choice-menu__footer" aria-live="polite">{footer(highlighted)}</div> : null}
     </DropdownMenu.Content></DropdownMenu.Portal>
   </DropdownMenu.Root>;
 }

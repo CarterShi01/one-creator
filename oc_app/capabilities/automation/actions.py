@@ -4,6 +4,7 @@ from ..actions import Action, skills
 ACTIONS = (
     Action(
         module="automation", name="review", title="审阅",
+        icon="circle-check",
         description="Walk the person through what is waiting for them, one item at a time, and record what they decide.",
         sentence="请用 OC 的 automation/review 带我过一遍等我处理的事。",
         uses=("automation/inbox/list-messages", "automation/inbox/get-message",

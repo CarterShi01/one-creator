@@ -1,9 +1,0 @@
-.oc-project-directory { display: grid; min-width: 0; align-content: start; background: var(--oc-color-workspace); }
-.oc-project-tree { display: grid; align-content: start; padding: var(--oc-space-2) 0; }
-.oc-project-tree > p { padding: var(--oc-space-4); color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
-.oc-project-tree__glyph { grid-row: 1 / 3; color: var(--oc-color-trace); font: .8125rem/1 var(--oc-font-data); }
-/* Rows come from AccessibleTree; the metadata word (目标, 领域) is quiet text. */
-.oc-project-tree em { color: var(--oc-color-steel); font: normal 400 var(--oc-font-size-meta)/1.2 var(--oc-font-data); }
-@media (max-width: 760px) {
-  .oc-project-directory[data-compact] { max-height: 42dvh; overflow: auto; border-bottom: 1px solid var(--oc-color-line-strong); }
-}

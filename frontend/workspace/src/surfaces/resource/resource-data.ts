@@ -7,23 +7,22 @@ import { useQuery } from "@tanstack/react-query";
 import {
   actionsQueries, activityFromAgentChanges, activityFromHistory, activityPath, agentKnowledgeApi, changeNotices,
   filterActivity, filterReview, hubQueries, markReceipts, operationsApi, probeQueries, queryKeys, reviewFromAttention,
-  reviewFromDrafts, reviewFromSessions, ribbonActions, ribbonGroups, spaceFilesApi, useAfterFirstPaint,
+  reviewFromDrafts, reviewFromSessions, ribbonActions, spaceFilesApi, useAfterFirstPaint,
 } from "@/query";
-import type { ActionTarget, ActivityEntry, ResourceModule, ReviewItem, RibbonGroup } from "@/query";
+import type { ActionTarget, ActivityEntry, ResourceModule, ReviewItem } from "@/query";
 import type { OcAction } from "@oc/contract/actions";
 import { directActionsVersion, knowsCommand, observeDirectActions } from "./direct-actions";
 
-/** The selection's actions, grouped for the ribbon; Review always has its rail buttons. */
+/** The selection's actions, before availability (the page's facts) is applied. */
 export function useRibbon(module: ResourceModule, target?: ActionTarget, ready = true): {
   readonly actions: readonly OcAction[];
-  readonly groups: readonly RibbonGroup[];
   readonly pending: boolean;
 } {
   const catalog = useQuery({ ...actionsQueries.catalog(), enabled: ready });
   const handlers = useSyncExternalStore(observeDirectActions, directActionsVersion);
   return useMemo(() => {
     const actions = ribbonActions(catalog.data?.actions ?? [], module, target, knowsCommand);
-    return { actions, groups: ribbonGroups(actions, { review: true }), pending: catalog.isPending };
+    return { actions, pending: catalog.isPending };
     // `handlers` is the registry version: a page registering a handler shows its button.
   }, [catalog.data, catalog.isPending, module, target?.kind, target?.id, target?.title, handlers]); // eslint-disable-line react-hooks/exhaustive-deps
 }

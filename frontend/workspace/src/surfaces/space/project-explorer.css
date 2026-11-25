@@ -1,0 +1,18 @@
+/* 项目's explorer and object. Rows come from AccessibleTree. */
+.oc-project-explorer { display: grid; min-width: 0; height: 100%; align-content: start; }
+.oc-project-explorer .oc-accessible-tree__row > [role="treeitem"][aria-current="page"] .oc-accessible-tree__icon { color: var(--oc-color-trace); }
+.oc-project-tree__project strong { font-weight: 500; }
+.oc-project-tree__note { color: var(--oc-color-muted); font-size: var(--oc-font-size-meta); }
+
+/* The page beside the explorer when no page is open: what the folder holds, newest first. */
+.oc-project-files { display: grid; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large); background: var(--oc-color-instrument); list-style: none; }
+.oc-project-files li + li { border-top: 1px solid var(--oc-color-line); }
+.oc-project-files button {
+  display: flex; width: 100%; min-height: 38px; align-items: center; gap: 10px; padding: 0 14px; border: 0; border-radius: 0;
+  color: var(--oc-color-graphite); background: transparent; font: inherit; font-weight: 400; text-align: left;
+}
+.oc-project-files button:hover { background: var(--oc-color-workspace); }
+.oc-project-files button:focus-visible { outline: 2px solid var(--oc-color-focus); outline-offset: -2px; }
+.oc-project-files svg { flex: none; color: var(--oc-color-muted); }
+.oc-project-files small { margin-left: auto; color: var(--oc-color-muted); font-size: var(--oc-font-size-meta); }
+.oc-project-filter { display: inline-flex; align-items: center; gap: 6px; }

@@ -153,6 +153,80 @@ export async function agentSetupInstruction(reader: OcReader, signal?: AbortSign
 }
 
 
+/**
+ * What the Agent page can offer to copy (resource-experience spec 8.1). The
+ * address comes from this OC's setup contract only; a reason replaces it when
+ * there is nothing safe to copy, so a page never shows an empty or guessed line.
+ *
+ * - `unreadable`: the request failed or the contract was malformed.
+ * - `insecure`: this OC names an address that is neither HTTPS nor loopback.
+ * - `mismatch`: the contract and `/v1/server-info` name two different addresses.
+ */
+export type AgentSetupState =
+  | { readonly state: "ready"; readonly origin: string; readonly setup: AgentSetupInstruction }
+  | { readonly state: "unreadable"; readonly detail: string }
+  | { readonly state: "insecure"; readonly origin: string }
+  | { readonly state: "mismatch"; readonly origin: string; readonly reported: string };
+
+/** `invalid_setup_origin <address>` from a 422: the address the server refused to publish. */
+function refusedOrigin(error: unknown): string | null {
+  const message = error instanceof Error ? error.message : "";
+  const match = /^invalid_setup_origin\s+(\S+)/.exec(message);
+  return match && match[1] !== "-" ? match[1]! : match ? "" : null;
+}
+
+/**
+ * Read the setup contract and decide what may be copied. `reported` is
+ * `/v1/server-info`'s `public_origin`; it is compared only when present (older
+ * servers and an unconfigured local OC leave it empty).
+ */
+export async function agentSetupState(reader: OcReader, reported: string | null, signal?: AbortSignal): Promise<AgentSetupState> {
+  let value: { oc_origin?: unknown } | null;
+  try {
+    value = await reader.get("/v1/distribution/setup", signal) as { oc_origin?: unknown } | null;
+  } catch (error) {
+    if ((error as { name?: unknown } | null)?.name === "AbortError") throw error;
+    const refused = refusedOrigin(error);
+    if (refused) return { state: "insecure", origin: refused };
+    if (refused === "") return { state: "unreadable", detail: "这台 OC 没有报告自己的对外地址。" };
+    return { state: "unreadable", detail: error instanceof Error && error.message ? error.message : "请求没有完成。" };
+  }
+  if (!value) return { state: "unreadable", detail: "这台 OC 没有提供接入信息。" };
+  const raw = typeof value.oc_origin === "string" ? value.oc_origin : "";
+  const origin = raw ? setupOrigin(raw) : null;
+  if (!origin) return raw ? { state: "insecure", origin: raw } : { state: "unreadable", detail: "这台 OC 没有报告自己的对外地址。" };
+  const known = reported ? setupOrigin(reported) ?? reported.replace(/\/+$/, "") : "";
+  if (known && known !== origin) return { state: "mismatch", origin, reported: known };
+  let contract: ReturnType<typeof validateAgentSetup>;
+  try { contract = validateAgentSetup(value, origin); } catch { return { state: "unreadable", detail: "接入信息的格式不对，可能是 OC 版本太旧或太新。" }; }
+  const direct = contract.direct_mcp;
+  if (!direct) return { state: "unreadable", detail: "这台 OC 的接入信息里没有 MCP 地址。" };
+  return {
+    state: "ready", origin,
+    setup: {
+      setupUrl: contract.setup_url, mcpUrl: direct.endpoint,
+      commands: direct.clients.map((client) => ({ id: client.id, label: client.label, lines: client.lines, then: client.then })),
+      instruction: direct.instruction, directory: contract.directory ?? [], router: contract.router ?? null,
+    },
+  };
+}
+
+/**
+ * The one way the Agent page recommends (spec 8.2): the way used last on this
+ * device, else the first command the server lists, else the general sentence.
+ * `others` keeps the server's order and always ends with the sentence.
+ */
+export function recommendedConnect(setup: AgentSetupInstruction, lastUsed: string | null): {
+  readonly primary: AgentConnectCommand | "sentence";
+  readonly others: readonly (AgentConnectCommand | "sentence")[];
+} {
+  const runnable = setup.commands.filter((command) => command.lines.length > 0);
+  const remembered = lastUsed === "sentence" ? "sentence" : runnable.find((command) => command.id === lastUsed);
+  const primary = remembered ?? runnable[0] ?? "sentence";
+  const all: (AgentConnectCommand | "sentence")[] = [...setup.commands, "sentence"];
+  return { primary, others: all.filter((item) => item !== primary) };
+}
+
 /** Hosting computers that can run Tasks now, optionally for one Project. */
 export function unattendedMachines(overview: DispatchOverview | undefined, project?: string | null): DispatchOverview["machines"] {
   return (overview?.machines ?? []).filter((machine) => machine.online
