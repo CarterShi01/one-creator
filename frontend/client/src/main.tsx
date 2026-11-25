@@ -83,9 +83,12 @@ initializeCommands(queryClient, bridge);
 if (host) {
   host.onNavigate?.((href) => navigateClient(href));
   let check = 0;
-  const checkCompatibility = async () => {
+  // `reset` withdraws compatibility while a different server is being checked.
+  // A re-check of the same server keeps it: withdrawing it would drop the
+  // resource stream and refetch every query on each periodic status report.
+  const checkCompatibility = async (reset: boolean) => {
     const current = ++check;
-    updateConnectionState({ compatible: false, compatibilityError: null });
+    if (reset) updateConnectionState({ compatible: false, compatibilityError: null });
     try {
       const state = await host.server.compatibility();
       if (current !== check) return;
@@ -97,11 +100,24 @@ if (host) {
       if (state.compatible) await flushQueryPersistence();
     } catch { if (current === check) updateConnectionState({ compatible: false }); }
   };
-  host.server.onState((state) => { if (state.endpoint) void checkCompatibility(); });
+  // The host reports its connection state every 30 seconds. Only a change of
+  // server needs a new compatibility check.
+  let checkedEndpoint: string | null = null;
+  host.server.onState((state) => {
+    if (!state.endpoint) {
+      if (checkedEndpoint !== null) { check++; updateConnectionState({ compatible: false, compatibilityError: null }); }
+      checkedEndpoint = null;
+      return;
+    }
+    if (state.endpoint === checkedEndpoint) return;
+    const previous = checkedEndpoint;
+    checkedEndpoint = state.endpoint;
+    void checkCompatibility(previous !== null);
+  });
   host.auth.onChange(() => window.dispatchEvent(new Event("cockpit-authentication-required")));
-  window.addEventListener("online", () => { void checkCompatibility(); });
-  window.addEventListener("cockpit-platform-resume", () => { void checkCompatibility(); });
-  if (!onConnectionScreen) void checkCompatibility();
+  window.addEventListener("online", () => { void checkCompatibility(false); });
+  window.addEventListener("cockpit-platform-resume", () => { void checkCompatibility(false); });
+  if (!onConnectionScreen) void checkCompatibility(true);
 }
 
 createRoot(root).render(
