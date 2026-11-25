@@ -175,11 +175,9 @@ def _feishu_runtime_evidence(h: Harness) -> str:
 
 def run(h: Harness) -> None:
     with h.journey("GJ03", "Provider automations: schedule + external event"):
-        h.check("Schedule provider contracts", lambda: (
+        h.check("OC schedule contracts", lambda: (
             h.command("gj03-schedule-contract", [sys.executable, "-m",
-                      "oc_app.tests.check_schedule_domain"], timeout=300).stdout[-500:],
-            h.command("gj03-schedule-transport", [sys.executable, "-m",
-                      "oc_app.tests.check_schedule_transport"], timeout=300).stdout[-500:],
+                      "oc_app.tests.check_automation_schedules"], timeout=300).stdout[-500:],
         ))
         h.check("Information connector and enrichment policy contracts", lambda: (
             h.command("gj03-rss-ingress", [sys.executable,

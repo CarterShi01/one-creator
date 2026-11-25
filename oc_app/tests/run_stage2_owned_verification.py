@@ -34,7 +34,7 @@ def main():
         ["-m", "unittest", "-v", "oc_app.tests.test_product_provider_separation"],
         ["-m", "oc_app.tests.check_resident_surface"],
         ["-m", "oc_app.tests.check_resident_reports"],
-        ["-m", "oc_app.tests.check_schedule_domain"],
+        ["-m", "oc_app.tests.check_automation_schedules"],
         ["storage/storage-ops/selftest_layout.py"],
         ["storage/storage-ops/selftest_account_schedule.py"],
         ["storage/storage-ops/selftest_team_usage.py"],

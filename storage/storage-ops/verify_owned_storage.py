@@ -36,7 +36,7 @@ TEAM_CHECKS = (
 )
 ACCOUNT_CHECKS = (
     "check_account_domain_policies", "check_account_permissions", "check_account_credentials",
-    "check_account_device_authorizations", "check_account_domain", "check_account_recovery", "check_schedule_domain",
+    "check_account_device_authorizations", "check_account_domain", "check_account_recovery", "check_automation_schedules",
     "check_account_http_session", "check_single_facade_host",
 )
 

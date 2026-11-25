@@ -71,7 +71,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
          [py, "-m", "oc_app.tests.check_work_lease_composition"], 180),
         ("oc-app-work-architecture", [py, "-m", "oc_app.tests.check_work_architecture"], 180),
         ("oc-app-team", [py, "-m", "oc_app.tests.check_team_domain"], 180),
-        ("oc-app-schedule", [py, "-m", "oc_app.tests.check_schedule_domain"], 180),
+        ("oc-app-schedule", [py, "-m", "oc_app.tests.check_automation_schedules"], 180),
         ("source-reconciliation-contract", [py, "-m", "oc_app.tests.check_reconciliation_contract"], 180),
         ("source-reconciliation-saga", [py, "-m", "oc_app.tests.check_reconciliation_saga"], 180),
         ("single-facade-host", [py, "-m", "oc_app.tests.check_single_facade_host"], 180),
