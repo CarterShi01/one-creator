@@ -82,8 +82,8 @@ def _structure() -> None:
     # remain absent; Automation is now a product resource, not that old plane.
     # The Agent module adds six /v1/agent/* paths; the /v1/reconciliation/*
     # paths stay as their aliases until clients move over.
-    assert len(HUMAN_ROUTES) == 91
-    assert len(human_routes) == 91
+    assert len(HUMAN_ROUTES) == 92
+    assert len(human_routes) == 92
     assert not any(path.startswith(("/v1/hands/", "/v1/runtime-"))
                    for _, path in human_routes)
     assert {(method, path) for method, path in human_routes
@@ -117,7 +117,11 @@ def _structure() -> None:
     assert not any(path.startswith("/v1/team/draft-graph/") for _, path in human_routes)
     assert ("POST", "/v1/work/tasks/upgrade-profiles") in human_routes
     assert ("GET", "/v1/plan") in human_routes
-    assert {("GET", "/v1/work/lease"), ("GET", "/v1/work/dispatch")} <= human_routes
+    assert {
+        ("GET", "/v1/work/lease"),
+        ("GET", "/v1/work/dispatch"),
+        ("POST", "/v1/work/session/control"),
+    } <= human_routes
     assert not any(path.startswith(("/v1/project-workspace", "/v1/workspaces"))
                    for _, path in human_routes)
     assert ("POST", "/v1/reconciliation/request") in human_routes
