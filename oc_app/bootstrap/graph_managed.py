@@ -611,9 +611,11 @@ class ManagedOCGraph:
                         boot_id=str(uuid4()), provider=self.provider,
                         prepare_timeout=self.settings.prepare_timeout)
                 try:
+                    from oc_app.platform.usage import usage_telemetry
                     runtime = ManagedRuntime(self.releases.serving, contexts=self.policy,
                                              authority=RequestAuthority(self.policy),
-                                             adapters=self.bridge.execution)
+                                             adapters=self.bridge.execution,
+                                             usage=usage_telemetry())
                     await self.publish_head(reason="serve deployed build")
                     self.runtime.current = runtime
                     team = self._attach_team_authoring()

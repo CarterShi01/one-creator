@@ -9,6 +9,7 @@ export type { ExplorerSpec } from "./explorer";
 export { CollectionGrid } from "./collection-grid";
 export { ResourceCard } from "./resource-card";
 export { scrollerOf, useCollectionMemory } from "./collection-memory";
+export { useReportView } from "./report-view";
 export { FreshMark, ResourceEmpty } from "./empty-state";
 export { useResourcePage } from "./resource-context";
 export type { ResourcePageState } from "./resource-context";

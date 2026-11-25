@@ -104,6 +104,10 @@ def fixture(reviewed=True, *, team_root=False):
                 "body": body.decode(),
             }
 
+    # The usage ledger's declaration travels with the Tool into its registration (Contexture ADR 026).
+    from contexture.usage import Subjects
+    Inspect.subjects = Subjects(lambda arguments, result: ("team://role/worker",))
+
     class Worker(Profile):
         hand = Hand("fixture-hand", "Fixture", "Test only")
 
@@ -200,6 +204,13 @@ def fixture(reviewed=True, *, team_root=False):
 
 
 class GraphTeamTests(unittest.IsolatedAsyncioTestCase):
+    async def test_execution_registrations_carry_the_tools_declared_subjects(self):
+        """Contexture ADR 026: the managed runtime reports what each Tool says it touched."""
+        _, bridge, _, _, _, _, _ = fixture()
+        [registration] = [item for item in bridge.execution if item.binding_id == "tool-id"]
+        self.assertIsNotNone(registration.subjects)
+        self.assertEqual(registration.subjects({}, None), ("team://role/worker",))
+
     async def test_thread_reads_require_explicit_transfer_and_escaped_scope_closes(
         self,
     ):

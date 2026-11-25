@@ -8,6 +8,7 @@ node ids when they moved, so bindings copied from them still resolve.
 from contexture import Skill, Tool
 
 from oc_app.capabilities.access import services
+from contexture.usage import Subjects
 
 
 class InspectTeam(Skill):
@@ -136,6 +137,11 @@ def management_tools() -> list[Tool]:
     return [ListRoster(), GetRole(), ListResources(), ScopeRoster(), ListHands(),
             CreateDraft(), ListDrafts(), GetDraft(), DecideDraft(), ReviewDraftGraph(),
             DispatchDraftGraph(), DraftGraphStatus()]
+
+# Which business objects each call touches, for the usage ledger (Contexture ADR 026).
+_MEMBER = Subjects.template("team://role/{name}")
+GetRole.subjects = _MEMBER
+CreateDraft.subjects = _MEMBER
 
 
 __all__ = ["management_skills", "management_tools"]

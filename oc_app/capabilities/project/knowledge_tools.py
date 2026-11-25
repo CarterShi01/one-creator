@@ -3,6 +3,7 @@
 from contexture import Tool
 
 from oc_app.capabilities.access import services
+from contexture.usage import Subjects
 
 
 class ListProjectResources(Tool):
@@ -136,6 +137,15 @@ class SearchProjectResources(Tool):
         return services(self).project_api.search_resources(
             query, project=project, tag=tag, limit=limit,
         )
+
+# Which business objects each call touches, for the usage ledger (Contexture ADR 026).
+_PROJECT = Subjects.template("project://{project}")
+ListProjectResources.subjects = _PROJECT
+ReadProjectResource.subjects = _PROJECT
+WriteProjectResource.subjects = _PROJECT
+AppendProjectResource.subjects = _PROJECT
+SearchProjectResources.subjects = _PROJECT
+ProposeKnowledge.subjects = _PROJECT
 
 
 __all__ = [

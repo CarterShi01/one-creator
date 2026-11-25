@@ -95,3 +95,31 @@ test("waiting items and activity are counted per object", () => {
   ];
   assert.equal(lastActivityBy(entries, "project").get("release"), hoursAgo(1));
 });
+
+test("with the usage ledger: used projects rise inside their layer and the card says how", async () => {
+  const { usagePhrase } = await import("../../src/query/views/resource-ranking.ts");
+  const usage = (score, week, lastRead = null, lastWrite = null) => ({
+    score, last_read_at: lastRead, last_write_at: lastWrite, counts: { "7d": { read: week, write: 0 } },
+  });
+  const ranked = rankProjects([
+    { slug: "quiet", status: "active", waiting: 0, last: hoursAgo(1) },
+    { slug: "used", status: "active", waiting: 0, last: null, usage: usage(4.2, 5, hoursAgo(0.5)) },
+    { slug: "waiting", status: "active", waiting: 1, last: null, usage: usage(0.1, 1) },
+    { slug: "pausedButUsed", status: "paused", waiting: 0, last: null, usage: usage(9, 9) },
+  ], now);
+  // What needs the person still comes first; then use beats recency; paused still sinks.
+  assert.deepEqual(ranked.order, ["waiting", "used", "quiet", "pausedButUsed"]);
+  assert.equal(ranked.ranks.get("used").reason, "今天打开过 · 本周 5 次");
+  assert.equal(ranked.ranks.get("used").heat, "warm");
+  // A write in the ledger counts as the project's latest update.
+  const written = rankProjects([{ slug: "a", status: "active", waiting: 0, last: null, usage: usage(1, 1, null, hoursAgo(2)) }], now);
+  assert.equal(written.ranks.get("a").reason, "今天有更新");
+  assert.equal(usagePhrase(undefined, now), "");
+  assert.equal(usagePhrase(usage(0, 1, hoursAgo(30)), now), "");
+  const members = rankMembers([
+    { name: "a", candidate: false, drafts: 0, last: null },
+    { name: "b", candidate: false, drafts: 0, last: null, usage: usage(2, 3, hoursAgo(1)) },
+  ], now);
+  assert.deepEqual(members.order, ["b", "a"]);
+  assert.equal(members.ranks.get("b").reason, "今天打开过 · 本周 3 次");
+});

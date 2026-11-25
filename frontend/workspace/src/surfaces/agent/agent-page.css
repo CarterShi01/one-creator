@@ -3,7 +3,7 @@
 .oc-agent-head h1 { margin: 0; font-size: var(--oc-font-size-title); outline: none; }
 .oc-agent-head span { color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
 .oc-agent-cards { margin-top: var(--oc-space-4); }
-.oc-agent-card__title i, .oc-agent-object__title i, .oc-agent-list i {
+.oc-agent-card__title i {
   display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: var(--oc-radius-medium);
   color: var(--oc-color-steel); background: var(--oc-color-chip); font-style: normal; font-size: var(--oc-font-size-body); font-weight: 600;
 }
@@ -17,44 +17,10 @@
 .oc-agent-connect > button { justify-self: start; }
 .oc-agent-state { display: grid; gap: var(--oc-space-2); justify-items: start; padding: var(--oc-space-5) var(--oc-space-6); }
 
-.oc-agent-list { display: grid; gap: 2px; }
-.oc-agent-list button {
-  display: flex; gap: var(--oc-space-2); align-items: center; padding: 6px 8px; border: 1px solid transparent;
-  border-radius: var(--oc-radius-medium); color: inherit; background: transparent; font: inherit; font-size: var(--oc-font-size-body); text-align: left; cursor: pointer;
-}
-.oc-agent-list button:first-child { color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
-.oc-agent-list button[aria-current="true"] { border-color: var(--oc-color-line); color: var(--oc-color-graphite); background: var(--oc-color-instrument); font-weight: 600; }
-.oc-agent-list i { width: 24px; height: 24px; font-size: var(--oc-font-size-meta); }
-
-.oc-agent-object { display: grid; align-content: start; }
-.oc-agent-object__head { display: grid; gap: var(--oc-space-3); padding: var(--oc-space-5) var(--oc-space-6) var(--oc-space-4); border-bottom: 1px solid var(--oc-color-line); }
-.oc-agent-object__head > p { margin: 0; font-size: var(--oc-font-size-body); }
-.oc-agent-object__title { display: flex; gap: var(--oc-space-3); align-items: center; }
-.oc-agent-object__title h1 { margin: 0; font-size: var(--oc-font-size-display); outline: none; }
-.oc-agent-facts, .oc-agent-self { display: flex; flex-wrap: wrap; gap: var(--oc-space-3) var(--oc-space-6); margin: 0; font-size: var(--oc-font-size-body); }
-.oc-agent-facts dt, .oc-agent-self dt { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
-.oc-agent-facts dd, .oc-agent-self dd { margin: 2px 0 0; white-space: pre-wrap; }
+/* The object uses the shared anatomy (resource.css); only the session row's columns are the Agent's own. */
 .oc-agent-self > div { flex: 1 1 16rem; }
-.oc-agent-section { display: grid; gap: var(--oc-space-2); padding: var(--oc-space-4) var(--oc-space-6); }
-.oc-agent-section h2 { display: flex; gap: var(--oc-space-2); align-items: baseline; margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-body); font-weight: 600; }
-.oc-agent-section h2 small { font-weight: 400; }
-.oc-agent-sessions {
-  margin: 0; padding: 0; list-style: none; border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large);
-  background: var(--oc-color-instrument);
-}
-.oc-agent-sessions li {
-  display: grid; grid-template-columns: minmax(0, 1fr) 6rem 7rem auto; gap: var(--oc-space-3); align-items: center;
-  padding: 10px var(--oc-space-4); font-size: var(--oc-font-size-body);
-}
-.oc-agent-sessions li + li { border-top: 1px solid var(--oc-color-line); }
-.oc-agent-sessions li > div { display: grid; gap: 2px; }
-.oc-agent-sessions strong { font-size: var(--oc-font-size-body); }
-.oc-agent-sessions small, .oc-agent-sessions span { color: var(--oc-color-steel); }
-/* Status: a dot and a word. */
-.oc-agent-sessions .oc-agent-status { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: var(--oc-font-size-meta); font-weight: 400; white-space: nowrap; color: var(--oc-color-steel); }
-.oc-agent-sessions .oc-agent-status::before { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--oc-status-dot, var(--oc-color-line-strong)); content: ""; }
-.oc-agent-sessions .oc-agent-status[data-tone="waiting"] { --oc-status-dot: var(--oc-color-attention); color: var(--oc-color-attention); }
-.oc-agent-sessions .oc-agent-status[data-tone="done"] { --oc-status-dot: var(--oc-color-success); }
+.oc-agent-sessions li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 10rem) 5.5rem; gap: var(--oc-space-4); }
+.oc-agent-sessions li > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) {
   .oc-agent-sessions li { grid-template-columns: minmax(0, 1fr) auto; }
 }

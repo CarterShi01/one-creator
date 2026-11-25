@@ -382,7 +382,9 @@ def capture_native_bindings(compiled, manifest, *, artifact_digest, dependency,
         preparations[node_id] = PreparationAdapterRegistration(node_id, artifact_digest,
             registration.abi, registration.contract_digest, adapter)
         executions.append(ExecutionAdapterRegistration(None, node_id, artifact_digest,
-            registration.abi, registration.contract_digest, adapter))
+            registration.abi, registration.contract_digest, adapter,
+            # The business objects a call touches, for the usage ledger (Contexture ADR 026).
+            subjects=getattr(type(tool), "subjects", None)))
     registry = RegistryGeneration(build=compiler_build, registrations=registrations)
     extensions = {}
     if team_catalog is not None:

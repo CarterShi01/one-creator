@@ -26,7 +26,8 @@ export function ResourceCard({ initial, title, state, summary, rank, onOpen, hre
     <span className="oc-card__head">
       <span className="oc-card__avatar" aria-hidden>{initial.slice(0, 1).toUpperCase()}</span>
       <span className="oc-card__title" id={`${id}-title`}>{title}</span>
-      {state ? <span className="oc-card__state" data-tone={state.tone}>{state.label}</span> : null}
+      {/* The same dot and word as the object's page (resource.css .oc-status). */}
+      {state ? <span className="oc-status oc-card__state" data-tone={state.tone === "attention" ? "attention" : state.tone === "muted" ? "idle" : "ok"}>{state.label}</span> : null}
     </span>
     <span className="oc-card__summary">{summary}</span>
     {rank ? <span className="oc-card__trace" data-heat={rank.heat} id={`${id}-trace`}>

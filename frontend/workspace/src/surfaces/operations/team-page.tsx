@@ -3,12 +3,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import { parseTeamGraphVersion, type TeamCandidateMember, type TeamGraphVersion } from "@oc/contract/team-tree";
 import {
-  invalidateAfterReceipt, lastActivityBy, memberFacts, operationsApi, operationsQueries, queryKeys, rankMembers, useSeen, waitingBy,
+  invalidateAfterReceipt, lastActivityBy, memberFacts, operationsApi, operationsQueries, queryKeys, rankMembers, usageBySubject, usageQueries,
+  useSeen, waitingBy,
 } from "@/query";
 import type { ActionTarget } from "@/query";
 import { AccessibleTree, ComboBox, Skeleton, type AccessibleTreeRow } from "@/ui";
 import { ActionIcon } from "@/ui/enterprise";
-import { CollectionGrid, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useResourcePage } from "../resource";
+import { CollectionGrid, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useReportView, useResourcePage } from "../resource";
 import type { DirectActionContext, DirectActionHandler, ExplorerSpec } from "../resource";
 import { DisclosurePath, ProcedureDocument, ToolInputContract } from "./capability-detail";
 import { buildTeamGraph, type TeamGraphMember, type TeamGraphNode } from "./team-graph";
@@ -27,6 +28,7 @@ import "./team-page.css";
 
 type Group = "candidate" | "captured" | "builtin";
 const GROUP_LABEL: Readonly<Record<Group, string>> = { candidate: "培养中", captured: "我沉淀的", builtin: "内置" };
+const GROUP_TONE: Readonly<Record<Group, string>> = { captured: "ok", builtin: "idle", candidate: "attention" };
 
 interface Member {
   /** The profile name: the member's stable key (`obj=role:<name>`, drafts, Review cards). */
@@ -98,13 +100,15 @@ function MemberWall({ members, group, onOpen }: {
   const visible = useMemo(() => members.filter((member) => !group || member.group === group), [members, group]);
   const drafts = useMemo(() => waitingBy(page?.review ?? [], "member"), [page?.review]);
   const last = useMemo(() => lastActivityBy(page?.activity ?? [], "member"), [page?.activity]);
+  const usageRead = useQuery(usageQueries.byPrefix("team://role/"));
+  const usage = useMemo(() => usageBySubject(usageRead.data), [usageRead.data]);
   const ranked = useMemo(() => rankMembers(visible.map((member) => ({
     name: member.name, candidate: member.group === "candidate", drafts: member.group === "candidate" ? 0 : drafts.get(member.name) ?? 0,
-    last: last.get(member.name) ?? null,
-  }))), [visible, drafts, last]);
+    last: last.get(member.name) ?? null, usage: usage.get(`team://role/${member.name}`),
+  }))), [visible, drafts, last, usage]);
   const byName = useMemo(() => new Map(visible.map((member) => [member.name, member] as const)), [visible]);
   if (!visible.length) return <div className="oc-collection"><p className="oc-resource-muted">这一类里还没有成员。</p></div>;
-  return <CollectionGrid memoryKey={`team:${group}`} order={ranked.order} settled={Boolean(page)} label="全部成员"
+  return <CollectionGrid memoryKey={`team:${group}`} order={ranked.order} settled={Boolean(page) && !usageRead.isPending} label="全部成员"
     heading={<>全部成员<small>需要你处理的在前，其余按最近改动</small></>}
     renderCard={(name) => {
       const member = byName.get(name)!;
@@ -181,10 +185,13 @@ function MemberTree({ members, model, selected, query, onOpen }: {
 
 function Capability({ member }: { readonly member: TeamGraphMember }) {
   return <details className="oc-team-capability">
-    <summary><span>{member.kind === "skill" ? "做法" : member.kind === "tool" ? "工具" : "连接"}</span><strong>{member.name}</strong><small>{member.description || "没有写说明"}</small></summary>
-    {member.kind === "skill" ? member.instructions ? <ProcedureDocument value={member.instructions} />
-      : <p className="oc-resource-muted">这里只公开了它的摘要。</p> : null}
-    {member.kind === "tool" ? <><DisclosurePath kind="tool" /><ToolInputContract {...(member.inputSchema ? { schema: member.inputSchema } : {})} /></> : null}
+    <summary className="oc-object-row"><span className="oc-object-row__main"><strong>{member.name}</strong><small>{member.description || "没有写说明"}</small></span>
+      <span className="oc-object-row__end">{member.kind === "skill" ? "做法" : member.kind === "tool" ? "工具" : "连接"}</span></summary>
+    <div className="oc-object-row__body">
+      {member.kind === "skill" ? member.instructions ? <ProcedureDocument value={member.instructions} />
+        : <p>这里只公开了它的摘要。</p> : null}
+      {member.kind === "tool" ? <><DisclosurePath kind="tool" /><ToolInputContract {...(member.inputSchema ? { schema: member.inputSchema } : {})} /></> : null}
+    </div>
   </details>;
 }
 
@@ -218,12 +225,12 @@ function MemberHistory({ nodeId }: { readonly nodeId: string }) {
   const revisions = [...node.data.revisions].reverse();
   const current = revisions[0];
   return <>
-    <ol className="oc-team-history">{revisions.map((revision, index) => {
+    <ol className="oc-object-list oc-team-history">{revisions.map((revision, index) => {
       const row = details.get(revision);
-      return <li key={revision} data-revision={revision}>
+      return <li key={revision} className="oc-object-row" data-revision={revision}>
         <strong>第 {revisions.length - index} 版</strong>
         <span>{row?.reason || (index === revisions.length - 1 ? "最初的样子" : "改动")}</span>
-        {revision === current ? <small>当前</small>
+        {revision === current ? <span className="oc-status" data-tone="ok">当前</span>
           : asking === revision ? <span className="oc-team-history__confirm">退回后这个成员回到这一版的样子。
             <button type="button" className="danger" disabled={Boolean(busy)} onClick={() => revert(revision, revisions.length - index)}>退回</button>
             <button type="button" onClick={() => setAsking("")}>取消</button></span>
@@ -238,14 +245,14 @@ function MemberObject({ member, loading }: { readonly member: Member; readonly l
   const node = member.node;
   const version = versionOf(member);
   const capabilities = node?.members ?? [];
-  return <article className="oc-team-object" aria-labelledby="team-member-title">
-    <header className="oc-team-object__head">
-      <div className="oc-team-object__title">
+  return <article className="oc-object oc-team-object" aria-labelledby="team-member-title">
+    <header className="oc-object__head">
+      <div className="oc-object__title">
         <h1 id="team-member-title" tabIndex={-1} data-restoration-key="surface-title">{member.title}</h1>
+        <span className="oc-status" data-tone={GROUP_TONE[member.group]}>{GROUP_LABEL[member.group]}</span>
         {member.title !== member.name ? <small>成员 {member.name}</small> : null}
-        <span className="oc-team-chip" data-group={member.group}>{GROUP_LABEL[member.group]}</span>
       </div>
-      <dl className="oc-team-facts">
+      <dl className="oc-object__facts oc-team-facts">
         <div><dt>职责</dt><dd>{member.description || "还没有写职责"}</dd></div>
         {node?.description && node.description !== member.description ? <div><dt>什么时候用</dt><dd>{node.description}</dd></div> : null}
         <div><dt>来源</dt><dd>{member.group === "builtin" ? "OC 内置" : member.group === "captured" ? "你批准的草案" : "等你在右侧「等你决定」 里决定的草案"}</dd></div>
@@ -254,15 +261,15 @@ function MemberObject({ member, loading }: { readonly member: Member; readonly l
         {version ? <div><dt>版本</dt><dd>修订 {version.revision}</dd></div> : null}
       </dl>
     </header>
-    <section className="oc-team-section" aria-labelledby="team-body-title">
+    <section className="oc-object__section oc-team-section" aria-labelledby="team-body-title">
       <h2 id="team-body-title">正文与能力</h2>
       {member.candidate ? <p className="oc-resource-muted">它还在培养中：草案「{member.candidate.title}」通过后成为正式成员。</p>
         : loading ? <p className="oc-resource-muted" aria-busy="true">正在读取正文…</p>
         : node?.instructions ? <ProcedureDocument value={node.instructions} /> : <p className="oc-resource-muted">这里只公开了它的摘要。</p>}
-      {capabilities.length ? <div className="oc-team-capabilities">{capabilities.map((item) => <Capability key={item.id} member={item} />)}</div>
+      {capabilities.length ? <div className="oc-object-list oc-team-capabilities">{capabilities.map((item) => <Capability key={item.id} member={item} />)}</div>
         : member.candidate || loading ? null : <p className="oc-resource-muted">还没有挂上能力。</p>}
     </section>
-    {member.candidate ? null : <section className="oc-team-section" id="team-history" tabIndex={-1} aria-labelledby="team-history-title">
+    {member.candidate ? null : <section className="oc-object__section oc-team-section" id="team-history" tabIndex={-1} aria-labelledby="team-history-title">
       <h2 id="team-history-title">历史版本</h2>
       <MemberHistory nodeId={version?.node_id ?? ""} />
     </section>}
@@ -331,6 +338,7 @@ export function TeamPage({ route, onNavigate }: {
     && (item.portalRole?.name ?? item.label) === listed.name) : undefined;
   const selected = listed && node ? { ...listed, title: node.label, node } : listed;
   const target: ActionTarget | undefined = name ? { kind: "member", id: name, title: selected?.title ?? name } : undefined;
+  useReportView(selected && !selected.candidate ? `team://role/${selected.name}` : null);
 
   const live = useRef({ selected });
   live.current = { selected };

@@ -18,6 +18,7 @@ from .notifications import NotificationHttpApplication
 from .message import MessageHttpApplication
 from .message_commands import MessageCommandHttpApplication
 from .server_info import ServerInfoHttpApplication
+from .usage import UsageHttpApplication
 from .session import SessionHttpApplication
 from .space import SpaceHttpApplication
 from .changes import ChangeStreamHttpApplication
@@ -74,6 +75,7 @@ class HttpApiApplication:
     space: SpaceHttpApplication | None = None
     changes: ChangeStreamHttpApplication | None = None
     hosting_wake: HostingWakeHttpApplication | None = None
+    usage: UsageHttpApplication | None = None
 
     def __post_init__(self) -> None:
         # The session surface composes existing human routes (the Account
@@ -117,6 +119,8 @@ class HttpApiApplication:
         if await self.messages.try_handle(scope, receive, send):
             return True
         if self.space is not None and await self.space.try_handle(scope, receive, send):
+            return True
+        if self.usage is not None and await self.usage.try_handle(scope, receive, send):
             return True
         if await self.module_routes.try_handle(scope, receive, send):
             return True
@@ -191,6 +195,7 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
             session_ttl=channels.account_session_ttl,
         ),
         server_info=ServerInfoHttpApplication(human),
+        usage=UsageHttpApplication(human),
         changes=(
             ChangeStreamHttpApplication(
                 human, channels.resource_changes,

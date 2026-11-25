@@ -167,7 +167,19 @@ class ModuleRouteHttpApplication:
             })
         else:
             await send_json(send, route.status, value)
+            _record_use(scope, route, arguments, value, principal)
         return True
 
 
 __all__ = ["ModuleRouteHttpApplication"]
+
+
+def _record_use(scope: dict, route: ApiRoute, arguments: Any, value: Any, principal: Any) -> None:
+    """Report the objects a successful human write touched (Contexture ADR 026)."""
+    from .routes import ROUTE_SUBJECTS
+    subjects = ROUTE_SUBJECTS.get((route.method, route.path))
+    if subjects is None or not isinstance(arguments, dict):
+        return
+    from oc_app.platform.usage import record_use
+    record_use(subjects=subjects(arguments, value), action="read" if route.read_only else "write",
+               node=f"{route.method} {route.path}", principal=principal)

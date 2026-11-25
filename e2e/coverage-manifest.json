@@ -145,6 +145,13 @@
       "paths": ["oc_app/http_api/public_origin.py", "oc_app/http_api/server_info.py", "oc_app/http_api/distribution.py", "oc_app/hosts/service/main.py", "oc_app/tests/test_public_origin.py"],
       "journeys": ["J09", "J10"],
       "review_journeys": []
+    },
+    {
+      "id": "usage-ledger",
+      "title": "使用账本：Tool 与页面写入记录对象使用，首屏按最近使用排序",
+      "paths": ["oc_app/platform/usage.py", "oc_app/http_api/usage.py", "oc_app/http_api/routes.py", "oc_app/http_api/routing.py", "oc_app/http_api/application.py", "oc_app/bootstrap/graph_managed.py", "oc_app/bootstrap/graph_native.py", "oc_app/capabilities/project/knowledge_tools.py", "oc_app/capabilities/project/role.py", "oc_app/capabilities/team/management.py", "oc_app/capabilities/work/role.py", "oc_app/capabilities/work/claim.py", "oc_app/runtime/contexture.source.lock.yaml", "oc_app/tests/test_graph_team.py", "oc_app/tests/test_usage_ledger.py"],
+      "journeys": ["J02", "J03", "J07", "J08", "J16"],
+      "review_journeys": []
     }
   ],
   "journeys": [

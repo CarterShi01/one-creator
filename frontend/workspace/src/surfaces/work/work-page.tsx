@@ -11,7 +11,7 @@ import {
   workApi, workQueries,
 } from "@/query";
 import type { ActionTarget, WorkTreeRow } from "@/query";
-import { confirmAndCall, registerDirectActions, ResourceEmpty, ResourcePage, scrollerOf, useCollectionMemory } from "../resource";
+import { confirmAndCall, registerDirectActions, ResourceEmpty, ResourcePage, scrollerOf, useCollectionMemory, useReportView } from "../resource";
 import type { DirectActionContext, DirectActionHandler, ExplorerSpec } from "../resource";
 import { CreateTask } from "./create-task";
 import { LeasePanel } from "./lease-panel";
@@ -241,18 +241,24 @@ const contextLabels: Record<TaskContextDocument["name"], { readonly title: strin
   "acceptance.md": { title: "验收", description: "逐项验证结果和最终通过结论" },
 };
 
+/** A Task's state as the shared dot: moving is green, stuck is amber, the rest grey. */
+const STATUS_TONE: Readonly<Record<string, string>> = { running: "ok", done: "ok", blocked: "attention" };
+
 function TaskMaterials({ taskId }: { readonly taskId: string }) {
   const query = useQuery(workQueries.context(taskId));
-  return <section className="oc-work-section" aria-labelledby="task-materials-title">
+  return <section className="oc-object__section oc-work-section" aria-labelledby="task-materials-title">
     <h2 id="task-materials-title">内容 <small>协作材料，随执行自动流转</small></h2>
     {query.isPending ? <p className="oc-resource-muted">正在读取协作材料…</p>
       : query.isError && !query.data ? <p role="alert">{failure(query.error, "协作材料暂时读不到。")}</p>
-      : <div className="oc-m5-task-context">{query.data.documents.map((document) => {
+      : <div className="oc-object-list oc-m5-task-context">{query.data.documents.map((document) => {
         const labels = contextLabels[document.name];
         return <details key={document.name} open={document.name === "acceptance.md" && document.present}>
-          <summary><span><strong>{labels.title}</strong><small>{labels.description}</small></span><em>{document.present ? "已有内容" : "等待产生"}</em></summary>
-          {document.present ? <pre>{document.content}</pre> : <p>这份材料会在相关执行阶段自动产生。</p>}
-          {document.truncated ? <small>内容太长，只显示了前一部分。</small> : null}
+          <summary className="oc-object-row"><span className="oc-object-row__main"><strong>{labels.title}</strong><small>{labels.description}</small></span>
+            <span className="oc-status oc-object-row__end" data-tone={document.present ? "ok" : "idle"}>{document.present ? "已有内容" : "等待产生"}</span></summary>
+          <div className="oc-object-row__body">
+            {document.present ? <pre>{document.content}</pre> : <p>这份材料会在相关执行阶段自动产生。</p>}
+            {document.truncated ? <p>内容太长，只显示了前一部分。</p> : null}
+          </div>
         </details>;
       })}</div>}
   </section>;
@@ -285,15 +291,15 @@ function TaskObject({ task, relation, mode, filter, onNavigate }: {
   };
   const projectHref = task.project ? `/cockpit?${new URLSearchParams({ v: "projects", obj: `project:${task.project}` }).toString()}` : "";
   const dagHref = workHref({ view: "dag", project: filter, task: task.dag.root_id || task.id });
-  return <article className="oc-work-object" aria-labelledby="task-object-title">
-    <header className="oc-work-object__head">
-      <div className="oc-work-object__title">
+  return <article className="oc-object oc-work-object" aria-labelledby="task-object-title">
+    <header className="oc-object__head">
+      <div className="oc-object__title">
         <h1 id="task-object-title" tabIndex={-1} data-restoration-key="surface-title">{task.title}</h1>
-        <span className="oc-work-status" data-status={open?.state === "waiting_human" ? "waiting" : task.status}>
+        <span className="oc-status" data-tone={open?.state === "waiting_human" ? "attention" : STATUS_TONE[task.status] ?? "idle"}>
           {open?.state === "waiting_human" ? "等你回答" : statusLabel[task.status]}</span>
         <small>#{task.id}{relation?.root || task.dag.role === "root" ? " · 整件事" : ""}</small>
       </div>
-      <dl className="oc-work-facts">
+      <dl className="oc-object__facts oc-work-facts">
         <div><dt>项目</dt><dd>{projectHref ? <a href={projectHref} onClick={(event) => { event.preventDefault(); onNavigate(projectHref); }}>{task.project}</a> : "无项目"}</dd></div>
         <div><dt>谁在做</dt><dd>{open ? open.holder.machine ? `${open.holder.agent} · 托管 · ${open.holder.machine_label ?? open.holder.machine}` : open.holder.label || open.holder.agent : "还没人领"}</dd></div>
         <div><dt>推进方式</dt><dd>{executionLabel(task)}</dd></div>
@@ -307,13 +313,13 @@ function TaskObject({ task, relation, mode, filter, onNavigate }: {
       </dl>
       {error ? <p role="alert">{error}</p> : null}
     </header>
-    <section className="oc-work-section" aria-labelledby="task-description-title">
+    <section className="oc-object__section oc-work-section" aria-labelledby="task-description-title">
       <h2 id="task-description-title">说明</h2>
       <p>{task.description || "这件任务还没有补充说明。"}</p>
       {task.execution.mode === "automatic" && task.status !== "done" ? <small className="oc-resource-muted">自动任务会在产出执行发现并明确全部验收通过后完成。</small> : null}
     </section>
     <TaskMaterials taskId={task.id} />
-    <section className="oc-work-section" aria-labelledby="task-progress-title">
+    <section className="oc-object__section oc-work-section" aria-labelledby="task-progress-title">
       <h2 id="task-progress-title">进展</h2>
       <TaskComments taskId={task.id} />
       <LeasePanel task={task} />
@@ -417,6 +423,7 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
   const dag = useQuery({ ...workQueries.dag(route.params.task ?? ""), enabled: viewKind === "dag" && Boolean(objectId) && /^\d+$/.test(route.params.task ?? "") });
   const task = object.data;
   const target: ActionTarget | undefined = objectId ? { kind: "task", id: objectId, title: task?.title ?? `#${objectId}` } : undefined;
+  useReportView(task ? `work://task/${task.id}` : null);
 
   const live = useRef({ task, route, projects });
   live.current = { task, route, projects };

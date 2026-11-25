@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from contexture.usage import Subjects
+
 
 @dataclass(frozen=True, slots=True)
 class ApiRoute:
@@ -143,4 +145,24 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/storage/health", "storage_health_api", "storage_health"),
 )
 
-__all__ = ["HUMAN_ROUTES", "ApiRoute"]
+
+# -- usage (Contexture ADR 026) --------------------------------------------------------
+#: Which business objects a human write touches, for the usage ledger. Reads are
+#: not listed: a person opening an object is reported by the client itself
+#: (``POST /v1/usage/views``), and a list read is not a use of every item in it.
+_PROJECT_RESOURCE = Subjects(lambda arguments, _result: [arguments.get("subject_ref")]
+                             if str(arguments.get("subject_ref") or "").startswith("project://") else [])
+_PROJECT = Subjects.template("project://{slug}")
+_TASK = Subjects.template("work://task/{task_id}")
+ROUTE_SUBJECTS: dict[tuple[str, str], Subjects] = {
+    **{("POST", f"/v1/project-resources/{name}"): _PROJECT_RESOURCE
+       for name in ("write", "upload", "append", "mkdir", "move", "trash")},
+    **{("POST", f"/v1/projects/{name}"): _PROJECT for name in ("pause", "resume", "archive")},
+    ("POST", "/v1/work/tasks"): Subjects.template("project://{project}"),
+    **{("POST", path): _TASK for path in (
+        "/v1/work/tasks/move", "/v1/work/tasks/archive", "/v1/work/tasks/upgrade-profiles", "/v1/work/comments",
+        "/v1/work/dependencies/add", "/v1/work/dependencies/remove", "/v1/work/lease/control", "/v1/work/lease/answer")},
+    ("POST", "/v1/team/drafts"): Subjects.template("team://role/{name}"),
+}
+
+__all__ = ["HUMAN_ROUTES", "ROUTE_SUBJECTS", "ApiRoute"]

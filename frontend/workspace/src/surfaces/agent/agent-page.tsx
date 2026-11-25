@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
@@ -6,13 +6,13 @@ import type { AgentSession } from "@oc/contract/agent-records";
 import type { DispatchAgent } from "@oc/contract/work-dispatch";
 import {
   agentApi, agentFacts, agentKnowledgeApi, agentOnline, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, rankAgents,
-  reachabilityLabel, recommendedConnect, useAfterPrimary, whenLabel,
+  recommendedConnect, useAfterPrimary, whenLabel,
 } from "@/query";
 import type { ActionTarget, AgentConnectCommand, AgentSetupState, AllowedAccess } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { AccessibleTree, Skeleton, type AccessibleTreeRow } from "@/ui";
 import { ActionIcon } from "@/ui/enterprise";
-import { CollectionGrid, navigateHandler, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useResourcePage } from "../resource";
+import { CollectionGrid, navigateHandler, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useReportView, useResourcePage } from "../resource";
 import type { DirectActionContext, DirectActionHandler, ExplorerSpec } from "../resource";
 import "./agent-surface.css";
 import "./agent-page.css";
@@ -235,8 +235,7 @@ function AgentWall({ agents, sessions, onOpen }: {
       const agent = byKey.get(key)!;
       const where = agent.machine_label ?? agent.machine;
       return <ResourceCard initial={initialOf(agent)} title={agent.label || agent.agent} href={agentHref(key)} onOpen={() => onOpen(key)}
-        state={{ label: unregistered(agent) ? "已连接" : agentOnline({ idleSeconds: agent.idle_seconds }) ? "在线" : agent.state === "on_call" ? "托管中" : "由你提醒",
-          tone: agentOnline({ idleSeconds: agent.idle_seconds }) ? undefined : "muted" }}
+        state={agentState(agent)}
         summary={`${kindLabel(agent, names)}${where ? ` · ${where}` : ""} · ${takesWork(agent)}`} rank={ranked.ranks.get(key)} data={{ "data-agent-row": key, ...(unregistered(agent) ? { "data-registered": "false" } : {}) }} />;
     }} />;
 }
@@ -276,22 +275,31 @@ function AgentTree({ agents, selected, query, onOpen }: {
 
 // ---- object -------------------------------------------------------------------------
 
-const STATUS_TONE: Readonly<Record<AgentSession["status"], string>> = { pending: "waiting", archived: "done", not_archived: "muted" };
+const STATUS_TONE: Readonly<Record<AgentSession["status"], string>> = { pending: "attention", archived: "ok", not_archived: "idle" };
+/** One word and tone for an Agent's state, the same on its card and on its page. */
+function agentState(agent: DispatchAgent): { readonly label: string; readonly tone?: "muted" } {
+  const online = agentOnline({ idleSeconds: agent.idle_seconds });
+  const label = unregistered(agent) ? "已连接" : online ? "在线" : agent.state === "on_call" ? "托管中" : "由你提醒";
+  return online ? { label } : { label, tone: "muted" };
+}
+const projectLink = (slug: string) => `/cockpit?${new URLSearchParams({ v: "projects", obj: `project:${slug}` }).toString()}`;
 
-function SessionRows({ sessions, pending }: { readonly sessions: readonly AgentSession[]; readonly pending: boolean }) {
+function SessionRows({ sessions, pending, onNavigate }: {
+  readonly sessions: readonly AgentSession[]; readonly pending: boolean; readonly onNavigate: (href: string) => void;
+}) {
   if (pending) return <p className="oc-resource-muted">正在读取会话…</p>;
   if (!sessions.length) return <ResourceEmpty title="还没有归档过会话" />;
-  return <ol className="oc-agent-sessions">{sessions.map((session) => {
+  return <ol className="oc-object-list oc-agent-sessions">{sessions.map((session) => {
     const pages = session.outputs.filter((output) => output.kind === "page").length;
     const drafts = session.outputs.filter((output) => output.kind === "team_draft").length;
     const tasks = session.outputs.filter((output) => output.kind === "task").length;
     const made = [pages ? `${pages} 页` : "", drafts ? `${drafts} 份团队草案` : "", tasks ? `${tasks} 个任务` : ""].filter(Boolean).join("、");
-    return <li key={session.session_ref} data-session={session.session_ref}>
-      <div><strong>{session.title}</strong>
+    return <li key={session.session_ref} className="oc-object-row" data-session={session.session_ref}>
+      <div className="oc-object-row__main"><strong>{session.title}</strong>
         <small>{session.summary}{made ? ` · ${session.status === "archived" ? "产出" : "将产出"} ${made}` : ""}</small></div>
-      <span>{whenLabel(session.session_at || session.created_at)}</span>
-      <span>{session.project ?? "—"}</span>
-      <span className="oc-agent-status" data-tone={STATUS_TONE[session.status]}>{session.status_label}</span>
+      <small>{whenLabel(session.session_at || session.created_at)}</small>
+      <small>{session.project ? <a href={projectLink(session.project)} onClick={(event) => { event.preventDefault(); onNavigate(projectLink(session.project!)); }}>{session.project}</a> : "—"}</small>
+      <span className="oc-status oc-agent-status" data-tone={STATUS_TONE[session.status]}>{session.status_label}</span>
     </li>;
   })}</ol>;
 }
@@ -311,9 +319,9 @@ function SelfDescription({ clientId }: { readonly clientId: string }) {
   </dl>;
 }
 
-function AgentObject({ agent, sessions, pending, onDisconnect, note }: {
+function AgentObject({ agent, sessions, pending, onDisconnect, note, onNavigate }: {
   readonly agent: DispatchAgent; readonly sessions: readonly AgentSession[]; readonly pending: boolean;
-  readonly onDisconnect: () => void; readonly note: string;
+  readonly onDisconnect: () => void; readonly note: string; readonly onNavigate: (href: string) => void;
 }) {
   const clientId = agent.client_id ?? sessions.find((session) => session.agent?.client_id)?.agent?.client_id ?? "";
   const self = useQuery({
@@ -323,20 +331,20 @@ function AgentObject({ agent, sessions, pending, onDisconnect, note }: {
   const waiting = unregistered(agent);
   const names = useKindNames();
   const [confirming, setConfirming] = useState(false);
-  return <article className="oc-agent-object" aria-labelledby="agent-object-title">
-    <header className="oc-agent-object__head">
-      <div className="oc-agent-object__title">
-        <i aria-hidden>{(agent.label || agent.agent).slice(0, 1).toUpperCase()}</i>
+  return <article className="oc-object oc-agent-object" aria-labelledby="agent-object-title">
+    <header className="oc-object__head">
+      <div className="oc-object__title">
         <h1 id="agent-object-title" tabIndex={-1} data-restoration-key="surface-title">{agent.label || agent.agent}</h1>
-        <span className="oc-agent-chip" data-state={agent.state}>{waiting ? "已连接" : reachabilityLabel(agent.state)}</span>
+        <span className="oc-status" data-tone={agentState(agent).tone ? "idle" : "ok"}>{agentState(agent).label}</span>
       </div>
-      <dl className="oc-agent-facts">
+      <dl className="oc-object__facts oc-agent-facts">
         <div><dt>种类</dt><dd>{kindLabel(agent, names)}</dd></div>
         <div><dt>所在电脑</dt><dd>{agent.machine_label ?? agent.machine ?? "—"}</dd></div>
         <div><dt>最近调用</dt><dd>{idleLabel(agent)}</dd></div>
         <div><dt>领任务</dt><dd>{takesWork(agent)}</dd></div>
         {waiting ? <div><dt>允许连接</dt><dd>{instantLabel(agent.connected_at)}</dd></div>
-          : <div><dt>服务的项目</dt><dd>{agent.projects.length ? agent.projects.join("、") : "全部可见项目"}</dd></div>}
+          : <div><dt>服务的项目</dt><dd>{agent.projects.length ? agent.projects.map((slug, index) => <Fragment key={slug}>{index ? "、" : ""}
+            <a href={projectLink(slug)} onClick={(event) => { event.preventDefault(); onNavigate(projectLink(slug)); }}>{slug}</a></Fragment>) : "全部可见项目"}</dd></div>}
       </dl>
       {waiting ? <div className="oc-resource-muted">
         {confirming
@@ -350,11 +358,11 @@ function AgentObject({ agent, sessions, pending, onDisconnect, note }: {
           ? (agent.state === "on_call" ? "它所在的电脑正在托管，有任务时会自己领取并推进。" : "它所在的电脑当前没有在托管；恢复之前，任务需要你来推进。")
           : "有任务要它做时，在这个 Agent 里说“去 OC 领任务”。OC 不会叫醒它，它也不需要为 OC 设置定时任务。"}</p>}
     </header>
-    <section className="oc-agent-section" aria-labelledby="agent-sessions-title">
+    <section className="oc-object__section oc-agent-section" aria-labelledby="agent-sessions-title">
       <h2 id="agent-sessions-title">会话 <small>OC 只保存概括和提炼出的资料，不保存对话全文</small></h2>
-      <SessionRows sessions={sessions} pending={pending} />
+      <SessionRows sessions={sessions} pending={pending} onNavigate={onNavigate} />
     </section>
-    <section className="oc-agent-section" aria-labelledby="agent-self-title">
+    <section className="oc-object__section oc-agent-section" aria-labelledby="agent-self-title">
       <h2 id="agent-self-title">自述 <small>{self.data?.modified_at ? `它上次盘点时自己报告的 · ${whenLabel(self.data.modified_at)}` : "它盘点时自己报告的"}</small></h2>
       <SelfDescription clientId={clientId} />
     </section>
@@ -402,6 +410,7 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
   const selected = connect ? undefined : agents.find((row) => row.agent_key === route.params.agent);
   const key = connect ? "" : route.params.agent ?? "";
   const target: ActionTarget | undefined = key ? { kind: "agent", id: key, title: selected ? selected.label || selected.agent : key } : undefined;
+  useReportView(selected ? `agent://${selected.agent_key}` : null);
   const all = sessions.data?.sessions ?? [];
 
   const queryClient = useQueryClient();
@@ -479,7 +488,7 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
   const object = connect && !key ? <ConnectPanel agents={agents} onNavigate={onNavigate} />
     : !key ? null
     : selected ? <AgentObject agent={selected} sessions={all.filter((session) => belongs(session, selected))} pending={sessions.isPending}
-      onDisconnect={() => { void disconnectSelected(); }} note={disconnectNote} />
+      onDisconnect={() => { void disconnectSelected(); }} note={disconnectNote} onNavigate={onNavigate} />
     : dispatch.isPending ? <Skeleton variant="page" label="正在读取 Agent" />
     : <div className="oc-agent-state" role="alert"><p>找不到这个 Agent，它的连接可能已被撤销。</p>
       <button type="button" onClick={() => onNavigate(CONNECTED_HREF)}>回到全部 Agent</button></div>;

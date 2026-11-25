@@ -233,9 +233,9 @@
 .oc-card__head { display: flex; min-width: 0; align-items: center; gap: 10px; }
 .oc-card__avatar { display: grid; width: 30px; height: 30px; flex: none; place-items: center; border-radius: var(--oc-radius-large); color: var(--oc-color-steel); background: var(--oc-color-chip); font-size: var(--oc-font-size-body); font-weight: 600; }
 .oc-card__title { min-width: 0; flex: 1; overflow: hidden; font-size: var(--oc-font-size-reading); font-weight: 600; letter-spacing: -.005em; text-overflow: ellipsis; white-space: nowrap; }
-.oc-card__state, .oc-card__mark { display: inline-flex; height: 18px; flex: none; align-items: center; padding: 0 7px; border-radius: 9px; color: var(--oc-color-steel); background: var(--oc-color-chip); font-size: var(--oc-font-size-utility); font-weight: 400; white-space: nowrap; }
-.oc-card__state[data-tone="attention"], .oc-card__mark { color: var(--oc-color-attention); background: var(--oc-color-attention-soft); box-shadow: inset 0 0 0 1px var(--oc-color-attention-line); }
-.oc-card__state[data-tone="muted"] { color: var(--oc-color-muted); background: transparent; box-shadow: inset 0 0 0 1px var(--oc-color-line-strong); }
+/* The card's state is the shared dot and word (.oc-status); the mark is what waits on you. */
+.oc-card__state { flex: none; }
+.oc-card__mark { display: inline-flex; height: 18px; flex: none; align-items: center; padding: 0 7px; border-radius: 9px; color: var(--oc-color-attention); background: var(--oc-color-attention-soft); box-shadow: inset 0 0 0 1px var(--oc-color-attention-line); font-size: var(--oc-font-size-utility); font-weight: 400; white-space: nowrap; }
 .oc-card__summary { display: -webkit-box; margin-top: 8px; overflow: hidden; color: var(--oc-color-steel); font-size: var(--oc-font-size-body); line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .oc-card__trace { display: flex; min-width: 0; align-items: center; gap: 8px; margin-top: auto; padding-top: 11px; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); white-space: nowrap; }
 .oc-card__trace > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -312,3 +312,94 @@
   .oc-collection { padding: 16px; }
   .oc-collection__grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ==== The object beside the explorer: one anatomy for 项目、团队、Agent、工作 ====
+ * The four pages say different things but are read the same way: a title with its
+ * state (a dot and a word), the facts in one line of label-over-value, then
+ * sections whose heading is a quiet label. A reference to another object is a link;
+ * a list of things is one box with divided rows; a row that does something
+ * answers the pointer the same way on every page and as the tree does (hover: a
+ * light selected; current: selected; keyboard: the focus ring inside the row). */
+.oc-object { display: grid; align-content: start; }
+.oc-object__head { display: grid; gap: var(--oc-space-3); padding: var(--oc-space-5) var(--oc-space-6) var(--oc-space-4); border-bottom: 1px solid var(--oc-color-line); }
+.oc-object__head > p, .oc-object__head > div > p { margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
+.oc-object__title { display: flex; flex-wrap: wrap; gap: var(--oc-space-3); align-items: center; }
+.oc-object__title h1 { margin: 0; font-size: var(--oc-font-size-display); font-weight: 600; letter-spacing: -.015em; outline: none; }
+.oc-object__title small { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-object__facts { display: flex; flex-wrap: wrap; gap: var(--oc-space-3) var(--oc-space-6); margin: 0; font-size: var(--oc-font-size-body); }
+.oc-object__facts > div { max-width: 28rem; }
+.oc-object__facts dt { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-object__facts dd { margin: 2px 0 0; white-space: pre-wrap; }
+.oc-object__facts dd small { margin-left: var(--oc-space-2); color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+
+/* A reference to another object: the trace colour, a light underline that firms up on hover. */
+.oc-object a:not(.oc-object-row) {
+  border-radius: 2px; color: var(--oc-color-trace); text-decoration: underline; text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--oc-color-trace) 35%, transparent); text-underline-offset: 3px;
+  transition: text-decoration-color var(--oc-motion-trace);
+}
+.oc-object a:not(.oc-object-row):hover { text-decoration-color: currentColor; }
+.oc-object a:not(.oc-object-row):focus-visible { outline: 2px solid var(--oc-color-focus); outline-offset: 2px; }
+
+/* State: a dot and a word. Tone: ok (green), attention (amber, the word too), idle (grey). */
+.oc-status {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent;
+  color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); font-weight: 400; white-space: nowrap;
+}
+.oc-status::before { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--oc-status-dot, var(--oc-color-line-strong)); content: ""; }
+.oc-status[data-tone="ok"] { --oc-status-dot: var(--oc-color-success); }
+.oc-status[data-tone="active"] { --oc-status-dot: var(--oc-color-trace); }
+.oc-status[data-tone="attention"] { --oc-status-dot: var(--oc-color-attention); color: var(--oc-color-attention); }
+
+.oc-object__section { display: grid; gap: var(--oc-space-3); padding: var(--oc-space-4) var(--oc-space-6); outline: none; }
+.oc-object__section > h2, .oc-object__section > header > h2 {
+  display: flex; flex-wrap: wrap; gap: var(--oc-space-2); align-items: baseline; margin: 0;
+  color: var(--oc-color-steel); font-size: var(--oc-font-size-body); font-weight: 600;
+}
+.oc-object__section h2 small { color: var(--oc-color-muted); font-size: var(--oc-font-size-meta); font-weight: 400; }
+.oc-object__section > header { display: flex; flex-wrap: wrap; gap: var(--oc-space-3); align-items: center; min-height: 30px; }
+.oc-object__section > header > :last-child:not(h2) { margin-left: auto; }
+.oc-object__section > p { margin: 0; }
+.oc-object__section dl { display: flex; flex-wrap: wrap; gap: var(--oc-space-3) var(--oc-space-6); margin: 0; font-size: var(--oc-font-size-body); }
+.oc-object__section dl > div { flex: 1 1 16rem; }
+.oc-object__section dl dt { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-object__section dl dd { margin: 2px 0 0; white-space: pre-wrap; }
+
+/* A list of things: one box, divided rows. */
+.oc-object-list {
+  display: grid; margin: 0; padding: 0; overflow: hidden; list-style: none;
+  border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large); background: var(--oc-color-instrument);
+}
+/* Also when the row itself is the item (its own border is reset below). */
+.oc-object-list > * + *, .oc-object-list > .oc-object-row + .oc-object-row { border-top: 1px solid var(--oc-color-line); }
+.oc-object-row {
+  display: flex; width: 100%; min-height: 44px; align-items: center; gap: var(--oc-space-3); margin: 0; padding: 8px var(--oc-space-4);
+  border: 0; border-radius: 0; color: var(--oc-color-graphite); background: transparent;
+  font: inherit; font-size: var(--oc-font-size-body); font-weight: 400; text-align: left; text-decoration: none;
+}
+.oc-object-row > svg { flex: none; color: var(--oc-color-muted); }
+.oc-object-row__main { display: grid; min-width: 0; flex: 1; gap: 2px; }
+.oc-object-row__main > strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.oc-object-row small, .oc-object-row__end { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-object-row__end { flex: none; margin-left: auto; white-space: nowrap; }
+/* A row that does something. */
+:is(button, a, summary).oc-object-row { cursor: pointer; transition: background-color var(--oc-motion-trace); }
+/* The same hover as the explorer tree's rows. */
+:is(button, a, summary).oc-object-row:hover { border: 0; color: var(--oc-color-graphite); background: color-mix(in srgb, var(--oc-color-selected) 60%, transparent); }
+:is(button, a, summary).oc-object-row[aria-current="true"] { background: var(--oc-color-selected); font-weight: 600; }
+:is(button, a, summary).oc-object-row:focus-visible { outline: 2px solid var(--oc-color-focus); outline-offset: -2px; }
+/* A row that opens in place: the same caret as the tree, turned when open. */
+summary.oc-object-row { list-style: none; }
+summary.oc-object-row::-webkit-details-marker { display: none; }
+summary.oc-object-row::before {
+  width: 6px; height: 6px; flex: none; margin: 0 2px 0 -2px; border-right: 1.5px solid var(--oc-color-muted); border-bottom: 1.5px solid var(--oc-color-muted);
+  content: ""; transform: rotate(-45deg); transition: transform var(--oc-motion-trace);
+}
+details[open] > summary.oc-object-row::before { transform: rotate(45deg); }
+details > .oc-object-row__body { display: grid; gap: var(--oc-space-3); padding: 0 var(--oc-space-4) var(--oc-space-4) calc(var(--oc-space-4) + 18px); }
+details > .oc-object-row__body pre {
+  max-height: 360px; margin: 0; overflow: auto; padding: var(--oc-space-3); border-radius: var(--oc-radius-medium);
+  background: var(--oc-color-canvas); font: var(--oc-font-size-meta)/1.65 var(--oc-font-code); white-space: pre-wrap;
+}
+details > .oc-object-row__body > p { margin: 0; color: var(--oc-color-steel); }
+@media (prefers-reduced-motion: reduce) { .oc-object-row, summary.oc-object-row::before, .oc-object a { transition: none; } }

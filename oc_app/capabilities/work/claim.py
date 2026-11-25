@@ -5,6 +5,7 @@ from __future__ import annotations
 from contexture import Role, Tool
 
 from oc_app.capabilities.access import services
+from contexture.usage import Subjects
 
 
 class RegisterAgent(Tool):
@@ -145,6 +146,10 @@ class ClaimRole(Role):
                 AskHuman(), SubmitTask(), ReleaseTask(),
             ],
         )
+
+# Which business objects each call touches, for the usage ledger (Contexture ADR 026).
+_TASK = Subjects.template("work://task/{task_id}")
+ClaimTask.subjects = _TASK
 
 
 __all__ = ["ClaimRole"]

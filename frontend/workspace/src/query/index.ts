@@ -1,5 +1,7 @@
 export { admissionApi, ApiClient, apiClient, deviceAuthorizationApi, probeApi } from "./api-client";
 export { safeOrigin, serverInfoApi, serverInfoQueries } from "./server-info.api";
+export { usageApi, usageBySubject, usageQueries } from "./usage.api";
+export type { UsagePage, UsageRow } from "./usage.api";
 export type { ServerInfo } from "./server-info.api";
 export type { ApiClientOptions, PrincipalProbe } from "./api-client";
 export { invalidateAfterReceipt, queryClient } from "./client";
@@ -15,9 +17,9 @@ export type { ActionAvailability, ActionIconName as ActionIconId, ResourceModule
 export { planRibbon } from "./views/ribbon-layout";
 export type { RibbonColumn, RibbonGroupPlan, RibbonGroupSize, RibbonItemSize, RibbonMeasure, RibbonPlan } from "./views/ribbon-layout";
 export {
-  agentOnline, heatOf, lastActivityBy, mergeFrozen, rankAgents, rankMembers, rankOrder, rankProjects, updatedPhrase, waitingBy,
+  agentOnline, heatOf, lastActivityBy, mergeFrozen, rankAgents, rankMembers, rankOrder, rankProjects, updatedPhrase, usagePhrase, waitingBy,
 } from "./views/resource-ranking";
-export type { CardRank, Heat } from "./views/resource-ranking";
+export type { CardRank, Heat, UsageFacts } from "./views/resource-ranking";
 export { buildWorkTree, projectRowId, rootRowId } from "./views/work-tree";
 export { agentFacts, memberFacts, projectFacts, taskFacts } from "./views/resource-facts";
 export type { WorkTreeRow } from "./views/work-tree";

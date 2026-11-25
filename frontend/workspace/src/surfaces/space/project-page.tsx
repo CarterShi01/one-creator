@@ -4,14 +4,15 @@ import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
 import type { ProjectDocumentEntry } from "@oc/contract/project-documents";
 import {
-  lastActivityBy, projectFacts, queryKeys, rankProjects, spaceApi, spaceFilesApi, spaceQueries, useAfterPrimary, useSeen, waitingBy, whenLabel,
+  lastActivityBy, projectFacts, queryKeys, rankProjects, spaceApi, spaceFilesApi, spaceQueries, useAfterPrimary, useSeen, usageBySubject,
+  usageQueries, waitingBy, whenLabel,
 } from "@/query";
 import type { ActionTarget } from "@/query";
 import { MAX_RESOURCE_WRITE_BYTES } from "@/query/views/authority";
 import { ComboBox, MarkdownView, Skeleton, isMarkdownPath } from "@/ui";
 import { ActionIcon } from "@/ui/enterprise";
 import { FileDropReview } from "@/ui/patterns/FileDropReview";
-import { CollectionGrid, confirmAndCall, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useResourcePage } from "../resource";
+import { CollectionGrid, confirmAndCall, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useReportView, useResourcePage } from "../resource";
 import type { DirectActionHandler, ExplorerSpec } from "../resource";
 import { displayName, ProjectExplorerTree, relativeRef as relative } from "./project-explorer";
 import "./project-page.css";
@@ -77,16 +78,20 @@ function ProjectWall({ projects, route, loading, failed, onRetry, onNavigate }: 
   const visible = useMemo(() => projects.filter((project) => !tag || project.tags.includes(tag)), [projects, tag]);
   const waiting = useMemo(() => waitingBy(page?.review ?? [], "project"), [page?.review]);
   const last = useMemo(() => lastActivityBy(page?.activity ?? [], "project"), [page?.activity]);
+  // How much each project was used lately, from the usage ledger (Contexture ADR 026).
+  const usageRead = useQuery(usageQueries.byPrefix("project://"));
+  const usage = useMemo(() => usageBySubject(usageRead.data), [usageRead.data]);
   const ranked = useMemo(() => rankProjects(visible.map((project) => ({
     slug: project.slug, status: project.status, waiting: waiting.get(project.slug) ?? 0, last: last.get(project.slug) ?? null,
-  }))), [visible, waiting, last]);
+    usage: usage.get(`project://${project.slug}`),
+  }))), [visible, waiting, last, usage]);
   const bySlug = useMemo(() => new Map(visible.map((project) => [project.slug, project] as const)), [visible]);
   const parents = useMemo(() => new Map(projects.map((project) => [project.slug, project.title] as const)), [projects]);
   if (failed) return <div role="alert" className="oc-project-state"><p>项目暂时读不到：{failed}</p><button type="button" onClick={onRetry}>重新读取</button></div>;
   if (loading) return <div className="oc-collection"><Skeleton variant="cards" label="正在读取项目" rows={6} /></div>;
   if (!projects.length) return <div className="oc-collection"><ResourceEmpty title="还没有项目" /></div>;
   if (!visible.length) return <div className="oc-collection"><p className="oc-resource-muted">没有带「{tag}」标签的项目。</p></div>;
-  return <CollectionGrid memoryKey={`project:${tag}`} order={ranked.order} settled={!loading && Boolean(page)} label="全部项目"
+  return <CollectionGrid memoryKey={`project:${tag}`} order={ranked.order} settled={!loading && Boolean(page) && !usageRead.isPending} label="全部项目"
     heading={<>全部项目<small>需要你决定的在前，其余按最近更新</small></>}
     renderCard={(slug) => {
       const project = bySlug.get(slug)!;
@@ -140,12 +145,12 @@ function ProjectFacts({ project, projects, onNavigate }: {
   const workHref = `/cockpit?${new URLSearchParams({ v: "work", project: project.slug }).toString()}`;
   const parentHref = parent ? `/cockpit?${new URLSearchParams({ v: "projects", obj: `project:${parent.slug}` }).toString()}` : "";
   const count = (value: number | null | undefined) => value == null ? "—" : String(value);
-  return <header className="oc-project-object__head">
-    <div className="oc-project-object__title">
+  return <header className="oc-object__head">
+    <div className="oc-object__title">
       <h1 id="project-object-title" tabIndex={-1} data-restoration-key="surface-title">{project.title}</h1>
-      <span className="oc-project-list__status" data-status={project.status}>{STATUS_LABEL[project.status] ?? project.status}</span>
+      <span className="oc-status" data-tone={project.status === "active" ? "ok" : "idle"}>{STATUS_LABEL[project.status] ?? project.status}</span>
     </div>
-    <dl className="oc-project-facts">
+    <dl className="oc-object__facts oc-project-facts">
       <div><dt>目的</dt><dd>{project.description || "还没有写目的"}</dd></div>
       <div><dt>上级</dt><dd>{parent ? <a href={parentHref} onClick={(event) => { event.preventDefault(); onNavigate(parentHref); }}>{parent.title}</a> : "无"}</dd></div>
       <div><dt>任务</dt><dd><a href={workHref} onClick={(event) => { event.preventDefault(); onNavigate(workHref); }}>
@@ -238,15 +243,15 @@ function FolderListing({ project, path, onOpen, onFolder }: {
   const entries = [...listing.data.entries].sort((a, b) => Number(a.kind === "file") - Number(b.kind === "file")
     || (b.updated_at ?? 0) - (a.updated_at ?? 0));
   if (!entries.length) return <p className="oc-resource-muted">{path ? "这个目录是空的。" : "这个项目还没有资料。Agent 写进来的内容会出现在这里。"}</p>;
-  return <ul className="oc-project-files" aria-label={path ? `「${path.split("/").map(displayName).join(" / ")}」里的内容` : "项目的目录"}>
+  return <ul className="oc-object-list oc-project-files" aria-label={path ? `「${path.split("/").map(displayName).join(" / ")}」里的内容` : "项目的目录"}>
     {entries.map((entry) => {
       const rel = relative(project, entry.ref);
       const folder = entry.kind !== "file";
-      return <li key={entry.ref}><button type="button" data-listing-path={rel} onClick={() => folder ? onFolder(rel) : onOpen(entry)}>
+      return <li key={entry.ref}><button type="button" className="oc-object-row" data-listing-path={rel} onClick={() => folder ? onFolder(rel) : onOpen(entry)}>
         <ActionIcon name={folder ? "folder" : "file-text"} size={15} />
         <span>{displayName(entry.name)}</span>
         {fresh(rel) ? <span className="oc-resource-new">新</span> : null}
-        <small>{updatedLabel(entry.updated_at)}</small>
+        <small className="oc-object-row__end">{updatedLabel(entry.updated_at)}</small>
       </button></li>;
     })}
   </ul>;
@@ -282,9 +287,9 @@ function ProjectContent({ project, route, editable, editing, onEditing, receipt,
     } catch (reason) { setError(failure(reason, "目录没有建成。")); }
   };
   const where = path ? path.split("/").map(displayName).join(" / ") : "";
-  return <section className="oc-project-content" aria-label="内容">
-    <div className="oc-project-content__bar">
-      <span>{where ? <>内容 <small>/ {where}</small></> : "内容"}</span>
+  return <section className="oc-object__section oc-project-content" aria-labelledby="project-content-title">
+    <header className="oc-project-content__bar">
+      <h2 id="project-content-title">内容{where ? <small>/ {where}</small> : null}</h2>
       {writable(path, editable) && !doc ? creating
         ? <form className="oc-project-pages__mkdir" onSubmit={(event) => { void mkdir(event); }}>
           <input aria-label="新目录名" required autoFocus value={folder} onChange={(event) => setFolder(event.target.value)} placeholder={`在「${where}」里新建目录`} />
@@ -292,7 +297,7 @@ function ProjectContent({ project, route, editable, editing, onEditing, receipt,
         </form>
         : <button type="button" className="quiet oc-project-pages__add" onClick={() => setCreating(true)}>＋ 新建目录</button> : null}
       <input type="search" aria-label="在这个项目里搜索" placeholder="在这个项目里搜索" value={query} onChange={(event) => setQuery(event.target.value)} />
-    </div>
+    </header>
     {receipt?.history.length ? <p className="oc-project-undo" role="status">已回收「{receipt.name}」<button type="button" onClick={onRestore}>恢复</button></p> : null}
     {error ? <p role="alert">{error}</p> : null}
     <div className="oc-project-content__page">
@@ -364,6 +369,7 @@ export function ProjectsPage({ route, onNavigate }: {
   const project = slug ? projects.find((item) => item.slug === slug) : undefined;
   const target: ActionTarget | undefined = slug ? { kind: "project", id: slug, title: project?.title ?? slug } : undefined;
   useSeen("project", project ? `project://${project.slug}` : null);
+  useReportView(project ? `project://${project.slug}` : null);
 
   const [editing, setEditing] = useState(false);
   const [receipt, setReceipt] = useState<TrashReceipt | null>(null);
@@ -531,13 +537,13 @@ export function ProjectsPage({ route, onNavigate }: {
     : !project ? index.isPending || detail.isPending ? <Skeleton variant="page" label="正在读取项目" />
       : <div className="oc-project-state" role="alert"><p>找不到这个项目，它可能已被删除或改了名字。</p>
         <button type="button" onClick={() => onNavigate("/cockpit?v=projects")}>回到全部项目</button></div>
-    : <>
+    : <article className="oc-object oc-project-object" aria-labelledby="project-object-title">
       <ProjectFacts project={project} projects={projects} onNavigate={onNavigate} />
       <ProjectContent project={project} route={route} editable={editable} editing={editing} onEditing={setEditing}
         receipt={receipt} onRestore={() => void restore()} onNavigate={onNavigate} />
       <FileDropReview target={`${project.title} / ${uploadDirectory.split("/").map(displayName).join(" / ")}`}
         validate={validFile} onConfirm={upload} />
-    </>;
+    </article>;
 
   return <ResourcePage module="project" primaryPending={index.isPending} target={target} label="项目" facts={facts}
     scope={project?.title ?? (slug || (route.params.tag ? `带「${route.params.tag}」的项目` : "全部项目"))}

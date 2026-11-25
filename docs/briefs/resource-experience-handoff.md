@@ -24,7 +24,13 @@
   三排 108px、范围标识、大小两种尺寸、拆分按钮与做法菜单（菜单底部显示所选做法的原句）、组内「更多」、整组收起、
   悬停卡片（原句、待填的空标出）、复制后浮出的提示、方向键在带子里移动（Tab 进出一次）。
 - **页面模板**：集合态是卡片墙（工作是看板），详情态是「返回箭头 + 只过滤树的搜索 + 树」加对象。
-  卡片墙排序只用已有事实（`query/views/resource-ranking.ts`），一次浏览冻结顺序，每批 24 张，返回时恢复批次、滚动和焦点。
+  卡片墙排序（`query/views/resource-ranking.ts`）：等你处理的在前，其余按使用账本的衰减分、再按最近活动；一次浏览冻结顺序，每批 24 张，返回时恢复批次、滚动和焦点。
+- **使用账本（热度）**：按所有者的意见做成框架能力——Contexture 的 `contexture.usage`（contexture-mcp master `202b414`，框架 ADR 026），
+  OC 的锁文件已升到这个提交。Agent 的 Tool 调用由框架记录（Tool 声明碰到的对象），页面写入由路由声明后记录，
+  打开一个对象由页面上报 `POST /v1/usage/views`；`GET /v1/usage?prefix=` 给页面排序。数据在存储根下 `usage/usage.sqlite`，
+  `OC_USAGE_LEDGER=off` 关闭。设计与出入见 `docs/briefs/usage-ledger-design.md` 第七节。
+- **详情的统一解剖**（所有者在实现中途提出）：`resource.css` 的 `.oc-object*` 与 `.oc-status`，四个对象页共用标题与状态、事实行、小节、框内分行的列表；
+  能点的行悬停、当前、焦点三种反应四页一致且与树一致；卡片上的状态也改成同一个点和词；各页旧的同类样式和不再渲染的侧栏列表样式已删除。
 - **四个页面**：项目（标签筛选；树 = 项目层级 + 当前项目的概况与目录）、团队（来源筛选；树 = 来源分组 + 团队树里的上下级）、
   Agent（两台以上机器有归属时按机器分组，否则平铺）、工作（树 = 项目 → 一件完整工作 → 要先完成的任务）。
 
@@ -40,10 +46,26 @@
 | 6 | 9.6「去领任务」在筛选后写明范围 | 句子未改（它本来就说「去 OC 领一个任务」）；筛选时范围标识仍是「全部工作」，副行写「看板只显示「X」」 | 改句子要改 procedure 与 pin；现在的说法已经是全局 |
 | 7 | 8.1 「查看连接详情」 | 桌面端打开连接设置；网页版去「主机 › 概览」 | 连接页只在桌面端存在 |
 | 8 | — | `account.py` 里登录回调用的 `_request_origin` 没有改成同一个函数 | 它不是 Agent 接入地址；改它会影响登录，本轮不动 |
+| 9 | 5.2「热度以后再考虑」、16「不采集使用数据」 | 做了：使用统计由 Contexture 账本提供，OC 只是应用；规格 5.2、16 与 ADR 0174 第 5 条已改 | 所有者决定这是框架的通用能力 |
+| 10 | 使用账本设计「客户端给后台请求打标」 | HTTP 读取一律不记，只记写入与页面上报的「打开」 | 列表读取不是对每一项的使用；不记读就不必给每个后台请求打标 |
 
 ## 三、开发机上的检查
 
-（实现收尾时填写）
+2026-11-25，开发机（Linux，无头 Chromium）。「master 上同样失败」都在 master `30996cfca` 的干净工作树上复跑确认过。
+
+| 检查 | 结果 |
+|---|---|
+| 工作区单元测试 `frontend/workspace` `npm test` | 147 / 147 |
+| 工作区 `tsc -b`、`npm run lint`；网页 `npm run lint` | 通过 |
+| 网页 UI 合同（actions、layout、smoke、a11y、agent-adapters、setup、managed-team） | 130 通过；setup.spec 第 4、5 条失败，master 上同样失败 |
+| 新的 `ui-contract/object-anatomy.spec.ts`（四页同一解剖、行悬停与树一致、卡片与详情同一状态词） | 2 / 2 |
+| 桌面端 UI 合同（desktop-workspace、management-scope、command-system） | 52 / 53；「离线不冒充可用 Agent」一条 master 上同样失败 |
+| 系统旅程 `bash e2e/run.sh check`（按改动选出 7 条） | J02、J03、J07、J08、J10、J16 通过；J01 失败，master 上同样失败（邀请后的状态提示没出现，与本次无关） |
+| OC 后端：`test_usage_ledger`、`test_graph_*`、`test_http_diagnostics`、`test_public_origin` 等 92 条 | 通过；另有 `test_graph_team` 的「38 个 Profile」一条在 master + 旧 Contexture 上同样失败（实际 34） |
+| `check_oc_app_architecture`、`check_oc_app_contracts`、`check_http_api`、`check_actions`、`check_routing_surface`、`ops/generate_runtime.py --check` | 通过 |
+| Contexture 全量（`contexture-mcp` `202b414`）：pytest、ruff、pyright | 2793 通过；ruff、pyright 0 错误 |
+
+截图：预览分支 `preview/resource-experience` 的 `implemented/`（12 张，含暖黑配色与 1100 宽）。
 
 ## 四、测试机和真机要看的
 
@@ -80,6 +102,12 @@
 3. 浏览中让 Agent 改一个项目：卡片不跳位，顶部出现「排序有更新 · 刷新查看」。
 4. 从别的模块进来（例如从工作进项目）：顺序重新排，不是上次的。
 
+### T3b 四页一致（所有者重点）
+
+1. 依次打开项目、团队成员、Agent、任务：标题字号、状态点、事实行、小节标题、列表框是否一眼看出是同一套。
+2. 鼠标悬停：项目的目录行、团队的做法行、Agent 的会话里的项目链接、任务的协作材料行——悬停色与左侧树一致，键盘 Tab 到行上焦点环在行内。
+3. 四套配色（含深色）下以上都看得清；Windows 与 Mac 的系统字体下事实行不挤。
+
 ### T4 详情树
 
 1. 项目：树里只有项目层级和当前项目的概况与目录；打开很深的一页，祖先目录都展开；树搜索只过滤项目。
@@ -89,12 +117,23 @@
 
 ### T5 系统级旅程
 
-`bash e2e/run.sh check` 会按改动选出 8 条旅程（见第三节）。开发机上跑的结果见第三节；测试机跑一遍完整的 `check --all`。
+`bash e2e/run.sh check` 会按改动选出 7 条旅程（见第三节）。开发机上跑的结果见第三节；测试机跑一遍完整的 `check --all`。
+
+### T6 使用账本（真实实例）
+
+1. 升级后第一次启动：存储根下出现 `usage/usage.sqlite`；`GET /v1/usage?prefix=project://` 返回 `enabled: true`。
+2. 在页面上打开项目 A 三次（间隔超过 10 分钟算三次，10 分钟内只算一次）；回到项目卡片墙（重新进入模块），A 排到没有待决定的项目最前，卡片写「今天打开过」。
+3. 让一个真实 Agent（不是所有者的 Claude 账号）读写项目 B 的资料：B 的 `counts` 里 `write` 增加，`last_actor` 是 `agent`。
+4. 桌面端（`app_session`）打开的记为 `human`，不是 `system`。
+5. `OC_USAGE_LEDGER=off` 重启：接口返回 `enabled: false`，卡片墙照常，只是按最近活动排。
+6. 多进程部署（若有）：两个进程写同一个 SQLite 文件不报锁错误（WAL，批量写入；如有问题记下进程数和错误）。
+7. 托管电脑（`hand` 凭据）跑的任务：任务的使用记为 `agent`。
 
 ## 五、没做的
 
 - 看板列的「等你回答 / 最近活动」排序与卡片说明：需要看板列接口返回租约状态与最近活动时间（服务端改动）。
-- 「最近打开 / 使用次数」一类的热度信号：规格明确不做。
+- 使用账本里人和 Agent 的分开说明（「Agent 本周用了 4 次」）：账本已按 actor 记录、可按 actor 查询，卡片说明暂时合在一起写。
+- Space 文件夹导入/导出、看板拖动以外的少数写入没有声明对象，不进账本（不影响排序正确性，只少计）。
 - 三类卡片墙的服务端分页：现在一次读全量、前端分批显示；规格 6.1 写了什么时候再改。
 - 除 `team/organize` 外的其他做法：每加一种都要先改 procedure。
 - `account.py` 的 `_request_origin` 统一（第二节第 8 条）。

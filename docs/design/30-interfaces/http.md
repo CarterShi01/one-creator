@@ -20,7 +20,7 @@ HTTP 和 MCP 是同一 [Application](../glossary.md#application) 的平级入口
 `ModuleRouteHttpApplication` 匹配精确路径，认证后解析 GET query 或 POST JSON，
 通过 `execute_operation` 绑定请求 [principal](../glossary.md#principal)，再调用模块。
 
-Account、OAuth、Session、Distribution、收件箱（`/v1/messages`）、推送设置（`/v1/notifications/*`）、Space 和部分查询
+Account、OAuth、Session、Distribution、收件箱（`/v1/messages`）、推送设置（`/v1/notifications/*`）、Space、使用账本（`/v1/usage`）和部分查询
 由专用控制器处理，因此 `routes.py` 不是全部 HTTP 路径清单。
 `path_owner` 明确 Account、OAuth、Distribution 的路径前缀归属；
 公开 gateway 另以 `public_surface.py` 定义准许透传的机器入口。
@@ -48,6 +48,7 @@ Account、OAuth、Session、Distribution、收件箱（`/v1/messages`）、推�
 | `/v1/messages` | 个人消息及专用处置子路径 | 收件箱控制器（Automation 的 inbox） |
 | `/v1/resident/*` | GET Agent 上报的 Provider、定时定义与运行 | `resident_api`（Automation 的 reports） |
 | `/v1/receipts` | GET 业务与安全回执；没有写入路由，回执由 owner 在用例里写 | `audit_api` |
+| `/v1/usage`、`/v1/usage/views` | GET 某前缀下对象的使用（1/3/7/30 天读写次数、最后读写时间、排序用衰减分）；POST 页面上报一个人打开了哪些对象（≤ 8 个，带 `X-Contexture-Intent: background` 的不记）。写入路由在 `ROUTE_SUBJECTS` 声明碰到的对象，成功后进同一本账 | 使用账本控制器（`oc_app/platform/usage.py`，Contexture 的 `contexture.usage`） |
 
 表中通配写法仅概括一组显式路径，不表示服务器接受任意后缀或操作。
 完整 method/path 以代码为准。Human [Task Context](../glossary.md#task-context)

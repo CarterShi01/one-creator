@@ -8,6 +8,7 @@ from oc_app.modules.project.api import ProjectAPI
 from .actions import action_skills
 from .knowledge_role import ProjectResourceRole
 from .type_role import ProjectTypesRole
+from contexture.usage import Subjects
 
 
 def _api(tool: Tool) -> ProjectAPI:
@@ -95,3 +96,10 @@ class ProjectRole(Role):
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),
                                 TransitionProject("resume-project", "active", "Resume a paused Project."),
                                 TransitionProject("archive-project", "archived", "Archive an active or paused Project.")])
+
+# Which business objects each call touches, for the usage ledger (Contexture ADR 026).
+_PROJECT = Subjects.template("project://{slug}")
+GetProject.subjects = _PROJECT
+UpdateProject.subjects = _PROJECT
+TransitionProject.subjects = _PROJECT
+CreateProject.subjects = _PROJECT

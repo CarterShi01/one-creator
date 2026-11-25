@@ -8,6 +8,7 @@ from .actions import action_skills
 from .claim import ClaimRole
 from .execution import RootTaskExecutionRole, TaskContextRole, TaskExecutionRole
 from .planning_role import PlanningRole
+from contexture.usage import Subjects
 
 
 class ListTasks(Tool):
@@ -242,6 +243,20 @@ class WorkRole(Role):
                 AnswerTaskQuestion(), DispatchStatus(), SetDispatchPause(),
             ],
         )
+
+# Which business objects each call touches, for the usage ledger (Contexture ADR 026).
+_TASK = Subjects.template("work://task/{task_id}")
+GetTask.subjects = _TASK
+UpdateTask.subjects = _TASK
+MoveTask.subjects = _TASK
+ArchiveTask.subjects = _TASK
+AddComment.subjects = _TASK
+ListComments.subjects = _TASK
+AddDependency.subjects = _TASK
+RemoveDependency.subjects = _TASK
+TaskLease.subjects = _TASK
+ControlTask.subjects = _TASK
+AnswerTaskQuestion.subjects = _TASK
 
 
 __all__ = ["WorkRole"]

@@ -54,9 +54,22 @@ export function setupContractV3(origin: string) {
   };
 }
 
+/** `GET /v1/usage` rows: a project opened today and used this week. */
+export const usageFixture = [
+  { subject: "project://algorithm_practice", last_read_at: new Date().toISOString(), last_write_at: null, last_actor: "human",
+    counts: { "1d": { read: 1, write: 0 }, "3d": { read: 3, write: 0 }, "7d": { read: 5, write: 0 }, "30d": { read: 9, write: 1 } }, score: 4.2 },
+];
+
 export async function mockProbeApi(page: Page) {
   await page.route("**/v1/changes", (route) => route.fulfill({ status: 503, json: { detail: "UI fixture uses degraded realtime" } }));
   await page.route("**/v1/attention", (route) => route.fulfill({ json: quietAttentionFixture }));
+  // The usage ledger (Contexture ADR 026): what was opened and written lately; opening an object reports a view.
+  await page.route((url) => url.pathname === "/v1/usage", (route) => {
+    const prefix = new URL(route.request().url()).searchParams.get("prefix") ?? "";
+    return route.fulfill({ json: { schema: "oc.usage/1", enabled: true, prefix,
+      subjects: usageFixture.filter((row) => row.subject.startsWith(prefix)) } });
+  });
+  await page.route((url) => url.pathname === "/v1/usage/views", (route) => route.fulfill({ status: 202, json: { ok: true } }));
   // The ribbon reads the whole catalog (`kind=all`); older callers get the Agent actions only.
   await page.route((url) => url.pathname === "/v1/actions", (route) => {
     const url = new URL(route.request().url());

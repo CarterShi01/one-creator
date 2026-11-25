@@ -26,7 +26,7 @@ test("J07 Founder 在团队名册里找到成员的做法，并看到待决定�
       await expect(page).toHaveURL(/v=team&obj=role%3Aarchitect/);
       await expect(page.getByRole("link", { name: "返回全部团队" })).toBeVisible();
       await expect(page.getByRole("heading", { level: 1, name: "architect" })).toBeVisible();
-      await expect(page.locator(".oc-team-chip")).toHaveText("内置");
+      await expect(page.locator(".oc-team-object .oc-object__title .oc-status")).toHaveText("内置");
       await checkpoint(page, testInfo, timeline, {
         case_id: "C064", step: "team-member-located", visible: "首屏按来源筛到「内置」，打开 architect 的卡片，详情标明它是内置成员，左上有返回全部团队",
         authority: { role: "architect", origin: "builtin", read: "GET /v1/team/roster" }, founder_review: "分组、搜索和成员详情是否构成清楚的发现路径",
@@ -34,7 +34,7 @@ test("J07 Founder 在团队名册里找到成员的做法，并看到待决定�
       const skill = page.locator(".oc-team-capability").filter({ hasText: "write-design-doc" });
       await expect(skill).toBeVisible();
       await skill.locator("summary").click();
-      await expect(skill.locator("summary span").first()).toHaveText("做法");
+      await expect(skill.locator("summary .oc-object-row__end")).toHaveText("做法");
       await expect(skill).toHaveAttribute("open", "");
       await enter(page, page.url(), "architect");
       await expect(page.locator(".oc-team-capability").filter({ hasText: "write-design-doc" })).toBeVisible();

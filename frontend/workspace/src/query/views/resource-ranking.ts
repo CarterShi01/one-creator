@@ -1,10 +1,11 @@
 /**
  * The order of a resource's first screen (resource-experience spec 5).
  *
- * Two layers, from facts the page already reads — nothing is tracked for the
- * sake of ranking: what needs the person comes first, the rest by most recent
- * activity. Ties fall back to the object id, so the same data always gives the
- * same order. Each card also gets one plain line saying why it is where it is
+ * Two layers: what needs the person comes first; the rest by how much it was
+ * used lately (the usage ledger's decaying score, Contexture ADR 026), then by
+ * most recent activity. Without a ledger (switched off, an older server) the
+ * score is zero everywhere and the order falls back to recent activity alone.
+ * Ties fall back to the object id, so the same data always gives the same order. Each card also gets one plain line saying why it is where it is
  * and a heat for its activity trace; no score is ever shown.
  *
  * The order is frozen for one visit (`mergeFrozen`): refreshed data updates
@@ -14,6 +15,14 @@ import type { ActivityEntry } from "./resource-activity";
 import { whenLabel } from "./resource-activity";
 import type { ReviewItem } from "./resource-review";
 
+/** One subject's usage, as `GET /v1/usage` reports it (query/usage.api.ts). */
+export interface UsageFacts {
+  readonly last_read_at: string | null;
+  readonly last_write_at: string | null;
+  readonly counts: Readonly<Record<string, { readonly read: number; readonly write: number }>>;
+  readonly score: number;
+}
+
 export interface RankInput {
   readonly id: string;
   /** How many things wait for the person on this object; > 0 puts it in the first layer. */
@@ -22,6 +31,8 @@ export interface RankInput {
   readonly tier?: number;
   /** ISO time of the most recent activity, or null. */
   readonly last: string | null;
+  /** Recent use (decaying score); higher first within a layer and tier. */
+  readonly score?: number;
 }
 
 export type Heat = "hot" | "warm" | "cold";
@@ -45,13 +56,15 @@ export function rankOrder(rows: readonly RankInput[]): readonly string[] {
   return [...rows].sort((a, b) =>
     Number(b.need > 0) - Number(a.need > 0)
     || (a.tier ?? 0) - (b.tier ?? 0)
+    || (b.score ?? 0) - (a.score ?? 0)
     || time(b.last) - time(a.last)
     || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((row) => row.id);
 }
 
-/** Hot when something waits; warm with activity in the last three days; otherwise cold. */
-export function heatOf(row: Pick<RankInput, "need" | "last">, now: Date = new Date()): Heat {
+/** Hot when something waits; warm when used or active in the last three days; otherwise cold. */
+export function heatOf(row: Pick<RankInput, "need" | "last" | "score">, now: Date = new Date()): Heat {
   if (row.need > 0) return "hot";
+  if ((row.score ?? 0) >= 1) return "warm";
   const last = time(row.last);
   return Number.isFinite(last) && now.getTime() - last < 3 * 86_400_000 ? "warm" : "cold";
 }
@@ -105,23 +118,44 @@ export function updatedPhrase(at: string | null, now: Date = new Date()): string
 
 const join = (...parts: readonly string[]) => parts.filter(Boolean).join(" · ");
 
+/** The newer of two ISO times (either may be missing). */
+function newer(a: string | null | undefined, b: string | null | undefined): string | null {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  return time(a) >= time(b) ? a : b;
+}
+
+/** 「今天打开过」「本周 5 次」 from the ledger; nothing without it. */
+export function usagePhrase(usage: UsageFacts | undefined, now: Date = new Date()): string {
+  if (!usage) return "";
+  const week = usage.counts["7d"];
+  const total = week ? week.read + week.write : 0;
+  const opened = usage.last_read_at ? whenLabel(usage.last_read_at, now) : "";
+  const openedToday = opened === "刚刚" || opened.startsWith("今天");
+  return join(openedToday ? "今天打开过" : "", total >= 2 ? `本周 ${total} 次` : "");
+}
+
 export interface ProjectRankInput {
   readonly slug: string;
   readonly status: "active" | "paused" | "archived";
   readonly waiting: number;
   readonly last: string | null;
+  /** `project://<slug>` in the usage ledger, when there is one. */
+  readonly usage?: UsageFacts | undefined;
 }
 
 export function rankProjects(rows: readonly ProjectRankInput[], now: Date = new Date()): {
   readonly order: readonly string[]; readonly ranks: ReadonlyMap<string, CardRank>;
 } {
   const tier = { active: 0, paused: 1, archived: 2 } as const;
-  const inputs = rows.map((row) => ({ id: row.slug, need: row.waiting, tier: tier[row.status] ?? 1, last: row.last }));
+  const inputs = rows.map((row) => ({ id: row.slug, need: row.waiting, tier: tier[row.status] ?? 1,
+    last: newer(row.last, row.usage?.last_write_at), score: row.usage?.score ?? 0 }));
   const ranks = new Map<string, CardRank>();
   for (const row of rows) {
-    const reason = join(row.waiting ? `${row.waiting} 项待决定` : "", updatedPhrase(row.last, now),
+    const last = newer(row.last, row.usage?.last_write_at);
+    const reason = join(row.waiting ? `${row.waiting} 项待决定` : "", usagePhrase(row.usage, now), updatedPhrase(last, now),
       row.status === "paused" ? "已暂停" : row.status === "archived" ? "已归档" : "");
-    ranks.set(row.slug, { id: row.slug, heat: heatOf({ need: row.waiting, last: row.last }, now),
+    ranks.set(row.slug, { id: row.slug, heat: heatOf({ need: row.waiting, last, score: row.usage?.score ?? 0 }, now),
       reason: reason || "还没有动静", ...(row.waiting ? { mark: "待决定" } : {}) });
   }
   return { order: rankOrder(inputs), ranks };
@@ -133,17 +167,21 @@ export interface MemberRankInput {
   /** Team drafts waiting on this member. */
   readonly drafts: number;
   readonly last: string | null;
+  /** `team://role/<name>` in the usage ledger, when there is one. */
+  readonly usage?: UsageFacts | undefined;
 }
 
 export function rankMembers(rows: readonly MemberRankInput[], now: Date = new Date()): {
   readonly order: readonly string[]; readonly ranks: ReadonlyMap<string, CardRank>;
 } {
-  const inputs = rows.map((row) => ({ id: row.name, need: row.drafts + Number(row.candidate), last: row.last }));
+  const inputs = rows.map((row) => ({ id: row.name, need: row.drafts + Number(row.candidate),
+    last: newer(row.last, row.usage?.last_write_at), score: row.usage?.score ?? 0 }));
   const ranks = new Map<string, CardRank>();
   for (const row of rows) {
     const need = row.drafts + Number(row.candidate);
-    const reason = join(row.candidate ? "等你接纳" : "", row.drafts ? `${row.drafts} 份草案待审` : "", updatedPhrase(row.last, now));
-    ranks.set(row.name, { id: row.name, heat: heatOf({ need, last: row.last }, now), reason: reason || "最近没有改动",
+    const last = newer(row.last, row.usage?.last_write_at);
+    const reason = join(row.candidate ? "等你接纳" : "", row.drafts ? `${row.drafts} 份草案待审` : "", usagePhrase(row.usage, now), updatedPhrase(last, now));
+    ranks.set(row.name, { id: row.name, heat: heatOf({ need, last, score: row.usage?.score ?? 0 }, now), reason: reason || "最近没有改动",
       // A candidate's card already says 培养中; only a draft earns a mark.
       ...(row.drafts && !row.candidate ? { mark: "待审" } : {}) });
   }
