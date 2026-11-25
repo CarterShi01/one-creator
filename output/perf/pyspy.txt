@@ -1,0 +1,1341 @@
+# py-spy dumps for the running oc-app process
+# pid: 2857582
+# command: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+# py-spy: /home/claude-user/.local/bin/py-spy
+# requested dumps: 20
+# requested interval seconds: 1
+
+===== dump 01/20 at 2026-11-25T17:51:29+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    ProxyHeadersMiddleware.__call__ (uvicorn/middleware/proxy_headers.py:63)
+    RequestResponseCycle.run_asgi (uvicorn/protocols/http/h11_impl.py:416)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 02/20 at 2026-11-25T17:51:30+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _AsyncGeneratorContextManager.__aenter__ (contextlib.py:210)
+    _AsyncGeneratorContextManager.__aenter__ (contextlib.py:210)
+    ProxyHeadersMiddleware.__call__ (uvicorn/middleware/proxy_headers.py:63)
+    RequestResponseCycle.run_asgi (uvicorn/protocols/http/h11_impl.py:416)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 03/20 at 2026-11-25T17:51:31+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active+gil): "MainThread"
+    findall (re/__init__.py:217)
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    ProxyHeadersMiddleware.__call__ (uvicorn/middleware/proxy_headers.py:63)
+    RequestResponseCycle.run_asgi (uvicorn/protocols/http/h11_impl.py:416)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 04/20 at 2026-11-25T17:51:32+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active+gil): "MainThread"
+    urljoin (urllib/parse.py:606)
+    Resolver.lookup (referencing/_core.py:680)
+    create.<locals>.Validator._validate_reference (jsonschema/validators.py:462)
+    ref (jsonschema/_keywords.py:275)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    allOf (jsonschema/_keywords.py:334)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    dynamicRef (jsonschema/_keywords.py:279)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    items (jsonschema/_keywords.py:78)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    ref (jsonschema/_keywords.py:275)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    properties (jsonschema/_keywords.py:296)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    ref (jsonschema/_keywords.py:275)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    allOf (jsonschema/_keywords.py:334)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    dynamicRef (jsonschema/_keywords.py:279)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    additionalProperties (jsonschema/_keywords.py:44)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    properties (jsonschema/_keywords.py:296)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    ref (jsonschema/_keywords.py:275)
+    create.<locals>.Validator.descend (jsonschema/validators.py:431)
+    allOf (jsonschema/_keywords.py:334)
+    create.<locals>.Validator.iter_errors (jsonschema/validators.py:383)
+    create.<locals>.Validator.check_schema (jsonschema/validators.py:315)
+    _AsyncGeneratorContextManager.__aenter__ (contextlib.py:210)
+    FuncMetadata.call_fn (mcp/server/mcpserver/utilities/func_metadata.py:163)
+    Tool.run (mcp/server/mcpserver/tools/base.py:176)
+    ToolManager.call_tool (mcp/server/mcpserver/tools/tool_manager.py:87)
+    MCPServer.call_tool (mcp/server/mcpserver/server.py:533)
+    MCPServer._handle_call_tool (mcp/server/mcpserver/server.py:427)
+    ServerRunner._on_request.<locals>._inner (mcp/server/runner.py:217)
+    RequestStateBoundary.__call__ (mcp/server/request_state.py:361)
+    OpenTelemetryMiddleware.__call__ (mcp/server/_otel.py:44)
+    ServerRunner._on_request (mcp/server/runner.py:230)
+    JSONRPCDispatcher._handle_request (mcp/shared/jsonrpc_dispatcher.py:720)
+    TaskHandle._run_coro (anyio/_core/_tasks.py:275)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (active): "asyncio_0"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _WorkItem.run (concurrent/futures/thread.py:59)
+    _worker (concurrent/futures/thread.py:93)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 05/20 at 2026-11-25T17:51:33+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Error: Failed to get stack traces
+
+Caused by:
+    0: Failed to call get_stack_trace for thread 134359086434112
+    1: Failed to copy PyCodeObject
+    2: Bad address (os error 14)
+    3: Bad address (os error 14)
+[exit code: 1]
+
+===== dump 06/20 at 2026-11-25T17:51:34+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active+gil): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    FuncMetadata.call_fn (mcp/server/mcpserver/utilities/func_metadata.py:163)
+    Tool.run (mcp/server/mcpserver/tools/base.py:176)
+    ToolManager.call_tool (mcp/server/mcpserver/tools/tool_manager.py:87)
+    MCPServer.call_tool (mcp/server/mcpserver/server.py:533)
+    MCPServer._handle_call_tool (mcp/server/mcpserver/server.py:427)
+    ServerRunner._on_request.<locals>._inner (mcp/server/runner.py:217)
+    RequestStateBoundary.__call__ (mcp/server/request_state.py:361)
+    OpenTelemetryMiddleware.__call__ (mcp/server/_otel.py:44)
+    ServerRunner._on_request (mcp/server/runner.py:230)
+    JSONRPCDispatcher._handle_request (mcp/shared/jsonrpc_dispatcher.py:720)
+    TaskHandle._run_coro (anyio/_core/_tasks.py:275)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _WorkItem.run (concurrent/futures/thread.py:59)
+    _worker (concurrent/futures/thread.py:93)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 07/20 at 2026-11-25T17:51:35+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    FuncMetadata.call_fn (mcp/server/mcpserver/utilities/func_metadata.py:163)
+    Tool.run (mcp/server/mcpserver/tools/base.py:176)
+    FuncMetadata.call_fn (mcp/server/mcpserver/utilities/func_metadata.py:163)
+    Tool.run (mcp/server/mcpserver/tools/base.py:176)
+    ToolManager.call_tool (mcp/server/mcpserver/tools/tool_manager.py:87)
+    MCPServer.call_tool (mcp/server/mcpserver/server.py:533)
+    MCPServer._handle_call_tool (mcp/server/mcpserver/server.py:427)
+    ServerRunner._on_request.<locals>._inner (mcp/server/runner.py:217)
+    RequestStateBoundary.__call__ (mcp/server/request_state.py:361)
+    OpenTelemetryMiddleware.__call__ (mcp/server/_otel.py:44)
+    ServerRunner._on_request (mcp/server/runner.py:230)
+    JSONRPCDispatcher._handle_request (mcp/shared/jsonrpc_dispatcher.py:720)
+    TaskHandle._run_coro (anyio/_core/_tasks.py:275)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 08/20 at 2026-11-25T17:51:36+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    FuncMetadata.call_fn (mcp/server/mcpserver/utilities/func_metadata.py:163)
+    Tool.run (mcp/server/mcpserver/tools/base.py:176)
+    FuncMetadata.call_fn (mcp/server/mcpserver/utilities/func_metadata.py:163)
+    Tool.run (mcp/server/mcpserver/tools/base.py:176)
+    ToolManager.call_tool (mcp/server/mcpserver/tools/tool_manager.py:87)
+    MCPServer.call_tool (mcp/server/mcpserver/server.py:533)
+    MCPServer._handle_call_tool (mcp/server/mcpserver/server.py:427)
+    ServerRunner._on_request.<locals>._inner (mcp/server/runner.py:217)
+    RequestStateBoundary.__call__ (mcp/server/request_state.py:361)
+    OpenTelemetryMiddleware.__call__ (mcp/server/_otel.py:44)
+    ServerRunner._on_request (mcp/server/runner.py:230)
+    JSONRPCDispatcher._handle_request (mcp/shared/jsonrpc_dispatcher.py:720)
+    TaskHandle._run_coro (anyio/_core/_tasks.py:275)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 09/20 at 2026-11-25T17:51:37+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _AsyncGeneratorContextManager.__aexit__ (contextlib.py:217)
+    ProxyHeadersMiddleware.__call__ (uvicorn/middleware/proxy_headers.py:63)
+    RequestResponseCycle.run_asgi (uvicorn/protocols/http/h11_impl.py:416)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 10/20 at 2026-11-25T17:51:38+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    EventSourceResponse._stream_response (sse_starlette/sse.py:394)
+    EventSourceResponse.__call__.<locals>.cancel_on_finish (sse_starlette/sse.py:580)
+    TaskHandle._run_coro (anyio/_core/_tasks.py:275)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 11/20 at 2026-11-25T17:51:39+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active+gil): "MainThread"
+    findall (re/__init__.py:217)
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    ProxyHeadersMiddleware.__call__ (uvicorn/middleware/proxy_headers.py:63)
+    RequestResponseCycle.run_asgi (uvicorn/protocols/http/h11_impl.py:416)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (active): "asyncio_0"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _WorkItem.run (concurrent/futures/thread.py:59)
+    _worker (concurrent/futures/thread.py:93)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 12/20 at 2026-11-25T17:51:40+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _AsyncGeneratorContextManager.__aenter__ (contextlib.py:210)
+    _AsyncGeneratorContextManager.__aenter__ (contextlib.py:210)
+    ProxyHeadersMiddleware.__call__ (uvicorn/middleware/proxy_headers.py:63)
+    RequestResponseCycle.run_asgi (uvicorn/protocols/http/h11_impl.py:416)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 13/20 at 2026-11-25T17:51:41+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    ProxyHeadersMiddleware.__call__ (uvicorn/middleware/proxy_headers.py:63)
+    RequestResponseCycle.run_asgi (uvicorn/protocols/http/h11_impl.py:416)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 14/20 at 2026-11-25T17:51:42+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _AsyncGeneratorContextManager.__aenter__ (contextlib.py:210)
+    _AsyncGeneratorContextManager.__aenter__ (contextlib.py:210)
+    ProxyHeadersMiddleware.__call__ (uvicorn/middleware/proxy_headers.py:63)
+    RequestResponseCycle.run_asgi (uvicorn/protocols/http/h11_impl.py:416)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 15/20 at 2026-11-25T17:51:43+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    ProxyHeadersMiddleware.__call__ (uvicorn/middleware/proxy_headers.py:63)
+    RequestResponseCycle.run_asgi (uvicorn/protocols/http/h11_impl.py:416)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 16/20 at 2026-11-25T17:51:44+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    ProxyHeadersMiddleware.__call__ (uvicorn/middleware/proxy_headers.py:63)
+    RequestResponseCycle.run_asgi (uvicorn/protocols/http/h11_impl.py:416)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _WorkItem.run (concurrent/futures/thread.py:59)
+    _worker (concurrent/futures/thread.py:93)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 17/20 at 2026-11-25T17:51:45+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _AsyncGeneratorContextManager.__aenter__ (contextlib.py:210)
+    FuncMetadata.call_fn (mcp/server/mcpserver/utilities/func_metadata.py:163)
+    Tool.run (mcp/server/mcpserver/tools/base.py:176)
+    ToolManager.call_tool (mcp/server/mcpserver/tools/tool_manager.py:87)
+    MCPServer.call_tool (mcp/server/mcpserver/server.py:533)
+    MCPServer._handle_call_tool (mcp/server/mcpserver/server.py:427)
+    ServerRunner._on_request.<locals>._inner (mcp/server/runner.py:217)
+    RequestStateBoundary.__call__ (mcp/server/request_state.py:361)
+    OpenTelemetryMiddleware.__call__ (mcp/server/_otel.py:44)
+    ServerRunner._on_request (mcp/server/runner.py:230)
+    JSONRPCDispatcher._handle_request (mcp/shared/jsonrpc_dispatcher.py:720)
+    TaskHandle._run_coro (anyio/_core/_tasks.py:275)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (active+gil): "asyncio_3"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _WorkItem.run (concurrent/futures/thread.py:59)
+    _worker (concurrent/futures/thread.py:93)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 18/20 at 2026-11-25T17:51:46+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active+gil): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    FuncMetadata.call_fn (mcp/server/mcpserver/utilities/func_metadata.py:163)
+    Tool.run (mcp/server/mcpserver/tools/base.py:176)
+    FuncMetadata.call_fn (mcp/server/mcpserver/utilities/func_metadata.py:163)
+    Tool.run (mcp/server/mcpserver/tools/base.py:176)
+    ToolManager.call_tool (mcp/server/mcpserver/tools/tool_manager.py:87)
+    MCPServer.call_tool (mcp/server/mcpserver/server.py:533)
+    MCPServer._handle_call_tool (mcp/server/mcpserver/server.py:427)
+    ServerRunner._on_request.<locals>._inner (mcp/server/runner.py:217)
+    RequestStateBoundary.__call__ (mcp/server/request_state.py:361)
+    OpenTelemetryMiddleware.__call__ (mcp/server/_otel.py:44)
+    ServerRunner._on_request (mcp/server/runner.py:230)
+    JSONRPCDispatcher._handle_request (mcp/shared/jsonrpc_dispatcher.py:720)
+    TaskHandle._run_coro (anyio/_core/_tasks.py:275)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (active): "asyncio_3"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    _WorkItem.run (concurrent/futures/thread.py:59)
+    _worker (concurrent/futures/thread.py:93)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 19/20 at 2026-11-25T17:51:47+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    FuncMetadata.call_fn (mcp/server/mcpserver/utilities/func_metadata.py:163)
+    Tool.run (mcp/server/mcpserver/tools/base.py:176)
+    FuncMetadata.call_fn (mcp/server/mcpserver/utilities/func_metadata.py:163)
+    Tool.run (mcp/server/mcpserver/tools/base.py:176)
+    ToolManager.call_tool (mcp/server/mcpserver/tools/tool_manager.py:87)
+    MCPServer.call_tool (mcp/server/mcpserver/server.py:533)
+    MCPServer._handle_call_tool (mcp/server/mcpserver/server.py:427)
+    ServerRunner._on_request.<locals>._inner (mcp/server/runner.py:217)
+    RequestStateBoundary.__call__ (mcp/server/request_state.py:361)
+    OpenTelemetryMiddleware.__call__ (mcp/server/_otel.py:44)
+    ServerRunner._on_request (mcp/server/runner.py:230)
+    JSONRPCDispatcher._handle_request (mcp/shared/jsonrpc_dispatcher.py:720)
+    TaskHandle._run_coro (anyio/_core/_tasks.py:275)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
+
+===== dump 20/20 at 2026-11-25T17:51:48+08:00 =====
+Process 2857582: /opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3 -m oc_app.hosts.service.main
+Python v3.12.16 (/opt/contextoctopus/runtime/0.5.6-d43b122bcb82/python/bin/python3.12)
+
+Thread 2857582 (active): "MainThread"
+    _GeneratorContextManager.__enter__ (contextlib.py:137)
+    ProxyHeadersMiddleware.__call__ (uvicorn/middleware/proxy_headers.py:63)
+    RequestResponseCycle.run_asgi (uvicorn/protocols/http/h11_impl.py:416)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1999)
+    BaseEventLoop.run_forever (asyncio/base_events.py:645)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:678)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:195)
+    Server.run (uvicorn/server.py:77)
+    run (uvicorn/main.py:621)
+    <module> (<oc-native>:1)
+    _run_code (<frozen runpy>:88)
+    _run_module_as_main (<frozen runpy>:198)
+Thread 2857597 (idle): "oc-work-dispatch-sweeper"
+    Condition.wait (threading.py:359)
+    Event.wait (threading.py:655)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857600 (idle): "AnyIO worker thread"
+    Condition.wait (threading.py:355)
+    Queue.get (queue.py:171)
+    WorkerThread.run (anyio/_backends/_asyncio.py:1022)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857611 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857618 (idle): "asyncio_1"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857627 (idle): "asyncio_2"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857674 (idle): "asyncio_3"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2857682 (idle): "asyncio_4"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+Thread 2858703 (idle): "asyncio_5"
+    _worker (concurrent/futures/thread.py:90)
+    Thread.run (threading.py:1012)
+    Thread._bootstrap_inner (threading.py:1075)
+    Thread._bootstrap (threading.py:1032)
+[exit code: 0]
