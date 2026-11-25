@@ -2,7 +2,7 @@
 
 > 日期：2026-11-25。分支 `feat/resource-experience`，从 master `d2874d8c5` 拉出。
 > 设计：[规格](../work/wi_20261125-resource-experience-unification/context/spec.md)（第二版，18.4 节记了实现时的调整）。
-> 决策：[ADR 0173](../adr/0173-the-action-ribbon-is-a-three-row-band-availability-is-declared-one-public-origin.md)。
+> 决策：[ADR 0174](../adr/0174-the-action-ribbon-is-a-three-row-band-availability-is-declared-one-public-origin.md)。
 > 设计稿：预览分支 `preview/resource-experience`（README 里六张图）。实现后的截图：同一分支的 `implemented/` 目录。
 
 ## 一、结论

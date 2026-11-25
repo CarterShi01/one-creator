@@ -4,6 +4,16 @@ Owners publish after committing a meaningful write. This module does not perform
 authorization, retain history, or define a transport representation. In particular,
 scope and ordinal are internal: controllers select public fields explicitly and
 assign a sequence independently for each authorized stream.
+
+The bus knows no business vocabulary. The composition root registers the resource
+kinds owners may publish; a subscriber may declare, at subscription time, a pure
+in-memory predicate over a change, and then receives only the changes it accepts.
+
+What a change means (ADR 0173): a fact that a person or an executor needs to
+know. Owners publish after a meaningful committed write, name the business object
+that changed, and put what subscribers need for filtering into ``scope``.
+Liveness mechanisms (heartbeat refreshes, renewals that change nothing) publish
+nothing.
 """
 
 from __future__ import annotations
@@ -11,10 +21,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import re
 import threading
 import unicodedata
 from collections import deque
-from collections.abc import Callable, AsyncIterator, Mapping
+from collections.abc import Callable, AsyncIterator, Iterable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TypeAlias
@@ -29,27 +40,19 @@ __all__ = [
 ]
 
 _LOGGER = logging.getLogger(__name__)
-_RESOURCES = frozenset(
-    {
-        "message",
-        "agent",
-        "work",
-        "project",
-        "space",
-        "team",
-        "account",
-        "information",
-        "resident",
-        "automation",
-        "system",
-    }
-)
+_KIND = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 Scope: TypeAlias = Mapping[str, object] | tuple[object, ...]
+#: A subscriber's filter: pure, in-memory, called once per publication.
+Accepts: TypeAlias = Callable[["ResourceChange"], bool]
+
+
+def _validate_kind(resource: object) -> None:
+    if not isinstance(resource, str) or not _KIND.match(resource):
+        raise ValueError("Unsupported resource kind")
 
 
 def _validate_identity(resource: str, resource_id: str) -> None:
-    if not isinstance(resource, str) or resource not in _RESOURCES:
-        raise ValueError("Unsupported resource kind")
+    _validate_kind(resource)
     if not isinstance(resource_id, str) or not 1 <= len(resource_id) <= 4096:
         raise ValueError("Resource ID must contain between 1 and 4096 characters")
     if any(unicodedata.category(char) in {"Cc", "Cs"} for char in resource_id):
@@ -122,9 +125,21 @@ def _log_expired(expired: bool) -> None:
 
 
 class ChangePublisher:
-    """A thread-safe publisher owned by exactly one application instance."""
+    """A thread-safe publisher owned by exactly one application instance.
 
-    def __init__(self) -> None:
+    ``kinds`` are the resource kinds the composition root registered for the
+    owners it wires; publishing any other kind is refused. Without ``kinds``
+    (tests, tools) every well-formed kind is accepted.
+    """
+
+    def __init__(self, kinds: Iterable[str] | None = None) -> None:
+        if kinds is None:
+            self._kinds: frozenset[str] | None = None
+        else:
+            registered = frozenset(kinds)
+            for kind in registered:
+                _validate_kind(kind)
+            self._kinds = registered
         self._lock = threading.Lock()
         self._ordinal = 0
         self._closed = False
@@ -147,8 +162,13 @@ class ChangePublisher:
         with self._lock:
             return not self._closed and not self._unavailable
 
+    def _check_kind(self, resource: str) -> None:
+        _validate_kind(resource)
+        if self._kinds is not None and resource not in self._kinds:
+            raise ValueError("Unsupported resource kind")
+
     def set_source_available(self, resource: str, available: bool) -> None:
-        _validate_identity(resource, "source")
+        self._check_kind(resource)
         with self._lock:
             if available:
                 self._unavailable.discard(resource)
@@ -165,6 +185,7 @@ class ChangePublisher:
         scope: Scope | None = None,
     ) -> ResourceChange:
         # Snapshot caller-owned metadata before acquiring the publication lock.
+        self._check_kind(resource)
         _validate_identity(resource, resource_id)
         frozen_scope = _freeze_scope(scope)
         expired = False
@@ -176,7 +197,8 @@ class ChangePublisher:
             )
             self._ordinal = change.ordinal
             for subscriber in tuple(self._subscribers):
-                expired = subscriber._enqueue_locked(change) or expired
+                if subscriber._accepts_locked(change):
+                    expired = subscriber._enqueue_locked(change) or expired
             observers = tuple(self._observers)
         _log_expired(expired)
         for observer in observers:
@@ -186,16 +208,26 @@ class ChangePublisher:
                 _LOGGER.warning("Resource-change observer failed: %s", type(error).__name__)
         return change
 
-    def subscribe(self, capacity: int = 128) -> ChangeSubscription:
+    def subscribe(self, capacity: int = 128, *,
+                  accepts: Accepts | None = None) -> ChangeSubscription:
+        """Subscribe on the running loop.
+
+        ``accepts`` runs under the publication lock in the writer's thread, once
+        per publication: it must read only in-memory data and never block. A
+        predicate that raises counts as "no" and is reported once.
+        """
+
         if type(capacity) is not int or capacity < 1:
             raise ValueError("Subscriber capacity must be a positive integer")
+        if accepts is not None and not callable(accepts):
+            raise TypeError("accepts must be callable")
         loop = asyncio.get_running_loop()
         with self._lock:
             if self._closed:
                 raise RuntimeError("Change publisher is closed")
             if self._unavailable:
                 raise ChangeSourceUnavailable("Resource-change source unavailable")
-            subscriber = ChangeSubscription(self, loop, capacity)
+            subscriber = ChangeSubscription(self, loop, capacity, accepts)
             self._subscribers.add(subscriber)
             return subscriber
 
@@ -236,8 +268,11 @@ class ChangeSubscription(AsyncIterator[ResourceChange]):
         publisher: ChangePublisher,
         loop: asyncio.AbstractEventLoop,
         capacity: int,
+        accepts: Accepts | None = None,
     ) -> None:
         self._publisher = publisher
+        self._accepts = accepts
+        self._accepts_failed = False
         self._loop = loop
         self._capacity = capacity
         self._queue: deque[ResourceChange] = deque()
@@ -248,6 +283,17 @@ class ChangeSubscription(AsyncIterator[ResourceChange]):
         self._reading = False
         self._wake_scheduled = False
         self._notified = False
+
+    def _accepts_locked(self, change: ResourceChange) -> bool:
+        if self._accepts is None:
+            return True
+        try:
+            return bool(self._accepts(change))
+        except Exception as error:
+            if not self._accepts_failed:
+                self._accepts_failed = True
+                _LOGGER.warning("Resource-change subscriber filter failed: %s", type(error).__name__)
+            return False
 
     def _close_locked(self) -> None:
         self._closed = True

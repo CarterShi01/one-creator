@@ -40,7 +40,8 @@ from ..modules.work.adapters import (
     ObjectDbWorkStore,
 )
 from ..modules.work.application import (
-    LeaseMessages, WorkActor, WorkApplication, WorkLeaseApplication,
+    HostingConnections, HostingWake, LeaseMessages, WorkActor, WorkApplication,
+    WorkLeaseApplication,
 )
 from ..modules.work.application.lease_messages import PRODUCER_ID as WORK_DISPATCH_PRODUCER
 from ..modules.work.policies import LeaseSettings
@@ -77,6 +78,14 @@ from .live_access import LiveAccessResolver
 from .access_administration import ProjectAccessAdministration, TenantAccessAdministration
 from .runtime_profile import selected_runtime_profile
 
+
+
+#: The business objects whose changes owners publish (ADR 0173). The composition
+#: root registers them; the platform bus itself knows none of them.
+RESOURCE_CHANGE_KINDS = frozenset({
+    "message", "agent", "work", "project", "space", "team", "account",
+    "information", "resident", "automation", "system",
+})
 
 
 def _agent_directory() -> list[dict]:
@@ -123,7 +132,7 @@ class ApplicationServices:
             lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         )
         from oc_app.platform.resource_changes import ChangePublisher
-        self.resource_changes = ChangePublisher()
+        self.resource_changes = ChangePublisher(kinds=RESOURCE_CHANGE_KINDS)
         self.runtime_profile = selected_runtime_profile()
         catalog, self.storage_runtime = configure_storage(
             path=goal_db_path, storage_root=storage_root, catalog=storage_catalog, runtime=sql_runtime,
@@ -354,7 +363,9 @@ class ApplicationServices:
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
             audit=WorkLeaseReceipts(self.audit_api, owner_ref=lambda: self.caller().ref),
             connections=self.agent.roster.authorized_agents,
+            hosting=HostingConnections(),
         )
+        self.hosting_wake = HostingWake(self.work_lease_api, self.work_lease_api.hosting)
         self.work_api.task_closed = self.work_lease_api.end_task_leases
         self.agent.presence = self.work_lease_api
         self.account_api.agent_disconnected = self.agent.disconnected

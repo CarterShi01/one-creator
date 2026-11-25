@@ -229,6 +229,70 @@ class ResourceStreamTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.gather(task, return_exceptions=True)
 
 
+
+class NarrowStreamCheckTests(ResourceStreamTests):
+    """The same contracts when live Authorization re-checks an open stream.
+
+    Inherits every ResourceStreamTests case with a resolver installed, then
+    adds what only the narrow path decides.
+    """
+
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.resolutions = 0
+        self.denial: Exception | None = None
+
+        def resolve(principal_id, principal):
+            self.resolutions += 1
+            if self.failure:
+                raise RuntimeError("authorization_authority_inactive")
+            if self.denial is not None:
+                raise self.denial
+            return SimpleNamespace(principal_id=principal_id, permission_revision=1,
+                                   membership_revision=self.revision)
+
+        self.stream.access_resolver = resolve
+
+    async def test_heartbeats_never_compose_the_me_projection(self):
+        generator = await self.start()
+        pending = asyncio.create_task(anext(generator))
+        await asyncio.sleep(.06)
+        self.publisher.publish("message", "message://msg_public")
+        self.assertEqual((await asyncio.wait_for(pending, 1))["event"], "change")
+        self.assertGreater(self.resolutions, 1)
+        self.assertNotIn("/v1/me", [path for path, _ in self.reads])
+
+    async def test_refused_authorization_ends_the_stream(self):
+        for denial in (PermissionError("stale_account_session"),
+                       ValueError("tenant_membership_required")):
+            with self.subTest(denial=type(denial).__name__):
+                self.denial = None
+                generator = await self.start()
+                self.denial = denial
+                frame = await asyncio.wait_for(anext(generator), 1)
+                self.assertEqual(json.loads(frame["data"]), {"reason": "authorization_changed"})
+                with self.assertRaises(StopAsyncIteration):
+                    await anext(generator)
+
+    async def test_another_principal_ends_the_stream(self):
+        generator = await self.start()
+        self.stream.access_resolver = lambda principal_id, principal: SimpleNamespace(
+            principal_id="mallory", permission_revision=1, membership_revision=self.revision)
+        frame = await asyncio.wait_for(anext(generator), 1)
+        self.assertEqual(json.loads(frame["data"]), {"reason": "authorization_changed"})
+
+    async def test_permission_revision_normalizes_like_me(self):
+        # /v1/me reports a missing permission revision as 1 and access as 0.
+        self.revision = 0
+        generator = await self.start()
+        self.stream.access_resolver = lambda principal_id, principal: SimpleNamespace(
+            principal_id=principal_id, permission_revision=None, membership_revision=None)
+        pending = asyncio.create_task(anext(generator))
+        await asyncio.sleep(.05)
+        self.publisher.publish("message", "message://msg_public")
+        self.assertEqual((await asyncio.wait_for(pending, 1))["event"], "change")
+
+
 class ResourceFixtureMessageTests(unittest.IsolatedAsyncioTestCase):
     async def test_fixture_publishes_phone_attention_via_the_same_owner_without_changing_existing_updates(self):
         from oc_app.tests.resource_stream_fixture import PublishMessage

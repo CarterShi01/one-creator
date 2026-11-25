@@ -3,21 +3,18 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from contexture.web import WebRequest
-from sse_starlette import EventSourceResponse
 
 from oc_app.platform.http import send_json, web_request
 from oc_app.platform.http.authentication import HUMAN_SESSION_KINDS, request_credential
+from oc_app.platform.http.event_stream import EventStream, Frame
 from oc_app.platform.http.internal import Handler, internal_request
-from oc_app.platform.resource_changes import (
-    ChangePublisher, ChangeSourceUnavailable, ResourceChange, StreamResyncRequired,
-)
+from oc_app.platform.resource_changes import ChangePublisher, ResourceChange
 _LOG = logging.getLogger("oc.resource-stream")
 _SPACE_AREAS = frozenset({"projects", "team", "work", "agents"})
 _PROJECT_SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$")
@@ -52,13 +49,18 @@ def _space_change_location(identity: str) -> tuple[str | None, str | None, str]:
 
 class ChangeStreamHttpApplication:
     def __init__(self, authenticate: Any, publisher: ChangePublisher, *,
-                 heartbeat_seconds: float = 15, bypass_token: str | None = None):
-        if heartbeat_seconds <= 0:
-            raise ValueError("A positive stream heartbeat is required")
+                 heartbeat_seconds: float = 15, bypass_token: str | None = None,
+                 access_resolver: Callable[[str, Any], Any] | None = None):
+        self.stream = EventStream(publisher, heartbeat_seconds, _LOG)
         self.authenticate = authenticate
         self.publisher = publisher
         self.heartbeat_seconds = heartbeat_seconds
         self.bypass_token = bypass_token
+        #: Live Authorization (``(principal_id, principal) -> AccessContext``),
+        #: the same resolver ``/v1/account/self`` projects ``/v1/me`` from.
+        #: When present, an open stream re-checks only the facts that can end
+        #: it instead of composing the whole ``/v1/me`` projection each time.
+        self.access_resolver = access_resolver
         self.handle: Handler | None = None
 
     async def _identity(self, request: WebRequest):
@@ -97,9 +99,40 @@ class ChangeStreamHttpApplication:
         revision = (account.get("permission_revision"), account.get("access_revision"))
         return principal, token, revision
 
+    async def _current(self, request: WebRequest, subject: str):
+        """Re-check an open stream: same verdict as ``_active``, narrower reads.
+
+        The credential is verified again (signature, expiry, sign-out, account
+        status and session epoch) and live Authorization yields the revisions
+        ``/v1/me`` would report, normalized the same way. Without a resolver,
+        or for the development bypass token, the full projection is read.
+        """
+        if self.access_resolver is None:
+            return await self._active(request, subject)
+        principal, token = await self._identity(request)
+        if self.bypass_token is not None and token == self.bypass_token:
+            return await self._active(request, subject)
+        if principal is None or principal.subject != subject:
+            return None, token, None
+        try:
+            access = await asyncio.to_thread(self.access_resolver, principal.subject, principal)
+        except (PermissionError, ValueError):
+            # /v1/account/self refuses these, so /v1/me reports authed=false.
+            return None, token, None
+        except RuntimeError as error:
+            raise RuntimeError("Account authorization projection unavailable") from error
+        if (str(getattr(access, "principal_id", "")).removeprefix("principal://")
+                != subject.removeprefix("principal://")):
+            return None, token, None
+        revision = (int(access.permission_revision or 1), int(access.membership_revision or 0))
+        return principal, token, revision
+
     async def _visible(self, change: ResourceChange, token: str | None, subject: str) -> bool:
         identity = change.resource_id
         if change.resource == "account" and identity == f"principal://{subject.removeprefix('principal://')}":
+            return True
+        if change.resource == "agent" and identity == f"principal://{subject.removeprefix('principal://')}":
+            # A person's own Agents and hosting computers came, went or changed.
             return True
         if change.resource == "automation":
             # The seat, the definition and decisions belong to exactly one person.
@@ -200,66 +233,35 @@ class ChangeStreamHttpApplication:
         if current is None:
             await send_json(send, 401, {"error": "unauthorized"})
             return True
-        if not self.publisher.available:
-            await send_json(send, 503, {"error": "source_unavailable"})
-            return True
-        await EventSourceResponse(
-            self._events(request, principal.subject, revision),
-            headers={"Cache-Control": "no-cache, no-store"},
-            ping=self.heartbeat_seconds,
-            send_timeout=15,
-        )(scope, receive, send)
+        recheck, render = self._stream_rules(request, principal.subject, revision)
+        await self.stream.serve(scope, receive, send, recheck=recheck, render=render)
         return True
 
-    async def _events(self, request: WebRequest, subject: str, revision: tuple | None = None):
-        def frame(event: str, data: dict, sequence: int | None = None):
-            result = {"event": event, "data": json.dumps(data, ensure_ascii=False, separators=(",", ":"))}
-            if sequence is not None:
-                result["id"] = str(sequence)
-            return result
+    def _stream_rules(self, request: WebRequest, subject: str, revision: tuple | None):
+        """This stream's rules: re-check the person, show only what they may read."""
 
-        event_task = None
-        try:
-            subscription = self.publisher.subscribe()
-        except ChangeSourceUnavailable:
-            yield frame("reset", {"reason": "source_unavailable"})
-            return
-        async with subscription:
-            try:
-                # Sequence is per authorized stream; gaps must not disclose private writes.
-                sequence = 0
-                yield frame("ready", {"sequence": sequence})
-                event_task = asyncio.create_task(anext(subscription))
-                while True:
-                    done, _ = await asyncio.wait({event_task}, timeout=self.heartbeat_seconds)
-                    current, token, current_revision = await self._active(request, subject)
-                    if current is None:
-                        yield frame("reset", {"reason": "authorization_changed"})
-                        return
-                    if revision is not None and current_revision != revision:
-                        sequence += 1
-                        yield frame("change", {"resource": "account", "id": f"principal://{subject.removeprefix('principal://')}", "sequence": sequence}, sequence)
-                        return
-                    revision = current_revision
-                    if not done:
-                        continue
-                    try:
-                        change = event_task.result()
-                    except StopAsyncIteration:
-                        return
-                    except StreamResyncRequired as error:
-                        yield frame("reset", {"reason": error.reason})
-                        return
-                    if await self._visible(change, token, subject):
-                        sequence += 1
-                        yield frame("change", {"resource": change.resource, "id": change.resource_id, "sequence": sequence}, sequence)
-                    event_task = asyncio.create_task(anext(subscription))
-            except asyncio.CancelledError:
-                raise
-            except Exception as error:
-                _LOG.error("resource_stream_failed error_type=%s", type(error).__name__)
-                yield frame("reset", {"reason": "source_unavailable"})
-            finally:
-                if event_task is not None:
-                    event_task.cancel()
-                    await asyncio.gather(event_task, return_exceptions=True)
+        state = {"revision": revision, "token": None}
+        own = f"principal://{subject.removeprefix('principal://')}"
+
+        async def recheck() -> Frame | None:
+            current, token, current_revision = await self._current(request, subject)
+            if current is None:
+                return Frame("reset", {"reason": "authorization_changed"})
+            if state["revision"] is not None and current_revision != state["revision"]:
+                return Frame("change", {"resource": "account", "id": own}, sequenced=True)
+            state["revision"], state["token"] = current_revision, token
+            return None
+
+        async def render(change: ResourceChange) -> Frame | None:
+            if not await self._visible(change, state["token"], subject):
+                return None
+            return Frame("change", {"resource": change.resource, "id": change.resource_id},
+                         sequenced=True)
+
+        return recheck, render
+
+    def _events(self, request: WebRequest, subject: str, revision: tuple | None = None):
+        recheck, render = self._stream_rules(request, subject, revision)
+        return self.stream.frames(recheck, render)
+
+

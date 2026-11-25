@@ -2,13 +2,20 @@
 
 One tick does, in order:
 
-1. For every held lease: ask OC what the person wants (``check-lease``, which
+1. For every held lease: know what the person wants (``check-lease``, which
    also keeps the lease alive), look at the session, and act —
    stop it when the lease ended, pass on a new direction, answer or relay an
    Agent's permission request, wake it when a question was answered, start the
    next round when a turn ended without a submission, or restart it when it
    stalled or failed.
 2. On free concurrency slots, ask OC for hosted work for this computer.
+
+Looking after local sessions happens every tick; asking OC does not (ADR 0173).
+With a live wake stream, ``next-task`` is asked when OC says there is work, a
+slot just freed, the person's next schedule is due, or the fallback interval
+passed; ``check-lease`` when OC says that lease changed, at the renewal pace,
+or when the session reaches a point where hosting must decide. Without the
+stream (an older OC, or while reconnecting) hosting asks as it always did.
 
 The lease stays the only authority: hosting never submits on the Agent's
 behalf, and everything it decides about rounds, restarts and confirmations is
@@ -30,16 +37,19 @@ from pathlib import Path, PurePath
 
 from . import __version__, prompts
 from .config import Config
-from .engine.base import (FAILED, GONE, IDLE, NEEDS_AUTH, WAITING_INPUT, Engine, EngineError,
-                          SessionSpec)
+from .engine.base import (FAILED, GONE, IDLE, NEEDS_AUTH, RUNNING, WAITING_INPUT, Engine,
+                          EngineError, SessionSpec)
 from .engine.acp_protocol import is_oc_tool, option_for
 from .oc import LeaseClient, OCError
 from .state import Hold, State
+from .wake import WakeSignals
 
 log = logging.getLogger("oc_hosting.driver")
 REGISTER_EVERY = 600.0
 ENGINE_RETRY = 60.0
 CLAIM_BACKOFF = 300.0
+#: With a live wake stream, the longest hosting waits before asking for work anyway.
+FALLBACK_CLAIM = 1800.0
 
 #: The three answers a person can give to a permission request in OC.
 PERMISSION_OPTIONS = ["allow_once", "allow_always", "reject"]
@@ -85,7 +95,8 @@ class Driver:
                  clock: Callable[[], float] = time.monotonic,
                  mcp_token: str = "", wall_clock: Callable[[], float] = time.time,
                  worktree_root: Path | None = None,
-                 on_state: Callable[[str, str | None], None] | None = None) -> None:
+                 on_state: Callable[[str, str | None], None] | None = None,
+                 wake: WakeSignals | None = None) -> None:
         self.config = config
         self.engine = engine
         #: A lease client per Agent kind; which of them work now is ``active``.
@@ -107,6 +118,13 @@ class Driver:
         self._engine_ready = False
         self._next_engine_try = 0.0
         self._recovered = False
+        #: What OC said about OC side of things, kept between asks (ADR 0173).
+        self.wake = wake
+        self._statuses: dict[str, tuple[dict, float]] = {}
+        self._lease_due: set[str] = set()
+        self._last_claim = float("-inf")
+        self._slot_freed = False
+        self._schedule_due: float | None = None
 
     # ------------------------------------------------------------ helpers
     @property
@@ -120,6 +138,8 @@ class Driver:
         return self.config.stall_minutes * 60.0
 
     def _report(self, hold: Hold, text: str) -> dict:
+        # Hosting changed the lease itself: read it anew next time.
+        self._statuses.pop(hold.lease_id, None)
         try:
             return self.clients[hold.agent].report(hold.token, text) or {}
         except OCError as error:
@@ -138,6 +158,8 @@ class Driver:
     def _drop(self, hold: Hold) -> None:
         if hold in self.state.holds:
             self.state.holds.remove(hold)
+            self._slot_freed = True
+        self._statuses.pop(hold.lease_id, None)
         self.state.task_started_at.pop(hold.lease_id, None)
         forget = getattr(self.engine, "forget", None)
         if forget is not None:
@@ -161,7 +183,7 @@ class Driver:
 
         if not self._engine_ready:
             return "degraded", NO_AGENT_READY
-        if self._oc_unreachable:
+        if self._oc_unreachable or (self.wake is not None and self.wake.unreachable):
             return "degraded", OC_UNREACHABLE
         if not self.active:
             return "degraded", NO_AGENT_READY
@@ -243,6 +265,11 @@ class Driver:
         if not self._recovered:
             self.recover()
         self._refresh_daily_budget()
+        if self.wake is not None:
+            changed, everything = self.wake.take_leases()
+            self._lease_due |= changed
+            if everything:
+                self._statuses.clear()
         for hold in list(self.state.holds):
             try:
                 self._supervise(hold, now)
@@ -253,7 +280,9 @@ class Driver:
             self._next_register = now + REGISTER_EVERY
         if now >= self._claim_paused_until:
             self._disk_low = False
-        if now >= self._next_claim and now >= self._claim_paused_until:
+        if now >= self._claim_paused_until and self._claim_due(now):
+            self._slot_freed = False
+            self._last_claim = now
             self._claim_free(now)
             self._next_claim = now + self.config.claim_seconds
         self._save(self.state)
@@ -267,7 +296,10 @@ class Driver:
                 self.tick()
             except Exception:  # one bad tick must not end the service
                 log.exception("这一轮出错，下一轮继续")
-            stop.wait(self.config.poll_seconds)
+            if self.wake is not None:
+                self.wake.wait(self.config.poll_seconds, stop)  # a wake ends the pause early
+            else:
+                stop.wait(self.config.poll_seconds)
         self.say("stopping", None)
         self.shutdown()
 
@@ -329,7 +361,8 @@ class Driver:
                     attempts += 1
                     try:
                         answer = client.next_task(slot)
-                        self._oc_unreachable = False
+                        self._reached()
+                        self._note_schedule(answer, now)
                     except OCError as error:
                         self._oc_unreachable = not error.reachable
                         log.warning("向 OC 领任务失败：%s", error)
@@ -552,6 +585,7 @@ class Driver:
             return True
         tool = {"kind": str(request.get("kind") or "other"), "title": str(request.get("title") or "")[:300]}
         try:
+            self._statuses.pop(hold.lease_id, None)
             asked = self.clients[hold.agent].ask_permission(
                 hold.token, f"{hold.agent} 想{tool['title'] or tool['kind']}", tool=tool,
                 options=list(PERMISSION_OPTIONS))
@@ -578,6 +612,68 @@ class Driver:
         words = {"allow_once": "允许一次", "allow_always": "这个会话里始终允许", "reject": "拒绝"}[choice]
         self._report(hold, f"已按你的确认继续：{words}")
 
+    # ------------------------------------------------------- asking OC
+    def _reached(self) -> None:
+        self._oc_unreachable = False
+        if self.wake is not None:
+            self.wake.reachable()
+
+    def _claim_due(self, now: float) -> bool:
+        """Whether to ask OC for work now; without a live wake stream, every claim interval."""
+
+        if self.wake is None or not self.wake.live:
+            return now >= self._next_claim
+        due = self.wake.take_work() or self._slot_freed
+        if self._schedule_due is not None and now >= self._schedule_due:
+            self._schedule_due, due = None, True
+        return due or now - self._last_claim >= FALLBACK_CLAIM
+
+    def _note_schedule(self, answer: object, now: float) -> None:
+        """Keep the time of the person's next schedule; OC settles it when hosting asks then."""
+
+        due = answer.get("next_due_at") if isinstance(answer, dict) else None
+        if not isinstance(due, str) or not due:
+            return
+        try:
+            from datetime import datetime
+            at = datetime.fromisoformat(due.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return
+        self._schedule_due = now + max(0.0, at - self.wall_clock())
+
+    def _renew_every(self, hold: Hold) -> float:
+        lease = hold.work.get("lease") if isinstance(hold.work.get("lease"), dict) else {}
+        try:
+            report_every = float(lease.get("report_every_seconds") or 300)
+        except (TypeError, ValueError):
+            report_every = 300.0
+        return max(30.0, report_every / 2)
+
+    def _lease_status(self, hold: Hold, client: LeaseClient, now: float) -> dict:
+        """What the person wants for this lease: asked anew only when it may have changed."""
+
+        cached = self._statuses.get(hold.lease_id)
+        if cached is not None and not self._must_check(hold, cached, now):
+            return cached[0]
+        self._lease_due.discard(hold.task_id)
+        status = client.check(hold.token)
+        self._statuses[hold.lease_id] = (status, now)
+        return status
+
+    def _must_check(self, hold: Hold, cached: tuple[dict, float], now: float) -> bool:
+        status, checked_at = cached
+        if self.wake is None or not self.wake.live or hold.task_id in self._lease_due:
+            return True
+        if now - checked_at >= self._renew_every(hold):
+            return True
+        control = status.get("control") or {}
+        if status.get("state") != "active" or control.get("desired") == "pause":
+            # Waiting for an answer or paused: the answer or resume arrives as a wake.
+            return False
+        # Hosting is about to decide (next round, restart, relay): decide on fresh facts.
+        session = self.engine.state(hold.session) if hold.session else None
+        return session is None or session.status != RUNNING
+
     # ---------------------------------------------------------- supervise
     def _supervise(self, hold: Hold, now: float) -> None:
         client = self.clients.get(hold.agent)
@@ -585,7 +681,7 @@ class Driver:
             self._drop(hold)
             return
         try:
-            status = client.check(hold.token)
+            status = self._lease_status(hold, client, now)
         except OCError as error:
             if not error.reachable:
                 self._oc_unreachable = True
@@ -593,7 +689,7 @@ class Driver:
                 return
             self._end(hold, f"OC 不再认这份租约：{error}")
             return
-        self._oc_unreachable = False
+        self._reached()
         if not status.get("ok"):
             reason = f"租约已结束（{status.get('state')}）"
             if hold.permission:

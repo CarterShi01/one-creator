@@ -154,4 +154,5 @@
 | [0170](0170-appearance-is-a-device-setting-four-palettes-paper-by-default.md) | 客户端外观是设备设置：四套色调，默认暖白；一个字族、六档字号、两档字重 | ✅ accepted | 2026-11-24 | founder, architect |  |
 | [0171](0171-automation-has-two-lines-hosting-drives-over-acp-router-pulls-over-mcp.md) | 自动化分两条线：托管经 ACP 驾驶本机 Agent，中控经 MCP 自己来取；定时是 OC 里的数据，只在有人来取时结算 | ✅ accepted | 2026-11-24 | founder, architect |  |
 | [0172](0172-every-management-action-names-its-object-host-app-connection-account-one-page-skeleton.md) | 每个管理动作先说对象：主机、OC 应用、连接、OC 账户各占一处；三个角；全产品一个页面骨架 | ✅ accepted | 2026-11-24 | founder, architect |  |
-| [0173](0173-the-action-ribbon-is-a-three-row-band-availability-is-declared-one-public-origin.md) | 动作带是三排分组带；动作是否适用由目录声明；一台 OC 只有一个对外地址 | ✅ accepted | 2026-11-25 | founder, architect |  |
+| [0173](0173-hosting-is-woken-over-one-outbound-stream-changes-carry-facts-not-liveness.md) | 托管电脑经一条连出的长连接被唤醒后自己来取；变更事件只表达事实变化，不表达存活 | ✅ accepted | 2026-11-25 | founder, architect |  |
+| [0174](0174-the-action-ribbon-is-a-three-row-band-availability-is-declared-one-public-origin.md) | 动作带是三排分组带；动作是否适用由目录声明；一台 OC 只有一个对外地址 | ✅ accepted | 2026-11-25 | founder, architect |  |

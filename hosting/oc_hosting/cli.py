@@ -18,6 +18,7 @@ from .engine.acp import AcpEngine
 from .field_report import load_report, report_fingerprint, route_report, submit_report
 from .http import HttpError, check_base_url, json_request
 from .oc import LeaseClient, McpSession, OCError
+from .wake import WakeListener, WakeSignals
 from .state import State
 
 WAITING_APPROVAL = 75
@@ -238,7 +239,10 @@ def _logging(paths: Paths, verbose: bool) -> None:
                         format="%(asctime)s %(levelname)s %(message)s")
 
 
-def build_driver(config: Config, paths: Paths, *, engine=None, on_state=None) -> Driver:
+def build_driver(config: Config, paths: Paths, *, engine=None,
+                 on_state=None) -> tuple[Driver, WakeListener]:
+    """The driver and the wake listener that feeds it (started by ``cmd_run``)."""
+
     token = Credentials(paths).machine
     if not token:
         raise SystemExit("没有本机凭据；请在 OC 里「添加电脑」后重新运行安装命令，或运行 oc-hosting connect")
@@ -246,9 +250,12 @@ def build_driver(config: Config, paths: Paths, *, engine=None, on_state=None) ->
     clients = {agent: LeaseClient(session, agent, machine=config.machine_ref)
                for agent in catalog.agent_ids()}
     state = State.load(paths)
-    return Driver(config, engine or _engine(config, paths), clients, state=state,
-                  save=lambda value: value.save(paths), mcp_token=token,
-                  worktree_root=paths.state_dir / "worktrees", on_state=on_state)
+    signals = WakeSignals()
+    driver = Driver(config, engine or _engine(config, paths), clients, state=state,
+                    save=lambda value: value.save(paths), mcp_token=token,
+                    worktree_root=paths.state_dir / "worktrees", on_state=on_state,
+                    wake=signals)
+    return driver, WakeListener(config.oc_url, token, config.machine_ref, signals)
 
 
 def state_line(state: str, reason: str | None, stream=None) -> None:
@@ -287,7 +294,7 @@ def cmd_run(args, paths: Paths) -> int:
     _require_connected(config)
     _logging(paths, args.verbose)
     state_line("starting", None)
-    driver = build_driver(config, paths, on_state=state_line)
+    driver, listener = build_driver(config, paths, on_state=state_line)
     stop = threading.Event()
     for sign in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sign, lambda *_: stop.set())
@@ -296,6 +303,8 @@ def cmd_run(args, paths: Paths) -> int:
     problems = driver.register()
     if problems and len(problems) == len(driver.active):
         logging.getLogger("oc_hosting").error("无法向 OC 登记：%s", "；".join(problems))
+    # Registered first: OC admits a wake connection only from a registered computer.
+    listener.start(stop)
     driver.run(stop)
     return 0
 

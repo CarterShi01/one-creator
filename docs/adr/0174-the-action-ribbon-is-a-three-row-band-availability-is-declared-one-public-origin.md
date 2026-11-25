@@ -1,5 +1,5 @@
 ---
-id: "0173"
+id: "0174"
 title: "动作带是三排分组带；动作是否适用由目录声明；一台 OC 只有一个对外地址"
 status: accepted
 date: 2026-11-25
@@ -15,7 +15,7 @@ supersedes: null
 superseded_by: null
 ---
 
-# 0173. 动作带是三排分组带；动作是否适用由目录声明；一台 OC 只有一个对外地址
+# 0174. 动作带是三排分组带；动作是否适用由目录声明；一台 OC 只有一个对外地址
 
 设计：[`docs/work/wi_20261125-resource-experience-unification/context/spec.md`](../work/wi_20261125-resource-experience-unification/context/spec.md)；
 设计稿：预览分支 `preview/resource-experience`；交接：[`docs/briefs/resource-experience-handoff.md`](../briefs/resource-experience-handoff.md)。
