@@ -27,7 +27,7 @@
   卡片墙排序（`query/views/resource-ranking.ts`）：等你处理的在前，其余按使用账本的衰减分、再按最近活动；一次浏览冻结顺序，每批 24 张，返回时恢复批次、滚动和焦点。
 - **使用账本（热度）**：按所有者的意见做成框架能力——Contexture 的 `contexture.usage`（contexture-mcp master `202b414`，框架 ADR 026），
   OC 的锁文件已升到这个提交。Agent 的 Tool 调用由框架记录（Tool 声明碰到的对象），页面写入由路由声明后记录，
-  打开一个对象由页面上报 `POST /v1/usage/views`；`GET /v1/usage?prefix=` 给页面排序。数据在存储根下 `usage/usage.sqlite`，
+  打开一个对象由页面上报 `POST /v1/usage/views`；`GET /v1/usage?prefix=` 给页面排序。数据在存储根下 `state/usage.sqlite`，
   `OC_USAGE_LEDGER=off` 关闭。设计与出入见 `docs/briefs/usage-ledger-design.md` 第七节。
 - **详情的统一解剖**（所有者在实现中途提出）：`resource.css` 的 `.oc-object*` 与 `.oc-status`，四个对象页共用标题与状态、事实行、小节、框内分行的列表；
   能点的行悬停、当前、焦点三种反应四页一致且与树一致；卡片上的状态也改成同一个点和词；各页旧的同类样式和不再渲染的侧栏列表样式已删除。
@@ -121,7 +121,9 @@
 
 ### T6 使用账本（真实实例）
 
-1. 升级后第一次启动：存储根下出现 `usage/usage.sqlite`；`GET /v1/usage?prefix=project://` 返回 `enabled: true`。
+账本在存储布局里登记为 `oc.usage-ledger`（`<存储根>/state/usage.sqlite`，缓存性质，不进备份）。
+
+1. 升级后第一次启动：存储根下出现 `state/usage.sqlite`；`GET /v1/usage?prefix=project://` 返回 `enabled: true`。
 2. 在页面上打开项目 A 三次（间隔超过 10 分钟算三次，10 分钟内只算一次）；回到项目卡片墙（重新进入模块），A 排到没有待决定的项目最前，卡片写「今天打开过」。
 3. 让一个真实 Agent（不是所有者的 Claude 账号）读写项目 B 的资料：B 的 `counts` 里 `write` 增加，`last_actor` 是 `agent`。
 4. 桌面端（`app_session`）打开的记为 `human`，不是 `system`。

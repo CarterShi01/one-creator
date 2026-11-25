@@ -13,7 +13,7 @@ from contexture.usage import InMemoryUsageLedger, LedgerTelemetry
 from oc_app.http_api.routes import HUMAN_ROUTES, ROUTE_SUBJECTS, ApiRoute
 from oc_app.http_api.routing import _record_use
 from oc_app.http_api.usage import UsageHttpApplication
-from oc_app.platform.usage import oc_actor, reset_usage_telemetry, usage_telemetry
+from oc_app.platform.usage import configure_usage_ledger, oc_actor, reset_usage_telemetry, usage_telemetry
 
 HUMAN = Principal(subject="owner", claims={"credential_kind": "account_session"})
 DESKTOP = Principal(subject="owner", client_id="oc-app_session-laptop", claims={"credential_kind": "app_session"})
@@ -92,14 +92,17 @@ class UsageLedgerTests(unittest.TestCase):
             status, body = request(self.app, "GET", "/v1/usage", query=b"prefix=project://")
         self.assertEqual((status, body["enabled"], body["subjects"]), (200, False, []))
 
-    def test_the_ledger_lives_under_the_storage_root(self):
+    def test_the_ledger_lives_where_the_storage_layout_says(self):
         reset_usage_telemetry(None)
-        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"OC_STORAGE_ROOT": root, "OC_USAGE_LEDGER": ""}):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"OC_USAGE_LEDGER": ""}):
+            from storage.api import StorageCatalog
+            configure_usage_ledger(StorageCatalog(storage_root=root).location("oc.usage-ledger").path)
+            self.addCleanup(configure_usage_ledger, None)
             telemetry = usage_telemetry()
             self.assertIs(telemetry, usage_telemetry())
             telemetry.record_use(subjects=["project://site"], action="write", node="x", principal=AGENT)
             telemetry.ledger.flush()
-            self.assertTrue((Path(root) / "usage" / "usage.sqlite").is_file())
+            self.assertTrue((Path(root) / "state" / "usage.sqlite").is_file())
             reset_usage_telemetry(None)
 
     def test_human_writes_are_recorded_from_their_route_declaration(self):

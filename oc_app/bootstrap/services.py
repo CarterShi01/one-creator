@@ -139,6 +139,9 @@ class ApplicationServices:
         )
         self.relational = self.storage_runtime.relational
         self._storage_catalog = catalog
+        # The usage ledger (Contexture ADR 026) lives at the layout's oc.usage-ledger.
+        from oc_app.platform.usage import configure_usage_ledger
+        configure_usage_ledger(catalog.location("oc.usage-ledger").path)
         self.storage_health_api = StorageHealthApplication(catalog)
         if content_store is None:
             content_store = content_store_from_env(storage_root=catalog.instance_root)

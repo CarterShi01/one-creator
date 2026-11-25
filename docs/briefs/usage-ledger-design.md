@@ -193,7 +193,8 @@ SubjectUsage(
 
 **OC**
 
-- `oc_app/platform/usage.py`：进程内唯一账本（存储根下 `usage/usage.sqlite`；没有存储根时用内存；`OC_USAGE_LEDGER=off` 关闭）；`oc_actor`：`oauth_mcp`、`hand` 凭据是 Agent，`app_session` 与账号会话是人。
+- 存储布局：`storage/core/layout.yaml` 新增 `oc.usage-ledger`（`state/usage.sqlite`，cache / ephemeral，不备份——丢了只是排序重新开始），`oc-owned-resources.json` 登记数据集 `usage.ledger`；路径由主机启动时从存储目录解析后传入（`configure_usage_ledger`），不读环境变量。
+- `oc_app/platform/usage.py`：进程内唯一账本（存储根下 `state/usage.sqlite`；没有存储根时用内存；`OC_USAGE_LEDGER=off` 关闭）；`oc_actor`：`oauth_mcp`、`hand` 凭据是 Agent，`app_session` 与账号会话是人。
 - Tool 声明：项目资料读写、项目、任务（11 个 Tool + 认领）、团队成员与草案。托管运行时的注册带上 `subjects`。
 - `oc_app/http_api/routes.py` 的 `ROUTE_SUBJECTS`：项目资料写入、项目暂停/继续/归档、任务写入、草案；`routing.py` 在成功响应后记录。
 - `oc_app/http_api/usage.py`：`GET /v1/usage`（只接受四个前缀）、`POST /v1/usage/views`（每次最多 8 个对象）。

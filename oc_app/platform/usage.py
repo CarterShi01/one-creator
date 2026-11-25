@@ -3,8 +3,8 @@
 The ledger is Contexture's (ADR 026, `contexture.usage`); OC only decides three
 things about it:
 
-* where it lives: one SQLite file under the instance's storage root
-  (``<root>/usage/usage.sqlite``); ``OC_USAGE_LEDGER=off`` keeps none;
+* where it lives: the storage layout's ``oc.usage-ledger`` (``<root>/state/usage.sqlite``,
+  a cache: losing it only resets the ordering); ``OC_USAGE_LEDGER=off`` keeps none;
 * who counts as whom (`oc_actor`): an Agent connected over MCP and a hosting
   computer are agents; a person in the web or desktop client is human, even
   though the desktop session carries a client id of its own;
@@ -32,6 +32,8 @@ VIEWABLE_PREFIXES = ("project://", "work://task/", "team://role/", "agent://")
 
 _lock = threading.Lock()
 _telemetry: LedgerTelemetry | None = None
+#: Set once by the host bootstrap from the storage catalog; None keeps the ledger in memory.
+_path: Path | None = None
 
 
 def oc_actor(principal: Any) -> str:
@@ -48,11 +50,12 @@ def oc_actor(principal: Any) -> str:
     return "system"
 
 
-def _ledger_path() -> Path | None:
-    configured = os.environ.get("OC_STORAGE_ROOT", "").strip()
-    if not configured:
-        return None
-    return Path(configured).expanduser().resolve() / "usage" / "usage.sqlite"
+def configure_usage_ledger(path: str | Path | None) -> None:
+    """The host bootstrap names where the ledger lives (the layout's `oc.usage-ledger`)."""
+
+    global _path
+    with _lock:
+        _path = Path(path) if path is not None else None
 
 
 def usage_telemetry() -> LedgerTelemetry | None:
@@ -63,7 +66,7 @@ def usage_telemetry() -> LedgerTelemetry | None:
         return None
     with _lock:
         if _telemetry is None:
-            path = _ledger_path()
+            path = _path
             if path is None:
                 ledger: Any = InMemoryUsageLedger()
             else:
@@ -99,4 +102,4 @@ def record_use(*, subjects, action: str, node: str, principal: Any, door: str = 
         return
 
 
-__all__ = ["AGENT_CREDENTIALS", "VIEWABLE_PREFIXES", "oc_actor", "record_use", "reset_usage_telemetry", "usage_telemetry"]
+__all__ = ["AGENT_CREDENTIALS", "VIEWABLE_PREFIXES", "configure_usage_ledger", "oc_actor", "record_use", "reset_usage_telemetry", "usage_telemetry"]

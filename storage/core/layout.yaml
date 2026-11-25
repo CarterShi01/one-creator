@@ -64,6 +64,15 @@ stores:
     backend: {kind: filesystem, format: arbitrary-files, versioning: none}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
     recovery: {strategy: snapshot}
+  # Which projects, Tasks and members were used lately (Contexture usage ledger). Only
+  # orders the first screens: losing it resets the ordering, nothing else.
+  - id: oc.usage-ledger
+    authority: oc
+    scope: global
+    path: state/usage.sqlite
+    backend: {kind: sqlite, format: relational, versioning: none}
+    custody: {role: cache, durability: ephemeral, normal_read: true, secret_policy: none}
+    recovery: {strategy: none}
   - id: project.registry
     authority: project
     scope: project
