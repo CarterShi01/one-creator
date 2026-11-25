@@ -77,6 +77,7 @@ def main():
                      "oc_app/bootstrap/owner_import.py",
                      "oc_app/modules/team/adapters/migration.py",
                      "oc_app/modules/project/context_genres.yaml", "hands/adapters/agents.json",
+                     "hands/adapters/directory.json",
                      "oc_app/architecture/mcp-role-map.v2.json",
                      "oc_app/runtime/graph-seed.runtime.json",
                      "storage/core/layout.yaml", "storage/core/layout.schema.json"]:

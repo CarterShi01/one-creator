@@ -398,6 +398,16 @@ class ProductBoundaryTests(unittest.TestCase):
         self.assertEqual({surface["id"] for surface in document["surfaces"]},
                          {"runtime", "architecture"})
 
+    def test_oc_app_payload_carries_the_agent_directory_used_by_setup(self):
+        files = select(ROOT, "oc-app")[1]
+        name = "hands/adapters/directory.json"
+        self.assertIn(name, files)
+        document = json.loads(files[name])
+        self.assertEqual(document["schema"], "oc.agent-catalog/1")
+        self.assertGreaterEqual({row["id"] for row in document["agents"]},
+                                {"claude", "codex"})
+        self.assertNotIn("hermes", {row["id"] for row in document["agents"]})
+
 
 if __name__ == "__main__":
     unittest.main()

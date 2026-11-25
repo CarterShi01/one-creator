@@ -49,7 +49,8 @@
       "oc_app/architecture/mcp-role-map.v2.json",
       "oc_app/runtime/graph-seed.runtime.json",
       "storage/core/layout.yaml",
-      "hands/adapters/agents.json"
+      "hands/adapters/agents.json",
+      "hands/adapters/directory.json"
     ],
     "native": [
       "deployment/native/__main__.py",
@@ -148,6 +149,7 @@
         "oc_app/architecture/mcp-role-map.v2.json",
         "hands/**/*.py",
         "hands/adapters/agents.json",
+        "hands/adapters/directory.json",
         "storage/*.py",
         "storage/adapters/**/*.py",
         "storage/providers/local/**/*.py",

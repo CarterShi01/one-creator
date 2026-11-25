@@ -84,7 +84,8 @@ class AgentClaimContractTests(unittest.TestCase):
         self.assertEqual(contract["router"]["every_seconds"], 300)
         self.assertNotIn("autopilot", contract)
         ids = {row["id"] for row in contract["directory"]}
-        self.assertLessEqual({"claude", "codex", "openclaw", "hermes"}, ids)
+        self.assertLessEqual({"claude", "codex", "openclaw"}, ids)
+        self.assertNotIn("hermes", ids)
         self.assertEqual(contract["hosting"]["wake"], "hosted")
 
     def test_public_setup_exposes_no_credentials_and_no_managed_entry(self):

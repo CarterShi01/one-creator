@@ -287,21 +287,6 @@
         "schedule_recipe": "用 openclaw automations 建一个每 5 分钟运行一次的任务，内容是：用 OC 的 automation/router 签到并处理收件箱。",
         "wake": "openclaw-hooks"
       }
-    },
-    {
-      "id": "hermes",
-      "name": "Hermes",
-      "registry_id": "",
-      "verified": false,
-      "hosting": null,
-      "connect": {
-        "lines": [],
-        "then": "在 ~/.hermes/config.yaml 的 mcp_servers 下加入 oc：url 为 {endpoint}，auth 为 oauth；然后运行 hermes mcp login oc，在浏览器里同意一次。"
-      },
-      "resident": {
-        "schedule_recipe": "在对话里输入：/cron add \"every 5m\" \"用 OC 的 automation/router 签到并处理收件箱\"",
-        "wake": "hermes-webhook"
-      }
     }
   ]
 }
