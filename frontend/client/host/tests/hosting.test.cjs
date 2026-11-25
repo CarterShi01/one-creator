@@ -297,6 +297,17 @@ test("autostart is a setting of the component applied to the system without rest
   assert.equal(fake.runs.length, runs, "a login item is not a hosting limit");
 });
 
+test("application resume reconciles the system login item from the persisted hosting preference", async () => {
+  const { hosting, fake, autostarts } = harness();
+  await hosting.enable();
+  await hosting.configure({ autostart: true });
+  await hosting.shutdown();
+  autostarts.length = 0;
+  await hosting.resume();
+  assert.equal(fake.runs.length, 2);
+  assert.deepEqual(autostarts, [true]);
+});
+
 test("an Agent's login opens in the system terminal with the directory's command", async () => {
   const { hosting, terminals } = harness();
   await assert.rejects(hosting.openLogin("codex"), (error) => error.code === "no_login_command");

@@ -499,9 +499,25 @@ function createHosting({
               || settings.allowedAgents.some((agent) => typeof agent !== "string" || !AGENT_ID.test(agent))) throw failure("invalid_request");
           request.allowed_agents = settings.allowedAgents;
         }
-        snapshot = await control({ action: "configure", settings: request });
+        const priorAutostart = snapshot?.autostart === true;
+        let systemAutostartChanged = false;
         if ("autostart" in request) {
-          try { await setAutostart(request.autostart); } catch (cause) { throw failure("component_failed", cause); }
+          // The system login item and the component preference are one product
+          // setting. Apply the recoverable system side first; if persistence
+          // fails, restore it instead of claiming a state that Windows will
+          // not honour after restart.
+          try {
+            await setAutostart(request.autostart);
+            systemAutostartChanged = request.autostart !== priorAutostart;
+          } catch (cause) { throw failure("component_failed", cause); }
+        }
+        try {
+          snapshot = await control({ action: "configure", settings: request });
+        } catch (cause) {
+          if (systemAutostartChanged) {
+            try { await setAutostart(priorAutostart); } catch { /* retain the original closed failure */ }
+          }
+          throw cause;
         }
         // Limits are read when hosting starts; apply them now if it is running.
         if (child && Object.keys(request).some((key) => key !== "autostart")) { await halt(); launch(); }
@@ -538,6 +554,10 @@ function createHosting({
     async resume() {
       if (!command) return view();
       await refresh();
+      // Repair a login item removed by an updater or external cleanup when OC
+      // is next opened manually. The component preference remains authority.
+      try { await setAutostart(snapshot?.autostart === true); }
+      catch { error = "component_failed"; record("autostart", "failed", "component_failed"); changed(); }
       const connection = getConnection();
       const wanted = intent();
       if (wanted.wanted && connection?.origin && connection.signedIn && wanted.origin === connection.origin

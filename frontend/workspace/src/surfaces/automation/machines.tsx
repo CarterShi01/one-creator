@@ -127,6 +127,7 @@ function LocalHosting({ bridge, projects, onAddMachine }: {
   const [working, setWorking] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [setup, setSetup] = useState(false);
+  const [resumeAfterLogin, setResumeAfterLogin] = useState(true);
   const [open, setOpen] = useState<"agents" | "settings" | null>(null);
 
   useEffect(() => {
@@ -202,12 +203,21 @@ function LocalHosting({ bridge, projects, onAddMachine }: {
       : !active ? <div className="oc-hosting__setup">
         <AgentRows state={state} bridge={bridge} working={working} act={act} />
         <ProjectRows state={state} bridge={bridge} projects={projects} working={working} act={act} />
+        <label className="oc-hosting__check">
+          <input type="checkbox" checked={resumeAfterLogin} disabled={working !== null}
+            onChange={(event) => setResumeAfterLogin(event.target.checked)} />
+          <span>登录电脑后自动继续托管（推荐）</span>
+        </label>
+        {!resumeAfterLogin ? <small>不自动继续：重启或退出 OC 后，需要你手动打开 OC，托管才会恢复。</small> : null}
         <div className="oc-hosting__primary">
           {blocked ? <small role="status">{blocked}，所以还不能开始。</small> : null}
           <button type="button" data-variant="quiet" onClick={() => setSetup(false)}>取消</button>
           <button type="button" data-variant="primary" disabled={working !== null || Boolean(blocked)}
-            onClick={() => { void act("enable", () => bridge.enable()).then(() => setSetup(false)); }}>
-            {working === "enable" ? "正在开启…" : "完成，开始托管"}</button>
+            onClick={() => { void act("enable", async () => {
+              const enabled = await bridge.enable();
+              return enabled.autostart === resumeAfterLogin ? enabled : bridge.configure({ autostart: resumeAfterLogin });
+            }).then(() => setSetup(false)); }}>
+            {working === "enable" ? "正在开启…" : resumeAfterLogin ? "完成，自动继续托管" : "完成，开始托管"}</button>
         </div>
       </div>
 
