@@ -85,6 +85,27 @@ def request(method: str, url: str, *, headers: dict[str, str] | None = None,
         raise HttpError(f"unreachable ({type(reason).__name__})") from None
 
 
+def open_stream(url: str, *, headers: dict[str, str] | None = None, timeout: float = 45.0):
+    """Open a long-lived GET (server-sent events); the caller reads lines and closes it.
+
+    *timeout* bounds every read, so a silent connection ends instead of hanging.
+    """
+
+    sent = {"Accept": "text/event-stream", "User-Agent": "oc-hosting/1", **(headers or {})}
+    prepared = urllib.request.Request(url, method="GET", headers=sent)
+    try:
+        return _OPENER.open(prepared, timeout=timeout)
+    except urllib.error.HTTPError as error:
+        try:
+            raw = error.read(4000)
+        except Exception:
+            raw = b""
+        raise HttpError(f"HTTP {error.code}", status=error.code, body=raw) from None
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        reason = getattr(error, "reason", error)
+        raise HttpError(f"unreachable ({type(reason).__name__})") from None
+
+
 def json_request(method: str, url: str, *, headers: dict[str, str] | None = None,
                  body: dict | None = None, timeout: float = 30.0) -> object:
     status, _, raw = request(method, url, headers={"Accept": "application/json", **(headers or {})},
@@ -97,4 +118,4 @@ def json_request(method: str, url: str, *, headers: dict[str, str] | None = None
         raise HttpError("invalid JSON", status=status) from None
 
 
-__all__ = ["HttpError", "check_base_url", "json_request", "request"]
+__all__ = ["HttpError", "check_base_url", "json_request", "open_stream", "request"]
