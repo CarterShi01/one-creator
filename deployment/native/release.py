@@ -30,6 +30,7 @@ import os
 import platform as host_platform
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
 import time
@@ -426,6 +427,84 @@ def _download_bytes(url: str, limit: int, sink: Any) -> int:
     raise AssertionError("download retry loop did not return")
 
 
+def _download_with_curl(curl: str, url: str, expected_size: int, partial: Path,
+                        progress: Any, retries: int, sleep: Any, notify: Any,
+                        socket_timeout: float) -> int:
+    """Use the installer-required curl for HTTP/2 and resumable archive delivery."""
+    failures = 0
+    current = partial.stat().st_size if partial.is_file() else 0
+    while current < expected_size:
+        started_at = current
+        command = [
+            curl,
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--proto", "=https",
+            "--tlsv1.2",
+            "--connect-timeout", "30",
+            "--speed-limit", "1",
+            "--speed-time", str(max(1, int(socket_timeout))),
+            "--max-filesize", str(expected_size),
+            "--output", str(partial),
+            "--write-out", "%{http_code}",
+        ]
+        if current:
+            command.extend(("--continue-at", "-"))
+        command.extend(("--", url))
+        try:
+            process = subprocess.Popen(command, stdout=subprocess.PIPE,
+                                       stderr=subprocess.PIPE, text=True)
+        except OSError:
+            # A broken optional accelerator must not make updates less available.
+            return -1
+        while process.poll() is None:
+            try:
+                process.wait(timeout=0.25)
+            except subprocess.TimeoutExpired:
+                received = partial.stat().st_size if partial.is_file() else 0
+                if received > expected_size:
+                    process.terminate()
+                    process.wait(timeout=5)
+                    partial.unlink(missing_ok=True)
+                    raise ReleaseError("a release file is larger than declared")
+                if progress is not None and received != current:
+                    current = received
+                    progress(current, expected_size)
+        output, _ = process.communicate()
+        status = output.strip()
+        received = partial.stat().st_size if partial.is_file() else 0
+        if received > expected_size:
+            partial.unlink(missing_ok=True)
+            raise ReleaseError("a release file is larger than declared")
+        expected_status = "206" if started_at else "200"
+        if process.returncode == 0 and status == expected_status and received == expected_size:
+            if progress is not None and received != current:
+                progress(received, expected_size)
+            return received
+        if process.returncode == 0 and status != expected_status:
+            # Do not retain a redirect or another unexpected HTTP response as
+            # though it were immutable release bytes.
+            with open(partial, "r+b") as stream:
+                stream.truncate(started_at)
+            received = started_at
+        # curl uses exit 33 when a server ignores a requested range. Restarting
+        # is safe; the signed size and digest still decide whether bytes are used.
+        if process.returncode == 33 and current:
+            partial.unlink(missing_ok=True)
+            received = 0
+            if progress is not None:
+                progress(0, expected_size)
+        failures += 1
+        if failures > retries:
+            raise ReleaseError("暂时无法从官方下载更新；已保留下载进度，请稍后重试。")
+        current = received
+        if notify is not None:
+            notify("retry", current, expected_size, failures)
+        sleep(2)
+    return current
+
+
 def _download(url: str, expected_size: int, partial: Path, progress: Any = None, *,
               open_url: Any = urllib.request.urlopen, retries: int = 5,
               sleep: Any = time.sleep, notify: Any = None,
@@ -448,6 +527,16 @@ def _download(url: str, expected_size: int, partial: Path, progress: Any = None,
         progress(current, expected_size)
     if current == expected_size:
         return current
+
+    # The Linux installer already requires curl. Prefer it for the large archive:
+    # unlike urllib it negotiates HTTP/2 on the official edge, while Range resume
+    # and the signed size/SHA checks below preserve the same trust boundary.
+    if open_url is urllib.request.urlopen and (curl := shutil.which("curl")) is not None:
+        accelerated = _download_with_curl(curl, url, expected_size, partial, progress,
+                                          retries, sleep, notify, socket_timeout)
+        if accelerated >= 0:
+            return accelerated
+        current = partial.stat().st_size if partial.is_file() else 0
 
     failures = 0
     while current < expected_size:

@@ -222,6 +222,70 @@ class ReleaseTest(unittest.TestCase):
                 release_host._fetch("https://oc.enjoyapier.cloud/file", lambda _chunk: None,
                                     expected_size=len(body))
 
+    def test_public_fetch_with_curl_preserves_http_and_header_checks(self) -> None:
+        fake_curl = self.root / "curl"
+        fake_curl.write_text("""#!/bin/sh
+set -eu
+headers=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --dump-header) headers="$2"; shift 2 ;;
+    --) shift; break ;;
+    *) shift ;;
+  esac
+done
+test -n "$headers"
+printf 'HTTP/2 200\\r\\nContent-Length: 6\\r\\nCache-Control: public, max-age=31536000, immutable\\r\\nStrict-Transport-Security: max-age=31536000\\r\\nX-Content-Type-Options: nosniff\\r\\n\\r\\n' > "$headers"
+printf abcdef
+""")
+        fake_curl.chmod(0o755)
+        received = bytearray()
+
+        result = release_host._fetch_with_curl(
+            str(fake_curl), "https://oc.enjoyapier.cloud/file", received.extend,
+            expected_size=6,
+        )
+
+        self.assertEqual(bytes(received), b"abcdef")
+        self.assertEqual(result["size"], 6)
+        self.assertTrue(result["immutable_cache"])
+        self.assertTrue(result["hardened"])
+
+    def test_public_fetch_with_curl_ranges_reassembles_every_exact_byte(self) -> None:
+        fake_curl = self.root / "curl-ranges"
+        fake_curl.write_text("""#!/bin/sh
+set -eu
+headers=
+output=
+byte_range=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --dump-header) headers="$2"; shift 2 ;;
+    --output) output="$2"; shift 2 ;;
+    --range) byte_range="$2"; shift 2 ;;
+    --) shift; break ;;
+    *) shift ;;
+  esac
+done
+start="${byte_range%-*}"
+end="${byte_range#*-}"
+count=$((end - start + 1))
+printf 'HTTP/2 206\\r\\nContent-Length: %s\\r\\nContent-Range: bytes %s-%s/16\\r\\nCache-Control: public, max-age=31536000, immutable\\r\\nStrict-Transport-Security: max-age=31536000\\r\\nX-Content-Type-Options: nosniff\\r\\n\\r\\n' "$count" "$start" "$end" > "$headers"
+printf abcdefghijklmnop | dd bs=1 skip="$start" count="$count" of="$output" status=none
+""")
+        fake_curl.chmod(0o755)
+        received = bytearray()
+
+        result = release_host._fetch_with_curl_ranges(
+            str(fake_curl), "https://oc.enjoyapier.cloud/file", received.extend,
+            expected_size=16, ranges=4,
+        )
+
+        self.assertEqual(bytes(received), b"abcdefghijklmnop")
+        self.assertEqual(result["size"], 16)
+        self.assertTrue(result["immutable_cache"])
+        self.assertTrue(result["hardened"])
+
     def test_website_entry_pins_exact_bytes_and_is_valid_bash(self) -> None:
         _, receipt_path, receipt = self.publish()
         verification = self.root / "public.json"
@@ -334,6 +398,70 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(partial.read_bytes(), b"abcdef")
         self.assertEqual(seen_ranges, ["bytes=3-"])
         self.assertEqual(progress, [(3, 6), (6, 6)])
+
+    def test_archive_download_prefers_curl_and_resumes(self) -> None:
+        partial = self.root / "runtime.partial"
+        partial.write_bytes(b"abc")
+        fake_curl = self.root / "curl"
+        fake_curl.write_text("""#!/bin/sh
+set -eu
+output=
+resume=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --output) output="$2"; shift 2 ;;
+    --continue-at) resume=1; shift 2 ;;
+    --) shift; break ;;
+    *) shift ;;
+  esac
+done
+test -n "$output"
+if [ "$resume" = 1 ]; then
+  printf def >> "$output"
+  printf 206
+else
+  printf abcdef > "$output"
+  printf 200
+fi
+""")
+        fake_curl.chmod(0o755)
+        progress = []
+
+        with mock.patch.object(release.shutil, "which", return_value=str(fake_curl)):
+            size = release._download(
+                "https://oc.enjoyapier.cloud/runtime", 6, partial,
+                lambda current, total: progress.append((current, total)), sleep=lambda _: None,
+            )
+
+        self.assertEqual(size, 6)
+        self.assertEqual(partial.read_bytes(), b"abcdef")
+        self.assertEqual(progress, [(3, 6), (6, 6)])
+
+    def test_archive_download_does_not_keep_curl_redirect_bytes(self) -> None:
+        partial = self.root / "runtime.partial"
+        partial.write_bytes(b"abc")
+        fake_curl = self.root / "curl"
+        fake_curl.write_text("""#!/bin/sh
+set -eu
+output=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --output) output="$2"; shift 2 ;;
+    --) shift; break ;;
+    *) shift ;;
+  esac
+done
+printf redirect >> "$output"
+printf 302
+""")
+        fake_curl.chmod(0o755)
+
+        with mock.patch.object(release.shutil, "which", return_value=str(fake_curl)), \
+                self.assertRaises(release.ReleaseError):
+            release._download("https://oc.enjoyapier.cloud/runtime", 100, partial,
+                              retries=0, sleep=lambda _: None)
+
+        self.assertEqual(partial.read_bytes(), b"abc")
 
     def test_archive_download_restarts_if_origin_ignores_range(self) -> None:
         partial = self.root / "runtime.partial"
