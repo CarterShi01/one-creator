@@ -81,7 +81,8 @@ test("domain navigation remains available when the sidebar or its branch is coll
   await expect(navigation.getByRole("button", { name: "收起Agent", exact: true })).toHaveCount(0);
   await page.goto(desktop("/cockpit?v=agent&agent_view=connect"));
   await page.locator("[data-desktop-collapse]").click();
-  await page.getByRole("button", { name: "← 全部 Agent" }).click();
+  // The detail state's back arrow returns to the collection, sidebar collapsed or not.
+  await page.getByRole("link", { name: "返回全部 Agent" }).click();
   await expect(page).not.toHaveURL(/agent_view=connect/);
   await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeAttached();
   // 自动化 keeps its own four views in the same place when its branch is collapsed.
@@ -90,12 +91,12 @@ test("domain navigation remains available when the sidebar or its branch is coll
   await expect(page.getByRole("navigation", { name: "自动化类型" })).toHaveCount(0);
 });
 
-test("the project page keeps its project tree in the narrow collection, not in a header drawer", async ({ page }) => {
+test("the project page keeps its project tree in the explorer column, not in a header drawer", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(desktop("/cockpit?v=projects&obj=project%3Aalgorithm_practice"));
   await expect(page.locator("[data-desktop-project-directory-trigger]")).toHaveCount(0);
   await expect(page.getByRole("tree", { name: "项目目录" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "项目内容目录" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "项目目录" }).getByRole("link", { name: "返回全部项目" })).toBeVisible();
   await screenshot(page, "1440-project-object");
   await page.setViewportSize({ width: 900, height: 664 });
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeInViewport();
@@ -210,7 +211,10 @@ test("900px selected DAG and long CJK object/account labels stay within the desk
   await page.goto(desktop("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305"));
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "工作" })).toBeVisible();
+  // At this width the ribbon folds its filters into 筛选 (spec 9.10); the long title is intact inside.
+  await page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: "筛选" }).click();
   await expect(page.getByRole("combobox", { name: "项目", exact: true })).toContainText(project.title);
+  await page.keyboard.press("Escape");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await screenshot(page, "900-project-dag-long-labels");
   const trigger = page.getByRole("button", { name: /long-context-owner@example.com.*账户菜单/ });
@@ -233,6 +237,8 @@ test("an Agent's 归档方案 is approved from Review with the existing shared a
 test("程序访问 is the 已允许 list of Agent › 接入新 Agent: a line is revoked at once, nothing is issued", async ({ page }) => {
   await page.goto(desktop("/cockpit?v=onboarding&connection_view=programs"));
   await expect(page).toHaveURL(/v=agent&agent_view=connect/);
+  // 已允许的访问 is folded below the two connect steps.
+  await page.getByText("已允许的访问").click();
   const allowed = page.getByRole("region", { name: "已允许" });
   await expect(allowed.getByText("studio-mac", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "添加程序访问" })).toHaveCount(0);
