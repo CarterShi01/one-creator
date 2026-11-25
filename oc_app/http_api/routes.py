@@ -57,6 +57,7 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/work/comments", "work_api", "list_comments"),
     ApiRoute("GET", "/v1/work/lease", "work_lease_api", "task_lease"),
     ApiRoute("POST", "/v1/work/lease/control", "work_lease_api", "control_task"),
+    ApiRoute("POST", "/v1/work/session/control", "work_lease_api", "control_session"),
     ApiRoute("POST", "/v1/work/lease/answer", "work_lease_api", "answer_question"),
     ApiRoute("GET", "/v1/work/dispatch", "work_lease_api", "dispatch_status"),
     ApiRoute("POST", "/v1/work/dispatch/pause", "work_lease_api", "set_dispatch_pause"),

@@ -13,8 +13,8 @@ import hashlib
 from .model import ReconcilePlan, ReconcileRun
 
 #: Run state -> the status a person reads.
-PENDING, ARCHIVED, NOT_ARCHIVED = "pending", "archived", "not_archived"
-STATUS_LABELS = {PENDING: "待你批准", ARCHIVED: "已归档", NOT_ARCHIVED: "不归档"}
+DISCOVERED, PENDING, ARCHIVED, NOT_ARCHIVED = "discovered", "pending", "archived", "not_archived"
+STATUS_LABELS = {DISCOVERED: "待归档", PENDING: "待你批准", ARCHIVED: "已归档", NOT_ARCHIVED: "不归档"}
 _OUTPUT_KINDS = {"write_project_context": "page", "create_team_draft": "team_draft"}
 
 
@@ -31,6 +31,8 @@ def agent_key(client_id: str) -> str:
 
 
 def session_status(run: ReconcileRun) -> str:
+    if run.state == "discovered":
+        return DISCOVERED
     if run.selector.kind == "record":
         # Recorded after the writes: nothing waits on the person here. A Team
         # draft among its outputs still waits in the Team's own review.
@@ -87,6 +89,7 @@ def session_view(run: ReconcileRun, plan: ReconcilePlan | None) -> dict:
         },
         "project": project.removeprefix("project://") if project else None,
         "summary": run.summary,
+        "scanned_at": run.scanned_at,
         "outputs": _outputs(run, plan),
         "status": status,
         "status_label": STATUS_LABELS[status],
@@ -98,5 +101,5 @@ def session_view(run: ReconcileRun, plan: ReconcilePlan | None) -> dict:
     }
 
 
-__all__ = ["ARCHIVED", "NOT_ARCHIVED", "PENDING", "STATUS_LABELS", "agent_key",
+__all__ = ["ARCHIVED", "DISCOVERED", "NOT_ARCHIVED", "PENDING", "STATUS_LABELS", "agent_key",
            "session_status", "session_view"]

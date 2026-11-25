@@ -72,6 +72,14 @@ test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () 
     ["/?v=automation&automation_view=messages&f=you&tag=waiting", "/?v=automation&automation_view=messages&tag=waiting"],
   ];
   for (const [input, expected] of cases) assert.equal(canonicalizeRoute(input).href, expected, input);
+  assert.equal(canonicalizeRoute("/cockpit?v=agent&machine=machine%3A%2F%2Fbuild-01").href,
+    "/cockpit?v=agent&machine=machine%3A%2F%2Fbuild-01");
+  assert.equal(canonicalizeRoute("/cockpit?v=agent&agent=connection-a&session=rrun_0123456789abcdef0123456789abcdef").href,
+    "/cockpit?v=agent&agent=connection-a&session=rrun_0123456789abcdef0123456789abcdef");
+  assert.equal(canonicalizeRoute("/cockpit?v=agent&session=rrun_0123456789abcdef0123456789abcdef").href,
+    "/cockpit?v=agent");
+  assert.equal(resolveSurface("/cockpit?v=agent&agent=connection-a&session=rrun_0123456789abcdef0123456789abcdef").detail?.kind,
+    "session");
   // `system=files` is the Files page now, not an alias for project memory.
   assert.equal(resolveSurface("/?v=system&system=files&path=team").surfaceId, "system.files");
   assert.equal(resolveSurface("/?v=onboarding&connection_view=address").surfaceId, "system.overview");

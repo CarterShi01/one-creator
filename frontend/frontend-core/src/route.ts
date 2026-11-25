@@ -3,7 +3,7 @@
 // team_area, team_task, ptab, content_view, promotion, run, team_node, team_view,
 // team_item, division, connection_view) stay parseable so that old links can be rewritten.
 export const ROUTE_PARAM_ORDER = [
-  "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
+  "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "machine", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
   "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "system", "source",
   "desk_path", "health_view", "connection_view", "settings_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel", "surface",
@@ -14,7 +14,7 @@ export type HistoryPolicy = "push" | "replace" | "client-persist-only";
 export type RoutePatch = Partial<Record<RouteParam, string | null>>;
 
 export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPolicy, "client-persist-only">>> = {
-  v: "push", assistant: "replace", assistant_target: "replace", provider_target: "replace", agent_view: "replace", automation_view: "replace", agent: "push", run: "push", binding: "push", job: "push", capability: "push", workbench: "replace", session: "push",
+  v: "push", assistant: "replace", assistant_target: "replace", provider_target: "replace", agent_view: "replace", automation_view: "replace", machine: "push", agent: "push", run: "push", binding: "push", job: "push", capability: "push", workbench: "replace", session: "push",
   project: "push", task: "push", task_project: "replace", task_scope: "replace", origin: "replace", lane: "replace", entry: "replace", kind: "replace", tag: "replace", obj: "push",
   dim: "replace", group: "replace", q: "replace", ptab: "replace", content_view: "replace", work_view: "replace", extension: "replace", task_view: "replace", intent: "push", doc: "push", promotion: "push", root: "push", path: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", team_area: "replace", division: "replace",
@@ -62,7 +62,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   }
   if (v === "agent") {
     if (params.agent_view === "connect") return ["v", "agent_view"];
-    return ["v", "agent_view", "agent"];
+    return ["v", "agent_view", "machine", "agent", "session"];
   }
   if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "path", "doc"];
   // `group` narrows the member wall to one origin (resource-experience spec 7.2); `q` searches the explorer's tree.
@@ -398,6 +398,10 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     }
     if (!new Set(["connections", "connect"]).has(params.agent_view ?? "connections")) params.agent_view = "connections";
     if ((params.agent_view ?? "connections") === "connections") delete params.agent_view;
+    if (params.machine !== undefined && !/^machine:\/\/[a-z0-9][a-z0-9._-]{0,127}$/.test(params.machine)) delete params.machine;
+    if (params.session !== undefined && !/^rrun_[a-f0-9]{32}$/.test(params.session)) delete params.session;
+    if (params.session && !params.agent) delete params.session;
+    if (params.machine) { delete params.agent; delete params.session; }
   }
   if (params.v === "team") {
     // One member list since round one (S6): the Role tree (team_node / team_view /

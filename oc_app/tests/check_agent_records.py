@@ -32,6 +32,8 @@ CLAUDE = Principal(subject="alice", client_id="oauth-client-claude",
                    claims={"credential_kind": "oauth_mcp", "hand": "Claude Code"})
 CODEX = Principal(subject="alice", client_id="oauth-client-codex",
                   claims={"credential_kind": "oauth_mcp", "hand": "Codex"})
+SCANNER = Principal(subject="alice", client_id="oauth-client-scanner",
+                    claims={"credential_kind": "oauth_mcp", "hand": "Session Scout"})
 PERSON = Principal(subject="alice", claims={"credential_kind": "account_session"})
 OWNER = Principal(subject="alice", scopes=frozenset({"oc:founder"}),
                   claims={"credential_kind": "account_session", "founder": True})
@@ -96,6 +98,79 @@ async def check() -> None:
             api = SystemAPI(compiled.disclosure)
             web = build_module_route_api(services, Auth())
             claude_key = agent_key(CLAUDE.client_id)
+
+            # -- scan is discovery; each chosen Session becomes its own reviewed plan --
+            with bound(SCANNER):
+                scanned = await call(api, "agent/report-session-scan", {
+                    "project": "apollo", "period": "最近 7 天",
+                    "sessions": [
+                        {"source_key": "provider-native-session-17", "title": "发布复盘",
+                         "summary": "整理了发布风险", "session_at": "2026-11-20T08:00:00Z"},
+                        {"source_key": "provider-native-session-18", "title": "候选想法",
+                         "summary": "还没有决定是否保留", "session_at": "2026-11-19T08:00:00Z"},
+                    ],
+                })
+                assert scanned["count"] == 2
+                assert {row["status"] for row in scanned["sessions"]} == {"discovered"}
+                assert "provider-native-session" not in json.dumps(scanned, ensure_ascii=False)
+                for broken, said in (
+                    ({"period": "今天", "sessions": [
+                        {"source_key": "bad-extra", "title": "x", "summary": "x",
+                         "session_at": NOW, "transcript": "must not cross the boundary"}]},
+                     "unsupported fields"),
+                    ({"period": "今天", "sessions": [
+                        {"source_key": f"too-many-{index}", "title": "x", "summary": "x",
+                         "session_at": NOW} for index in range(21)]}, "at most 20"),
+                ):
+                    try:
+                        await call(api, "agent/report-session-scan", broken)
+                    except Exception as error:
+                        assert said in str(error.__cause__ or error), error
+                    else:
+                        raise AssertionError(f"accepted unsafe scan payload: {said}")
+                chosen = scanned["sessions"][0]
+                prepared = await call(api, "agent/prepare-session-archive", {
+                    "run_ref": chosen["session_ref"],
+                    "target_policy": {"project_ref": "project://apollo"},
+                    "upload": {"content": "风险：发布前要核对迁移和回滚。"},
+                })
+                assert prepared["session"]["status"] == "pending"
+                assert prepared["session"]["scanned_at"] == scanned["scanned_at"]
+                # Repeating a scan refreshes metadata, but cannot roll the
+                # independently prepared archive back to discovery.
+                rescanned = await call(api, "agent/report-session-scan", {
+                    "project": "apollo", "period": "最近 7 天",
+                    "sessions": [{"source_key": "provider-native-session-17",
+                                  "title": "发布复盘（更新）", "summary": "补充了回滚风险",
+                                  "session_at": "2026-11-20T08:00:00Z"}],
+                })
+                assert rescanned["sessions"][0]["session_ref"] == chosen["session_ref"]
+                assert rescanned["sessions"][0]["status"] == "pending"
+                await call(api, "agent/decide-session", {
+                    "run_ref": prepared["run_ref"], "plan_digest": prepared["plan_digest"],
+                    "decision": "dismiss",
+                })
+                empty = await call(api, "agent/report-session-scan", {
+                    "project": "apollo", "period": "今天", "sessions": [],
+                })
+                assert empty["count"] == 0
+                scan_page = await read(api, "agent/list-sessions", {})
+                assert scan_page["last_scan_at"] and scan_page["count"] == 2
+                assert {row["status"] for row in scan_page["sessions"]} == {
+                    "discovered", "not_archived"}
+            with bound(CODEX):
+                try:
+                    await call(api, "agent/prepare-session-archive", {
+                        "run_ref": chosen["session_ref"], "upload": {"content": "not mine"},
+                    })
+                except Exception as error:
+                    assert "only be prepared" in str(error.__cause__ or error), error
+                else:
+                    raise AssertionError("another Agent prepared a scanned Session")
+            with store.factory.read() as connection:
+                scan_docs = " ".join(row[0] for row in connection.execute(
+                    "SELECT doc FROM reconcile_run WHERE doc LIKE '%session-scan%'"))
+            assert "provider-native-session" not in scan_docs
 
             # -- sessions: the Agent uploads a summary, the person archives it --------
             with bound(CLAUDE):
@@ -166,7 +241,7 @@ async def check() -> None:
             assert archived["outputs"][0]["ref"].startswith("project://apollo/context/resources/")
             status, everyone = await http(web, "/v1/reconciliation/sessions")
             assert status == 200 and {row["status_label"] for row in everyone["sessions"]} == {
-                "已归档", "不归档"}
+                "待归档", "已归档", "不归档"}
             with store.factory.read() as connection:
                 docs = " ".join(row[0] for row in connection.execute("SELECT doc FROM reconcile_run"))
             assert "三档定价，试用 14 天" not in docs, "the upload itself is never stored"

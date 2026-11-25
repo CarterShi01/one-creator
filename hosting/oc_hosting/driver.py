@@ -141,10 +141,31 @@ class Driver:
         # Hosting changed the lease itself: read it anew next time.
         self._statuses.pop(hold.lease_id, None)
         try:
-            return self.clients[hold.agent].report(hold.token, text) or {}
+            return self.clients[hold.agent].report(
+                hold.token, text, session=self._session_report(hold)) or {}
         except OCError as error:
             log.warning("向 OC 汇报失败（%s）：%s", hold.task_ref, error)
             return {}
+
+    def _session_report(self, hold: Hold) -> dict | None:
+        """The safe OC projection of one local engine Session."""
+
+        if not hold.session:
+            return None
+        try:
+            state = self.engine.state(hold.session)
+        except EngineError:
+            return None
+        opaque = hashlib.sha256(
+            f"{hold.lease_id}\0{hold.session}".encode("utf-8")
+        ).hexdigest()[:24]
+        return {
+            "session_ref": "hs_" + opaque,
+            "state": state.status,
+            "activity": str(state.activity or "")[:300],
+            "round": hold.round,
+            "restart_count": hold.restarts,
+        }
 
     def _stop_session(self, hold: Hold) -> None:
         if hold.session:
@@ -328,7 +349,7 @@ class Driver:
                 self._drop(hold)
                 continue
             try:
-                status = client.check(hold.token)
+                status = client.check(hold.token, session=self._session_report(hold))
             except OCError as error:
                 if not error.reachable:
                     continue
@@ -656,7 +677,7 @@ class Driver:
         if cached is not None and not self._must_check(hold, cached, now):
             return cached[0]
         self._lease_due.discard(hold.task_id)
-        status = client.check(hold.token)
+        status = client.check(hold.token, session=self._session_report(hold))
         self._statuses[hold.lease_id] = (status, now)
         return status
 

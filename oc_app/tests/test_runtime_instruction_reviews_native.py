@@ -81,10 +81,10 @@ def fixture_owner(journal, host, bindings):
 
 
 class RuntimeInstructionReviewNativeTests(unittest.IsolatedAsyncioTestCase):
-    async def test_exact_approved_seed_reopens_all_137_templates_and_zero_review_gaps(self):
+    async def test_exact_approved_seed_reopens_all_139_templates_and_zero_review_gaps(self):
         root, compiled, manifest, _, inventory, result, _ = native_fixture("reopen")
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(inventory.reviews), 137)
+        self.assertEqual(len(inventory.reviews), 139)
         host = Host()
         with patch("sqlite3.connect", side_effect=AssertionError("No business SQL")):
             with FileJournal.open(root / "journal", schema=journal_schema()) as journal:

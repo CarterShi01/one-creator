@@ -1,6 +1,6 @@
-import type { DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest } from "@oc/contract/work-dispatch";
+import type { DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest, LeaseControlAction, LeaseReceipt } from "@oc/contract/work-dispatch";
 import {
-  agentSetupInstruction, agentSetupState, createHostingRegistration, dispatchOverview, forgetHostingMachine, hostingSetup,
+  agentSetupInstruction, agentSetupState, controlHostedSession, createHostingRegistration, dispatchOverview, forgetHostingMachine, hostingSetup,
   setDispatchPause,
 } from "./views/dispatch";
 import { deploymentAddresses, operationReader, reportedPublicOrigin } from "./views/client";
@@ -11,6 +11,9 @@ export const agentApi = {
   dispatch: (signal?: AbortSignal, project = ""): Promise<DispatchOverview> => dispatchOverview(operationReader(), project, signal),
   /** Owner-only without `project`; OC answers 403 otherwise. */
   pause: (request: DispatchPauseRequest): Promise<DispatchPauseReceipt> => setDispatchPause(operationReader(), request),
+  controlSession: (sessionRef: string, action: LeaseControlAction, options: {
+    readonly note?: string; readonly expectedControlRevision?: number;
+  } = {}): Promise<LeaseReceipt> => controlHostedSession(operationReader(), sessionRef, action, options),
   /** How to connect an Agent, from the selected OC's own setup contract. */
   setupInstruction: (signal?: AbortSignal) => agentSetupInstruction(operationReader(), signal),
   /** The same contract, as what the Agent page may copy or why it cannot (spec 8.1). */

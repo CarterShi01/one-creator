@@ -19,10 +19,38 @@
 
 /* The object uses the shared anatomy (resource.css); only the session row's columns are the Agent's own. */
 .oc-agent-self > div { flex: 1 1 16rem; }
-.oc-agent-sessions li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 10rem) 5.5rem; gap: var(--oc-space-4); }
+.oc-agent-select-all { display: inline-flex; align-items: center; gap: var(--oc-space-1); color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-agent-session-counts { margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-agent-sessions li {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) 6rem 7rem auto; gap: var(--oc-space-3); align-items: center;
+}
 .oc-agent-sessions li > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-agent-sessions .oc-object-row__main > a { min-width: 0; color: var(--oc-color-graphite); }
+.oc-agent-sessions .oc-object-row__main > a strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-agent-session-select { display: grid; width: 20px; place-items: center; }
 @media (max-width: 900px) {
-  .oc-agent-sessions li { grid-template-columns: minmax(0, 1fr) auto; }
+  .oc-agent-sessions li { grid-template-columns: 20px minmax(0, 1fr) auto; }
+  .oc-agent-sessions li > small { display: none; }
+}
+
+.oc-agent-machine-agents, .oc-agent-machine-work, .oc-agent-output-groups ul { margin: 0; padding: 0; list-style: none; }
+.oc-agent-machine-agents li, .oc-agent-machine-work li { display: grid; min-height: 44px; grid-template-columns: minmax(10rem, 1fr) minmax(8rem, 1fr); gap: var(--oc-space-3); align-items: center; border-bottom: 1px solid var(--oc-color-line); }
+.oc-agent-machine-agents li > span:first-child { display: grid; gap: 2px; }
+.oc-agent-machine-agents small, .oc-agent-machine-agents li > span:last-child, .oc-agent-machine-work span { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); }
+.oc-agent-machine-work li { grid-template-columns: minmax(8rem, auto) minmax(0, 1fr); }
+.oc-agent-session-summary { max-width: 52rem; margin: 0; color: var(--oc-color-graphite); line-height: 1.65; }
+.oc-agent-output-groups { display: grid; gap: var(--oc-space-4); }
+.oc-agent-output-groups > section { display: grid; gap: var(--oc-space-1); }
+.oc-agent-output-groups h3 { margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); font-weight: 600; }
+.oc-agent-output-groups li { display: grid; min-height: 58px; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--oc-space-3); align-items: center; padding: var(--oc-space-2) 0; border-bottom: 1px solid var(--oc-color-line); }
+.oc-agent-output__icon { display: grid; width: 24px; height: 24px; place-items: center; border-radius: var(--oc-radius-medium); color: var(--oc-color-steel); background: var(--oc-color-chip); }
+.oc-agent-output-groups li > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; }
+.oc-agent-output-groups small, .oc-agent-output-groups code { color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); overflow-wrap: anywhere; }
+.oc-agent-output-groups code { font-family: var(--oc-font-code); }
+@media (max-width: 767px) {
+  .oc-agent-machine-agents li, .oc-agent-machine-work li { grid-template-columns: 1fr; gap: 2px; padding: var(--oc-space-2) 0; }
+  .oc-agent-output-groups li { grid-template-columns: 24px minmax(0, 1fr); }
+  .oc-agent-output-groups li > a { grid-column: 2; justify-self: start; }
 }
 
 /* ==== 接入 Agent (resource-experience spec 8): where it connects, two steps, the rest folded ==== */

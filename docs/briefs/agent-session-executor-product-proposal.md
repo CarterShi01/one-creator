@@ -1,6 +1,6 @@
 # Agent Session、托管控制与 Agent 执行器：产品与交互提案
 
-> 状态：**提案，尚未实现**
+> 状态：**第二版设计，实施基线**
 >
 > 日期：2026-11-25
 >
@@ -8,13 +8,14 @@
 >
 > 基线：master 上已落地的资源页统一交互、Action Ribbon 与四类详情树（ADR 0174）
 >
-> 本文只定义目标、合同和验收方式；不代表代码、接口或迁移已经存在。
+> 第二版加入机器 → Agent → Session 资源树、三类对象详情和跨资源产出去向；实现从分支
+> `feat/agent-session-resource-tree` 开始。文中的合同仍以实际合入代码和测试为准。
 
 ## 1. 结论
 
 本提案解决三个彼此相关、但产品上必须分开的事情：
 
-1. **Agent 详情页扫描和归档历史 Session**：先扫描得到候选清单，再选择一个或多个候选生成归档方案；每个方案仍由人逐项批准。
+1. **Agent 详情页浏览、扫描和归档历史 Session**：详情树统一为机器 → Agent → Session；先扫描得到候选，再选择一个或多个候选生成归档方案；每个方案仍由人逐项批准。
 2. **自动化页查看和控制托管中的实时 Session**：按机器、Agent、Session 查看正在运行的执行实例，并精确暂停、继续、调整方向或停止。
 3. **Work 用 Agent 执行器承接自动化**：创建 Task 时不再让用户分别理解“自动化、托管电脑、Agent”三个开关，而是选择一个 Agent 执行器；选中自动执行器就自然进入自动化执行。
 
@@ -29,6 +30,7 @@
 | Agent 执行器 | Work 创建入口；自动化页管理 | 选择由哪类托管能力执行 Task | 否 |
 
 **Agent 页不放实时托管监控；自动化页不放历史归档；Work 不暴露机器和 Agent 的拼装过程。**
+Agent 页中的机器只是资源归属与能力概况，实时 Session 仍只在自动化 › 执行控制。
 
 ---
 
@@ -108,7 +110,7 @@ Agent 不是运行 Session；同一个 Agent 可以在不同时间拥有很多�
 
 Agent 扫描自己可见的历史会话后，提交给 OC 的有限元数据：
 
-- OC 生成的不透明 `candidate_ref`；
+- OC 生成的不透明 reconciliation `run_ref`（界面称 Session ref）；
 - 标题；
 - 一句话摘要；
 - 会话时间；
@@ -139,11 +141,14 @@ Task、Lease、验收和关闭原因继续是权威。实时 Session 不拥有 T
 
 ### 3.5 Agent 执行器
 
-由在线 hosting presence 派生的可选择执行能力，建议身份为：
+由在线 hosting presence 派生的可选择执行能力，实现身份为：
 
 ```text
-agent-executor://<machine>/<agent-kind>
+agent-executor://<presence-agent-key>
 ```
+
+执行器行同时携带 machine 与 agent kind；真正创建 Task 时仍映射回已有的 `machine + agent` 约束。
+`executor_ref` 只用于当前选择和列表稳定键，不成为新的持久化调度权威。
 
 它不是另一套调度器，也不需要独立数据库表。其权威仍来自：
 
@@ -179,30 +184,91 @@ agent-executor://<machine>/<agent-kind>
 
 ### 4.2 Agent 详情
 
+Agent 详情沿用项目、团队、工作已经建立的“左侧树选择对象，右侧显示对象主内容”心智，不再把
+Session 当成 Agent 正文里不可打开的一张表。
+
 ```text
 ┌ Action Ribbon ─────────────────────────────────────────────┐
-│ 作用于 · Agent   Claude Code       已选 3 个 Session        │
-│ 新建         使用             整理                          │
-│ 盘点自己     接着上次干       扫描 Session                  │
-│                              归档当前对话  归档所选  改名…   │
+│ 作用于 · Agent / Session      Claude Code / DP 复盘         │
+│ New              Use               Organize                 │
+│ 盘点自己          接着上次干        扫描 / 归档 / 改名…       │
 └────────────────────────────────────────────────────────────┘
 
-┌ Agent 树 ─────────┐ ┌ Agent 对象 ──────────────────────────┐
+┌ Agent 树 ─────────┐ ┌ 所选对象 ─────────────────────────────┐
 │ ← 全部 Agent      │ │ Claude Code                           │
-│ 搜索 Agent         │ │ 类型 / 电脑 / 最近调用 / 服务项目     │
-│ ▾ 本机             │ ├───────────────────────────────────────┤
-│   Claude Code ●   │ │ Session 归档                          │
-│   Codex       ○   │ │ 扫描只列候选；归档才生成待审批方案    │
-│ ▾ 私有云           │ │ [状态] [搜索]              已选 3 项  │
-│   Codex       ●   │ │ ☑ 标题  时间  项目  待归档            │
-│                    │ │ ☑ 标题  时间  项目  待归档            │
-│                    │ │   标题  时间  项目  等你批准          │
-│                    │ ├───────────────────────────────────────┤
-│                    │ │ 自述：会什么 / 连着什么               │
+│ 搜索机器/Agent/会话 │ │ 最近扫描：今天 10:42                  │
+│ ▾ 本机             │ │ 2 个待归档 · 1 个等你批准 · 8 个已归档│
+│   ▾ Claude Code ● │ │ 候选选择区（只用于批量归档）          │
+│       DP 复盘  ◐   │ │ 自述：会什么 / 连着什么               │
+│       登录修复  ✓  │ ├───────────────────────────────────────┤
+│   ▾ Codex       ○ │ │ 或：选中 Session 后显示来源、状态、   │
+│       CLI 整理  ●  │ │ 归档出的内容和项目/团队/工作跳转      │
+│ ▾ 私有云           │ │                                       │
+│   ▾ Codex       ● │ │ 或：选中机器后显示在线、容量、Agent、│
+│       发布复盘  ✓  │ │ 服务项目和“去自动化查看运行”         │
 └────────────────────┘ └───────────────────────────────────────┘
 ```
 
-对象头继续保持紧凑，只显示稳定事实。实时工作数量、Session 运行状态等动态信息不要塞进 Agent 对象头；它们属于自动化页。
+树固定表达三层真实归属：
+
+1. **机器**：托管 Agent 所在的机器；可选择。
+2. **Agent**：一个已接入连接；可选择。
+3. **Session**：这个 Agent 已扫描、待归档或已归档的历史 Session；可选择。
+
+没有机器归属的直接 MCP Agent 放在一个不可选择的“直接接入”分组下，不伪造机器。即使只有一台机器，
+也不把机器层折掉；稳定层级比少一行更能降低长期理解成本。
+
+树是单选导航，不承担批量选择。选择对象决定 URL、右侧主内容和 Ribbon 作用域：
+
+| 树选择 | URL 主键 | 右侧主内容 | Ribbon 作用域 |
+|---|---|---|---|
+| 机器 | `machine=<stable-id>` | 在线状态、容量、Agent、服务项目、最近工作；链接到自动化 | 机器（以查看/管理入口为主） |
+| Agent | `agent=<agent-key>` | 连接事实、自述、最后扫描时间、Session 状态汇总、可批量选择的候选 | Agent |
+| Session | `agent=<agent-key>&session=<rrun-ref>` | 原材料概况、归档状态、提炼产出、去向与链接 | Session |
+
+Agent 主内容中的候选复选框是短期“动作选择”，只用于一次批量归档，不改变树的单选对象或 URL。选中候选时，
+Ribbon 在 Agent 作用域下额外显示“已选 N 个 Session”。
+
+对象头继续保持紧凑，只显示稳定事实。机器主内容可以显示当前 held Task 的数量和摘要，但实时 Session 的控制、
+轮次、权限等待等动态运行信息仍属于自动化 › 执行。
+
+#### 4.2.1 机器主内容
+
+- 名称、在线/离线、版本、最近连接；
+- 容量 `active / capacity`；
+- 安装在该机器上的 Agent 与就绪状态；
+- 可服务项目；
+- 当前承担的 Task 摘要；
+- 一个“去自动化查看运行”链接。
+
+机器页不复制一份自动化控制台，不展示 transcript，不提供 Session 归档动作。
+
+#### 4.2.2 Agent 主内容
+
+- Agent 名称、种类、所在机器、最近调用、领取方式、服务项目；
+- **最后一次扫描时间**；从未扫描时明确显示“尚未扫描”；
+- Session 汇总：待归档、等你批准、已归档、不归档；
+- 最近 Session 与待归档候选；候选可复选用于批量动作，标题可进入 Session 主内容；
+- 自述：会什么、连着什么。
+
+#### 4.2.3 Session 主内容
+
+Session 是“原材料及其提炼结果”的详情，不是聊天窗口。主内容分为：
+
+1. **来源**：标题、时间、所属 Agent、扫描时间、目标项目、有限摘要；
+2. **状态**：待归档 / 等你批准 / 已归档 / 不归档，以及最近状态时间；
+3. **归档出的内容**：按项目、团队、工作分组，列出标题、类型、写入状态和目标 ref；
+4. **去向**：已写入的输出提供跨资源链接；计划中的输出显示“批准后写入”；
+5. **审批**：待审批方案仍在右侧 Review rail，不在正文重复按钮。
+
+归档输出是创建时的快照指针，不建立反向索引，也不做级联更新。目标后来改名、移动或删除时：
+
+- 先按保存的 ref 直接导航；
+- 目标页找不到时，由目标页显示轻量提示“内容可能已移动或删除”；
+- 返回 Session 详情仍保留原始标题、类型和 ref；
+- 不搜索替代目标，不静默改写 Session，不为此引入跨模块反向索引。
+
+这保持了高内聚：Session 只负责记录“当时提炼出了什么、写到了哪里”，每个目标模块自己负责解释当前 ref 是否仍有效。
 
 ### 4.3 自动化 › 执行
 
@@ -256,8 +322,9 @@ Work 只负责选择。机器管理、就绪检查、容量和实时 Session 全
 1. 正文负责展示和选择，Ribbon 负责动作。
 2. 不在 Session 行内放“归档”“批量归档”“批准”按钮。
 3. 动作不因不可用而消失；有意义但条件不足时置灰并解释原因。
-4. 一级对象始终是 Agent；Session 是临时上下文选择，不改变 URL。
-5. 切换 Agent 时清空选择；列表刷新后自动剔除已失效或已不再可归档的选择。
+4. 树的机器、Agent、Session 都是可导航对象；Session 选择改变 URL 和右侧主内容。
+5. Agent 主内容里勾选的多个候选是临时动作选择，不改变 URL；它只用于批量归档。
+6. 切换树对象时清空批量选择；列表刷新后自动剔除已失效或已不再可归档的候选。
 
 ### 5.2 动作命名
 
@@ -275,10 +342,12 @@ Work 只负责选择。机器管理、就绪检查、容量和实时 Session 全
 
 | 上下文 | 扫描 Session | 归档当前对话 | 归档所选 | 改名 / 断开 |
 |---|---:|---:|---:|---:|
-| Agent 集合页 | 不显示 | 不显示 | 不显示 | 不显示 |
+| Agent 集合页 / 机器详情 | 不显示 | 不显示 | 不显示 | 不显示 |
 | Agent 详情，无 Session 选择 | 可用 | 可用 | 置灰 | 依连接 facts |
 | 选中 1 个待归档候选 | 可用 | 可用 | 可用 | 依连接 facts |
 | 选中多个待归档候选 | 可用 | 可用 | 可用 | 依连接 facts |
+| Session 详情，状态为待归档 | 不显示 | 不显示 | 显示“准备归档” | 不显示 |
+| Session 详情，已归档/不归档 | 不显示 | 不显示 | 不显示 | 不显示 |
 | Session 列表读取中 | 可用 | 可用 | 置灰 | 依连接 facts |
 | 候选刚被别处处理 | 可用 | 可用 | 自动剔除；归零后置灰 | 依连接 facts |
 
@@ -288,19 +357,22 @@ Work 只负责选择。机器管理、就绪检查、容量和实时 Session 全
 
 ### 5.4 通用 Action 上下文模型
 
-不要给 Agent 页加私有按钮状态。建议给 `ResourcePage` 增加可选的上下文选择：
+不要给 Agent 页加私有按钮状态。Action target 扩展为 `machine` 与 `session`，使树选择遵循项目页、团队页和
+工作页相同的对象作用域；批量动作再使用 `ResourcePage` 的可选上下文选择：
 
 ```ts
 interface ActionSelection {
-  readonly kind: "agent-session";
-  readonly ids: readonly string[];
-  readonly count: number;
-  readonly label: string;       // “3 个 Session”
+  readonly label: string;       // “已选 3 个 Session”
   readonly sentenceValue: string;
 }
 ```
 
-页面继续传一级 `target = { kind: "agent", id, title }`，另传：
+具体 ids、数量与 20 项上限仍由 Agent 详情内聚管理；通用 ResourcePage 只接收用户可见标签和复制指令需要的
+有界文本，不认识 Agent Session 的领域结构。
+
+树选择 Agent 时传 `target = { kind: "agent", id, title }`；选择 Session 时传
+`target = { kind: "session", id: session_ref, title }`；选择机器时传
+`target = { kind: "machine", id, title }`。只有 Agent 主内容中的批量候选另传：
 
 ```ts
 selection={selectedCandidates}
@@ -320,7 +392,7 @@ Action 合同增加一个 prerequisite：
 }
 ```
 
-`归档所选`声明：
+Agent 范围下的 `归档所选`声明：
 
 ```python
 requires=("agent.session-selected",)
@@ -329,7 +401,7 @@ requires=("agent.session-selected",)
 Action sentence 允许一个新的受控占位符 `{selection}`。它只由 ResourcePage 从当前可见候选构造，不接受任意 HTML，不读取 transcript：
 
 ```text
-请用 OC 的 agent/prepare-session-archive，为下面每个扫描候选分别准备归档方案，
+请用 OC 的 agent/archive-selected-sessions，为下面每个扫描候选分别准备归档方案，
 完成后停下等我逐项批准：
 - rrun_xxx｜会话标题｜2026-11-24｜project-a
 - rrun_yyy｜会话标题｜2026-11-23｜project-b
@@ -342,16 +414,18 @@ Action sentence 允许一个新的受控占位符 `{selection}`。它只由 Reso
 - 只包含 OC opaque ref、标题、日期、项目；不含源 session id。
 - Ribbon hover card 不展示整批文本，只显示“已选 N 个”；复制成功 toast 可以展开查看实际句子。
 
+Session 范围下另有单对象动作“准备归档”，句子中的 `{target}` 就是 Session 的 OC ref，不需要 `{selection}`。
+
 如果维护者认为给通用 sentence 增加 `{selection}` 过宽，可把“归档所选”实现成 catalog 中的 direct action，由 `DirectActionContext.selection` 构造并复制同一句话；但不要退回正文按钮。
 
 ### 5.5 选择行为
 
 - 只有 `status = discovered` 的候选显示复选框。
-- 点击复选框或候选行的非链接区域切换选择。
+- 点击复选框或候选行的非链接区域切换批量选择；点击候选标题进入 Session 主内容，不顺带勾选。
 - 列表头复选框只选择当前筛选结果中的可归档项。
 - Shift+点击选择连续可归档范围。
 - Escape 清空选择，但不退出 Agent 详情。
-- 切换 Agent、返回卡片墙时清空选择。
+- 切换树对象、返回卡片墙时清空批量选择。
 - 归档准备成功、状态从 `discovered` 变为 `awaiting_review` 后自动取消该项选择。
 - 键盘用户可用 Space 切换；复选框拥有完整可访问名称，例如“选择 Session：修复登录回调”。
 
@@ -440,9 +514,9 @@ Review rail 是审批唯一入口。Session 列表只显示状态，不重复放
 
 ---
 
-## 7. Agent Session 列表视觉与查询
+## 7. Agent 资源树与 Session 主内容
 
-### 7.1 区块标题
+### 7.1 Agent 主内容中的区块标题
 
 建议从“会话”改为：
 
@@ -451,7 +525,7 @@ Session 归档
 扫描只列出候选；选择后才生成归档方案。OC 不保存对话全文。
 ```
 
-### 7.2 列表列
+### 7.2 Agent 主内容中的候选列表
 
 桌面：
 
@@ -465,17 +539,32 @@ Session 归档
 
 移动端收成两行：标题与状态在第一行，摘要、时间、项目在第二行。选择框固定在左侧，不让状态列跳动。
 
-### 7.3 搜索与筛选
+Session 标题是普通内部链接，进入同一资源页的 Session 主内容；复选框是独立控件，不把“打开”和“批量选择”混成一个点击。
 
-Agent 树搜索与 Session 搜索职责分开：
+### 7.3 树搜索与候选筛选
 
-- 左侧搜索只过滤 Agent 树；
-- Session 区搜索标题、摘要、项目；
+详情树搜索与 Agent 主内容中的候选筛选职责分开：
+
+- 左侧搜索机器、Agent 和 Session；匹配子级时保留并展开祖先，匹配机器/Agent 时保留其子树；
+- Agent 主内容中的候选搜索只过滤待归档清单的标题、摘要、项目；
 - 状态筛选：全部、待归档、等你批准、已归档；
 - 本地数据少于 10 条时仍保留紧凑筛选，但搜索可折叠为图标；
 - 未来超过 200 条后改服务端游标分页，当前先保持有界读取。
 
-### 7.4 状态、空态和错误
+### 7.4 Session 主内容的产出去向
+
+产出按 owning module 分三组，顺序与一级导航一致：项目、团队、工作。每个输出展示：
+
+- 创建时标题；
+- 类型（项目资料、团队草案、Task）；
+- `planned / written` 的人类状态；
+- 保存的目标 ref；
+- 可解析时的内部链接。
+
+链接解析保持在前端 query/presentation helper 中，不让 Agent 页面了解各模块 URL 细节。解析失败时显示 ref 但不提供猜测链接。
+目标页收到不存在的 ref 后显示统一的非阻塞提示；不为 Session 建立反向依赖。
+
+### 7.5 状态、空态和错误
 
 - 初次读取：显示列表骨架，Ribbon“归档所选”置灰。
 - 没有任何记录：`还没有扫描过 Session`，正文不放按钮，提示“从上方 Action Ribbon 选择‘扫描 Session’”。
@@ -654,11 +743,11 @@ Agent-only tool：
 服务端：
 
 - 只接受当前 Agent 为自己报告；
-- 1–20 项；
+- 0–20 项；空列表仍记录最后扫描时间；
 - 标题、摘要和时间有界；
 - `source_key` 立即摘要化，不进入读取合同；
 - project 必须存在且调用者可见；
-- 返回 OC candidate refs。
+- 返回 OC run refs。
 
 ### 10.2 准备一个归档方案
 
@@ -666,13 +755,14 @@ Agent-only tool：
 
 ```json
 {
-  "candidate_ref": "rrun_…",
+  "run_ref": "rrun_…",
   "upload": {
-    "summary": "…",
-    "project_material": ["…"],
-    "reusable_methods": ["…"],
-    "follow_up_work": ["…"]
-  }
+    "name": "Session 标题",
+    "summary": "一句摘要",
+    "session_at": "2026-11-23T09:30:00Z",
+    "content": "用户确认过的有限摘要与摘录"
+  },
+  "target_policy": { "project_ref": "project://example" }
 }
 ```
 
@@ -718,9 +808,9 @@ interface HostedSession {
 
 1. Agent 只能报告和准备属于自己连接的候选，不能替另一个 Agent 扫描。
 2. 人只能看到其已有权限范围内的 Agent、项目、Task、Lease 和托管机器。
-3. 历史扫描不接收 transcript；如果未来确需保存摘录，必须另立合同和大小/敏感信息策略，不能暗中扩展 summary。
+3. 历史扫描不接收 transcript；用户选中后，准备归档只接收不超过 64 KiB 的摘要与必要摘录，仍拒绝完整 transcript、隐藏消息、prompt、tool output 与凭据。
 4. 所有 provider/engine 原生 session id 留在 Agent 或 hosting 本机。
-5. `candidate_ref` 与 `hosted session_ref` 都是 OC opaque ref，不可从中推出本机路径或厂商 id。
+5. Session `run_ref` 与 hosted `session_ref` 都是 OC opaque ref，不可从中推出本机路径或厂商 id。
 6. “归档所选”复制文本最多 20 项、8 KiB，并在前端转义纯文本。
 7. Session control 使用精确 ref + revision，防止页面旧状态控制了重启后的新实例。
 8. stop 是破坏性动作，必须确认；disconnect、offline 或 stale ref 不做猜测性回退。
@@ -763,12 +853,14 @@ interface HostedSession {
 ### 阶段 A：语义和 Action 上下文
 
 1. 修改 Agent Session 合同，增加 `discovered / 待归档`。
-2. 将“会话”标题改为“Session 归档”，修正空态和卡片排序文案。
-3. 给 ResourcePage/Ribbon 增加通用 selection context。
-4. 增加 `agent.session-selected` prerequisite 与“归档所选”Action。
-5. 完成选择、置灰原因、切换清理和键盘行为。
+2. 路由增加机器和 Session 选择，Agent Explorer 改为机器 → Agent → Session。
+3. 实现机器、Agent、Session 三类主内容；Session 产出链接通过独立 presentation helper 解析。
+4. 将“会话”标题改为“Session 归档”，补最后扫描时间、状态汇总、空态和卡片排序文案。
+5. Action target 增加 machine/session；给 ResourcePage/Ribbon 增加批量 selection context。
+6. 增加 `agent.session-selected` prerequisite、“准备归档”与“归档所选”Action。
+7. 完成树选择、批量选择、置灰原因、切换清理和键盘行为。
 
-完成标准：用静态 fixture 即可完整演示未选、单选、多选、候选失效四种状态。
+完成标准：用静态 fixture 完整演示机器、Agent、Session 三类主内容，以及未选、单选、多选、候选失效四种动作状态。
 
 ### 阶段 B：扫描 → 准备归档 → 审批
 
@@ -824,6 +916,8 @@ interface HostedSession {
 - `frontend/workspace/src/surfaces/resource/ribbon.tsx`
 - `frontend/workspace/src/surfaces/agent/agent-page.tsx`
 - `frontend/workspace/src/surfaces/agent/agent-page.css`
+- `frontend/workspace/src/surfaces/agent/agent-tree.tsx`（建议拆出纯树模型与渲染）
+- `frontend/workspace/src/surfaces/agent/session-object.tsx`（建议拆出 Session 主内容）
 - `frontend/workspace/src/surfaces/automation/running-surface.tsx`
 - `frontend/workspace/src/surfaces/automation/running-surface.css`
 - `frontend/workspace/src/surfaces/work/create-task.tsx`

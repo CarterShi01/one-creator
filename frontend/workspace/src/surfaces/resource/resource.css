@@ -298,6 +298,10 @@
 .oc-resource-dialog h2 { margin: 0 0 var(--oc-space-2); font-size: var(--oc-font-size-reading); }
 .oc-resource-dialog p { margin: 0 0 var(--oc-space-4); color: var(--oc-color-steel); }
 .oc-resource-dialog__actions { display: flex; gap: var(--oc-space-2); }
+.oc-resource-action-input { display: grid; min-width: min(28rem, 72vw); gap: var(--oc-space-3); }
+.oc-resource-action-input > p { margin-bottom: 0; line-height: 1.6; }
+.oc-resource-action-input > label { display: grid; gap: var(--oc-space-1); font-size: var(--oc-font-size-body); font-weight: 600; }
+.oc-resource-action-input input, .oc-resource-action-input select { width: 100%; font-weight: 400; }
 
 @media (max-width: 1199px) {
   .oc-resource-page__body { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; overflow: auto; }

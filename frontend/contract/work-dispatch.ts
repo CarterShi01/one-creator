@@ -1,8 +1,9 @@
 /**
  * Work dispatch: an Agent claims a ready Task under an exclusive lease, reports
  * progress, may ask a person a question, and submits. People watch and steer a
- * held Task. OC runs no scheduler and keeps no Agent session, terminal, files
- * or transcript; these read models are everything OC knows about the work.
+ * held Task. OC runs no scheduler and keeps no terminal, files or transcript;
+ * for hosted work it retains only a bounded engine-neutral runtime projection.
+ * These read models are everything OC knows about the execution.
  *
  * Owner: `GET /v1/work/lease`, `GET /v1/work/dispatch` and their commands.
  */
@@ -61,6 +62,18 @@ export interface LeaseClose {
   readonly exhausted?: boolean;
 }
 
+export type HostedSessionState = "starting" | "running" | "idle" | "waiting_input" | "paused" | "failed" | "disconnected";
+
+export interface HostedSessionRuntime {
+  readonly session_ref: string;
+  readonly state: "starting" | "running" | "idle" | "waiting_input" | "failed" | "gone";
+  readonly activity: string;
+  readonly round: number;
+  readonly restart_count: number;
+  readonly started_at: string;
+  readonly updated_at: string;
+}
+
 export interface Lease {
   readonly lease_id: string;
   /** The Task's Project; null for a Task without one (ADR 0156). */
@@ -76,6 +89,8 @@ export interface Lease {
   readonly answer: LeaseAnswer | null;
   readonly last_progress: LeaseProgress | null;
   readonly close: LeaseClose | null;
+  /** Present only for a hosting computer that reported its safe runtime projection. */
+  readonly session?: HostedSessionRuntime;
   readonly created_at: string;
   readonly updated_at: string;
 }
@@ -164,6 +179,44 @@ export interface DispatchMachine {
   readonly held: readonly DispatchMachineLease[];
 }
 
+/** One current hosted runtime instance. Task/Lease remain its authority. */
+export interface HostedSession {
+  readonly session_ref: string;
+  readonly state: HostedSessionState;
+  readonly task_id: string;
+  readonly task_title: string;
+  readonly project: string | null;
+  readonly lease_id: string;
+  readonly machine: string;
+  readonly machine_label: string;
+  readonly agent: string;
+  readonly agent_label: string;
+  readonly slot: number | null;
+  readonly activity: string;
+  readonly round: number;
+  readonly restart_count: number;
+  readonly control: LeaseControl;
+  readonly progress: LeaseProgress | null;
+  readonly question: LeaseQuestion | null;
+  readonly started_at: string;
+  readonly updated_at: string;
+}
+
+/** A selectable automatic execution capability derived from hosting presence. */
+export interface AgentExecutor {
+  readonly executor_ref: string;
+  readonly kind: "hosted";
+  readonly label: string;
+  readonly machine: string;
+  readonly machine_label: string;
+  readonly agent: string;
+  readonly agent_label: string;
+  readonly projects: readonly string[];
+  readonly available: boolean;
+  readonly capacity: number;
+  readonly active: number;
+}
+
 export interface DispatchControl {
   readonly scope: string;
   readonly paused: boolean;
@@ -190,6 +243,10 @@ export interface DispatchOverview {
   readonly held: readonly Lease[];
   readonly agents: readonly DispatchAgent[];
   readonly machines: readonly DispatchMachine[];
+  /** Absent on older servers. */
+  readonly sessions?: readonly HostedSession[];
+  /** Absent on older servers. */
+  readonly executors?: readonly AgentExecutor[];
   readonly settings: {
     readonly lease_seconds: number;
     readonly report_every_seconds: number;

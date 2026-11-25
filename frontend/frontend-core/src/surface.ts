@@ -23,7 +23,7 @@ export interface SurfaceDefinition {
 }
 
 const surfaces = [
-  ["agent.connections", "R-resource-page", ["v", "agent_view", "agent"]],
+  ["agent.connections", "R-resource-page", ["v", "agent_view", "machine", "agent", "session"]],
   ["agent.connect", "R-resource-page", ["v", "agent_view"]],
   ["projects.index", "R-resource-page", ["v", "tag", "dim", "group", "q", "obj"]],
   ["projects.overview", "R-resource-page", ["v", "tag", "obj", "path", "doc", "q"]],
@@ -148,7 +148,7 @@ export function resolveSurface(input: string | URL): SurfaceResolution {
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
   const context = (["v", "agent_view", "automation_view", "obj", "ptab", "team_node", "team_view", "work_view", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
-  const detailKey = (["session", "agent", "run", "project", "job", "msg", "task", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
+  const detailKey = (["session", "agent", "machine", "run", "project", "job", "msg", "task", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
   const support = definition.support;

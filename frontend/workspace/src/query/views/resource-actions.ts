@@ -7,8 +7,9 @@
  * the block; `order` the position. Whether a row applies to the selected
  * object is declared in the catalog (`requires`, resource-experience spec 9.6)
  * and decided here from the facts the page reports about that object: an
- * action that means nothing for it is hidden, a direct operation that cannot
- * run yet is disabled with its reason. An Agent action is never disabled.
+ * action that means nothing for it is hidden; any operation whose prerequisite
+ * is not met stays visible but disabled with its reason. This is what lets one
+ * ribbon describe both direct commands and context-sensitive Agent procedures.
  */
 import { ACTION_CONDITIONS, ACTION_GROUPS } from "@oc/contract/actions";
 import type { ActionCondition, ActionGroup, ActionKind, OcAction, OcActionVariant } from "@oc/contract/actions";
@@ -84,10 +85,11 @@ export function actionVariants(action: OcAction): readonly OcActionVariant[] {
  * The sentence the hover card shows and a click copies; empty for a direct
  * action. With a variant, that way's sentence, with the selection substituted.
  */
-export function ribbonSentence(action: OcAction, target?: ActionTarget, variant?: string): string {
+export function ribbonSentence(action: OcAction, target?: ActionTarget, variant?: string,
+                               variables: Readonly<Record<string, string>> = {}): string {
   if (actionKindOf(action) === "direct") return "";
   const chosen = variant ? actionVariants(action).find((item) => item.name === variant) : undefined;
-  return actionSentence(chosen ? { ...action, sentence: chosen.sentence } : action, target);
+  return actionSentence(chosen ? { ...action, sentence: chosen.sentence } : action, target, variables);
 }
 
 /** One slot of a sentence the person fills in after pasting (「项目：＿」). */
@@ -124,8 +126,7 @@ export function actionAvailability(action: OcAction, facts: ReadonlySet<string> 
   for (const name of requires) {
     const condition = conditions[name];
     if (!condition || facts.has(name)) continue;
-    // An Agent action is copied, never greyed out: any unmet condition hides it.
-    if (condition.kind === "applies" || actionKindOf(action) === "agent") return { state: "hidden" };
+    if (condition.kind === "applies") return { state: "hidden" };
     reason ||= condition.reason ?? "现在不能做。";
   }
   return reason ? { state: "disabled", reason } : { state: "enabled" };

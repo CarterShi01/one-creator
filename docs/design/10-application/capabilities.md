@@ -46,7 +46,7 @@ OC 不转发外部 MCP 工具：内置成员名下没有经 gateway 转发到外
 |---|---|---|
 | `project` | Agent：新建项目、整理全部、组合审查 | Agent：记下对话、新建子项目、带上开工、拆成任务、整理、合并、提炼；直接：新建一页、上传、编辑、移动、回收、暂停、继续、归档、历史 |
 | `work` | Agent：规划、去领任务、整理；直接：新建任务 | Agent：领这个任务、拆成子任务（都只对没完成的任务出现）、讲讲结果；直接：补充说明、改状态、暂停、停止（有 Agent 在做时才可用）、换到当前版本（只在派发报 `upgrade_required` 时出现）、归档 |
-| `agent` | 直接：接入 Agent | Agent：盘点自己、接着上次干、归档这次会话、整理会话；直接：改名、断开（按 OAuth client，`POST /v1/account/agents/{rename,disconnect}`；只对 MCP 登录接入的 Agent 出现） |
+| `agent` | 直接：接入 Agent | Agent：盘点自己、接着上次干、归档当前对话、扫描 Session、准备归档、归档所选；直接：改名、断开（按 OAuth client，`POST /v1/account/agents/{rename,disconnect}`；只对 MCP 登录接入的 Agent 出现） |
 | `team` | Agent：招新成员、沉淀能力、问问谁合适、组织讨论、整理团队（全面整理 / 只查重叠 / 只查过时）、盘点缺什么 | Agent：让它来做、给它沉淀能力；直接：编辑、历史版本（都只对已接纳的成员出现） |
 | `automation` | Agent：审阅 | — |
 

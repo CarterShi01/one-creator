@@ -25,6 +25,14 @@
    "oc.rt.node.a1edd89219f02d75925e"
   ],
   [
+   "agent/prepare-scanned-session",
+   "oc.rt.node.d163ef9c808bde402b9e"
+  ],
+  [
+   "agent/archive-selected-sessions",
+   "oc.rt.node.6f138fd627716bc5afc7"
+  ],
+  [
    "agent/read-self-description",
    "oc.rt.node.fae5d8b46cc80f35fa9e"
   ],
@@ -43,6 +51,14 @@
   [
    "agent/get-session",
    "oc.rt.node.cb37fcb568f37be90fd4"
+  ],
+  [
+   "agent/report-session-scan",
+   "oc.rt.node.af11f04e393860aabc53"
+  ],
+  [
+   "agent/prepare-session-archive",
+   "oc.rt.node.185419b1510e98f6c3e1"
   ],
   [
    "agent/submit-session",

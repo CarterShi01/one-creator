@@ -58,7 +58,7 @@ ENTRY = (
 
 
 #: What a button sits on: the collection ("") or one kind of selected object.
-TARGETS = ("", "project", "task", "agent", "member")
+TARGETS = ("", "project", "task", "agent", "member", "machine", "session")
 #: ``agent`` copies a sentence for the person's Agent; ``direct`` is done by the page.
 KINDS = ("agent", "direct")
 #: Ribbon groups, in display order. They only decide where a button sits.

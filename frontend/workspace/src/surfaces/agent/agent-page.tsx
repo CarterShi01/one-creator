@@ -5,15 +5,17 @@ import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { AgentSession } from "@oc/contract/agent-records";
 import type { DispatchAgent } from "@oc/contract/work-dispatch";
 import {
-  agentApi, agentFacts, agentKnowledgeApi, agentOnline, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, rankAgents,
-  recommendedConnect, useAfterPrimary, whenLabel,
+  agentApi, agentFacts, agentKnowledgeApi, agentKnowledgeQueries, agentOnline, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, rankAgents,
+  recommendedConnect, sessionCounts, sessionFacts, sessionStatusTone, useAfterPrimary, whenLabel,
 } from "@/query";
 import type { ActionTarget, AgentConnectCommand, AgentSetupState, AllowedAccess } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
-import { AccessibleTree, Skeleton, type AccessibleTreeRow } from "@/ui";
+import { Skeleton } from "@/ui";
 import { ActionIcon } from "@/ui/enterprise";
 import { CollectionGrid, navigateHandler, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useReportView, useResourcePage } from "../resource";
 import type { DirectActionContext, DirectActionHandler, ExplorerSpec } from "../resource";
+import { AgentResourceTree, sessionBelongsTo } from "./agent-tree";
+import { MachineObject, SessionObject } from "./agent-objects";
 import "./agent-surface.css";
 import "./agent-page.css";
 
@@ -32,6 +34,14 @@ const CONNECT_HREF = "/cockpit?v=agent&agent_view=connect";
 
 function agentHref(key: string): string {
   return `/cockpit?${new URLSearchParams({ v: "agent", agent: key }).toString()}`;
+}
+
+function machineHref(machine: string): string {
+  return `/cockpit?${new URLSearchParams({ v: "agent", machine }).toString()}`;
+}
+
+function sessionHref(agent: string, session: string): string {
+  return `/cockpit?${new URLSearchParams({ v: "agent", agent, session }).toString()}`;
 }
 
 /** An Agent the person allowed that has not declared itself yet; older servers never send one. */
@@ -57,11 +67,6 @@ function useKindNames(): ReadonlyMap<string, string> {
 function kindLabel(agent: DispatchAgent, names: ReadonlyMap<string, string>): string {
   const kind = agent.agent && agent.agent !== "unknown" ? agent.agent : "";
   return (kind && names.get(kind)) || (kind && !unregistered(agent) ? kind : "其他 Agent");
-}
-
-function belongs(session: AgentSession, agent: DispatchAgent): boolean {
-  return Boolean(session.agent && (session.agent.agent_key === agent.agent_key
-    || (agent.client_id && session.agent.client_id === agent.client_id)));
 }
 
 // ---- 接入 Agent (spec 8) -------------------------------------------------------------
@@ -225,7 +230,7 @@ function AgentWall({ agents, sessions, onOpen }: {
   const page = useResourcePage();
   const names = useKindNames();
   const ranked = useMemo(() => rankAgents(agents.map((agent) => ({
-    key: agent.agent_key, pendingSessions: sessions.filter((session) => belongs(session, agent) && session.status === "pending").length,
+    key: agent.agent_key, pendingSessions: sessions.filter((session) => sessionBelongsTo(session, agent) && ["discovered", "pending"].includes(session.status)).length,
     lastSeen: agent.last_seen_at, idleSeconds: agent.idle_seconds,
   }))), [agents, sessions]);
   const byKey = useMemo(() => new Map(agents.map((agent) => [agent.agent_key, agent] as const)), [agents]);
@@ -240,42 +245,8 @@ function AgentWall({ agents, sessions, onOpen }: {
     }} />;
 }
 
-/**
- * The explorer's tree (spec 7.3): by machine only when Agents on at least two
- * machines say where they run; otherwise one flat list. Agents without a
- * machine go under 未标明机器, never a guessed one.
- */
-function AgentTree({ agents, selected, query, onOpen }: {
-  readonly agents: readonly DispatchAgent[]; readonly selected: string; readonly query: string; readonly onOpen: (key: string) => void;
-}) {
-  const q = query.trim().toLocaleLowerCase();
-  const visible = agents.filter((agent) => !q || `${agent.label} ${agent.agent} ${agent.machine_label ?? ""} ${agent.machine ?? ""}`.toLocaleLowerCase().includes(q));
-  const machineOf = (agent: DispatchAgent) => agent.machine_label ?? agent.machine ?? "";
-  const machines = [...new Set(visible.map(machineOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN"));
-  const row = (agent: DispatchAgent, depth: number): AccessibleTreeRow => ({
-    id: `agent:${agent.agent_key}`, depth, label: agent.label || agent.agent, selected: agent.agent_key === selected,
-    current: agent.agent_key === selected ? "page" : undefined, icon: <ActionIcon name="bot" size={15} />, restorationKey: `agent:${agent.agent_key}`,
-    metadata: <span className="oc-tree-meta" data-tone={agentOnline({ idleSeconds: agent.idle_seconds }) ? "online" : "offline"}>
-      {agentOnline({ idleSeconds: agent.idle_seconds }) ? "在线" : agent.last_seen_at ? whenLabel(agent.last_seen_at) : "未调用"}</span>,
-    dataAttributes: { "data-agent-row": agent.agent_key },
-  });
-  const rows: AccessibleTreeRow[] = [];
-  if (machines.length >= 2) {
-    for (const machine of [...machines, ""]) {
-      const members = visible.filter((agent) => machineOf(agent) === machine);
-      if (!members.length) continue;
-      rows.push({ id: `machine:${machine}`, depth: 0, label: machine || "未标明机器", expandable: false, disabled: true,
-        icon: <ActionIcon name="monitor" size={15} />, className: "oc-agent-tree__machine" });
-      for (const agent of members) rows.push(row(agent, 1));
-    }
-  } else for (const agent of visible) rows.push(row(agent, 0));
-  if (!rows.length) return <p className="oc-explorer__note">没有匹配的 Agent。</p>;
-  return <AccessibleTree rows={rows} label="全部 Agent" onSelect={(id) => { if (id.startsWith("agent:")) onOpen(id.slice("agent:".length)); }} onToggle={() => undefined} />;
-}
-
 // ---- object -------------------------------------------------------------------------
 
-const STATUS_TONE: Readonly<Record<AgentSession["status"], string>> = { pending: "attention", archived: "ok", not_archived: "idle" };
 /** One word and tone for an Agent's state, the same on its card and on its page. */
 function agentState(agent: DispatchAgent): { readonly label: string; readonly tone?: "muted" } {
   const online = agentOnline({ idleSeconds: agent.idle_seconds });
@@ -284,22 +255,45 @@ function agentState(agent: DispatchAgent): { readonly label: string; readonly to
 }
 const projectLink = (slug: string) => `/cockpit?${new URLSearchParams({ v: "projects", obj: `project:${slug}` }).toString()}`;
 
-function SessionRows({ sessions, pending, onNavigate }: {
-  readonly sessions: readonly AgentSession[]; readonly pending: boolean; readonly onNavigate: (href: string) => void;
+function SessionRows({ agentKey, sessions, pending, selected, onToggle, onNavigate }: {
+  readonly agentKey: string; readonly sessions: readonly AgentSession[]; readonly pending: boolean;
+  readonly selected: ReadonlySet<string>; readonly onToggle: (ref: string, checked: boolean) => void;
+  readonly onNavigate: (href: string) => void;
 }) {
+  const lastSelected = useRef<string | null>(null);
+  useEffect(() => { lastSelected.current = null; }, [agentKey]);
+  const candidates = sessions.filter((session) => session.status === "discovered").map((session) => session.session_ref);
+  const toggle = (ref: string, checked: boolean, shift: boolean) => {
+    const previous = lastSelected.current;
+    if (shift && previous) {
+      const from = candidates.indexOf(previous), to = candidates.indexOf(ref);
+      if (from >= 0 && to >= 0) {
+        for (const selectedRef of candidates.slice(Math.min(from, to), Math.max(from, to) + 1)) onToggle(selectedRef, checked);
+      } else onToggle(ref, checked);
+    } else onToggle(ref, checked);
+    lastSelected.current = ref;
+  };
   if (pending) return <p className="oc-resource-muted">正在读取会话…</p>;
-  if (!sessions.length) return <ResourceEmpty title="还没有归档过会话" />;
+  if (!sessions.length) return <ResourceEmpty title="还没有扫描或归档过 Session"><p>从上方 Action Ribbon 选择“扫描 Session”。</p></ResourceEmpty>;
+  const selectionFull = selected.size >= 20;
   return <ol className="oc-object-list oc-agent-sessions">{sessions.map((session) => {
     const pages = session.outputs.filter((output) => output.kind === "page").length;
     const drafts = session.outputs.filter((output) => output.kind === "team_draft").length;
     const tasks = session.outputs.filter((output) => output.kind === "task").length;
     const made = [pages ? `${pages} 页` : "", drafts ? `${drafts} 份团队草案` : "", tasks ? `${tasks} 个任务` : ""].filter(Boolean).join("、");
-    return <li key={session.session_ref} className="oc-object-row" data-session={session.session_ref}>
-      <div className="oc-object-row__main"><strong>{session.title}</strong>
+    return <li key={session.session_ref} className="oc-object-row" data-session={session.session_ref} onClick={(event) => {
+      if (session.status !== "discovered" || (event.target as HTMLElement).closest("a, input, button")) return;
+      toggle(session.session_ref, !selected.has(session.session_ref), event.shiftKey);
+    }}>
+      <span className="oc-agent-session-select">{session.status === "discovered" ? <input type="checkbox" checked={selected.has(session.session_ref)}
+        disabled={selectionFull && !selected.has(session.session_ref)}
+        aria-label={`选择 Session：${session.title}`} onChange={(event) => toggle(session.session_ref, event.target.checked,
+          "shiftKey" in event.nativeEvent && Boolean(event.nativeEvent.shiftKey))} /> : null}</span>
+      <div className="oc-object-row__main"><a href={sessionHref(agentKey, session.session_ref)} onClick={(event) => { event.preventDefault(); onNavigate(sessionHref(agentKey, session.session_ref)); }}><strong>{session.title}</strong></a>
         <small>{session.summary}{made ? ` · ${session.status === "archived" ? "产出" : "将产出"} ${made}` : ""}</small></div>
       <small>{whenLabel(session.session_at || session.created_at)}</small>
       <small>{session.project ? <a href={projectLink(session.project)} onClick={(event) => { event.preventDefault(); onNavigate(projectLink(session.project!)); }}>{session.project}</a> : "—"}</small>
-      <span className="oc-status oc-agent-status" data-tone={STATUS_TONE[session.status]}>{session.status_label}</span>
+      <span className="oc-status oc-agent-status" data-tone={sessionStatusTone[session.status]}>{session.status_label}</span>
     </li>;
   })}</ol>;
 }
@@ -319,9 +313,11 @@ function SelfDescription({ clientId }: { readonly clientId: string }) {
   </dl>;
 }
 
-function AgentObject({ agent, sessions, pending, onDisconnect, note, onNavigate }: {
+function AgentObject({ agent, sessions, lastScanAt, pending, selectedSessions, onToggleSession, onSelectAll, onNavigate }: {
   readonly agent: DispatchAgent; readonly sessions: readonly AgentSession[]; readonly pending: boolean;
-  readonly onDisconnect: () => void; readonly note: string; readonly onNavigate: (href: string) => void;
+  readonly lastScanAt: string | null; readonly selectedSessions: ReadonlySet<string>;
+  readonly onToggleSession: (ref: string, checked: boolean) => void; readonly onSelectAll: (checked: boolean) => void;
+  readonly onNavigate: (href: string) => void;
 }) {
   const clientId = agent.client_id ?? sessions.find((session) => session.agent?.client_id)?.agent?.client_id ?? "";
   const self = useQuery({
@@ -330,7 +326,8 @@ function AgentObject({ agent, sessions, pending, onDisconnect, note, onNavigate 
   });
   const waiting = unregistered(agent);
   const names = useKindNames();
-  const [confirming, setConfirming] = useState(false);
+  const counts = sessionCounts(sessions);
+  const candidates = sessions.filter((session) => session.status === "discovered");
   return <article className="oc-object oc-agent-object" aria-labelledby="agent-object-title">
     <header className="oc-object__head">
       <div className="oc-object__title">
@@ -342,25 +339,23 @@ function AgentObject({ agent, sessions, pending, onDisconnect, note, onNavigate 
         <div><dt>所在电脑</dt><dd>{agent.machine_label ?? agent.machine ?? "—"}</dd></div>
         <div><dt>最近调用</dt><dd>{idleLabel(agent)}</dd></div>
         <div><dt>领任务</dt><dd>{takesWork(agent)}</dd></div>
+        <div><dt>最近扫描</dt><dd>{lastScanAt ? whenLabel(lastScanAt) : "尚未扫描"}</dd></div>
         {waiting ? <div><dt>允许连接</dt><dd>{instantLabel(agent.connected_at)}</dd></div>
           : <div><dt>服务的项目</dt><dd>{agent.projects.length ? agent.projects.map((slug, index) => <Fragment key={slug}>{index ? "、" : ""}
             <a href={projectLink(slug)} onClick={(event) => { event.preventDefault(); onNavigate(projectLink(slug)); }}>{slug}</a></Fragment>) : "全部可见项目"}</dd></div>}
       </dl>
-      {waiting ? <div className="oc-resource-muted">
-        {confirming
-          ? <p>断开后它的访问立即失效，你的其他 Agent 和设备不受影响。
-            <button type="button" className="danger" onClick={onDisconnect}>确认断开</button>
-            <button type="button" className="quiet" onClick={() => setConfirming(false)}>取消</button></p>
-          : <p>不想让它再连接 OC？<button type="button" onClick={() => setConfirming(true)}>断开</button></p>}
-        {note ? <p role="alert">{note}</p> : null}
-      </div>
+      {waiting ? <p className="oc-resource-muted">这个 Agent 已获准连接，但还没有完成首次登记。改名和断开等对象操作统一在上方 Action Ribbon。</p>
         : <p className="oc-resource-muted">{agent.wake_level === "hosted"
           ? (agent.state === "on_call" ? "它所在的电脑正在托管，有任务时会自己领取并推进。" : "它所在的电脑当前没有在托管；恢复之前，任务需要你来推进。")
           : "有任务要它做时，在这个 Agent 里说“去 OC 领任务”。OC 不会叫醒它，它也不需要为 OC 设置定时任务。"}</p>}
     </header>
     <section className="oc-object__section oc-agent-section" aria-labelledby="agent-sessions-title">
-      <h2 id="agent-sessions-title">会话 <small>OC 只保存概括和提炼出的资料，不保存对话全文</small></h2>
-      <SessionRows sessions={sessions} pending={pending} onNavigate={onNavigate} />
+      <header><h2 id="agent-sessions-title">Session 归档 <small>扫描只列候选；选择后才生成归档方案</small></h2>
+        {candidates.length ? <label className="oc-agent-select-all"><input type="checkbox" checked={candidates.slice(0, 20).every((session) => selectedSessions.has(session.session_ref))}
+          onChange={(event) => onSelectAll(event.target.checked)} />{candidates.length > 20 ? "选择前 20 个待归档" : "选择全部待归档"}</label> : null}</header>
+      <p className="oc-agent-session-counts">{counts.discovered} 个待归档 · {counts.pending} 个等你批准 · {counts.archived} 个已归档{counts.not_archived ? ` · ${counts.not_archived} 个不归档` : ""}</p>
+      <SessionRows agentKey={agent.agent_key} sessions={sessions} pending={pending} selected={selectedSessions}
+        onToggle={onToggleSession} onNavigate={onNavigate} />
     </section>
     <section className="oc-object__section oc-agent-section" aria-labelledby="agent-self-title">
       <h2 id="agent-self-title">自述 <small>{self.data?.modified_at ? `它上次盘点时自己报告的 · ${whenLabel(self.data.modified_at)}` : "它盘点时自己报告的"}</small></h2>
@@ -406,16 +401,72 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     queryFn: ({ signal }) => agentKnowledgeApi.sessions("", signal, 200),
   });
   const agents = dispatch.data?.agents ?? [];
+  const machines = dispatch.data?.machines ?? [];
   const kindNames = useKindNames();
-  const selected = connect ? undefined : agents.find((row) => row.agent_key === route.params.agent);
-  const key = connect ? "" : route.params.agent ?? "";
-  const target: ActionTarget | undefined = key ? { kind: "agent", id: key, title: selected ? selected.label || selected.agent : key } : undefined;
-  useReportView(selected ? `agent://${selected.agent_key}` : null);
-  const all = sessions.data?.sessions ?? [];
+  const agentKey = connect ? "" : route.params.agent ?? "";
+  const machineKey = connect ? "" : route.params.machine ?? "";
+  const sessionKey = connect ? "" : route.params.session ?? "";
+  const selectedAgent = agents.find((row) => row.agent_key === agentKey);
+  const selectedMachine = machines.find((row) => row.machine === machineKey);
+  useReportView(selectedAgent ? `agent://${selectedAgent.agent_key}` : null);
+  const all = useMemo(() => sessions.data?.sessions ?? [], [sessions.data?.sessions]);
+  const agentSessions = useQuery({
+    queryKey: queryKeys.agent.sessions(selectedAgent?.client_id ?? ""), staleTime: 10_000, retry: false,
+    enabled: Boolean(selectedAgent?.client_id),
+    queryFn: ({ signal }) => agentKnowledgeApi.sessions(selectedAgent?.client_id ?? "", signal, 200),
+  });
+  const selectedAgentSessions = useMemo(() => selectedAgent?.client_id
+    ? agentSessions.data?.sessions ?? all.filter((session) => sessionBelongsTo(session, selectedAgent))
+    : selectedAgent ? all.filter((session) => sessionBelongsTo(session, selectedAgent)) : [],
+  [selectedAgent, agentSessions.data?.sessions, all]);
+  const treeSessions = useMemo(() => {
+    const rows = new Map(all.map((session) => [session.session_ref, session] as const));
+    for (const session of selectedAgentSessions) rows.set(session.session_ref, session);
+    return [...rows.values()];
+  }, [all, selectedAgentSessions]);
+  const selectedSession = selectedAgentSessions.find((session) => session.session_ref === sessionKey)
+    ?? all.find((session) => session.session_ref === sessionKey && (!selectedAgent || sessionBelongsTo(session, selectedAgent)));
+  const target: ActionTarget | undefined = selectedSession
+    ? { kind: "session", id: selectedSession.session_ref, title: selectedSession.title }
+    : selectedMachine ? { kind: "machine", id: selectedMachine.machine, title: selectedMachine.label }
+    : agentKey ? { kind: "agent", id: agentKey, title: selectedAgent ? selectedAgent.label || selectedAgent.agent : agentKey }
+    : undefined;
+
+  const [selectedSessionRefs, setSelectedSessionRefs] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setSelectedSessionRefs(new Set()), [agentKey, machineKey, sessionKey]);
+  useEffect(() => {
+    const available = new Set(selectedAgentSessions.filter((session) => session.status === "discovered").map((session) => session.session_ref));
+    setSelectedSessionRefs((current) => new Set([...current].filter((ref) => available.has(ref))));
+  }, [selectedAgentSessions]);
+  const batchSessions = selectedAgentSessions.filter((session) => selectedSessionRefs.has(session.session_ref));
+  useEffect(() => {
+    if (!batchSessions.length) return;
+    const clear = (event: KeyboardEvent) => { if (event.key === "Escape") setSelectedSessionRefs(new Set()); };
+    window.addEventListener("keydown", clear);
+    return () => window.removeEventListener("keydown", clear);
+  }, [batchSessions.length]);
+
+  const knowledge = useQuery({ ...agentKnowledgeQueries.overview(), enabled: Boolean(selectedAgent) });
+  const projectOptions = useMemo(() => (knowledge.data?.projects ?? []).flatMap((project) => {
+    const slug = typeof project.slug === "string" ? project.slug : "";
+    if (!slug || (selectedAgent?.projects.length && !selectedAgent.projects.includes(slug))) return [];
+    return [{ value: slug, label: typeof project.title === "string" && project.title ? `${project.title}（${slug}）` : slug }];
+  }), [knowledge.data?.projects, selectedAgent?.projects]);
+  const actionInputs = useMemo(() => selectedAgent ? {
+    "agent/organize-sessions": {
+      title: "扫描 Session", description: "限定项目和时间范围。复制出的完整指令只让 Agent 列候选，不会上传内容或归档。",
+      submitLabel: "复制扫描指令",
+      fields: [
+        { name: "project", label: "项目", ...(projectOptions.length === 1 ? { initialValue: projectOptions[0]!.value } : {}),
+          ...(projectOptions.length ? { options: projectOptions } : { placeholder: "项目 slug" }) },
+        { name: "period", label: "时间范围", initialValue: "最近 30 天", placeholder: "例如：最近 7 天" },
+      ],
+    },
+  } as const : undefined, [selectedAgent, projectOptions]);
 
   const queryClient = useQueryClient();
-  const live = useRef({ selected });
-  live.current = { selected };
+  const live = useRef({ selected: selectedAgent });
+  live.current = { selected: selectedAgent };
   useEffect(() => {
     const current = (context: DirectActionContext): DispatchAgent | null => {
       const agent = live.current.selected;
@@ -456,19 +507,6 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     return registerDirectActions("agent", handlers);
   }, [queryClient]);
 
-  const [disconnectNote, setDisconnectNote] = useState("");
-  const disconnectSelected = async () => {
-    if (!selected?.client_id) return;
-    try {
-      await agentApi.disconnect(selected.client_id);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.agent.dispatch() });
-      onNavigate(CONNECTED_HREF);
-    } catch {
-      setDisconnectNote("没有断开，请稍后重试。");
-    }
-  };
-
-
   const [search, setSearch] = useState("");
   const collection = dispatch.isPending ? <div className="oc-collection"><Skeleton variant="cards" rows={3} label="正在读取已接入的 Agent" /></div>
     : dispatch.isError && !dispatch.data ? <div role="alert" className="oc-agent-state"><p>Agent 连接暂时读不到。已有接入不会因此被删除，也不会被显示成“没有”。</p>
@@ -479,25 +517,52 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
   const summary = dispatch.data ? `${agents.length} 个 Agent 连着你的 OC` : "";
   const online = agents.filter((agent) => agentOnline({ idleSeconds: agent.idle_seconds })).length;
 
-  const explorer: ExplorerSpec | undefined = key || connect ? {
-    back: { label: "全部 Agent", href: CONNECTED_HREF }, label: "全部 Agent",
-    search: { value: search, onChange: setSearch, placeholder: "查找 Agent…", label: "查找 Agent" },
-    tree: dispatch.isPending ? <Skeleton rows={4} label="正在读取 Agent" /> : <AgentTree agents={agents} selected={key} query={search} onOpen={(next) => onNavigate(agentHref(next))} />,
+  const detail = Boolean(machineKey || agentKey || connect);
+  const explorer: ExplorerSpec | undefined = detail ? {
+    back: { label: "全部 Agent", href: CONNECTED_HREF }, label: "Agent 资源",
+    search: { value: search, onChange: setSearch, placeholder: "查找机器、Agent、Session…", label: "查找 Agent 资源" },
+    tree: dispatch.isPending ? <Skeleton rows={4} label="正在读取 Agent" /> : <AgentResourceTree agents={agents} machines={machines} sessions={treeSessions}
+      selectedMachine={machineKey} selectedAgent={agentKey} selectedSession={sessionKey} query={search}
+      onOpenMachine={(next) => onNavigate(machineHref(next))} onOpenAgent={(next) => onNavigate(agentHref(next))}
+      onOpenSession={(agent, session) => onNavigate(sessionHref(agent, session))} />,
   } : undefined;
 
-  const object = connect && !key ? <ConnectPanel agents={agents} onNavigate={onNavigate} />
-    : !key ? null
-    : selected ? <AgentObject agent={selected} sessions={all.filter((session) => belongs(session, selected))} pending={sessions.isPending}
-      onDisconnect={() => { void disconnectSelected(); }} note={disconnectNote} onNavigate={onNavigate} />
+  const object = connect && !agentKey && !machineKey ? <ConnectPanel agents={agents} onNavigate={onNavigate} />
+    : sessionKey && selectedAgent && agentSessions.isPending ? <Skeleton variant="page" label="正在读取 Session" />
+    : selectedSession ? <SessionObject session={selectedSession} agent={selectedAgent} onNavigate={onNavigate} />
+    : selectedMachine ? <MachineObject machine={selectedMachine} agents={agents} onNavigate={onNavigate} />
+    : !agentKey && !machineKey ? null
+    : selectedAgent ? <AgentObject agent={selectedAgent} sessions={selectedAgentSessions}
+      lastScanAt={agentSessions.data?.last_scan_at ?? null} pending={agentSessions.isPending || sessions.isPending}
+      selectedSessions={selectedSessionRefs}
+      onToggleSession={(ref, checked) => setSelectedSessionRefs((current) => {
+        const next = new Set(current);
+        if (checked && next.size < 20) next.add(ref); else if (!checked) next.delete(ref);
+        return next;
+      })}
+      onSelectAll={(checked) => setSelectedSessionRefs(checked
+        ? new Set(selectedAgentSessions.filter((session) => session.status === "discovered").slice(0, 20).map((session) => session.session_ref)) : new Set())}
+      onNavigate={onNavigate} />
     : dispatch.isPending ? <Skeleton variant="page" label="正在读取 Agent" />
-    : <div className="oc-agent-state" role="alert"><p>找不到这个 Agent，它的连接可能已被撤销。</p>
+    : <div className="oc-agent-state" role="alert"><p>找不到这个对象，它可能已被移除或归档位置已经变化。</p>
       <button type="button" onClick={() => onNavigate(CONNECTED_HREF)}>回到全部 Agent</button></div>;
 
+  const facts: ReadonlySet<string> | undefined = selectedSession ? sessionFacts(selectedSession)
+    : selectedAgent ? new Set<string>([...agentFacts(selectedAgent), ...(batchSessions.length ? ["agent.session-selected"] : [])])
+    : target ? new Set<string>() : undefined;
+  const selection = batchSessions.length ? {
+    label: `已选 ${batchSessions.length} 个 Session`,
+    sentenceValue: batchSessions.map((session) => `- ${session.session_ref}｜${session.title}｜${session.session_at || session.created_at}｜${session.project ?? "未指定项目"}`).join("\n").slice(0, 8192),
+  } : undefined;
+  const scopeMeta = selectedSession ? `${selectedSession.status_label} · ${selectedSession.project ?? "未指定项目"}`
+    : selectedMachine ? `${selectedMachine.online ? "在线" : "离线"} · ${selectedMachine.held.length}/${selectedMachine.capacity} 正在执行`
+    : selectedAgent ? `${kindLabel(selectedAgent, kindNames)}${selectedAgent.machine_label ?? selectedAgent.machine ? ` · ${selectedAgent.machine_label ?? selectedAgent.machine}` : ""}${selection ? ` · ${selection.label}` : ""}`
+    : dispatch.data ? `${agents.length} 个已接入${online ? ` · ${online} 个在线` : ""}` : undefined;
+
   return <ResourcePage module="agent" target={target} label="Agent" onNavigate={onNavigate} primaryPending={dispatch.isPending}
-    facts={selected ? agentFacts(selected) : undefined}
-    heading={connect && !key ? { title: "接入 Agent", summary: "一条命令或一句话，加上你在浏览器里同意一次" } : { title: "Agent", summary }}
+    facts={facts} selection={selection} actionInputs={actionInputs}
+    heading={connect && !agentKey && !machineKey ? { title: "接入 Agent", summary: "一条命令或一句话，加上你在浏览器里同意一次" } : { title: "Agent", summary }}
     scope={target?.title ?? "全部 Agent"}
-    scopeMeta={selected ? `${kindLabel(selected, kindNames)}${selected.machine_label ?? selected.machine ? ` · ${selected.machine_label ?? selected.machine}` : ""}`
-      : dispatch.data ? `${agents.length} 个已接入${online ? ` · ${online} 个在线` : ""}` : undefined}
+    scopeMeta={scopeMeta}
     collection={collection} explorer={explorer} object={object} />;
 }

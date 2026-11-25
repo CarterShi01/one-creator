@@ -25,6 +25,13 @@ LEASE_STATES = OPEN_STATES | CLOSED_STATES
 CONTROL_DESIRED = frozenset({"continue", "pause", "stop"})
 CONTROL_ACTIONS = frozenset({"stop", "pause", "resume", "steer"})
 
+#: The bounded runtime projection a hosting computer may attach to a Lease.
+#: These are engine-neutral words; provider-native states never leave hosting.
+HOSTED_SESSION_STATES = frozenset({
+    "starting", "running", "idle", "waiting_input", "failed", "gone",
+})
+_HOSTED_SESSION_REF = re.compile(r"^hs_[a-f0-9]{24}$")
+
 #: Who starts an Agent on a Task.  ``hosted`` is a computer where the OC
 #: application hosts Agents: its hosting component asks every few seconds and
 #: starts the Agent itself.  ``human`` is every other Agent: it takes work when
@@ -190,6 +197,32 @@ def slot_value(value: object) -> int:
     return selected
 
 
+def hosted_session_report(value: object) -> dict | None:
+    """Validate hosting's safe runtime projection; never accept transcript data."""
+
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError("session must be an object")
+    allowed = {"session_ref", "state", "activity", "round", "restart_count"}
+    unknown = sorted(set(value) - allowed)
+    if unknown:
+        raise ValueError("session contains unsupported fields: " + ", ".join(unknown))
+    ref = str(value.get("session_ref") or "").strip()
+    state = str(value.get("state") or "").strip().lower()
+    if not _HOSTED_SESSION_REF.fullmatch(ref):
+        raise ValueError("session_ref must be an OC opaque hosted Session ref")
+    if state not in HOSTED_SESSION_STATES:
+        raise ValueError("session state is not supported")
+    return {
+        "session_ref": ref,
+        "state": state,
+        "activity": clean_text(value.get("activity"), 300),
+        "round": max(0, min(int(value.get("round") or 0), 10_000)),
+        "restart_count": max(0, min(int(value.get("restart_count") or 0), 10_000)),
+    }
+
+
 def unattended_refusal(task: dict, machine: str, agent: str) -> str | None:
     """Why *agent* on *machine* (empty: not a hosting computer) may not take *task*."""
 
@@ -252,9 +285,9 @@ def reachability(presence: dict, *, now: str, online: bool = False) -> dict:
 
 __all__ = [
     "CLOSED_STATES", "CONTROL_ACTIONS", "CONTROL_DESIRED", "EVENT_KINDS",
-    "HOLDER_INSTRUCTIONS", "LEASE_STATES", "LeaseSettings", "MACHINE_REF", "MAX_SLOTS",
+    "HOLDER_INSTRUCTIONS", "HOSTED_SESSION_STATES", "LEASE_STATES", "LeaseSettings", "MACHINE_REF", "MAX_SLOTS",
     "OPEN_STATES", "TASK_LEASE_POLICY", "WAKE_INSTRUCTION", "WAKE_LEVELS",
     "agent_id", "agent_value", "claim_refusal", "clean_text", "control_view", "format_time",
-    "hand_matches", "later", "machine_value", "parse_time", "reachability",
+    "hand_matches", "hosted_session_report", "later", "machine_value", "parse_time", "reachability",
     "seconds_between", "slot_value", "unattended_refusal", "wake_level",
 ]

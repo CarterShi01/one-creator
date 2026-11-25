@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  agentSetupInstruction, agentSetupState, answerLease, controlLease, dispatchOverview, reachabilityLabel,
-  recommendedConnect, setDispatchPause, taskDetailHref, taskFromRef, taskLease, taskProjectLabel,
+  agentExecutors, agentSetupInstruction, agentSetupState, answerLease, controlHostedSession, controlLease, dispatchOverview,
+  executorLoadLabel, reachabilityLabel, recommendedConnect, setDispatchPause, taskDetailHref, taskFromRef, taskLease, taskProjectLabel,
 } from "../../src/query/views/dispatch.ts";
 import { messageTaskLink } from "../../src/query/message-navigation.ts";
 
@@ -29,6 +29,7 @@ test("dispatch reads and commands call only the lease routes", async () => {
   await setDispatchPause(reader, { paused: false, project: "one-creator", note: "  release freeze " });
   await controlLease(reader, "12", "steer", { note: "focus on tests", expectedControlRevision: 3 });
   await controlLease(reader, "12", "stop");
+  await controlHostedSession(reader, "hs_0123456789abcdef01234567", "pause", { expectedControlRevision: 4 });
   await answerLease(reader, "12", " yes ", "q-1");
   assert.deepEqual(calls, [
     { method: "GET", path: "/v1/work/dispatch" },
@@ -39,6 +40,7 @@ test("dispatch reads and commands call only the lease routes", async () => {
     { method: "POST", path: "/v1/work/dispatch/pause", body: { paused: false, project: "one-creator", note: "release freeze" } },
     { method: "POST", path: "/v1/work/lease/control", body: { task_id: "12", action: "steer", note: "focus on tests", expected_control_revision: 3 } },
     { method: "POST", path: "/v1/work/lease/control", body: { task_id: "12", action: "stop" } },
+    { method: "POST", path: "/v1/work/session/control", body: { session_ref: "hs_0123456789abcdef01234567", action: "pause", expected_control_revision: 4 } },
     { method: "POST", path: "/v1/work/lease/answer", body: { task_id: "12", answer: "yes", question_id: "q-1" } },
   ]);
 });
@@ -48,10 +50,30 @@ test("malformed dispatch commands fail before reaching OC", async () => {
   assert.throws(() => setDispatchPause(reader, { paused: "true" }));
   assert.throws(() => controlLease(reader, "12", "steer", { note: "  " }));
   assert.throws(() => controlLease(reader, "12", "takeover"));
+  assert.throws(() => controlHostedSession(reader, "local-session-id", "pause"));
+  assert.throws(() => controlHostedSession(reader, "hs_0123456789abcdef01234567", "steer", { note: "  " }));
   assert.throws(() => answerLease(reader, "12", " "));
   assert.throws(() => taskLease(reader, "../etc"));
   assert.throws(() => dispatchOverview(reader, "../etc"));
   assert.deepEqual(calls, []);
+});
+
+test("Agent executors are one consistent Work choice, with project scope and load", () => {
+  const base = {
+    executor_ref: "agent-executor://connection-a", kind: "hosted", label: "build-01 · codex",
+    machine: "machine://build-01", machine_label: "build-01", agent: "codex", agent_label: "Codex",
+    projects: ["demo"], available: true, capacity: 2, active: 1,
+  };
+  assert.deepEqual(agentExecutors({ executors: [base] }, "demo"), [base]);
+  assert.deepEqual(agentExecutors({ executors: [base] }, "other"), []);
+  assert.equal(executorLoadLabel(base), "1/2 正在执行");
+  assert.match(executorLoadLabel({ ...base, active: 2 }), /新任务会排队/);
+  assert.equal(executorLoadLabel({ ...base, available: false }), "当前离线");
+  const fallback = agentExecutors({ machines: [{
+    machine: "machine://build-01", label: "build-01", agents: ["claude", "codex"], projects: [],
+    online: true, capacity: 2, held: [{ agent: "codex" }],
+  }] });
+  assert.deepEqual(fallback.map((row) => [row.agent, row.active]), [["claude", 1], ["codex", 1]]);
 });
 
 test("a missing lease read is not-found, never an empty Task", async () => {

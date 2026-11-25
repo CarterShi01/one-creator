@@ -116,9 +116,21 @@ class AgentSessions:
             selected = agent.client_id if agent is not None else ""
         bounded = max(1, min(int(limit), 200))
         sessions = []
+        last_scan_at: str | None = None
         # The repository filters by Agent, so older sessions of one Agent are not
         # crowded out by other Agents' recent runs (TA-N11).
-        for run in self.repository.list_runs(owner, bounded, client_id=selected):
+        # One per-Agent empty-scan marker is deliberately omitted from the
+        # public Session list. Read a little beyond the requested page so it
+        # cannot displace a real row.
+        for run in self.repository.list_runs(owner, min(500, bounded + 100), client_id=selected):
+            if run.scanned_at and (last_scan_at is None or run.scanned_at > last_scan_at):
+                last_scan_at = run.scanned_at
+            if run.scan_marker:
+                continue
+            # Over-reading only compensates for invisible scan markers; the
+            # public contract must still honor the caller's requested limit.
+            if len(sessions) >= bounded:
+                continue
             plan = None
             if run.plan_digest:
                 try:
@@ -132,8 +144,162 @@ class AgentSessions:
             "schema_version": "oc.agent-sessions/1",
             "client_id": selected or None,
             "agent_key": agent_key(selected) if selected else None,
-            "count": len(sessions), "sessions": sessions,
+            "count": len(sessions), "last_scan_at": last_scan_at, "sessions": sessions,
         }
+
+    def scan(
+        self, *, sessions: list[dict] | None = None, project: str = "", period: str = "",
+    ) -> dict:
+        """Record a bounded list from the calling Agent's own Session history.
+
+        This is discovery only. Native ids are immediately digested and no
+        transcript or excerpt reaches OC. A successful empty scan updates one
+        invisible marker so the page can still tell the truth about when the
+        Agent last looked.
+        """
+        agent = self._requesting_agent()
+        if agent is None:
+            raise PermissionError("only an Agent connection can report its own Session scan")
+        candidates = list(sessions or [])
+        if len(candidates) > 20:
+            raise ValueError("one Session scan reports at most 20 candidates")
+        slug = str(project or "").strip().removeprefix("project://")
+        if slug:
+            visible = {str(row.get("slug") or "") for row in self.project_api.list_projects().get("projects", [])}
+            if slug not in visible:
+                raise KeyError(f"unknown or unavailable Project: {slug}")
+        if not isinstance(period, str):
+            raise ValueError("period must be a short description such as 'last 30 days'")
+        period_text = period.strip()[:240]
+        owner, stamp = self.actor_ref(), self.clock()
+        reported: list[dict] = []
+
+        if not candidates:
+            key = f"session-scan-empty:{hashlib.sha256(agent.client_id.encode()).hexdigest()}"
+            current = self.repository.replay(owner, key)
+            summary = [{"kind": "empty-scan", "period": period_text, "project": slug or None,
+                        "observed_at": stamp, "retention": "scan metadata only; no Session row"}]
+            if current is None:
+                marker = ReconcileRun(
+                    run_ref=_identifier("rrun"), owner_ref=owner, idempotency_key=key,
+                    selector=SourceSelector(kind="scan"), scope=ReconcileScope(),
+                    target_policy=TargetPolicy(project_ref=f"project://{slug}" if slug else None),
+                    state="finalized", revision=1, source_summary=summary, requested_by=agent,
+                    summary="", scanned_at=stamp, scan_marker=True, created_at=stamp, updated_at=stamp,
+                )
+                self._save_run(marker, expected_revision=None)
+            else:
+                marker = current.model_copy(update={
+                    "source_summary": summary, "scanned_at": stamp,
+                    "revision": current.revision + 1, "updated_at": stamp,
+                })
+                self._save_run(marker, expected_revision=current.revision)
+            return {"schema_version": "oc.agent-session-scan/1", "scanned_at": stamp,
+                    "project": slug or None, "period": period_text, "count": 0, "sessions": []}
+
+        for raw in candidates:
+            if not isinstance(raw, dict):
+                raise ValueError("every scanned Session must be a metadata object")
+            unknown = sorted(set(raw) - {"source_key", "title", "summary", "session_at"})
+            if unknown:
+                raise ValueError("scanned Session contains unsupported fields: " + ", ".join(unknown))
+            source_key = str(raw.get("source_key") or "").strip()
+            if not source_key or len(source_key) > 512:
+                raise ValueError("every scanned Session needs a source_key of at most 512 characters")
+            title = " ".join(str(raw.get("title") or "").split())[:200]
+            session_at = str(raw.get("session_at") or "").strip()[:64]
+            line = " ".join(str(raw.get("summary") or "").split())
+            if not title or not session_at:
+                raise ValueError("every scanned Session needs a title and session_at")
+            if len(line) > MAX_SUMMARY_CHARS:
+                raise ValueError(f"summary must be one line of at most {MAX_SUMMARY_CHARS} characters")
+            digest = hashlib.sha256(f"{agent.client_id}\0{source_key}".encode()).hexdigest()
+            key = f"session-scan:{digest}"
+            current = self.repository.replay(owner, key)
+            source = [{"title": title, "observed_at": stamp, "period": period_text,
+                       "retention": "bounded metadata only; source id and transcript are not stored"}]
+            if current is None:
+                run = ReconcileRun(
+                    run_ref=_identifier("rrun"), owner_ref=owner, idempotency_key=key,
+                    selector=SourceSelector(kind="scan"), scope=ReconcileScope(),
+                    target_policy=TargetPolicy(project_ref=f"project://{slug}" if slug else None),
+                    state="discovered", revision=1, source_summary=source, requested_by=agent,
+                    session_at=session_at, summary=line, scanned_at=stamp,
+                    scan_source_digest=digest, created_at=stamp, updated_at=stamp,
+                )
+                self._save_run(run, expected_revision=None)
+            else:
+                # Seeing a known source again refreshes its bounded metadata but
+                # never rolls an approved or pending run back to discovery.
+                update: dict[str, Any] = {
+                    "source_summary": source, "session_at": session_at, "summary": line,
+                    "scanned_at": stamp, "revision": current.revision + 1, "updated_at": stamp,
+                }
+                # A later scan may refresh display metadata, but once the
+                # person has asked for a plan its destination is frozen with
+                # that independent archive workflow.
+                if slug and current.state == "discovered":
+                    update["target_policy"] = current.target_policy.model_copy(
+                        update={"project_ref": f"project://{slug}"})
+                run = current.model_copy(update=update)
+                self._save_run(run, expected_revision=current.revision)
+            plan = None
+            if run.plan_digest:
+                try:
+                    plan = self.repository.plan(run.run_ref, run.plan_digest)
+                except KeyError:
+                    plan = None
+            reported.append(session_view(run, plan))
+        return {"schema_version": "oc.agent-session-scan/1", "scanned_at": stamp,
+                "project": slug or None, "period": period_text,
+                "count": len(reported), "sessions": reported}
+
+    def prepare_scanned(
+        self, *, run_ref: str, upload: dict | None = None, target_policy: dict | None = None,
+    ) -> dict:
+        """Turn one chosen discovery row into its own exact reviewed plan."""
+        agent = self._requesting_agent()
+        if agent is None:
+            raise PermissionError("only an Agent connection can prepare a scanned Session")
+        current = self.repository.run(str(run_ref), self.actor_ref())
+        if current.requested_by is None or current.requested_by.client_id != agent.client_id:
+            raise PermissionError("a scanned Session can only be prepared by the Agent that reported it")
+        retrying_collection = (
+            current.state == "failed_retriable" and current.plan_digest is None
+            and current.selector.kind == "upload" and current.scanned_at is not None
+        )
+        if not retrying_collection and (current.state != "discovered" or current.selector.kind != "scan"):
+            return self._run_view(current, include_plan=True)
+        details = dict(upload or {})
+        raw = str(details.get("content") or "")
+        if not raw or len(raw.encode("utf-8")) > MAX_UPLOAD_BYTES:
+            raise ValueError(
+                f"upload content must contain 1 byte through {MAX_UPLOAD_BYTES // 1024} KiB: "
+                "upload a summary and the excerpts worth keeping, never a full transcript"
+            )
+        # A retry keeps the destination already frozen into the failed run.
+        target = current.target_policy if retrying_collection or target_policy is None else TargetPolicy.model_validate(target_policy)
+        check_team_body = getattr(self.team_api, "check_draft_body", None)
+        if target.team_candidate is not None and check_team_body is not None:
+            check_team_body(target.team_candidate.body)
+        source = current.source_summary[0] if current.source_summary else {}
+        details.setdefault("name", source.get("title") or "Scanned Session")
+        details.setdefault("summary", current.summary)
+        details.setdefault("session_at", current.session_at or "")
+        line = " ".join(str(details.get("summary") or "").split())
+        if len(line) > MAX_SUMMARY_CHARS:
+            raise ValueError(f"summary must be one line of at most {MAX_SUMMARY_CHARS} characters")
+        upload_ref = "upload://" + hashlib.sha256(raw.encode()).hexdigest()
+        if retrying_collection and current.selector.upload_ref != upload_ref:
+            raise ValueError("retry upload does not match the source already prepared")
+        collecting = current.model_copy(update={
+            "selector": SourceSelector(kind="upload", upload_ref=upload_ref),
+            "target_policy": target, "state": "collecting", "summary": line,
+            "session_at": str(details.get("session_at") or "").strip()[:64] or current.session_at,
+            "allowed_decisions": [], "revision": current.revision + 1, "updated_at": self.clock(),
+        })
+        self._save_run(collecting, expected_revision=current.revision)
+        return self._prepare_run(collecting, upload=details)
 
     def _save_run(self, run: ReconcileRun, *, expected_revision: int | None) -> None:
         self.repository.put_run(run, expected_revision=expected_revision)

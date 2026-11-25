@@ -50,12 +50,14 @@ function ActionCard({ action, target, availability }: {
   const agent = actionKindOf(action) === "agent";
   const sentence = agent ? ribbonSentence(action, target) : "";
   const blanks = sentence.includes("＿");
+  const batch = action.sentence.includes("{selection}");
+  const parameterized = /\{(?!target\}|selection\})[a-z][a-z0-9_-]*\}/.test(action.sentence);
   const disabled = availability.state === "disabled";
   return <div className="oc-ribbon-card" data-disabled={disabled || undefined}>
     <strong>{action.title}<span className="oc-ribbon-pill" data-kind={agent ? "agent" : "direct"}>{agent ? "交给 Agent" : "直接执行"}</span></strong>
     {disabled ? <p>现在不能{action.title}：{availability.reason}</p> : action.hint ? <p>{action.hint}</p> : null}
-    {sentence && !disabled ? <Sentence text={sentence} /> : null}
-    <small>{disabled ? "满足条件后可用" : agent ? blanks ? "点击复制 · 粘贴后把 ＿ 补上" : "点击复制 · 粘贴到你的任意 Agent 里发送" : action.danger ? "点击后会先请你确认" : "点击直接执行"}</small>
+    {sentence && !disabled && !batch ? <Sentence text={sentence} /> : null}
+    <small>{disabled ? "满足条件后可用" : agent ? batch ? "点击复制所选项的完整指令" : parameterized ? "点击填写范围，再复制完整指令" : blanks ? "点击复制 · 粘贴后把 ＿ 补上" : "点击复制 · 粘贴到你的任意 Agent 里发送" : action.danger ? "点击后会先请你确认" : "点击直接执行"}</small>
   </div>;
 }
 

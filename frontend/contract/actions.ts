@@ -10,7 +10,7 @@
 export type ActionModule = "agent" | "project" | "team" | "work" | "automation";
 
 /** What a button sits on: `""` is the module's collection, otherwise one selected object. */
-export type ActionTargetKind = "" | "project" | "task" | "agent" | "member";
+export type ActionTargetKind = "" | "project" | "task" | "agent" | "member" | "machine" | "session";
 
 /** `agent` copies `sentence` for the person's Agent; `direct` is carried out by the page. */
 export type ActionKind = "agent" | "direct";
@@ -81,10 +81,10 @@ export interface OcActionVariant {
  * catalog row may only name a condition listed here.
  *
  * - `applies`: without it the action means nothing for this object; the button
- *   is not shown. These are the only conditions an Agent action may use: copying
- *   a sentence is never greyed out, the Agent judges what it can do.
+ *   is not shown.
  * - `prerequisite`: the action makes sense but cannot run right now; the button
- *   stays, disabled, and says `reason`.
+ *   stays, disabled, and says `reason`. This applies equally to direct and Agent
+ *   actions, so a copied instruction never claims a missing UI selection.
  *
  * A client that does not know a condition treats it as holding; the server
  * decides when the action runs.
@@ -100,6 +100,8 @@ export const ACTION_CONDITIONS = {
   "task.upgrade-required": { kind: "applies", label: "成员有新版本" },
   "member.accepted": { kind: "applies", label: "已接纳的成员" },
   "agent.mcp": { kind: "applies", label: "通过 MCP 登录接入" },
+  "agent.session-selected": { kind: "prerequisite", label: "选中了待归档 Session", reason: "先在 Agent 详情中勾选一个“待归档”的 Session。" },
+  "session.discovered": { kind: "applies", label: "扫描发现、尚未准备归档" },
 } as const satisfies Readonly<Record<string, ActionCondition>>;
 
 export interface ActionCondition {

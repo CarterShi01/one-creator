@@ -22,7 +22,7 @@ from oc_app.http_api.routes import HUMAN_ROUTES
 MODULES = ("agent", "project", "team", "work", "automation")
 #: The four resources whose ribbon is generated from the catalog.
 RESOURCES = ("agent", "project", "team", "work")
-TARGETS = {"", "project", "task", "agent", "member"}
+TARGETS = {"", "project", "task", "agent", "member", "machine", "session"}
 PUBLIC = {"ref", "module", "name", "title", "sentence", "target",
           "kind", "group", "hint", "command", "order",
           "icon", "prominent", "variants", "requires", "danger"}
@@ -44,22 +44,24 @@ def _declarations() -> None:
     for action in ACTIONS:
         assert action.target in TARGETS, action.ref
         assert action.group in GROUPS and isinstance(action.order, int), action.ref
-        assert action.title and len(action.title) <= 8, action.ref
+        # Mixed Chinese/English labels such as "扫描 Session" remain compact at
+        # ten code points and are measured by the responsive Ribbon at runtime.
+        assert action.title and len(action.title) <= 10, action.ref
         assert set(action.public()) == PUBLIC
         if action.module in RESOURCES:
             # The hover text: one or two plain Chinese sentences.
             assert action.hint and "\n" not in action.hint and len(action.hint) <= 60, action.ref
             assert action.order > 0, action.ref
     # The ribbon (resource-experience spec 9): every button has an icon the client
-    # draws, conditions come from the shared vocabulary, an Agent action is never
-    # greyed out (applicability only) and only a direct operation is dangerous.
+    # draws, conditions come from the shared vocabulary, and only a direct
+    # operation is dangerous. Agent procedures may have prerequisites too: the
+    # same Ribbon disables them until the person's selection is sufficient.
     assert ICONS and CONDITIONS
     for action in ACTIONS:
         assert action.icon in ICONS, (action.ref, action.icon)
         assert set(action.requires) <= set(CONDITIONS), (action.ref, set(action.requires) - set(CONDITIONS))
         assert all(name.split(".")[0] == action.target for name in action.requires), action.ref
         if action.kind == "agent":
-            assert all(CONDITIONS[name] == "applies" for name in action.requires), action.ref
             assert not action.danger, action.ref
         for variant in action.variants:
             assert "\n" not in variant.sentence and len(variant.sentence) <= 60, (action.ref, variant.name)
@@ -75,8 +77,17 @@ def _declarations() -> None:
     # Spec 9.11: 归档这次会话 organizes, 历史版本 is something to look at.
     assert (by_ref["agent/archive-session"].group, by_ref["team/history"].group) == ("organize", "review")
     for action in AGENT:
-        # One line a person can read: short, names the action, no line breaks.
-        assert "\n" not in action.sentence and len(action.sentence) <= 60, action.ref
+        # One short sentence a person can read. The one batch action has a
+        # bounded selection block after its instruction.
+        if action.ref == "agent/archive-selected-sessions":
+            assert action.sentence.count("\n") == 1 and "{selection}" in action.sentence
+            assert len(action.sentence) <= 100
+        elif action.ref == "agent/organize-sessions":
+            assert "\n" not in action.sentence and {"{project}", "{period}"} <= set(
+                re.findall(r"\{[a-z]+\}", action.sentence))
+            assert len(action.sentence) <= 100
+        else:
+            assert "\n" not in action.sentence and len(action.sentence) <= 60, action.ref
         assert action.ref in action.sentence
         assert action.command == "" and action.available, action.ref
         # A module compiles and is tested alone, so it binds only its own nodes.
@@ -90,7 +101,7 @@ def _declarations() -> None:
         assert [skill.name for skill in built] == [
             action.name for action in AGENT if action.module == module], module
     # Module consolidation: discuss and review-portfolio replaced two Team members.
-    assert (len(ACTIONS), len(AGENT), len(DIRECT)) == (50, 29, 21)
+    assert (len(ACTIONS), len(AGENT), len(DIRECT)) == (52, 31, 21)
     portfolio = next(skill for skill in import_module("oc_app.capabilities.project.actions").action_skills()
                      if skill.name == "review-portfolio")
     # It reads over MCP; it never asks an Agent to run a local command.
@@ -98,7 +109,7 @@ def _declarations() -> None:
     assert "work/list-tasks" in portfolio.instructions
     # Cold-start archiving never covers all history: the person fills in a scope.
     sessions = next(action for action in ACTIONS if action.ref == "agent/organize-sessions")
-    assert "项目：" in sessions.sentence and "时间：" in sessions.sentence
+    assert "项目：{project}" in sessions.sentence and "时间：{period}" in sessions.sentence
     # The one automation action predates the ribbon and keeps the defaults.
     review = next(action for action in ACTIONS if action.ref == "automation/review")
     assert (review.kind, review.group, review.hint, review.command, review.order) == ("agent", "use", "", "", 0)
@@ -226,7 +237,9 @@ def _catalog() -> None:
     # One Agent's own sessions and self-description, plus renaming or disconnecting it.
     assert [row["ref"] for row in catalog.list_actions("agent", target="agent", kind="all")["actions"]] == [
         "agent/archive-session", "agent/inventory", "agent/resume", "agent/organize-sessions",
-        "agent/rename", "agent/disconnect"]
+        "agent/archive-selected-sessions", "agent/rename", "agent/disconnect"]
+    assert [row["ref"] for row in catalog.list_actions("agent", target="session", kind="all")["actions"]] == [
+        "agent/prepare-scanned-session"]
     assert [row["ref"] for row in catalog.list_actions("agent", target="", kind="all")["actions"]] == [
         "agent/connect"]
     assert [row["ref"] for row in catalog.list_actions("work", target="task")["actions"]] == [

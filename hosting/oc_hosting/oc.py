@@ -233,11 +233,12 @@ class LeaseClient:
         return self._claim("next-task", {"agent": self.agent, "machine": self.machine,
                                          "slot": slot})
 
-    def check(self, token: str) -> dict:
-        return self._claim("check-lease", {"lease": token})
+    def check(self, token: str, *, session: dict | None = None) -> dict:
+        return self._claim("check-lease", {"lease": token, **({"session": session} if session else {})})
 
-    def report(self, token: str, summary: str) -> dict:
-        return self._claim("report-progress", {"lease": token, "summary": summary[:480]})
+    def report(self, token: str, summary: str, *, session: dict | None = None) -> dict:
+        return self._claim("report-progress", {"lease": token, "summary": summary[:480],
+                                                **({"session": session} if session else {})})
 
     def ask_permission(self, token: str, question: str, *, tool: dict,
                        options: list[str]) -> dict:

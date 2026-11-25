@@ -9,8 +9,8 @@
  * (「会什么」) and what it is connected to (「连着什么」).
  */
 
-/** pending = 「待你批准」, archived = 「已归档」, not_archived = 「不归档」. */
-export type AgentSessionStatus = "pending" | "archived" | "not_archived";
+/** discovered = 「待归档」; pending = 「待你批准」; terminal states follow. */
+export type AgentSessionStatus = "discovered" | "pending" | "archived" | "not_archived";
 
 export interface AgentSessionAgent {
   readonly client_id: string;
@@ -40,7 +40,9 @@ export interface AgentSession {
   readonly summary: string;
   readonly outputs: readonly AgentSessionOutput[];
   readonly status: AgentSessionStatus;
-  readonly status_label: "待你批准" | "已归档" | "不归档";
+  readonly status_label: "待归档" | "待你批准" | "已归档" | "不归档";
+  /** When this source was most recently seen in an explicit Agent scan. */
+  readonly scanned_at: string | null;
   /** The raw run state, for the detail (e.g. failed_retriable needs a resume). */
   readonly state: string;
   readonly plan_digest: string | null;
@@ -54,6 +56,8 @@ export interface AgentSessionPage {
   readonly client_id: string | null;
   readonly agent_key: string | null;
   readonly count: number;
+  /** A successful scan, including one that found no Sessions. */
+  readonly last_scan_at: string | null;
   readonly sessions: readonly AgentSession[];
 }
 

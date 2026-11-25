@@ -139,7 +139,10 @@ export function reviewFromSessions(sessions: readonly AgentSession[]): readonly 
     const made = [pages ? `${pages} 页` : "", drafts ? `${drafts} 份团队草案` : ""].filter(Boolean).join("、");
     return {
       kind: "plan" as const, key: `plan:${session.session_ref}`, module: "agent" as const, at: session.updated_at,
-      objects: session.agent?.agent_key ? [{ kind: "agent" as const, id: session.agent.agent_key }] : [],
+      objects: [
+        { kind: "session" as const, id: session.session_ref },
+        ...(session.agent?.agent_key ? [{ kind: "agent" as const, id: session.agent.agent_key }] : []),
+      ],
       text: `想把「${session.title}」归入${session.project ? `「${session.project}」` : "项目"}${made ? `：${made}` : ""}。`,
       runRef: session.session_ref, planDigest: session.plan_digest!, allowed: session.allowed_decisions,
     };

@@ -8,6 +8,7 @@ from pathlib import Path
 from oc_app.bootstrap.storage import storage_runtime
 from oc_app.modules.work.adapters import ObjectDbLeaseRepository, ObjectDbWorkStore
 from oc_app.modules.work.application import WorkApplication, WorkLeaseApplication
+from oc_app.modules.work.domain import LeaseConflict
 from oc_app.modules.work.policies.task_lease import LeaseSettings, reachability
 from oc_app.tests.check_work_leases import Attention, Clock, Identity
 from oc_app.tests.content_fixture import content_fixture
@@ -143,8 +144,34 @@ def check() -> None:
         leases.answer_question(pinned["id"], "main")
         answered = leases.check_lease(token)
         assert answered["state"] == "active" and answered["answer_pending"]
-        assert leases.report_progress(token, "Read the answer")["answer"]["text"] == "main"
+        runtime = {"session_ref": "hs_0123456789abcdef01234567", "state": "running",
+                   "activity": "editing parser.py", "round": 2, "restart_count": 0}
+        assert leases.report_progress(token, "Read the answer", session=runtime)["answer"]["text"] == "main"
         assert not leases.check_lease(token)["answer_pending"]
+        # Work keeps only a bounded runtime projection. Automation controls
+        # the exact current Session; Agent history is a different resource.
+        live = leases.dispatch_status()
+        [session] = [row for row in live["sessions"] if row["session_ref"] == runtime["session_ref"]]
+        assert session["state"] == "running" and session["task_id"] == str(pinned["id"])
+        assert session["activity"] == "editing parser.py" and session["round"] == 2
+        executor = next(row for row in live["executors"]
+                        if row["machine"] == MACHINE and row["agent"] == "claude")
+        assert executor["kind"] == "hosted" and executor["capacity"] == 2
+        machine = next(row for row in live["machines"] if row["machine"] == MACHINE)
+        assert executor["active"] == len(machine["held"]), (executor, machine)
+        paused_session = leases.control_session(runtime["session_ref"], "pause",
+                                                expected_control_revision=1)
+        assert paused_session["lease"]["control"]["desired"] == "pause"
+        try:
+            leases.control_session(runtime["session_ref"], "resume",
+                                   expected_control_revision=1)
+        except LeaseConflict:
+            pass
+        else:
+            raise AssertionError("a stale Session control overwrote a newer direction")
+        leases.control_session(runtime["session_ref"], "resume", expected_control_revision=2)
+        _refused(lambda: leases.check_lease(token, session={**runtime, "transcript": "secret"}),
+                 "unsupported fields")
         # A permission question has fixed answers and carries the tool it is about.
         leases.ask_human(token, "Run npm install?", kind="permission",
                          tool={"kind": "execute", "title": "npm install"})

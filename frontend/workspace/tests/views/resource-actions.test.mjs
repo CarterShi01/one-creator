@@ -72,6 +72,11 @@ test("the copied sentence substitutes the selection; direct actions copy nothing
   assert.equal(ribbonSentence(catalog[0]), "请用 OC 的 project/create 处理。");
   assert.equal(ribbonSentence(catalog[5], project), "");
   assert.throws(() => ribbonSentence(catalog[1]));
+  const batch = agent("agent/archive-selected-sessions", "agent", "organize", 20, {
+    sentence: "请归档这些 Session：\n{selection}\nAgent：{target}。",
+  });
+  assert.equal(ribbonSentence(batch, { kind: "agent", id: "a1", title: "Codex" }, undefined, { selection: "- rrun_1｜发布复盘" }),
+    "请归档这些 Session：\n- rrun_1｜发布复盘\nAgent：Codex（a1）。");
 });
 
 test("the empty state offers the earliest Agent action", () => {
@@ -119,8 +124,9 @@ test("availability: what does not apply is hidden, what cannot run yet is disabl
   assert.deepEqual(actionAvailability(plain, undefined), { state: "enabled" });
   // A condition this client does not know holds; the server decides.
   assert.deepEqual(actionAvailability({ ...plain, requires: ["project.newer-fact"] }, new Set()), { state: "enabled" });
-  // An Agent action is never greyed out, even behind a prerequisite.
-  assert.deepEqual(actionAvailability({ ...plain, requires: ["project.page-selected"] }, new Set()), { state: "hidden" });
+  // Agent procedures use the same prerequisite language and disabled state as direct operations.
+  assert.deepEqual(actionAvailability({ ...plain, requires: ["project.page-selected"] }, new Set()),
+    { state: "disabled", reason: "先在左侧打开「笔记」或「资料」下的一页。" });
   assert.deepEqual(availableActions([pause, resume, edit, plain], active).map(({ action, availability }) => [action.title, availability.state]),
     [["暂停", "enabled"], ["编辑", "disabled"], ["整理", "enabled"]]);
 });
@@ -145,4 +151,14 @@ test("a sentence's blanks are marked for the person to fill in", () => {
     { text: "整理会话。项目：", blank: false }, { text: "＿", blank: true }, { text: "，时间：", blank: false },
     { text: "＿", blank: true }, { text: "。", blank: false }]);
   assert.deepEqual(sentenceParts("没有空"), [{ text: "没有空", blank: false }]);
+});
+
+test("parameterized Agent actions preview blanks and copy complete values", () => {
+  const scan = agent("agent/organize-sessions", "agent", "organize", 10, {
+    sentence: "请扫描{target}会话。项目：{project}，时间：{period}。",
+  });
+  const selected = { kind: "agent", id: "agent_1", title: "Codex" };
+  assert.equal(ribbonSentence(scan, selected), "请扫描Codex（agent_1）会话。项目：＿，时间：＿。");
+  assert.equal(ribbonSentence(scan, selected, undefined, { project: "oc", period: "最近 30 天" }),
+    "请扫描Codex（agent_1）会话。项目：oc，时间：最近 30 天。");
 });

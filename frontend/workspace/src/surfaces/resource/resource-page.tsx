@@ -19,11 +19,28 @@ import "./resource.css";
 /** The last copy on this page; a receipt after it is labelled with the action. */
 interface LastCopy { readonly ref: string; readonly title: string; readonly object: string; readonly at: string }
 
+export interface AgentActionInputField {
+  readonly name: string;
+  readonly label: string;
+  readonly initialValue?: string;
+  readonly placeholder?: string;
+  readonly options?: readonly { readonly value: string; readonly label: string }[];
+}
+
+export interface AgentActionInput {
+  readonly title: string;
+  readonly description: string;
+  readonly submitLabel: string;
+  readonly fields: readonly AgentActionInputField[];
+}
+
 function objectKey(target?: ActionTarget): string {
   return target ? `${target.kind}:${target.id}` : "";
 }
 
-const KIND_LABEL: Readonly<Record<ActionTarget["kind"], string>> = { project: "项目", task: "任务", agent: "Agent", member: "成员" };
+const KIND_LABEL: Readonly<Record<ActionTarget["kind"], string>> = {
+  project: "项目", task: "任务", agent: "Agent", member: "成员", machine: "机器", session: "Session",
+};
 
 function ActivityRows({ entries, self, lastCopy }: {
   readonly entries: readonly ActivityEntry[]; readonly self: string; readonly lastCopy: LastCopy | null;
@@ -48,6 +65,33 @@ function ActivityRows({ entries, self, lastCopy }: {
       </li>;
     })}</ol> : null}
   </>;
+}
+
+function AgentActionInputForm({ spec, onSubmit, onCancel }: {
+  readonly spec: AgentActionInput;
+  readonly onSubmit: (values: Readonly<Record<string, string>>) => void;
+  readonly onCancel: () => void;
+}) {
+  const [values, setValues] = useState<Readonly<Record<string, string>>>(() => Object.fromEntries(
+    spec.fields.map((field) => [field.name, field.initialValue ?? ""]),
+  ));
+  const complete = spec.fields.every((field) => values[field.name]?.trim());
+  return <form className="oc-resource-action-input" onSubmit={(event) => {
+    event.preventDefault();
+    if (!complete) return;
+    onSubmit(Object.fromEntries(Object.entries(values).map(([name, value]) => [name, value.trim()])));
+  }}>
+    <p>{spec.description}</p>
+    {spec.fields.map((field, index) => <label key={field.name}>{field.label}
+      {field.options?.length ? <select value={values[field.name] ?? ""} autoFocus={index === 0}
+        onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))}>
+        <option value="">请选择</option>{field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select> : <input value={values[field.name] ?? ""} placeholder={field.placeholder} autoFocus={index === 0}
+        onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))} />}
+    </label>)}
+    <div className="oc-resource-dialog__actions"><button type="submit" className="primary" disabled={!complete}>{spec.submitLabel}</button>
+      <button type="button" onClick={onCancel}>取消</button></div>
+  </form>;
 }
 
 /**
@@ -76,7 +120,7 @@ function ActivityRows({ entries, self, lastCopy }: {
  * - Task status words come from `TASK_STATUS_LABEL` (@oc/contract/task); the
  *   unattended run on a person's computer is called 托管 everywhere on 工作.
  */
-export function ResourcePage({ module, target, scope, scopeMeta, facts, heading, tabs, view, collection, explorer, object, onNavigate, label, primaryPending = false }: {
+export function ResourcePage({ module, target, scope, scopeMeta, selection, actionInputs, facts, heading, tabs, view, collection, explorer, object, onNavigate, label, primaryPending = false }: {
   readonly module: ResourceModule;
   /** The selected object; absent on the collection. */
   readonly target?: ActionTarget | undefined;
@@ -84,6 +128,10 @@ export function ResourcePage({ module, target, scope, scopeMeta, facts, heading,
   readonly scope: string;
   /** One line under the scope, e.g. 「12 位成员 · 2 位候选」. */
   readonly scopeMeta?: string | undefined;
+  /** A bounded secondary selection used by one action; it never replaces the route target. */
+  readonly selection?: { readonly label: string; readonly sentenceValue: string } | undefined;
+  /** Declarative fields for Agent actions whose copied sentence needs complete parameters. */
+  readonly actionInputs?: Readonly<Record<string, AgentActionInput>> | undefined;
   /**
    * The conditions that hold for the selected object (`ACTION_CONDITIONS`);
    * undefined while it is still being read.
@@ -125,11 +173,13 @@ export function ResourcePage({ module, target, scope, scopeMeta, facts, heading,
   const [lastCopy, setLastCopy] = useState<LastCopy | null>(null);
   const [confirming, setConfirming] = useState<(ConfirmRequest & { readonly resolve: (value: boolean) => void }) | null>(null);
   const [form, setForm] = useState<{ readonly title: string; readonly render: (close: () => void) => ReactNode } | null>(null);
+  const [actionInput, setActionInput] = useState<{ readonly action: OcAction; readonly variant?: string; readonly spec: AgentActionInput } | null>(null);
   const reviewRef = useRef<HTMLElement>(null), activityRef = useRef<HTMLElement>(null);
+  const selectionValue = selection?.sentenceValue;
 
   useEffect(() => registerDirectActions("resource-template", BUILTIN_DIRECT_ACTIONS), []);
   // A new selection starts clean.
-  useEffect(() => { setCopied(null); setNotice(null); setPressed(null); }, [module, target?.kind, target?.id]);
+  useEffect(() => { setCopied(null); setNotice(null); setPressed(null); setActionInput(null); }, [module, target?.kind, target?.id]);
   // A successful copy says so for a while and then gets out of the way; a failed one waits to be closed.
   useEffect(() => {
     if (!copied || copied.failed) return;
@@ -147,8 +197,16 @@ export function ResourcePage({ module, target, scope, scopeMeta, facts, heading,
   const groups = useMemo(() => ribbonGroups(shown.map((row) => row.action)), [shown]);
   const availability = useMemo(() => new Map(shown.map((row) => [row.action.ref, row.availability] as const)), [shown]);
 
-  const copy = useCallback((action: OcAction, variant?: string) => {
-    const sentence = ribbonSentence(action, target, variant);
+  const copy = useCallback((action: OcAction, variant?: string, input: Readonly<Record<string, string>> = {}) => {
+    let sentence: string;
+    try {
+      sentence = ribbonSentence(action, target, variant, {
+        ...(selectionValue ? { selection: selectionValue } : {}), ...input,
+      });
+    } catch (error) {
+      setNotice({ text: error instanceof Error && error.message ? error.message : "动作参数不完整。", failed: true });
+      return;
+    }
     const way = variant ? actionVariants(action).find((item) => item.name === variant) : undefined;
     const label = way && actionVariants(action)[0]?.name !== way.name ? `${action.title} · ${way.title}` : action.title;
     setNotice(null);
@@ -160,7 +218,7 @@ export function ResourcePage({ module, target, scope, scopeMeta, facts, heading,
       },
       () => setCopied({ ref: action.ref, label, sentence, failed: true }),
     );
-  }, [target]);
+  }, [target, selectionValue]);
 
   const context = useMemo<DirectActionContext>(() => ({
     module, target, navigate: onNavigate,
@@ -171,11 +229,15 @@ export function ResourcePage({ module, target, scope, scopeMeta, facts, heading,
 
   const run = useCallback((action: OcAction, variant?: string) => {
     if (availability.get(action.ref)?.state === "disabled") return;
-    if (actionKindOf(action) === "agent") { copy(action, variant); return; }
+    if (actionKindOf(action) === "agent") {
+      const spec = actionInputs?.[action.ref];
+      if (spec) { setActionInput({ action, ...(variant ? { variant } : {}), spec }); return; }
+      copy(action, variant); return;
+    }
     setCopied(null); setPressed(null);
     void runDirectAction(action.command ?? "", context).catch((error: unknown) =>
       setNotice({ text: error instanceof Error && error.message ? error.message : "没有完成，请稍后重试。", failed: true }));
-  }, [copy, context, availability]);
+  }, [copy, context, availability, actionInputs]);
 
   const focusRail = useCallback((section: "review" | "activity") => {
     const node = section === "review" ? reviewRef.current : activityRef.current;
@@ -239,6 +301,11 @@ export function ResourcePage({ module, target, scope, scopeMeta, facts, heading,
       </Dialog> : null}
       {form ? <Dialog open title={form.title} className="oc-resource-dialog" onOpenChange={(open) => { if (!open) setForm(null); }}>
         <h2>{form.title}</h2>{form.render(() => setForm(null))}
+      </Dialog> : null}
+      {actionInput ? <Dialog open title={actionInput.spec.title} className="oc-resource-dialog" onOpenChange={(open) => { if (!open) setActionInput(null); }}>
+        <h2>{actionInput.spec.title}</h2><AgentActionInputForm spec={actionInput.spec} onCancel={() => setActionInput(null)} onSubmit={(values) => {
+          copy(actionInput.action, actionInput.variant, values); setActionInput(null);
+        }} />
       </Dialog> : null}
     </div>
   </ResourcePageContext.Provider>;

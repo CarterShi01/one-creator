@@ -4,7 +4,7 @@
    "ref": "agent/archive-session",
    "module": "agent",
    "name": "archive-session",
-   "title": "归档这次会话",
+   "title": "归档当前对话",
    "sentence": "请用 OC 的 agent/archive-session，把你（{target}）这次的会话归档到 OC。",
    "target": "agent",
    "kind": "agent",
@@ -58,18 +58,58 @@
    "ref": "agent/organize-sessions",
    "module": "agent",
    "name": "organize-sessions",
-   "title": "整理会话",
-   "sentence": "请用 OC 的 agent/organize-sessions 整理你（{target}）的会话。项目：＿，时间：＿。",
+   "title": "扫描 Session",
+   "sentence": "请用 OC 的 agent/organize-sessions 扫描{target}会话。项目：{project}，时间：{period}；只列清单。",
    "target": "agent",
    "kind": "agent",
    "group": "organize",
-   "hint": "填上项目和时间段再发给这个 Agent：它只整理这个范围里的旧会话，每一份都等你在 OC 批准。",
+   "hint": "填上项目和时间段再发给这个 Agent：它只列出这个范围里的 Session，不会归档任何内容。",
    "command": "",
    "order": 10,
-   "icon": "layers",
+   "icon": "search",
    "prominent": true,
    "variants": [],
    "requires": [],
+   "danger": false
+  },
+  {
+   "ref": "agent/prepare-scanned-session",
+   "module": "agent",
+   "name": "prepare-scanned-session",
+   "title": "准备归档",
+   "sentence": "请用 OC 的 agent/prepare-scanned-session 为{target}准备归档，停下等我批准。",
+   "target": "session",
+   "kind": "agent",
+   "group": "organize",
+   "hint": "让所属 Agent 读取这个扫描候选，为它单独生成归档方案；不会直接写入。",
+   "command": "",
+   "order": 5,
+   "icon": "archive",
+   "prominent": true,
+   "variants": [],
+   "requires": [
+    "session.discovered"
+   ],
+   "danger": false
+  },
+  {
+   "ref": "agent/archive-selected-sessions",
+   "module": "agent",
+   "name": "archive-selected-sessions",
+   "title": "归档所选",
+   "sentence": "请用 OC 的 agent/archive-selected-sessions，为你（{target}）下面这些扫描 Session 分别准备归档方案，完成后停下等我逐项批准：\n{selection}",
+   "target": "agent",
+   "kind": "agent",
+   "group": "organize",
+   "hint": "为勾选的每个 Session 分别生成归档方案；不会直接写入，仍需逐项批准。",
+   "command": "",
+   "order": 15,
+   "icon": "archive",
+   "prominent": true,
+   "variants": [],
+   "requires": [
+    "agent.session-selected"
+   ],
    "danger": false
   },
   {
@@ -954,5 +994,5 @@
    "danger": false
   }
  ],
- "count": 50
+ "count": 52
 }

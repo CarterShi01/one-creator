@@ -7,7 +7,7 @@ ACTIONS = (
     # Project pages and Tasks belong to project and work, so the procedures open
     # those modules by name instead of binding their Tools here.
     Action(
-        module="agent", name="archive-session", title="归档这次会话", target="agent",
+        module="agent", name="archive-session", title="归档当前对话", target="agent",
         icon="archive", prominent=True,
         group="organize", order=5,
         hint="发给这个 Agent：它把这次对话的产出分成项目资料、可复用的方法、要做的事，你同意后分别存好。",
@@ -45,16 +45,40 @@ ACTIONS = (
         sentence="请用 OC 的 agent/resume，接着你（{target}）上次的会话继续干。",
     ),
     Action(
-        module="agent", name="organize-sessions", title="整理会话", target="agent",
-        icon="layers", prominent=True,
+        module="agent", name="organize-sessions", title="扫描 Session", target="agent",
+        icon="search", prominent=True,
         group="organize", order=10,
-        hint="填上项目和时间段再发给这个 Agent：它只整理这个范围里的旧会话，每一份都等你在 OC 批准。",
+        hint="填上项目和时间段再发给这个 Agent：它只列出这个范围里的 Session，不会归档任何内容。",
         description=(
-            "Submit this Agent's past sessions within the Project and period the person names, one "
-            "archive plan per session for the person to approve in OC; never all history."
+            "Scan this Agent's past sessions within the Project and period the person names and list "
+            "bounded candidate metadata in OC; archive nothing until the person chooses one."
         ),
-        uses=("agent/list-session-targets", "agent/list-sessions", "agent/submit-session"),
-        sentence="请用 OC 的 agent/organize-sessions 整理你（{target}）的会话。项目：＿，时间：＿。",
+        uses=("agent/list-session-targets", "agent/list-sessions", "agent/report-session-scan"),
+        sentence="请用 OC 的 agent/organize-sessions 扫描{target}会话。项目：{project}，时间：{period}；只列清单。",
+    ),
+    Action(
+        module="agent", name="prepare-scanned-session", title="准备归档", target="session",
+        icon="archive", prominent=True, group="organize", order=5,
+        requires=("session.discovered",),
+        hint="让所属 Agent 读取这个扫描候选，为它单独生成归档方案；不会直接写入。",
+        description=(
+            "Prepare one scanned Session selected by the person as its own exact reviewed archive "
+            "plan, then stop without applying it."
+        ),
+        uses=("agent/get-session", "agent/prepare-session-archive"),
+        sentence="请用 OC 的 agent/prepare-scanned-session 为{target}准备归档，停下等我批准。",
+    ),
+    Action(
+        module="agent", name="archive-selected-sessions", title="归档所选", target="agent",
+        icon="archive", prominent=True, group="organize", order=15,
+        requires=("agent.session-selected",),
+        hint="为勾选的每个 Session 分别生成归档方案；不会直接写入，仍需逐项批准。",
+        description=(
+            "Prepare every scanned Session explicitly selected by the person as a separate exact "
+            "reviewed archive plan; never combine or approve the plans."
+        ),
+        uses=("agent/get-session", "agent/prepare-session-archive"),
+        sentence="请用 OC 的 agent/archive-selected-sessions，为你（{target}）下面这些扫描 Session 分别准备归档方案，完成后停下等我逐项批准：\n{selection}",
     ),
     # What the page does itself: no sentence, no Skill, no MCP node.
     Action(

@@ -77,19 +77,20 @@ class FakeLeaseClient:
             "instructions": "Hold the Task.", "control": dict(self.oc.leases[token]["control"]),
         }}
 
-    def check(self, token: str) -> dict:
+    def check(self, token: str, *, session: dict | None = None) -> dict:
         self._guard()
         lease = self.oc.leases[token]
-        self.oc.calls.append(("check", token))
+        self.oc.calls.append(("check", token, session))
         if lease["state"] not in {"active", "waiting_human"}:
             return {"ok": False, "ended": True, "state": lease["state"]}
         return {"ok": True, "state": lease["state"], "control": dict(lease["control"]),
                 "answer_pending": lease["answer_pending"]}
 
-    def report(self, token: str, summary: str) -> dict:
+    def report(self, token: str, summary: str, *, session: dict | None = None) -> dict:
         self._guard()
         lease = self.oc.leases[token]
         lease["reports"].append(summary)
+        lease["session"] = session
         answer = lease["answer"] if lease["answer_pending"] else None
         lease["answer_pending"] = False
         return {"ok": True, "answer": answer}

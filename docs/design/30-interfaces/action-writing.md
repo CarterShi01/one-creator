@@ -156,9 +156,9 @@ session itself. That gives the person two moments:
 | Moment | What the person knows | Action |
 |---|---|---|
 | In a live conversation, knowing where things belong | the destination | Project page 记下对话 (`project/save`), Team page 沉淀能力 (`team/capture`), Work page 规划 (`work/plan`) |
-| The conversation is over and should be put away | only "this session" | Agent page 归档这次会话 (`agent/archive-session`): the Agent sorts what the conversation produced into project material, reusable methods and things to do, and after agreement the results land in Project, Team and Work |
+| The conversation is over and should be put away | only "this session" | Agent page 归档当前对话 (`agent/archive-session`): the Agent sorts what the conversation produced into project material, reusable methods and things to do, and after agreement the results land in Project, Team and Work |
 
-整理会话 (`agent/organize-sessions`) is the batch form of 归档这次会话, for sessions that were never put away.
+扫描 Session (`agent/organize-sessions`) only discovers bounded candidates. 归档当前对话 handles the live conversation; a scanned candidate or explicit batch selection prepares independent reviewed archive plans.
 It handles only the scope the person names.
 
 Where consent is given depends on where the content comes from and where it goes:

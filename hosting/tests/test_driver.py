@@ -75,6 +75,12 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(spec.mcp_url, "https://oc.example.test/mcp")
         self.assertEqual(spec.labels["oc.lease"], hold.lease_id)
         self.assertIn("开始托管", lease["reports"][0])
+        runtime = lease["session"]
+        self.assertRegex(runtime["session_ref"], r"^hs_[a-f0-9]{24}$")
+        self.assertNotEqual(runtime["session_ref"], hold.session)
+        self.assertEqual(runtime["state"], "running")
+        self.assertEqual((runtime["round"], runtime["restart_count"]), (1, 0))
+        self.assertEqual(set(runtime), {"session_ref", "state", "activity", "round", "restart_count"})
 
     def test_always_mode_prepares_and_reuses_a_driver_managed_worktree(self):
         self._init_git()

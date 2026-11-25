@@ -67,9 +67,10 @@ class ReportProgress(Tool):
         )
 
     async def invoke(self, lease: str, summary: str, percent: int | None = None,
-                     control_revision: int | None = None) -> dict:
+                     control_revision: int | None = None,
+                     session: dict | None = None) -> dict:
         return services(self).work_lease_api.report_progress(
-            lease, summary, percent=percent, control_revision=control_revision,
+            lease, summary, percent=percent, control_revision=control_revision, session=session,
         )
 
 
@@ -80,8 +81,8 @@ class CheckLease(Tool):
             description="Read the held Task's current instruction and keep the lease alive, without a timeline entry.",
         )
 
-    async def invoke(self, lease: str) -> dict:
-        return services(self).work_lease_api.check_lease(lease)
+    async def invoke(self, lease: str, session: dict | None = None) -> dict:
+        return services(self).work_lease_api.check_lease(lease, session=session)
 
 
 class AskHuman(Tool):

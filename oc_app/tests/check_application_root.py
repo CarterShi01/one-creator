@@ -26,6 +26,7 @@ async def check() -> None:
         "project/resource/list-knowledge-promotions", "project/resource/get-knowledge-promotion",
         "project/resource/decide-knowledge-promotion",
         "agent/list-session-targets", "agent/list-sessions", "agent/get-session",
+        "agent/report-session-scan", "agent/prepare-session-archive",
         "agent/read-self-description", "agent/write-self-description",
         "agent/submit-session", "agent/record-session", "agent/decide-session", "agent/resume-session",
         "work/list-tasks", "work/get-task", "work/ready-tasks", "work/task-graph",

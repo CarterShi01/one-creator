@@ -41,6 +41,7 @@ from ..policies.task_lease import (
     control_view,
     format_time,
     hand_matches,
+    hosted_session_report,
     later,
     machine_value,
     parse_time,
@@ -176,6 +177,26 @@ class WorkLeaseApplication:
                         scope=_lease_scope(saved, change))
         return saved
 
+    @staticmethod
+    def _with_hosted_session(lease: dict, report: object, *, now: str) -> tuple[dict, bool]:
+        """Merge one safe hosting projection and say whether a visible fact changed."""
+
+        value = hosted_session_report(report)
+        if value is None:
+            return lease, False
+        holder = lease.get("holder") or {}
+        if not holder.get("machine"):
+            raise ValueError("only a hosting computer reports a runtime Session")
+        previous = lease.get("session") if isinstance(lease.get("session"), dict) else None
+        visible_changed = previous is None or any(
+            previous.get(key) != value.get(key)
+            for key in ("session_ref", "state", "activity", "round", "restart_count")
+        )
+        if not visible_changed:
+            return lease, False
+        started = previous.get("started_at") if previous and previous.get("session_ref") == value["session_ref"] else now
+        return {**lease, "session": {**value, "started_at": started, "updated_at": now}}, True
+
     def _save_presence(self, presence: dict, *, previous: dict | None, now: str) -> dict:
         """Write a presence row; publish only what a person can see change (ADR 0173).
 
@@ -295,7 +316,7 @@ class WorkLeaseApplication:
         """The lease as anyone but its holder may see it; the token never appears."""
 
         holder = lease.get("holder") or {}
-        return {
+        value = {
             "lease_id": lease["lease_id"], "project": lease["project"],
             "task_id": lease["task_id"], "attempt_no": lease["attempt_no"],
             "state": lease["state"], "expires_at": lease["expires_at"],
@@ -315,6 +336,9 @@ class WorkLeaseApplication:
             "close": lease.get("close"),
             "created_at": lease["created_at"], "updated_at": lease["updated_at"],
         }
+        if holder.get("machine") and isinstance(lease.get("session"), dict):
+            value["session"] = dict(lease["session"])
+        return value
 
     def _paused(self, project: str | None) -> dict | None:
         tenant = self.repository.control(TENANT_SCOPE)
@@ -824,7 +848,7 @@ class WorkLeaseApplication:
         }
 
     def report_progress(self, lease: str, summary: str, *, percent: int | None = None,
-                        control_revision: int | None = None) -> dict:
+                        control_revision: int | None = None, session: dict | None = None) -> dict:
         """Record one sentence of progress, extend the lease and return what to do next."""
 
         now = self._now()
@@ -840,6 +864,7 @@ class WorkLeaseApplication:
             held, ended = self._held(lease, now=now)
             if held is None:
                 return ended
+            held, _session_changed = self._with_hosted_session(held, session, now=now)
             updated = {**held, "last_progress": progress, "updated_at": now}
             if held["state"] == "active":
                 updated["expires_at"] = later(now, self.settings.ttl_seconds)
@@ -879,7 +904,7 @@ class WorkLeaseApplication:
             "control": control, "answer": saved.get("answer"),
         }
 
-    def check_lease(self, lease: str) -> dict:
+    def check_lease(self, lease: str, *, session: dict | None = None) -> dict:
         """Read what the person wants now and keep a live hold alive; no timeline entry.
 
         A hosting computer calls this every few seconds while its Agent works, so a stop
@@ -890,16 +915,19 @@ class WorkLeaseApplication:
         held, ended = self._held(lease, now=now)
         if held is None:
             return ended
+        held, session_changed = self._with_hosted_session(held, session, now=now)
         saved = held
-        if (held["state"] == "active"
+        renew = (held["state"] == "active"
                 and seconds_between(now, held["expires_at"])
-                < self.settings.ttl_seconds - self.settings.report_every_seconds):
+                < self.settings.ttl_seconds - self.settings.report_every_seconds)
+        if session_changed or renew:
             try:
-                # Renewal is liveness: nothing anyone sees has changed.
                 saved = self._save_lease(
-                    {**held, "expires_at": later(now, self.settings.ttl_seconds),
+                    {**held,
+                     **({"expires_at": later(now, self.settings.ttl_seconds)} if renew else {}),
                      "updated_at": now},
-                    expected_revision=int(held["revision"]), change=None,
+                    expected_revision=int(held["revision"]),
+                    change="session" if session_changed else None,
                 )
             except LeaseConflict:
                 saved = self.repository.get(held["lease_id"]) or held
@@ -1143,6 +1171,27 @@ class WorkLeaseApplication:
         self._record("lease-control", saved, control=selected)
         return {"ok": True, "lease": self._public(saved)}
 
+    def control_session(self, session_ref: str, action: str, *, note: str = "",
+                        expected_control_revision: int | None = None) -> dict:
+        """Control exactly the current hosted Session, never a replacement instance."""
+
+        expected = hosted_session_report({
+            "session_ref": session_ref, "state": "starting", "activity": "",
+            "round": 0, "restart_count": 0,
+        })
+        assert expected is not None
+        matches = [row for row in self.repository.open_all(None)
+                   if isinstance(row.get("session"), dict)
+                   and row["session"].get("session_ref") == expected["session_ref"]]
+        if not matches:
+            raise KeyError("this hosted Session is no longer current")
+        lease = matches[0]
+        self._require_scope_write(lease.get("project"))
+        return self.control_task(
+            str(lease["task_id"]), action, project=lease.get("project"), note=note,
+            expected_control_revision=expected_control_revision,
+        )
+
     def answer_question(self, task_id: str, answer: str, *, project: str | None = None,
                         question_id: str | None = None) -> dict:
         """Answer the holder's open question and let the lease run again."""
@@ -1329,6 +1378,67 @@ class WorkLeaseApplication:
             entry["agents"] = sorted(set(entry["agents"]))
         return sorted(machines.values(), key=lambda item: (not item["online"], item["label"]))
 
+    def _hosted_session_view(self, lease: dict, machines: dict[str, dict]) -> dict | None:
+        """One engine-neutral runtime instance attached to its authoritative Lease."""
+
+        runtime = lease.get("session")
+        holder = lease.get("holder") or {}
+        if not isinstance(runtime, dict) or not holder.get("machine"):
+            return None
+        machine = machines.get(str(holder["machine"])) or {}
+        raw = str(runtime.get("state") or "starting")
+        desired = control_view(lease)["desired"]
+        if not machine.get("online"):
+            state = "disconnected"
+        elif lease.get("state") == "waiting_human" or raw == "waiting_input":
+            state = "waiting_input"
+        elif desired == "pause":
+            state = "paused"
+        elif raw in {"failed", "gone"}:
+            state = "failed"
+        elif raw in {"running", "idle", "starting"}:
+            state = raw
+        else:
+            state = "starting"
+        task = self.work.lease_task(str(lease["task_id"])) or {}
+        progress = lease.get("last_progress")
+        return {
+            "session_ref": runtime["session_ref"], "state": state,
+            "task_id": str(lease["task_id"]), "task_title": str(task.get("title") or f"Task #{lease['task_id']}"),
+            "project": lease.get("project"), "lease_id": lease["lease_id"],
+            "machine": holder["machine"], "machine_label": holder.get("machine_label") or holder["machine"],
+            "agent": holder.get("agent") or "", "agent_label": holder.get("label") or holder.get("agent") or "Agent",
+            "slot": holder.get("slot"), "activity": runtime.get("activity") or (progress or {}).get("summary") or "",
+            "round": int(runtime.get("round") or 0), "restart_count": int(runtime.get("restart_count") or 0),
+            "control": control_view(lease), "progress": progress, "question": lease.get("question"),
+            "started_at": runtime.get("started_at") or lease["created_at"],
+            "updated_at": runtime.get("updated_at") or lease["updated_at"],
+        }
+
+    def _executors(self, presences: list[dict], held: list[dict], *, now: str) -> list[dict]:
+        """Selectable Agent execution capabilities, derived from hosting presence."""
+
+        rows = []
+        for presence in presences:
+            machine = presence.get("machine")
+            if not machine or presence.get("wake_level") != "hosted":
+                continue
+            agent = str(presence.get("agent") or "")
+            # Hosting concurrency is shared by every Agent kind on a machine;
+            # show the machine-wide load for each selectable executor.
+            active = sum(1 for lease in held if (lease.get("holder") or {}).get("machine") == machine)
+            machine_label = str(presence.get("machine_label") or machine)
+            agent_label = agent or "Agent"
+            rows.append({
+                "executor_ref": f"agent-executor://{presence['agent_key']}", "kind": "hosted",
+                "label": f"{machine_label} · {agent_label}", "machine": machine,
+                "machine_label": machine_label, "agent": agent, "agent_label": agent_label,
+                "projects": list(presence.get("projects") or ()),
+                "available": self._online(presence, now),
+                "capacity": max(1, int(presence.get("capacity") or 1)), "active": active,
+            })
+        return sorted(rows, key=lambda row: (not row["available"], row["label"], row["executor_ref"]))
+
     def _roster(self, presences: list[dict], *, now: str) -> list[dict]:
         renamed = self._renamed()
         declared = []
@@ -1374,13 +1484,19 @@ class WorkLeaseApplication:
                 "waiting": len(waiting),
                 "oldest_waiting_task": waiting[0].get("ref") if waiting else None,
             })
+        machines = self._machines(presences, held, now=now)
+        machine_index = {row["machine"]: row for row in machines}
+        sessions = [view for row in stored if (view := self._hosted_session_view(row, machine_index)) is not None]
+        sessions.sort(key=lambda row: (row["machine_label"], row["agent_label"], row["slot"] or 0, row["session_ref"]))
         return {
             "paused": bool(self.repository.control(TENANT_SCOPE)["paused"]),
             "control": self.repository.control(TENANT_SCOPE),
             "projects": projects,
             "held": held,
             "agents": self._roster(presences, now=now),
-            "machines": self._machines(presences, held, now=now),
+            "machines": machines,
+            "sessions": sessions,
+            "executors": self._executors(presences, stored, now=now),
             "settings": {
                 "lease_seconds": self.settings.ttl_seconds,
                 "report_every_seconds": self.settings.report_every_seconds,

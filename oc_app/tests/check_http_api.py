@@ -92,6 +92,12 @@ class API:
                                             "action": action, "note": note}))
         return {"ok": True, "lease": {"state": "revoked" if action == "stop" else "active"}}
 
+    def control_session(self, session_ref: str, action: str, note: str = "",
+                        expected_control_revision: int | None = None):
+        self.calls.append(("control_session", {"session_ref": session_ref, "action": action,
+                                                "note": note, "revision": expected_control_revision}))
+        return {"ok": True, "lease": {"state": "active", "session_ref": session_ref}}
+
     def set_dispatch_pause(self, paused: bool, project: str | None = None, note: str = ""):
         self.calls.append(("set_dispatch_pause", {"paused": paused, "project": project}))
         return {"ok": True, "control": {"paused": paused}}
@@ -292,7 +298,7 @@ async def check() -> None:
                             "kind", "group", "hint", "command", "order",
                             "icon", "prominent", "variants", "requires", "danger"}
                for row in work_actions["actions"])
-    assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 29
+    assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 31
     status, collection = await request(app, "GET", "/v1/actions?module=project&target=&kind=all")
     assert status == 200 and [row["ref"] for row in collection["actions"]] == [
         "project/create", "project/organize-all", "project/review-portfolio"]
@@ -305,6 +311,12 @@ async def check() -> None:
         "project": "demo", "task_id": "41", "action": "stop", "note": "wrong approach",
     })
     assert stopped == (200, {"ok": True, "lease": {"state": "revoked"}})
+    session_control = await request(app, "POST", "/v1/work/session/control", body={
+        "session_ref": "hs_0123456789abcdef01234567", "action": "pause",
+        "expected_control_revision": 4,
+    })
+    assert session_control == (200, {"ok": True, "lease": {
+        "state": "active", "session_ref": "hs_0123456789abcdef01234567"}})
     paused = await request(app, "POST", "/v1/work/dispatch/pause", body={"paused": True})
     assert paused[1]["control"]["paused"] is True
     overview = await request(

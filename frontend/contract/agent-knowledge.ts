@@ -4,6 +4,7 @@ export type ReconciliationSelector =
   | { readonly kind: "session"; readonly session_ref: string }
   | { readonly kind: "agent"; readonly agent_ref: string }
   | { readonly kind: "all" }
+  | { readonly kind: "scan" }
   | { readonly kind: "upload"; readonly upload_ref?: string };
 
 export interface ReconciliationScope {
@@ -43,7 +44,7 @@ export interface ReconciliationRun {
   readonly selector: ReconciliationSelector;
   readonly scope: ReconciliationScope;
   readonly target_policy: ReconciliationTargetPolicy;
-  readonly state: "collecting" | "awaiting_review" | "applying" | "failed_retriable" | "finalized" | "dismissed" | "aborted";
+  readonly state: "discovered" | "collecting" | "awaiting_review" | "applying" | "failed_retriable" | "finalized" | "dismissed" | "aborted";
   readonly revision: number;
   readonly source_summary: readonly Readonly<Record<string, unknown>>[];
   readonly plan_digest: string | null;

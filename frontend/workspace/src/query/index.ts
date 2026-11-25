@@ -21,8 +21,10 @@ export {
 } from "./views/resource-ranking";
 export type { CardRank, Heat, UsageFacts } from "./views/resource-ranking";
 export { buildWorkTree, projectRowId, rootRowId } from "./views/work-tree";
-export { agentFacts, memberFacts, projectFacts, taskFacts } from "./views/resource-facts";
+export { agentFacts, memberFacts, projectFacts, sessionFacts, taskFacts } from "./views/resource-facts";
 export type { WorkTreeRow } from "./views/work-tree";
+export { sessionCounts, sessionOutputDestination, sessionStatusTone } from "./views/agent-sessions";
+export type { SessionCounts } from "./views/agent-sessions";
 export {
   filterReview, REVIEW_KIND_LABELS, reviewFromAttention, reviewFromDrafts, reviewFromSessions,
 } from "./views/resource-review";
@@ -59,7 +61,7 @@ export type { NotificationCapabilities, NotificationSubscriptionSummary } from "
 export { operationsApi } from "./operations.api";
 export { operationsQueries } from "./operations.queries";
 export type { GraphHistory, GraphRevision } from "./operations.api";
-export { hostingInstallCommand, durationLabel, instantLabel, leaseStateLabel, machineLoadLabel, reachabilityLabel, recommendedConnect, taskDetailHref, taskFromRef, taskProjectLabel, unattendedMachines, type AgentConnectCommand, type AgentSetupInstruction, type AgentSetupState } from "./views/dispatch";
+export { agentExecutors, executorLoadLabel, hostingInstallCommand, durationLabel, instantLabel, leaseStateLabel, machineLoadLabel, reachabilityLabel, recommendedConnect, taskDetailHref, taskFromRef, taskProjectLabel, unattendedMachines, type AgentConnectCommand, type AgentSetupInstruction, type AgentSetupState } from "./views/dispatch";
 export { mobileNextQueries } from "./mobile-next.queries";
 export type { MutationReceipt, RemoteState } from "@frontend/frontend-core";
 export { spaceFilesApi } from "./space-files.api";

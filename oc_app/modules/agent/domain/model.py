@@ -30,7 +30,7 @@ def canonical_digest(value: object) -> str:
 
 
 class SourceSelector(BaseModel):
-    """Every update is an upload: OC reads no Agent Session by itself.
+    """How a Session record entered OC without OC reading provider history.
 
     ``session_ref`` / ``agent_ref`` stay only so stored runs (which serialized
     them as ``null``) still load; they must be empty.
@@ -40,7 +40,10 @@ class SourceSelector(BaseModel):
 
     #: ``record``: the Agent already wrote with the owning modules' Tools, after
     #: the person agreed in the conversation, and only reports what it produced.
-    kind: Literal["upload", "record"]
+    #: ``scan``: bounded metadata discovered in the Agent's own history. It is
+    #: not readable evidence until the person chooses it and the Agent uploads
+    #: the excerpts worth keeping.
+    kind: Literal["upload", "record", "scan"]
     session_ref: None = None
     agent_ref: None = None
     upload_ref: str | None = Field(default=None, pattern=r"^upload://[a-f0-9]{64}$")
@@ -49,8 +52,8 @@ class SourceSelector(BaseModel):
     def exact_identity(self) -> "SourceSelector":
         if self.kind == "upload" and not self.upload_ref:
             raise ValueError("upload selector requires its stable ref")
-        if self.kind == "record" and self.upload_ref:
-            raise ValueError("a recorded session carries no upload")
+        if self.kind in {"record", "scan"} and self.upload_ref:
+            raise ValueError(f"a {self.kind} session carries no upload")
         return self
 
 
@@ -157,7 +160,7 @@ class ReconcileRun(BaseModel):
     scope: ReconcileScope
     target_policy: TargetPolicy
     state: Literal[
-        "collecting", "awaiting_review", "applying", "failed_retriable",
+        "discovered", "collecting", "awaiting_review", "applying", "failed_retriable",
         "finalized", "dismissed", "aborted",
     ]
     revision: int = Field(ge=1)
@@ -171,6 +174,12 @@ class ReconcileRun(BaseModel):
     requested_by: SessionAgent | None = None
     session_at: str | None = Field(default=None, max_length=64)
     summary: str = Field(default="", max_length=MAX_SUMMARY_CHARS)
+    # Scan provenance is metadata only: never the Provider's native session id.
+    scanned_at: str | None = Field(default=None, max_length=64)
+    scan_source_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    # One invisible marker records a successful empty scan, so "last scanned"
+    # remains truthful without inventing a Session row.
+    scan_marker: bool = False
     # A recorded session (selector kind ``record``) lists what it produced
     # itself; an uploaded one derives its outputs from the plan and receipts.
     outputs: list[SessionOutput] = Field(default_factory=list, max_length=MAX_SESSION_OUTPUTS)

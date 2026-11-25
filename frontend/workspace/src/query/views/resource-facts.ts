@@ -42,3 +42,8 @@ export function memberFacts(member: { readonly candidate?: unknown }): Facts {
 export function agentFacts(agent: { readonly client_id?: string | null }): Facts {
   return facts(["agent.mcp", Boolean(agent.client_id)]);
 }
+
+/** A scanned Session can be prepared exactly once; later states have their own review flow. */
+export function sessionFacts(session: { readonly status: string }): Facts {
+  return facts(["session.discovered", session.status === "discovered"]);
+}

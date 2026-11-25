@@ -6,7 +6,7 @@
  * pause by a non-owner) pass through with their server text.
  */
 import type {
-  DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest,
+  AgentExecutor, DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest,
   Lease, LeaseControlAction, LeaseReceipt, TaskLeaseView,
 } from "@oc/contract/work-dispatch";
 import { setupOrigin, validateAgentSetup, type DirectoryAgent, type HostingSetup, type RouterSetup } from "@oc/contract/agent-setup";
@@ -62,6 +62,20 @@ export function controlLease(reader: OcReader, taskId: string, action: LeaseCont
   if (action === "steer" && !note) throw rejected(400, "invalid_lease_control", "steer requires a note");
   return reader.post("/v1/work/lease/control", {
     task_id: requireTask(taskId), action,
+    ...(note ? { note } : {}),
+    ...(typeof options.expectedControlRevision === "number" ? { expected_control_revision: options.expectedControlRevision } : {}),
+  }) as Promise<LeaseReceipt>;
+}
+
+export function controlHostedSession(reader: OcReader, sessionRef: string, action: LeaseControlAction, options: {
+  readonly note?: string; readonly expectedControlRevision?: number;
+} = {}): Promise<LeaseReceipt> {
+  if (!/^hs_[a-f0-9]{24}$/.test(sessionRef)) throw rejected(404, "not_found");
+  if (!CONTROL_ACTIONS.has(action)) throw rejected(400, "invalid_lease_control");
+  const note = options.note?.trim() ?? "";
+  if (action === "steer" && !note) throw rejected(400, "invalid_lease_control", "steer requires a note");
+  return reader.post("/v1/work/session/control", {
+    session_ref: sessionRef, action,
     ...(note ? { note } : {}),
     ...(typeof options.expectedControlRevision === "number" ? { expected_control_revision: options.expectedControlRevision } : {}),
   }) as Promise<LeaseReceipt>;
@@ -231,6 +245,27 @@ export function recommendedConnect(setup: AgentSetupInstruction, lastUsed: strin
 export function unattendedMachines(overview: DispatchOverview | undefined, project?: string | null): DispatchOverview["machines"] {
   return (overview?.machines ?? []).filter((machine) => machine.online
     && (!project || machine.projects.length === 0 || machine.projects.includes(project)));
+}
+
+/** Automatic Agent executors that can serve one Project; offline rows stay visible to explain prior choices. */
+export function agentExecutors(overview: DispatchOverview | undefined, project?: string | null): readonly AgentExecutor[] {
+  const declared = overview?.executors;
+  const rows: readonly AgentExecutor[] = declared === undefined ? (overview?.machines ?? []).flatMap((machine) => machine.agents.map((agent) => ({
+    executor_ref: `agent-executor://${encodeURIComponent(machine.machine)}/${encodeURIComponent(agent)}`,
+    kind: "hosted" as const, label: `${machine.label} · ${agent}`,
+    machine: machine.machine, machine_label: machine.label, agent, agent_label: agent,
+    projects: machine.projects, available: machine.online, capacity: machine.capacity,
+    // One hosting driver's slots are shared by all Agent kinds on its machine.
+    active: machine.held.length,
+  }))) : declared;
+  return rows.filter((executor) => !project
+    || executor.projects.length === 0 || executor.projects.includes(project));
+}
+
+export function executorLoadLabel(executor: AgentExecutor): string {
+  if (!executor.available) return "当前离线";
+  if (executor.active >= executor.capacity) return `${executor.active}/${executor.capacity} 正在执行 · 新任务会排队`;
+  return `${executor.active}/${executor.capacity} 正在执行`;
 }
 
 /** "build-01 · 1/2 在做" — what a machine is doing right now. */

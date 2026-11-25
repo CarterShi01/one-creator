@@ -23,8 +23,12 @@ export function actionsFor(actions: readonly OcAction[], module: ActionModule,
 }
 
 /** The exact line a person says to their Agent. */
-export function actionSentence(action: OcAction, target?: ActionTarget): string {
+export function actionSentence(action: OcAction, target?: ActionTarget, variables: Readonly<Record<string, string>> = {}): string {
   if (!action.target) return action.sentence;
   if (!target || target.kind !== action.target) throw new Error(`${action.ref} needs a ${action.target}`);
-  return action.sentence.replaceAll("{target}", actionTargetLabel(target));
+  let sentence = action.sentence.replaceAll("{target}", actionTargetLabel(target));
+  for (const [name, value] of Object.entries(variables)) sentence = sentence.replaceAll(`{${name}}`, value);
+  // The Ribbon preview renders still-unfilled parameters as visible blanks.
+  // ResourcePage collects declared inputs before the actual copy.
+  return sentence.replace(/\{[a-z][a-z0-9_-]*\}/g, "＿");
 }
