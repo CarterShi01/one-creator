@@ -30,6 +30,7 @@ COMPONENT_MODULES: dict[str, dict[str, tuple[str, ...]]] = {
         "delivery": LAYERS,
         "sources": LAYERS,
         "reports": LAYERS,
+        "schedules": LAYERS,
     },
     "system": {
         "instance": ("api", "application"),
