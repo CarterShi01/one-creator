@@ -27,7 +27,7 @@ import "./desktop-workspace-shell.css";
  * sixth module, 主机, is the host itself.
  */
 export function DesktopWorkspaceShell({ principal, onLogout, controller }: WorkspaceShellProps) {
-  const { surface, active, branches, online } = controller;
+  const { surface, active, branches } = controller;
   const collapsed = usePreferences(selectContextNavCollapsed);
   const setCollapsed = usePreferences((state) => state.setContextNavCollapsed);
   const paletteOpen = useCommandPaletteOpen();
@@ -76,8 +76,7 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
             hostLabel={host.label} onLogout={onLogout} />
         </div>
       </header>
-      <QueryCacheStatus />
-      {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线，可继续查看上次读取的内容，写入不会提交。{connectionPage ? <button type="button" onClick={openConnectionPage}>检查连接</button> : null}</div> : null}
+      <QueryCacheStatus onCheckConnection={connectionPage ? openConnectionPage : undefined} />
       <div id="oc-next-workspace" className="oc-desktop-workspace__canvas" data-desktop-canvas tabIndex={-1}>
         <SurfaceWorkspace route={surface.route} active={active} />
       </div>

@@ -26,7 +26,7 @@ function hasRetainedContent(): boolean {
  * checks on a timer; some data could not refresh) are a quiet word in the
  * header (SyncStatus). Everything the person must know about stays a banner.
  */
-export function QueryCacheStatus() {
+export function QueryCacheStatus({ onCheckConnection }: { readonly onCheckConnection?: (() => void) | undefined } = {}) {
   const state = useConnectionState();
   // TanStack registers a new Query while the component that called useQuery is
   // rendering. Its cache notification is synchronous, so forwarding it directly
@@ -42,7 +42,8 @@ export function QueryCacheStatus() {
   return <aside className="oc-cache-status">
     {state.actionError ? <p role="alert">{state.actionError} <button type="button" onClick={() => updateConnectionState({ actionError: null })}>知道了</button></p> : null}
     {issues.map((issue) => <p role="alert" key={issue}>{issue}</p>)}
-    {message ? <p role="status">{message}</p> : null}
+    {message ? <p role="status">{message}{state.network === "offline" && onCheckConnection
+      ? <> <button type="button" onClick={onCheckConnection}>检查连接</button></> : null}</p> : null}
   </aside>;
 }
 

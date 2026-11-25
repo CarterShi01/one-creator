@@ -9,7 +9,11 @@ export function initializeClientConnection(bridge: PlatformBridge, target: Windo
   const network = (state: NetworkState) => {
     if (!active) return;
     target.document.documentElement.dataset.ocNetwork = state.connected ? state.type : "none";
-    onlineManager.setOnline(state.connected);
+    // Windows' system reachability signal can flap while this OC remains
+    // reachable. Keep reads runnable so navigation and retry can prove the
+    // connection; ApiClient records the actual request outcome and mutations
+    // still fail closed while that outcome is offline.
+    onlineManager.setOnline(true);
     updateConnectionState({ network: state.connected ? "unknown" : "offline" });
     if (state.connected) target.dispatchEvent(new Event("cockpit-platform-resume"));
   };

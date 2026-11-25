@@ -100,6 +100,8 @@ test("second native launch displays cached content before any HTTP response and 
     expect(responses).toBe(0);
     for (const response of pending) response.destroy();
     await expect(page.locator(".oc-cache-status")).toContainText("当前离线");
+    await expect(page.locator(".oc-cache-status")).toHaveCount(1);
+    await expect(page.locator(".oc-desktop-workspace__offline")).toHaveCount(0);
     await expect(page.getByText(summary, { exact: true })).toBeVisible();
     expect(responses).toBe(0);
   } finally {
