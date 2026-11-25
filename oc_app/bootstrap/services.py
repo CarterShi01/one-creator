@@ -79,6 +79,14 @@ from .runtime_profile import selected_runtime_profile
 
 
 
+#: The business objects whose changes owners publish (ADR 0173). The composition
+#: root registers them; the platform bus itself knows none of them.
+RESOURCE_CHANGE_KINDS = frozenset({
+    "message", "agent", "work", "project", "space", "team", "account",
+    "information", "resident", "automation", "system",
+})
+
+
 def _agent_directory() -> list[dict]:
     """The Agent directory as pages render it; the endpoint is filled in by the page."""
 
@@ -123,7 +131,7 @@ class ApplicationServices:
             lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         )
         from oc_app.platform.resource_changes import ChangePublisher
-        self.resource_changes = ChangePublisher()
+        self.resource_changes = ChangePublisher(kinds=RESOURCE_CHANGE_KINDS)
         self.runtime_profile = selected_runtime_profile()
         catalog, self.storage_runtime = configure_storage(
             path=goal_db_path, storage_root=storage_root, catalog=storage_catalog, runtime=sql_runtime,

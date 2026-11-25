@@ -36,7 +36,8 @@ class ResourceChangeValidationTests(unittest.TestCase):
         self.assertEqual(publisher.publish("space", "x" * 4096).ordinal, 10)
 
     def test_invalid_identity_does_not_consume_an_ordinal(self) -> None:
-        publisher = ChangePublisher()
+        # The composition root registers the kinds; "unknown" is not one of them.
+        publisher = ChangePublisher(kinds={"message", "space"})
         self.addCleanup(publisher.close)
         invalid = (
             ("unknown", "x"),
@@ -401,6 +402,55 @@ class ResourceChangeAsyncTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(StopAsyncIteration):
             await anext(subscriber)
 
+
+
+class ResourceChangeRegistrationAndFilterTests(unittest.IsolatedAsyncioTestCase):
+    def test_unregistered_bus_accepts_any_well_formed_kind(self) -> None:
+        publisher = ChangePublisher()
+        self.addCleanup(publisher.close)
+        self.assertEqual(publisher.publish("anything", "1").resource, "anything")
+        for bad in ("Bad", "", "with space"):
+            with self.assertRaises(ValueError):
+                publisher.publish(bad, "1")
+        with self.assertRaises(ValueError):
+            ChangePublisher(kinds={"Bad"})
+
+    async def test_subscriber_receives_only_changes_it_accepts(self) -> None:
+        publisher = ChangePublisher(kinds={"work", "agent"})
+        self.addCleanup(publisher.close)
+        seen: list[str] = []
+
+        def mine(change):
+            seen.append(change.resource_id)
+            return change.resource == "work" and (change.scope or {}).get("project") == "a"
+
+        async with publisher.subscribe(accepts=mine) as only_a, publisher.subscribe() as everything:
+            publisher.publish("work", "1", scope={"project": "b"})
+            publisher.publish("agent", "2")
+            publisher.publish("work", "3", scope={"project": "a"})
+            self.assertEqual((await anext(only_a)).resource_id, "3")
+            self.assertEqual([(await anext(everything)).resource_id for _ in range(3)], ["1", "2", "3"])
+            self.assertEqual(seen, ["1", "2", "3"])  # evaluated once per publication
+
+    async def test_failing_filter_is_no_match_and_spares_other_subscribers(self) -> None:
+        publisher = ChangePublisher()
+        self.addCleanup(publisher.close)
+
+        def broken(change):
+            raise RuntimeError("filter bug")
+
+        async with publisher.subscribe(accepts=broken) as failing, publisher.subscribe() as healthy:
+            with self.assertLogs("oc_app.platform.resource_changes", "WARNING") as logs:
+                publisher.publish("work", "1")
+                publisher.publish("work", "2")
+            self.assertEqual(len(logs.records), 1)  # reported once
+            self.assertEqual((await anext(healthy)).resource_id, "1")
+            publisher.publish("work", "3")
+            failing.close()
+            with self.assertRaises(StopAsyncIteration):
+                await anext(failing)
+        with self.assertRaises(TypeError):
+            publisher.subscribe(accepts="not callable")  # type: ignore[arg-type]
 
 if __name__ == "__main__":
     unittest.main()
