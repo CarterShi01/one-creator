@@ -277,18 +277,20 @@ async function invoke(action, input = {}, operationId = operationContext.getStor
     log("host", { event: "runtime-start", command: action }, operationId);
     try {
       const command = testMode && process.env.OC_DESKTOP_TEST_RUNTIME
-        ? { file: process.execPath, args: [process.env.OC_DESKTOP_TEST_RUNTIME] }
+        ? {
+          file: process.execPath,
+          args: [process.env.OC_DESKTOP_TEST_RUNTIME],
+          // Electron owns this standard variable. Keep it on the one child
+          // that needs Node mode; never mutate the desktop process environment.
+          env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        }
         : runtimeCommand({
           packaged: app.isPackaged, resourcesPath: process.resourcesPath,
           python: app.isPackaged ? undefined : process.env.OC_DESKTOP_PYTHON || "python3",
         });
-      if (testMode) process.env.ELECTRON_RUN_AS_NODE = "1";
-      let result;
-      try {
-        result = await invokeRuntime(command, {
-          action, input, stateRoot: testMode ? path.join(app.getPath("userData"), "connection") : data.root,
-        });
-      } finally { if (testMode) delete process.env.ELECTRON_RUN_AS_NODE; }
+      const result = await invokeRuntime(command, {
+        action, input, stateRoot: testMode ? path.join(app.getPath("userData"), "connection") : data.root,
+      });
       if (result.state) rememberState(result.state);
       else if ("phase" in result) rememberState(result);
       notify("oc:connection-state", lastState);
