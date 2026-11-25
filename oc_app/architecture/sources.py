@@ -32,7 +32,7 @@ CONTRACTS = (
         "vertical-ownership-decision",
         "OC Architecture",
         "design-decision",
-        "docs/adr/0149-hermes-family-and-direct-dependencies-exit-oc-core.md",
+        "adr://0149",
     ),
     SourceContract(
         "task-work-decision",

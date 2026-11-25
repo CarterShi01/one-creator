@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import re
 from typing import Any
 
 from .sources import BY_KEY, CONTRACTS, NODE_SOURCE_KEYS
@@ -15,6 +16,28 @@ DEFAULT_RUNTIME_MANIFEST = REPOSITORY_ROOT / ".gen/oc-app-capability-manifest.v2
 FORBIDDEN_ROOTS = {
     "external", "operations", "distribution", "storage", "runner", "cockpit", "hermes",
 }
+
+
+def _source_path(root: Path, source: str) -> Path:
+    """Resolve stable disclosure authorities without publishing retired names.
+
+    ADR identifiers are durable while their descriptive filenames may contain
+    historical provider names that are deliberately excluded from a runtime
+    product.  Generation still proves that exactly one repository ADR owns the
+    identifier.
+    """
+
+    if not source.startswith("adr://"):
+        return root / source
+    identifier = source.removeprefix("adr://")
+    if not re.fullmatch(r"[0-9]{4}", identifier):
+        raise ValueError(f"Invalid Architecture ADR source: {source}")
+    matches = sorted((root / "docs" / "adr").glob(f"{identifier}-*.md"))
+    if len(matches) != 1:
+        raise ValueError(
+            f"Architecture ADR source must resolve exactly once: {source} -> {len(matches)}"
+        )
+    return matches[0]
 
 
 def _runtime_refs(path: Path) -> set[str]:
@@ -55,7 +78,7 @@ def validate_architecture(
     for contract in CONTRACTS:
         if contract.key not in BY_KEY:
             raise ValueError(f"Unknown Architecture source contract: {contract.key}")
-        source = root / contract.source
+        source = _source_path(root, contract.source)
         if not source.is_file():
             raise ValueError(f"Architecture source disappeared: {contract.key} -> {source}")
         absent = sorted(set(contract.runtime_refs) - runtime_refs)

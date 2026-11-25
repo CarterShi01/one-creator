@@ -388,6 +388,16 @@ class ProductBoundaryTests(unittest.TestCase):
         self.assertNotIn("deployment/native/build_bundle.py", files)
         self.assertFalse(any("docker" in name or "compose" in name for name in files))
 
+    def test_oc_app_payload_carries_the_role_map_served_to_human_clients(self):
+        files = select(ROOT, "oc-app")[1]
+        name = "oc_app/architecture/mcp-role-map.v2.json"
+        self.assertIn(name, files)
+        document = json.loads(files[name])
+        self.assertEqual(document["schema"], "oc.mcp-role-map/2")
+        self.assertTrue(document["content_digest"].startswith("sha256:"))
+        self.assertEqual({surface["id"] for surface in document["surfaces"]},
+                         {"runtime", "architecture"})
+
 
 if __name__ == "__main__":
     unittest.main()

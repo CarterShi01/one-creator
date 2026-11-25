@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:9dfb7347b7efc1747dc36e839e4b188a22ac3ea3db435f55d80ae86aacdfaad2",
+  "content_digest": "sha256:b171762191f20b0a2e5e38acd27a4e28cbe6145621112b212bbbc0f09d540f98",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -10011,7 +10011,7 @@
           "name": "one-creator-architecture",
           "view": "model"
         },
-        "content_digest": "sha256:43657642ae6126f3bb6845d99ff7fba6a1651762e13ff1650b7781388afcec7d",
+        "content_digest": "sha256:ad8b83d0450d5dc7feee10c3840e55e1634bc3d16cc2b2aca04a302d833d50c8",
         "counts": {
           "role": 15,
           "skill": 1,
@@ -10034,7 +10034,7 @@
                     "classification": "design-decision",
                     "key": "vertical-ownership-decision",
                     "owner": "OC Architecture",
-                    "source": "docs/adr/0149-hermes-family-and-direct-dependencies-exit-oc-core.md"
+                    "source": "adr://0149"
                   }
                 ]
               }
@@ -10628,7 +10628,7 @@
                     "classification": "design-decision",
                     "key": "vertical-ownership-decision",
                     "owner": "OC Architecture",
-                    "source": "docs/adr/0149-hermes-family-and-direct-dependencies-exit-oc-core.md"
+                    "source": "adr://0149"
                   }
                 ]
               }

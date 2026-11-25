@@ -46,6 +46,7 @@
       "oc_app/__init__.py",
       "oc_app/bootstrap/application.py",
       "oc_app/bootstrap/services.py",
+      "oc_app/architecture/mcp-role-map.v2.json",
       "oc_app/runtime/graph-seed.runtime.json",
       "storage/core/layout.yaml",
       "hands/adapters/agents.json"
@@ -144,6 +145,7 @@
         "oc_app/platform/**/*.py",
         "oc_app/runtime/**/*.py",
         "oc_app/runtime/graph-seed.runtime.json",
+        "oc_app/architecture/mcp-role-map.v2.json",
         "hands/**/*.py",
         "hands/adapters/agents.json",
         "storage/*.py",
