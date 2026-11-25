@@ -2,11 +2,12 @@
   "schemaVersion": 2,
   "product": "OC",
   "scope": "windows-first",
-  "version": "0.5.8",
+  "version": "0.5.9",
   "channel": "dev-preview",
   "label": "DEV PREVIEW",
   "releaseNotes": [
-    "Windows x64 0.5.8 is available to invited testers through the official website preview gate; the Client and updater use this signed descriptor and its immutable download path.",
+    "Windows x64 0.5.9 is available to invited testers through the official website preview gate; the Client and updater use this signed descriptor and its immutable download path.",
+    "The protected product now ships every generated Agent distribution manifest and archive required by the live bundle endpoints, so Claude Code and Codex can acquire their declared runtime and Architecture profiles from an installed OC without repository files.",
     "Agent resources now organize real machines, Agents and bounded Session candidates in one stable tree while keeping direct MCP Agents distinct from machine-owned Agents.",
     "An Agent can report up to 20 privacy-limited Session candidates and prepare one separately reviewable archive plan per selected Session; scanning alone never writes Project, Team or Work content.",
     "Automatic Work creation presents an Agent executor instead of exposing separate machine and Agent internals, while scheduling authority remains the existing machine and Agent constraints.",
@@ -15,16 +16,16 @@
     "The recovery-preserving updater keeps the OC account, device session, selected center and Agent authority across replacement and resumes interrupted official downloads.",
     "The protected runtime compiles 632 product modules into the native library, limits the reviewed bytecode fallback to 1.02% of product lines, and ships no OC product Python source or source maps.",
     "The Windows package is self-contained, including the protected OC runtime, revision-bound Hosting 0.2.0, pinned ACP adapters, MCP and pywin32 paths; no system Python, py launcher, WSL or Docker is required.",
-    "Workspace, Web, Client, Hosting, Contexture, System E2E, distribution and native runtime gates pass against source revision 317db17c2509.",
+    "Workspace, Web, Client, Hosting, Contexture, System E2E, distribution and native runtime gates pass against source revision 4b42232dde04.",
     "This private-preview candidate is unsigned; Windows may show an unknown-publisher warning."
   ],
   "artifacts": [
     {
       "platform": "windows",
       "arch": "x64",
-      "filename": "OC-0.5.8-win-x64.exe",
-      "size": 184815260,
-      "sha256": "e6d3e835b8b6ec753f0e4b01dc0f10f0c6e86b88842cad2e5022e29270cf89b7",
+      "filename": "OC-0.5.9-win-x64.exe",
+      "size": 184874960,
+      "sha256": "4e0e296659539816e1f24ea5c3a001a00beda7fb21a2acba46ce8871f7cb98b0",
       "contentType": "application/vnd.microsoft.portable-executable",
       "signing": "unsigned",
       "available": true
