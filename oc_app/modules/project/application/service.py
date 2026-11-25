@@ -13,6 +13,7 @@ from oc_app.platform.resource_changes import ChangePublisher
 
 from . import commands
 from .ports import ProjectRepository
+from ..domain import ProjectDomainError
 
 
 def utc_now() -> str:
@@ -152,11 +153,11 @@ class ProjectApplication:
                       byte_budget: int = 262_144,
                       tail_bytes: int = 0) -> dict:
         if type(byte_budget) is not int or not 0 <= byte_budget <= 1_048_576:
-            raise ValueError("byte_budget must be an integer between 0 and 1048576")
+            raise ProjectDomainError("byte_budget must be an integer between 0 and 1048576")
         if type(tail_bytes) is not int or not 0 <= tail_bytes <= 1_048_576:
-            raise ValueError("tail_bytes must be an integer between 0 and 1048576")
+            raise ProjectDomainError("tail_bytes must be an integer between 0 and 1048576")
         if tail_bytes > byte_budget:
-            raise ValueError("tail_bytes must not exceed byte_budget")
+            raise ProjectDomainError("tail_bytes must not exceed byte_budget")
         slug = self._resource_subject(subject_ref, write=False)
         value = self._resource_store().read(
             slug, self._resource_path(slug, ref),
@@ -166,10 +167,12 @@ class ProjectApplication:
 
     @staticmethod
     def _tail_resource_view(value: dict, tail_bytes: int) -> dict:
-        if value.get("kind") != "document" or not isinstance(value.get("content"), str):
-            raise ValueError("tail_bytes is supported only for text documents")
+        text_file = value.get("kind") == "file" and value.get("encoding") == "utf-8"
+        if ((value.get("kind") != "document" and not text_file)
+                or not isinstance(value.get("content"), str)):
+            raise ProjectDomainError("tail_bytes is supported only for text documents")
         if value.get("truncated"):
-            raise ValueError("Project Resource exceeds the maximum tail-read size")
+            raise ProjectDomainError("Project Resource exceeds the maximum tail-read size")
         raw = value["content"].encode("utf-8")
         start = max(0, len(raw) - tail_bytes)
         content = raw[start:].decode("utf-8", errors="ignore")

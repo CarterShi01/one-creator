@@ -128,6 +128,27 @@ class NativeToolAdapter:
         if canonical_json(self.native.schema) != canonical_json(binding.registration.input_schema):
             raise GraphError("binding_contract_invalid", "Native schema changed after capture")
 
+    async def _call_native(self, arguments, sdk_context):
+        """Run one captured Tool and translate OC domain conflicts at the bridge."""
+
+        from contexture.core.graph.errors import GraphError
+        from mcp.server.mcpserver.exceptions import ToolError
+
+        from oc_app.kernel.failures import CodedBusinessFailure
+
+        try:
+            return await self.native.call(arguments, sdk_context)
+        except ToolError as error:
+            cause = error.__cause__
+            if isinstance(cause, GraphError):
+                raise cause
+            if isinstance(cause, CodedBusinessFailure):
+                if cause.error_code == "revision_conflict":
+                    raise GraphError("revision_conflict", "Context revision changed") from None
+                if cause.error_code == "schema_invalid":
+                    raise GraphError("schema_invalid", "OC rejected the supplied value") from None
+            raise
+
     @asynccontextmanager
     async def _borrow(self, binding, team_projection=None, node_id=""):
         if not self.channels.active:
@@ -161,7 +182,7 @@ class NativeToolAdapter:
         # Identity comes from Host evidence, never manufactured from actor strings.
         if self.team_catalog is None:
             with bound(evidence.principal):
-                return await self.native.call(thaw_json(arguments), evidence.sdk_context)
+                return await self._call_native(thaw_json(arguments), evidence.sdk_context)
         from .graph_team import CatalogEvidence
         if resource.team_projection is None:
             raise GraphError("profile_scope_invalid", "Native generation lacks its accepted Team projection")
@@ -176,7 +197,7 @@ class NativeToolAdapter:
 
         with self.team_catalog.bind(resource.team_projection,
                 evidence=CatalogEvidence(context, evidence.selection), current=current), bound(evidence.principal):
-            return await self.native.call(thaw_json(arguments), evidence.sdk_context)
+            return await self._call_native(thaw_json(arguments), evidence.sdk_context)
 
 
 @dataclass(frozen=True)

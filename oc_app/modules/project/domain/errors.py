@@ -1,7 +1,9 @@
 """Project business failures."""
 
+from oc_app.kernel.failures import InvalidInput
 
-class ProjectDomainError(ValueError):
+
+class ProjectDomainError(InvalidInput):
     pass
 
 

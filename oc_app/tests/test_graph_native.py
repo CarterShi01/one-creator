@@ -30,6 +30,8 @@ from oc_app.bootstrap.graph_native import (
     NativeGraphProvider, NativeTransportEvidence, capture_native_bindings, source_artifact,
 )
 from oc_app.bootstrap.graph_runtime import GraphRuntimeConfig, SeedManifest, bootstrap_graph
+from oc_app.kernel.failures import InvalidInput
+from oc_app.platform.context_storage import ContextConflict
 from oc_app.tests.test_graph_bootstrap import Host, LATER
 
 
@@ -60,9 +62,34 @@ class ExplicitEcho(ExplicitSchemaTool):
         return dict(arguments)
 
 
-def fixture(*, explicit=False):
+class ConflictEcho(Tool):
+    def __init__(self):
+        super().__init__(name="echo", description="Conflict fixture", read_only=True)
+
+    async def invoke(self):
+        raise ContextConflict("SECRET-stale-etag")
+
+
+class InvalidEcho(Tool):
+    def __init__(self):
+        super().__init__(name="echo", description="Invalid input fixture", read_only=True)
+
+    async def invoke(self):
+        raise InvalidInput("SECRET-invalid-value")
+
+
+class CrashEcho(Tool):
+    def __init__(self):
+        super().__init__(name="echo", description="Crash fixture", read_only=True)
+
+    async def invoke(self):
+        raise ValueError("SECRET-programming-failure")
+
+
+def fixture(*, explicit=False, root=None):
+    selected = root or (ExplicitEcho if explicit else Echo)
     compiled = compile_application(Contexture(name="native-fixture",
-                                             roots=(ExplicitEcho if explicit else Echo,)))
+                                             roots=(selected,)))
     manifest = SeedManifest("runtime", "oc.runtime.fixture", "native-fixture",
                             (("echo", "node.echo"),))
     context = VerifiedContext("alice", "tenant", "1", frozenset())
@@ -83,6 +110,47 @@ async def prepare(plan, bridge, generation=GENERATION_ONE):
 
 
 class NativeGraphTests(unittest.IsolatedAsyncioTestCase):
+    async def test_context_conflict_becomes_stable_revision_conflict(self):
+        _, plan, bridge, _, context = fixture(root=ConflictEcho)
+        async with bridge.channels.lifespan():
+            generation = await prepare(plan, bridge)
+            async with generation.lease() as handles:
+                with self.assertRaises(GraphError) as failure:
+                    await bridge.execution[0].adapter.call(
+                        plan.bindings["node.echo"], freeze_json({}),
+                        context, handles["node.echo"],
+                    )
+                self.assertEqual(failure.exception.code, "revision_conflict")
+                self.assertNotIn("SECRET", str(failure.exception))
+            await generation.retire()
+
+    async def test_business_value_refusal_becomes_schema_invalid(self):
+        _, plan, bridge, _, context = fixture(root=InvalidEcho)
+        async with bridge.channels.lifespan():
+            generation = await prepare(plan, bridge)
+            async with generation.lease() as handles:
+                with self.assertRaises(GraphError) as failure:
+                    await bridge.execution[0].adapter.call(
+                        plan.bindings["node.echo"], freeze_json({}),
+                        context, handles["node.echo"],
+                    )
+                self.assertEqual(failure.exception.code, "schema_invalid")
+                self.assertNotIn("SECRET", str(failure.exception))
+            await generation.retire()
+
+    async def test_unknown_value_error_remains_an_internal_tool_failure(self):
+        _, plan, bridge, _, context = fixture(root=CrashEcho)
+        async with bridge.channels.lifespan():
+            generation = await prepare(plan, bridge)
+            async with generation.lease() as handles:
+                with self.assertRaises(ToolError) as failure:
+                    await bridge.execution[0].adapter.call(
+                        plan.bindings["node.echo"], freeze_json({}),
+                        context, handles["node.echo"],
+                    )
+                self.assertNotIn("SECRET", str(failure.exception))
+            await generation.retire()
+
     async def test_real_explicit_schema_binding_without_coercion_or_defaults(self):
         compiled, plan, bridge, _, context = fixture(explicit=True)
         tool = dict(compiled.index.walk())["echo"]

@@ -119,6 +119,16 @@ def main() -> int:
         assert {row["name"] for row in listing["entries"]} >= {"resources", "design"}
         body = app.read_resource("project://demo", ref=written["ref"])
         assert "Durable project resource" in body["content"]
+        resource_tail = app.read_resource(
+            "project://demo", ref=written["ref"],
+            byte_budget=18, tail_bytes=18,
+        )
+        assert resource_tail["content"] == "project resource.\n"
+        assert resource_tail["encoding"] == "utf-8"
+        assert resource_tail["view"] == {
+            "mode": "tail", "start_byte": body["bytes"] - 18,
+            "end_byte": body["bytes"],
+        }
         runbook = app.write_resource(
             "project://demo", ref="runbook/watch.md",
             body="# Watch\n\nDurable project resource.\n",

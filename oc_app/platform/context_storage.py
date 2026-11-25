@@ -13,12 +13,13 @@ import mimetypes
 from pathlib import Path
 from typing import Protocol, ContextManager
 from storage import FileConflict, FileStore, UnsafePath, normalize_relative_path
+from oc_app.kernel.failures import RevisionConflict
 
 
 _TEXT_SUFFIXES = {".md", ".txt", ".yaml", ".yml", ".json"}
 
 
-class ContextConflict(RuntimeError):
+class ContextConflict(RevisionConflict):
     """A write lost its compare-and-swap; the HTTP adapter answers 409."""
 
 
