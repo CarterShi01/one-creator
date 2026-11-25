@@ -208,7 +208,7 @@
 .oc-floorplan__detail-controls button:hover { border-color: transparent; background: var(--oc-color-workspace); }
 .oc-floorplan__toolbar .oc-toolbar-spacer { flex: 1 1 auto; }
 /* A page heading that lives in the shell's top bar takes no row here; a route exit (back) still does. */
-.oc-floorplan__identity:not(:has(.oc-floorplan__back)):has(> .oc-identity-band[data-summary-in-shell]) { display: contents; }
+.oc-floorplan__identity:not(:has(.oc-floorplan__back)):has(> .oc-identity-band[data-summary-in-shell]:not(:has(.oc-identity-band__actions))) { display: contents; }
 /* A resizable split already holds both panes; the canvas then has one column, not two. */
 .oc-floorplan__canvas:has(> .oc-split) { grid-template-columns: minmax(0, 1fr); }
 /* The operations row has one height everywhere, the same as the resource pages' ribbon. */

@@ -223,3 +223,5 @@
 .oc-floorplan__tertiary-navigation .oc-page-tabs, .oc-resource-page__tabs .oc-page-tabs { background: var(--oc-color-instrument); }
 .oc-resource-page__tabs { padding: 0; }
 .oc-resource-page__tabs .oc-page-tabs { border-bottom: 0; }
+/* Actions passed to a page heading still show (they belong in the operations row; this keeps them reachable). */
+.oc-identity-band[data-summary-in-shell]:has(.oc-identity-band__actions) { position: static; display: flex; width: auto; height: auto; justify-content: flex-end; padding: var(--oc-space-2) var(--oc-page-gutter); overflow: visible; clip-path: none; white-space: normal; }
