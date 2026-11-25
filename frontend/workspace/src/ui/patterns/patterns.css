@@ -218,3 +218,8 @@
 .oc-identity-band[data-page-heading] .oc-identity-band__meta { white-space: normal; font-size: var(--oc-font-size-meta); }
 .oc-page-summary { min-width: 0; overflow: hidden; color: var(--oc-color-muted); font-size: var(--oc-font-size-meta); text-overflow: ellipsis; white-space: nowrap; }
 .oc-page-summary small { margin-left: var(--oc-space-2); }
+
+/* The tabs row reads the same on every page: on the page's own surface, one line under it. */
+.oc-floorplan__tertiary-navigation .oc-page-tabs, .oc-resource-page__tabs .oc-page-tabs { background: var(--oc-color-instrument); }
+.oc-resource-page__tabs { padding: 0; }
+.oc-resource-page__tabs .oc-page-tabs { border-bottom: 0; }

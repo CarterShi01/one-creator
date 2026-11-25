@@ -35,16 +35,18 @@ test.beforeEach(async ({ page }) => {
   await mockM6TodayApi(page);
 });
 
-test("系统 › 文件 browses the space folder, renders Markdown safely and marks team/work read-only", async ({ page }) => {
+test("主机 › 文件 browses the space folder, renders Markdown safely and marks team/work read-only", async ({ page }) => {
   await mockSpace(page);
   await page.goto("/cockpit?v=system&system=files");
   await expect(page.getByRole("heading", { level: 1, name: "文件" })).toBeVisible();
-  const tree = page.getByRole("tree", { name: "空间目录树" });
-  await expect(tree.getByRole("treeitem", { name: /projects\// })).toBeVisible();
-  await expect(tree.getByRole("treeitem", { name: /team\// })).toContainText("只读");
+  // Folders on the left (folders only), the folder's contents in the middle, as in the system file managers.
+  const tree = page.getByRole("tree", { name: "文件夹" });
+  await expect(tree.getByRole("treeitem", { name: /^projects/ })).toBeVisible();
+  await expect(tree.getByRole("treeitem", { name: /^team/ })).toContainText("只读");
+  await expect(page.getByRole("table", { name: "文件夹内容" })).toContainText("projects");
   await expect(page.getByRole("button", { name: "在文件管理器中打开" })).toHaveCount(0);
   await page.goto("/cockpit?v=system&system=files&path=projects%2Fdemo%2Fnotes%2Fa.md");
-  await expect(page.getByRole("navigation", { name: "当前路径" })).toContainText("projects/demo/notes/a.md");
+  await expect(page.getByRole("navigation", { name: "当前路径" })).toContainText("a.md");
   await expect(page.getByRole("heading", { name: "笔记" })).toBeVisible();
   expect(await page.evaluate(() => (window as typeof window & { __xss?: boolean }).__xss)).toBeUndefined();
   await expect(page.locator(".oc-files-document a[href^='javascript:']")).toHaveCount(0);
@@ -54,7 +56,7 @@ test("系统 › 文件 browses the space folder, renders Markdown safely and ma
   await expect(page.getByText("工作记录只读")).toBeVisible();
 });
 
-test("系统 › 文件 stays readable at phone width", async ({ page }) => {
+test("主机 › 文件 stays readable at phone width", async ({ page }) => {
   await mockSpace(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/cockpit?v=system&system=files&path=projects%2Fdemo");

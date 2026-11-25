@@ -12,7 +12,7 @@ test("J10 Persona 区分数据源、存储与双 Role Map 的运行事实", jour
   observeTransport(page, transport);
   try {
     await test.step("C090 数据源与存储健康是两个明确视角", async () => {
-      await enter(page, "/?v=system&system=health", "数据源健康");
+      await enter(page, "/?v=system&system=health", "事实台账");
       await expect(page.getByText("事实台账")).toBeVisible();
       if (mode === "contract") {
         await expect(page.getByRole("status")).toContainText("部分来源暂时不可用");
@@ -20,8 +20,9 @@ test("J10 Persona 区分数据源、存储与双 Role Map 的运行事实", jour
       } else {
         await expect(page.getByRole("button").filter({ hasText: /正常|不可达|未知|异常/ }).first()).toBeVisible();
       }
-      await page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link", { name: "存储" }).click();
-      await expect(page.getByRole("heading", { level: 1, name: "存储健康" })).toBeVisible();
+      // 数据源 and 存储 narrow the same ledger: a switch in the operations row of 主机 › 运行状态.
+      await page.getByRole("group", { name: "看哪一类" }).getByRole("button", { name: "存储" }).click();
+      await expect(page).toHaveURL(/health_view=storage/);
       await expect(page.getByText("刷新只重新读取现有收据，不会运行 doctor。", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C090", step: "health-boundaries", visible: "数据源状态与只读存储收据没有混成一个绿色状态",

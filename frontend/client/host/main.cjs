@@ -541,10 +541,16 @@ function showConnection() {
   navigate(lastState.mode ? "/cockpit?v=connection" : "/connect");
 }
 
-/** 应用设置 › 关于与更新: the one place this application is updated. */
+/**
+ * 检查 OC 应用更新: the page's own command, so it opens 应用设置 › 关于与更新 in the
+ * Workspace, or the same updater on the first-run screen before this computer is connected.
+ */
 function showUpdates() {
   resumeWindow();
-  navigate("/cockpit?v=settings&settings_view=updates");
+  const target = activeWindow();
+  if (target && windowCommands.get(target.id)?.some((candidate) => candidate.id === "app.update" && candidate.enabled)) {
+    target.webContents.send("oc:command", "app.update");
+  } else navigate("/cockpit?v=settings&settings_view=updates");
 }
 
 function background() {

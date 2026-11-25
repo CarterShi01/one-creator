@@ -48,21 +48,23 @@ test("native main-process SSE delivers a real MCP write in 2s without business p
       window.clientDocumentId = crypto.randomUUID();
       return window.clientDocumentId;
     });
-    await page.getByRole("button", { name: "连接设置", exact: true }).click();
-    await expect(page).toHaveURL("oc-app://workspace/connect");
+    // 连接 opens from the host mark at the top left, inside the same document.
+    await page.locator("[data-desktop-host] button").first().click();
+    await page.getByRole("menuitem", { name: "连接详情" }).click();
+    await expect(page).toHaveURL("oc-app://workspace/cockpit?v=connection");
     expect(await page.evaluate(() => window.clientDocumentId)).toBe(documentId);
     await page.goBack();
     await expect(page.getByRole("heading", { name: "消息", exact: true })).toBeVisible();
     expect(await page.evaluate(() => window.clientDocumentId)).toBe(documentId);
     await app.evaluate(({ Menu }) => {
-      const settings = Menu.getApplicationMenu().items[0].submenu.items.find((item) => item.label === "连接与运行状态");
+      const settings = Menu.getApplicationMenu().items[0].submenu.items.find((item) => item.label === "连接");
       settings.click();
     });
-    await expect(page).toHaveURL("oc-app://workspace/connect");
+    await expect(page).toHaveURL("oc-app://workspace/cockpit?v=connection");
     expect(await page.evaluate(() => window.clientDocumentId)).toBe(documentId);
     await page.goBack();
     await expect(page.getByRole("heading", { name: "消息", exact: true })).toBeVisible();
-    const connectionButton = page.getByRole("button", { name: "连接设置", exact: true });
+    const connectionButton = page.locator("[data-desktop-host] button").first();
     await connectionButton.focus();
     await page.keyboard.press("Control+k");
     await expect(page.getByRole("dialog", { name: "前往工作面" })).toHaveCount(1);

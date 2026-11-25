@@ -1,5 +1,5 @@
 /* 应用设置: one column of labelled rows per tab, like the operating system's own settings. */
-.oc-app-settings__page { max-width: 60rem; padding: var(--oc-space-5) var(--oc-page-gutter) var(--oc-space-10); }
+.oc-app-settings__page { max-width: 60rem; padding: 0 0 var(--oc-space-10); }
 .oc-app-settings { display: grid; gap: var(--oc-space-4); }
 .oc-app-settings__row { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--oc-space-5); padding: var(--oc-space-5) var(--oc-space-6); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large); background: var(--oc-color-instrument); }
 .oc-app-settings__label { display: grid; gap: var(--oc-space-1); align-content: start; }

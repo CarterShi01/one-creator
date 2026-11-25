@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
+import { mockM6TodayApi, mockProbeApi } from "../../web/ui-contract/fixtures";
 
 /**
  * The client's first run, against a scripted native host (`window.oc`).
@@ -68,7 +69,8 @@ async function scriptedHost(page: Page, script: HostScript = {}) {
         api: {
           request: async ({ path }: { path: string }) => path === "/v1/work/dispatch"
             ? { status: 200, headers: {}, body: JSON.stringify({ agents: Array.from({ length: read().agents }, (_, index) => ({ agent_key: `agent-${index}`, agent: "mcp" })) }) }
-            : { status: 404, headers: {}, body: "{}" },
+            // Everything else is what the Workspace reads; the test routes it like the server would.
+            : fetch(path).then(async (response) => ({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() })),
         },
         auth: {
           status: async () => authState(),
@@ -232,7 +234,8 @@ test("cancelling a pending claim changes nothing, and the claim is still noticed
   await page.waitForURL(AGENT_CONNECT, { timeout: 20_000 });
 });
 
-test("connecting by address goes straight into the Workspace, and the screen is then plain connection settings", async ({ page }) => {
+test("connecting by address goes straight into the Workspace, and its connection is then managed on 连接", async ({ page }) => {
+  await mockProbeApi(page); await mockM6TodayApi(page);
   await scriptedHost(page, { accountUnavailable: true });
   await page.goto("/connect");
   await page.locator("#choose-join").click();
@@ -250,24 +253,24 @@ test("connecting by address goes straight into the Workspace, and the screen is 
   await page.waitForURL(AGENT_CONNECT, { timeout: 20_000 });
   expect((await host(page)).signIns).toBe(1);
 
+  // A connected computer manages its connection on 连接 inside the Workspace, not on the first-run screen.
   await page.goto("/connect");
-  await expect(page.getByRole("heading", { level: 1, name: "一切就绪。" })).toBeVisible();
-  await expect(page.locator(".oc-connection__steps, #skip-agent")).toHaveCount(0);
-  await expect(page.locator("#enter-workspace")).toBeEnabled();
-  await expect(page.locator("#device-step")).toContainText("这台电脑已连接：ada@example.com");
-  // The Agent panel lives only in the Workspace (08-C8).
+  await page.waitForURL(/\/cockpit\?v=connection/, { timeout: 20_000 });
+  const chain = page.locator(".oc-connection-page__chain");
+  await expect(chain.getByRole("article", { name: "主机" })).toContainText("oc.example.com");
+  await expect(chain.getByRole("article", { name: "连接" })).toContainText("已授权");
+  // The Agent panel lives only in the Workspace (08-C8), and 连接 holds no update control.
   await expect(page.locator(".agent-instructions, #agent-command")).toHaveCount(0);
-  await page.locator("details:has(> #diagnostics) > summary").click();
-  expect(await phases(page)).toEqual({ accountPhase: "authenticated", instancePhase: "remote", devicePhase: "connected", agentPhase: "none_connected" });
-  await page.locator("#management > summary").click();
-  await expect(page.getByRole("button", { name: "账户与设置", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "退出登录", exact: true })).toBeVisible();
-  await expect(page.locator("#disconnect")).toBeVisible();
+  await expect(page.getByRole("button", { name: /更新/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "在这台电脑上退出登录" })).toBeVisible();
   await shot(page, "4-settings");
 
-  // Disconnecting returns to the first screen.
-  await page.locator("#disconnect").click();
-  await page.getByRole("alertdialog", { name: "确认断开连接" }).getByRole("button", { name: "确认", exact: true }).click();
+  // Disconnecting, after a confirmation that names the host, returns to the first screen.
+  await page.getByRole("button", { name: "断开", exact: true }).click();
+  const confirm = page.getByRole("alertdialog", { name: "断开这台电脑与 oc.example.com 的连接？" });
+  await expect(confirm).toContainText("那边的数据、其他设备和 Agent 都不受影响");
+  await confirm.getByRole("button", { name: "断开", exact: true }).click();
+  await page.waitForURL(/\/connect/, { timeout: 20_000 });
   await expect(page.locator("#phase")).toHaveText("尚未开始");
   await expect(page.locator(".oc-connection__ripple")).toHaveCount(1);
 });
@@ -388,6 +391,7 @@ for (const [compatibility, words] of [
 }
 
 test("someone already set up goes straight to the Workspace and is not walked through getting started again", async ({ page }) => {
+  await mockProbeApi(page); await mockM6TodayApi(page);
   await scriptedHost(page, { ready: true, agents: 2 });
   await page.goto("/connect?auto=1");
   await page.waitForURL(/\/cockpit$/);
@@ -395,7 +399,8 @@ test("someone already set up goes straight to the Workspace and is not walked th
   // A computer that was already set up is not walked through getting started again.
   await page.evaluate(() => window.localStorage.clear());
   await page.goto("/connect");
-  await expect(page.getByRole("heading", { level: 1, name: "一切就绪。" })).toBeVisible();
+  // Already connected: it goes on to 连接 in the Workspace, never back through getting started.
+  await page.waitForURL(/\/cockpit\?v=connection/, { timeout: 20_000 });
   await expect(page.locator("#skip-agent, .oc-connection__steps, .agent-instructions")).toHaveCount(0);
   expect((await host(page)).accounts).toBe(0);
 });

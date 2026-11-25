@@ -77,7 +77,7 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
         </div>
       </header>
       <QueryCacheStatus />
-      {!online ? <div className="oc-desktop-workspace__offline" role="status">{host.label ? `${host.label} 暂时连不上` : "当前离线"}，可继续查看上次读取的内容，写入不会提交。{connectionPage ? <button type="button" onClick={openConnectionPage}>检查连接</button> : null}</div> : null}
+      {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线，可继续查看上次读取的内容，写入不会提交。{connectionPage ? <button type="button" onClick={openConnectionPage}>检查连接</button> : null}</div> : null}
       <div id="oc-next-workspace" className="oc-desktop-workspace__canvas" data-desktop-canvas tabIndex={-1}>
         <SurfaceWorkspace route={surface.route} active={active} />
       </div>

@@ -8,6 +8,7 @@
 .oc-host-mark__text { display: grid; min-width: 0; gap: 1px; }
 .oc-host-mark__text strong { overflow: hidden; font-size: var(--oc-font-size-reading); font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .oc-host-mark__text small { display: flex; min-width: 0; align-items: center; gap: 6px; overflow: hidden; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); white-space: nowrap; text-overflow: ellipsis; }
+.oc-host-mark__text small > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .oc-host-mark[data-tone="bad"] .oc-host-mark__text small { color: var(--oc-color-critical); }
 .oc-host-mark__chevron { color: var(--oc-color-muted); font-style: normal; font-size: 11px; }
 .oc-host-mark__dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--oc-color-success); }

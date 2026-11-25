@@ -80,9 +80,12 @@ test("the macOS workspace keeps its corner free for the window buttons and can b
   }));
   expect(children.length).toBeGreaterThan(3);
   expect(new Set(children)).toEqual(new Set(["no-drag"]));
-  // The product's name is whole beside the buttons, not cut off.
-  const name = page.locator(".oc-desktop-workspace__identity > strong");
+  // Below the buttons the host mark is whole: the product and the host it works on, not cut off.
+  const name = page.locator(".oc-desktop-workspace__identity .oc-host-mark__text > strong");
   await expect(name).toBeVisible();
+  const host = page.locator(".oc-desktop-workspace__identity .oc-host-mark__text > small > span");
+  expect(await host.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect((await page.locator(".oc-host-mark__trigger").boundingBox())!.y).toBeGreaterThanOrEqual(BUTTONS.bottom);
   expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   // There is free strip left to take hold of, between the path and the controls on the right.
   const gap = await page.evaluate(() => {
@@ -125,27 +128,34 @@ test("Windows keeps room for its controls and its hidden title bar can move the 
   await expect(page.locator(".oc-desktop-workspace__identity .oc-brand-mark")).toBeVisible();
 });
 
-test("the macOS connection screen leaves the same corner free and offers the update panel", async ({ page }) => {
-  await nativeHost(page, "darwin", { mode: "join", phase: "ready" });
-  await page.goto("/connect?updates=1");
+test("the macOS connection screen leaves the same corner free", async ({ page }) => {
+  await nativeHost(page, "darwin", { mode: null, phase: "unconfigured" });
+  await page.goto("/connect");
   await expect(page.locator(".oc-connection")).toHaveAttribute("data-platform", "darwin");
-  await expect(page.locator("#phase")).toHaveText("运行中");
+  await expect(page.locator("#phase")).toHaveText("尚未开始");
   expect(await underButtons(page)).toEqual([]);
   expect(await region(page, "[data-connection-header]")).toBe("drag");
   expect(await region(page, ".oc-connection__brand")).toBe("no-drag");
-  const updates = page.locator("details.oc-update");
-  await expect(updates).toHaveJSProperty("open", true);
-  await expect(updates.getByText("当前版本：0.4.18")).toBeVisible();
-  await expect(updates.getByText("还没有 Mac 安装包")).toBeVisible();
-  await expect(updates.getByRole("button", { name: "检查更新", exact: true })).toBeVisible();
   await page.screenshot({ path: join("output", "macos-window", "connection.png") });
 });
 
-test("a system with no in-app update shows no update panel", async ({ page }) => {
-  await nativeHost(page, "linux");
+test("应用设置 › 关于与更新 on macOS says plainly that there is no Mac installer yet", async ({ page }) => {
+  await nativeHost(page, "darwin", { mode: "join", phase: "ready" });
+  // An old /connect?updates=1 link from a connected computer lands on 应用设置 › 关于与更新.
   await page.goto("/connect?updates=1");
-  await expect(page.locator("#phase")).toHaveText("运行中");
-  await expect(page.locator("details.oc-update")).toHaveCount(0);
+  await page.waitForURL(/v=settings&settings_view=updates/, { timeout: 20_000 });
+  const updates = page.getByRole("region", { name: "关于与更新" });
+  await expect(updates.getByText("OC 应用 0.4.18 · 这台电脑")).toBeVisible();
+  await expect(updates.getByText("还没有 Mac 安装包")).toBeVisible();
+  await expect(updates.getByRole("button", { name: "检查更新", exact: true })).toBeVisible();
+  expect(await underButtons(page)).toEqual([]);
+});
+
+test("a system with no in-app update shows no update control", async ({ page }) => {
+  await nativeHost(page, "linux");
+  await page.goto("/cockpit?v=settings&settings_view=updates");
+  await expect(page.getByText("这台电脑的系统没有应用内更新")).toBeVisible();
+  await expect(page.getByRole("button", { name: /检查更新|重启并更新/ })).toHaveCount(0);
 });
 
 test("a macOS screen shown before the shell still has a strip to move the window by", async ({ page }) => {
@@ -187,14 +197,16 @@ test("in full screen macOS shows no window buttons, and the interface takes its 
   const identity = page.locator(".oc-desktop-workspace__identity");
   const mark = identity.locator(".oc-brand-mark");
   const paddingLeft = (selector: string) => page.locator(selector).first().evaluate((element) => getComputedStyle(element).paddingLeft);
+  const paddingTop = (selector: string) => page.locator(selector).first().evaluate((element) => getComputedStyle(element).paddingTop);
   await expect(identity).toBeVisible();
-  expect(await paddingLeft(".oc-desktop-workspace__identity")).toBe("84px");
-  await expect(mark).toBeHidden();
+  // The window buttons own the top strip; the host mark sits below it.
+  expect(await paddingTop(".oc-desktop-workspace__identity")).toBe("40px");
+  expect(await underButtons(page)).toEqual([]);
 
   const fullScreen = (value: boolean) => page.evaluate((next) => (window as Window & { ocFullScreen: (value: boolean) => void }).ocFullScreen(next), value);
   await fullScreen(true);
   await expect(page.locator("html")).toHaveAttribute("data-oc-fullscreen", "");
-  expect(await paddingLeft(".oc-desktop-workspace__identity")).toBe("16px");
+  expect(await paddingTop(".oc-desktop-workspace__identity")).toBe("0px");
   await expect(mark).toBeVisible();
   await page.locator("[data-desktop-collapse]").click();
   expect(await paddingLeft("[data-desktop-header]")).toBe("12px");
@@ -206,10 +218,11 @@ test("in full screen macOS shows no window buttons, and the interface takes its 
   expect(await paddingLeft("[data-desktop-header]")).toBe("36px");
   expect(await underButtons(page)).toEqual([]);
   await page.locator("[data-desktop-collapse]").click();
-  expect(await paddingLeft(".oc-desktop-workspace__identity")).toBe("84px");
+  expect(await paddingTop(".oc-desktop-workspace__identity")).toBe("40px");
   expect(await underButtons(page)).toEqual([]);
 
-  await page.goto("/connect");
+  // The connection screen (kept on screen for a connected computer with stay=1) leaves the same corner.
+  await page.goto("/connect?stay=1");
   expect(await paddingLeft("[data-connection-header]")).toBe("88px");
   await fullScreen(true);
   expect(await paddingLeft("[data-connection-header]")).toBe("16px");
@@ -229,11 +242,10 @@ test("an update that was interrupted and put back is said in plain words", async
     status: "interrupted", observedAt: "2026-11-20T08:00:00Z", candidateVersion: "0.4.19", rollbackVersion: "0.4.18",
     failure: "The update was interrupted before it finished.",
   });
-  await page.goto("/connect?updates=1");
-  const updates = page.locator("details.oc-update");
-  await expect(updates).toHaveJSProperty("open", true);
-  await expect(updates.getByText("上次升级被打断（例如注销或关机），OC 已放回 0.4.18，可以重新升级。")).toBeVisible();
+  await page.goto("/cockpit?v=settings&settings_view=updates");
+  const updates = page.getByRole("region", { name: "关于与更新" });
+  await expect(updates.getByText("上次更新被打断（例如注销或关机），已回到 0.4.18，可以重新更新。")).toBeVisible();
   // It is not also reported as a failed health check or a missing receipt.
-  await expect(updates.getByText("未通过健康检查")).toHaveCount(0);
-  await expect(updates.getByText("没有生成完成回执")).toHaveCount(0);
+  await expect(updates.getByText("没有通过健康检查")).toHaveCount(0);
+  await expect(updates.getByText("没有留下完成记录")).toHaveCount(0);
 });

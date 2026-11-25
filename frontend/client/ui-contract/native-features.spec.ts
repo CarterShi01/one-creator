@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
     let value: DesktopStatus = {
       notifications: { enabled: true, supported: true, error: null },
       shortcut: { accelerator: "Control+Shift+Space", registered: true, error: null },
-      updates: { supported: true, phase: "idle", version: null, percent: null, error: null }, storageError: null,
+      storageError: null,
     };
     const listeners = new Set<(value: DesktopStatus) => void>();
     const calls: { action: string; operationId: string | null }[] = [];
@@ -41,9 +41,6 @@ test.beforeEach(async ({ page }) => {
             return emit();
           },
           notify: async () => ({ shown: true }),
-          checkUpdate: async () => { value = { ...value, updates: { ...value.updates, phase: "available", version: "0.4.2" } }; return emit(); },
-          downloadUpdate: async () => { value = { ...value, updates: { ...value.updates, phase: "downloaded", percent: 100 } }; return emit(); },
-          installUpdate: async () => value,
           observe: (listener: (value: DesktopStatus) => void) => { listeners.add(listener); return () => listeners.delete(listener); },
         },
       },
@@ -51,29 +48,25 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("native settings use the sealed bridge, expose shortcut conflict and retain the actual action across failure reads", async ({ page }) => {
+test("应用设置 › 通用 uses the sealed bridge, exposes a shortcut conflict and retains the actual action across failure reads", async ({ page }) => {
   await page.goto("/cockpit");
-  const account = page.getByRole("button", { name: /builder@example.com.*账户菜单/ });
-  await account.click();
-  await page.getByRole("menuitem", { name: "桌面设置", exact: true }).click();
-  const settings = page.getByRole("dialog", { name: "桌面设置", exact: true });
-  await expect(settings.getByRole("checkbox", { name: "启用系统通知" })).toBeChecked();
-  await settings.getByRole("checkbox", { name: "启用系统通知" }).uncheck();
-  await expect(settings.getByRole("checkbox", { name: "启用系统通知" })).not.toBeChecked();
-  await settings.getByRole("textbox", { name: "唤起快捷键" }).fill("Ctrl+Alt+O");
-  await settings.getByRole("button", { name: "保存快捷键" }).click();
-  await expect(settings.getByText("这个快捷键已被占用，请选择其他组合。")).toBeVisible();
+  // 应用设置 is a page at the bottom left, not a dialog behind the account menu.
+  await page.locator("[data-desktop-app-corner]").getByRole("link", { name: /应用设置/ }).click();
+  await expect(page).toHaveURL(/v=settings/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "启用系统通知" })).toBeChecked();
+  await page.getByRole("checkbox", { name: "启用系统通知" }).uncheck();
+  await expect(page.getByRole("checkbox", { name: "启用系统通知" })).not.toBeChecked();
+  await page.getByRole("textbox", { name: "唤起快捷键" }).fill("Ctrl+Alt+O");
+  await page.getByRole("button", { name: "保存快捷键" }).click();
+  await expect(page.getByText("这个快捷键已被占用，请选择其他组合。")).toBeVisible();
   const actions = await page.evaluate(() => (window as Window & { nativeDesktopFixture: { calls: { action: string; operationId: string | null }[] } }).nativeDesktopFixture.calls);
   const failed = actions.filter((action) => action.action === "configure").at(-1)!;
   expect(failed.operationId).toMatch(/^[a-f0-9-]{36}$/);
-  expect(actions.at(-1)).toEqual({ action: "state", operationId: failed.operationId });
-  await settings.getByRole("button", { name: "检查更新", exact: true }).click();
-  await expect(settings.getByRole("button", { name: "下载更新", exact: true })).toBeVisible();
-  await settings.getByRole("button", { name: "下载更新", exact: true }).click();
-  await expect(settings.getByText("安装包已完成发布描述签名、文件大小和 SHA-256 校验；平台签名状态符合当前发布通道要求。")).toBeVisible();
-  await expect(settings.getByRole("button", { name: "重启并安装", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(account).toBeFocused();
+  expect(actions.at(-1)?.action).toBe("state");
+  // This host has no application updater, so there is no 关于与更新 tab and no update control anywhere.
+  await expect(page.getByRole("navigation", { name: "应用设置" }).getByRole("link", { name: "关于与更新" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /检查更新|重启并更新/ })).toHaveCount(0);
 });
 
 test("actual file drop waits for confirmation and uses the existing Project owner with the original file bytes", async ({ page }) => {

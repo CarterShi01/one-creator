@@ -1,5 +1,5 @@
 /* 连接: this computer → the connection → the host, as three status cards on one line. */
-.oc-connection-page { max-width: 68rem; padding: var(--oc-space-5) var(--oc-page-gutter) var(--oc-space-10); display: grid; gap: var(--oc-space-4); }
+.oc-connection-page { max-width: 68rem; padding: 0 0 var(--oc-space-10); display: grid; gap: var(--oc-space-4); }
 .oc-connection-page__empty { padding: var(--oc-space-6) var(--oc-page-gutter); color: var(--oc-color-steel); }
 .oc-connection-page__chain { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem minmax(0, 1fr) 2.75rem minmax(0, 1fr); align-items: stretch; }
 .oc-connection-page__segment { display: grid; gap: var(--oc-space-1); align-content: start; padding: var(--oc-space-4); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large); background: var(--oc-color-workspace); }

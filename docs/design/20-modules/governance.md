@@ -19,7 +19,7 @@ owns: [infra, distribution-module]
 
 System 是 `oc_app/modules/system` 下的一个模块，四个组件：`instance`（访问地址、版本更新）、
 `health`（健康消息与存储健康）、`distribution`（见第 3 节）、`plan`（套餐租约，整个目录在受保护发布里原生编译并打戳）。
-System 没有 MCP 根；人经 系统 › 设置 与 系统 › 诊断 使用它。
+System 没有 MCP 根；人经 主机 › 概览、主机 › 成员 与 主机 › 运行状态 使用它。
 `InstanceAddress` 提供实例地址状态与变更合同，`InstanceUpdate` 提供更新请求与回执；
 `health` 的两个消息生产者只经 Automation 的 `MessageSink` 写消息。
 OC 不再保存机器声明、部署单元、期望或健康投影；Work 的在线 presence 与

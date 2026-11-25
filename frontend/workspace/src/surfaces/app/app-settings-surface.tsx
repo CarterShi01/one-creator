@@ -173,8 +173,12 @@ function UpdateImpact() {
   return <p>重启只影响这台电脑上的 OC 应用。{placement?.host ? `${placement.host} 上的 OC` : "你连接的主机"}不会被更新，也不会中断。</p>;
 }
 
-/** 诊断: this computer's application log, and getting ready to uninstall. */
-function DiagnosticsSettings() {
+/**
+ * 诊断: this computer's application log, and getting ready to uninstall.
+ * Also shown on the first-run screen (without the uninstall row, which that screen has itself),
+ * because logs matter most when the Workspace cannot open.
+ */
+export function DiagnosticsSettings({ uninstall: offerUninstall = true }: { readonly uninstall?: boolean } = {}) {
   const bridge = getPlatformBridge();
   const diagnostics = bridge.diagnostics;
   const [snapshot, setSnapshot] = useState<DiagnosticSnapshot | null>(null);
@@ -209,11 +213,11 @@ function DiagnosticsSettings() {
     </Row> : null}
     <Row title="应用信息">
       <dl className="oc-app-settings__facts">
-        <dt>系统</dt><dd>{navigator.platform || "未知"}</dd>
+        <dt>操作系统</dt><dd>{navigator.platform || "未知"}</dd>
         <dt>界面语言</dt><dd>{navigator.language}</dd>
       </dl>
     </Row>
-    {bridge.connection ? <Row title="卸载前准备" hint="只清理这个应用的连接设置；你的项目数据始终保留。">
+    {bridge.connection && offerUninstall ? <Row title="卸载前准备" hint="只清理这个应用的连接设置；你的项目数据始终保留。">
       {uninstall === "idle" ? <button type="button" className="danger" data-diagnostic-action="准备卸载" onClick={() => setUninstall("confirm")}>准备卸载</button> : null}
       {uninstallNote ? <p role="status">{uninstallNote}</p> : null}
     </Row> : null}
@@ -248,7 +252,9 @@ export function AppSettingsSurface({ route, onNavigate }: { readonly route: Rout
   const navigation = tabs.length > 1 ? <PageTabs label={label} level="view" current={current} onNavigate={onNavigate}
     items={tabs.map((tab) => ({ id: tab, label: TAB_LABELS[tab], href: appSettingsHref(tab) }))} /> : null;
   const missing = requested && !tabs.includes(requested)
-    ? <p className="oc-app-settings__missing" role="status">{requested === "updates" ? "请在 OC 应用里管理应用更新。" : "这部分设置只在 OC 应用里有。"}</p> : null;
+    ? <p className="oc-app-settings__missing" role="status">{requested === "updates"
+      ? getPlatformBridge().kind === "desktop" ? "这台电脑的系统没有应用内更新；请从 OC 官网下载新版本。" : "请在 OC 应用里管理应用更新。"
+      : "这部分设置只在 OC 应用里有。"}</p> : null;
   return <F10SettingsAdmission label={label} route={{ canonicalHref: appSettingsHref(current), restorationKey: "app-settings-title" }}
     identity={<IdentityBand title={label} meta={<span>只影响这台电脑</span>} />}
     tertiaryNavigation={navigation}

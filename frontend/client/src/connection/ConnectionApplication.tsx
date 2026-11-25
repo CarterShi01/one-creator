@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { operationHost, type AuthState, type ConnectionState, type NativeHost, type RuntimeResult, type ServerCompatibility } from "../native";
-import { UpdateSettings } from "@/surfaces/app/app-settings-surface";
-import { CONNECTION_PAGE } from "../platform-bridge";
+import { DiagnosticsSettings, UpdateSettings } from "@/surfaces/app/app-settings-surface";
+import { OPEN_APP_PART_EVENT } from "@/app/chrome/app-pages";
+import { APP_UPDATES_PAGE, CONNECTION_PAGE } from "../platform-bridge";
 import { currentOperationId } from "@/platform/diagnostics";
 import { BrandMark, Dialog } from "@/ui/primitives";
 import { navigateClient } from "../router";
@@ -117,6 +118,8 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const query = new URLSearchParams(window.location.search);
   const linkedEndpoint = query.get("endpoint") ?? "";
   const showUpdatesByDefault = query.get("updates") === "1";
+  /** Opened because the Workspace could not open: stay here even when connected, with everything needed to fix it. */
+  const stay = query.get("stay") === "1";
   const autoEnter = useRef(query.get("auto") === "1");
   const [state, setState] = useState<ConnectionState | null>(null);
   const [lastResult, setLastResult] = useState<RuntimeResult | null>(null);
@@ -239,10 +242,24 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const finishOnboarding = useCallback(() => { remember(ONBOARDED_KEY); setOnboarded(true); }, []);
   const enterWorkspace = () => { finishOnboarding(); navigateClient("/cockpit"); };
 
+  // Ctrl+Shift+L, the native 诊断 menu and 检查 OC 应用更新 open their part of this screen.
+  const [openPart, setOpenPart] = useState<string | null>(showUpdatesByDefault ? "updates" : null);
+  useEffect(() => {
+    const show = (event: Event) => {
+      const part = event instanceof CustomEvent && typeof event.detail === "string" ? event.detail : null;
+      if (!part) return;
+      setOpenPart(part);
+      window.setTimeout(() => document.getElementById(`app-${part}`)?.scrollIntoView({ block: "start" }));
+    };
+    window.addEventListener(OPEN_APP_PART_EVENT, show);
+    return () => window.removeEventListener(OPEN_APP_PART_EVENT, show);
+  }, []);
+
   useEffect(() => {
     // A computer that is connected and allowed manages its connection on 连接 inside the Workspace.
-    if (stage === "settings" && !autoEnter.current) navigateClient(CONNECTION_PAGE);
-  }, [stage]);
+    // Someone who asked for the application update (an old /connect?updates=1 link) lands there instead.
+    if (stage === "settings" && !autoEnter.current && !stay) navigateClient(showUpdatesByDefault ? APP_UPDATES_PAGE : CONNECTION_PAGE);
+  }, [stage, showUpdatesByDefault, stay]);
 
   useEffect(() => {
     // The same roster the Workspace Agent page shows (05-F3 / 08-A3): every
@@ -613,9 +630,18 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
 
       {management}
       {/* The same OC application updater as 应用设置 › 关于与更新, for when the Workspace cannot open. */}
-      {stage === "finish" || showUpdatesByDefault ? <details className="step oc-update" open={showUpdatesByDefault || compatibility?.compatible === false || undefined}>
+      {stage === "finish" || stay || openPart === "updates" ? <details id="app-updates" className="step oc-update" open={openPart === "updates" || compatibility?.compatible === false || undefined}>
         <summary>OC 应用更新</summary><UpdateSettings />
       </details> : null}
+      {/* The same OC application diagnostics as 应用设置 › 诊断. */}
+      <details id="app-diagnostics" className="step" open={openPart === "diagnostics" || undefined}
+        onToggle={(event) => {
+          const opened = (event.currentTarget as HTMLDetailsElement).open;
+          if (opened && openPart !== "diagnostics") setOpenPart("diagnostics");
+          else if (!opened && openPart === "diagnostics") setOpenPart(null);
+        }}>
+        <summary>OC 应用诊断</summary>{openPart === "diagnostics" ? <DiagnosticsSettings uninstall={false} /> : <p>本机日志只保存在这台电脑上，不会自动上传。</p>}
+      </details>
       {/* The two circles stand alone; a failure there still offers the diagnostics in its message. */}
       {stage === "choose" && !showJoin ? null : <details><summary>诊断信息</summary>
         <pre id="diagnostics">{diagnostics}</pre>

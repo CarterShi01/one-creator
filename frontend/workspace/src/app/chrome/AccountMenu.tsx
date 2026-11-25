@@ -50,7 +50,7 @@ export function AccountMenu({
         { id: "logout", label: "退出登录", separated: true, onSelect: () => setConfirming(true) },
       ]} trigger={<button className="oc-account-menu__trigger" type="button">
       <b aria-hidden="true">{initial}</b>
-      <span><strong>{label}</strong><em className="oc-visually-hidden"> 账户菜单</em></span>
+      <span><strong>{label}</strong>{email && email !== label ? <small>{email}</small> : null}<em className="oc-visually-hidden"> 账户菜单</em></span>
       <i aria-hidden="true">⌄</i>
     </button>} />
     <Dialog open={confirming} role="alertdialog" title="在这台电脑上退出登录？" className="oc-account-menu__confirm"

@@ -148,7 +148,7 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(16);
+  expect(SURFACE_MANIFEST).toHaveLength(19);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
   expect(resolveSurface("/?v=agent&agent_view=execution").surfaceId).toBe("automation.running");
   expect(resolveSurface("/").surfaceId).toBe("projects.index");
@@ -178,8 +178,11 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["team.object", "12-team.html"],
     ["work.board", "07-plan-and-track-work.html"],
     ["work.dag", "07-plan-and-track-work.html"],
+    ["system.overview", "14-owner-administration.html"],
     ["system.files", "11-information-and-knowledge.html"],
-    ["system.settings", "14-owner-administration.html"],
+    ["system.members", "14-owner-administration.html"],
+    ["app.settings", "13-recovery.html"],
+    ["app.connection", "02-connect-machine.html"],
     ["system.health", "13-recovery.html"],
     ["system.architecture", "12-team.html"],
   ]);
@@ -191,7 +194,7 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     expect(link.href, surface.id).not.toMatch(/github\.com|\.md$/);
   }
   expect(handbookLink("automation.schedules", canonicalizeRoute("/?v=agent&agent_view=automation").snapshot).href).toBe("/handbook/10-agent-and-automation.html");
-  expect(handbookLink("system.settings", canonicalizeRoute("/?v=system&system=settings").snapshot).href).toBe("/handbook/14-owner-administration.html");
+  expect(handbookLink("system.overview", canonicalizeRoute("/?v=system&system=settings").snapshot).href).toBe("/handbook/14-owner-administration.html");
 });
 
 test("route patches apply the registered history policy", () => {
@@ -202,18 +205,18 @@ test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?v=onboarding&connection_view=machines").href).toBe("/?v=agent");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=add").href).toBe("/?v=agent");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=programs").href).toBe("/?v=agent&agent_view=connect");
-  // 系统 moved from `v=onboarding` to `v=system`: 文件 · 设置 · 诊断 (08-C7).
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=members").href).toBe("/?v=system&system=settings");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=update").href).toBe("/?v=system&system=settings&settings_view=update");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=invalid").href).toBe("/?v=system&system=settings");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=system&system=settings");
+  // 系统 moved from `v=onboarding` to `v=system`, now 主机: 概览 · 文件 · 成员 · 运行状态, no 设置 layer.
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=members").href).toBe("/?v=system&system=members");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=update").href).toBe("/?v=system");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=invalid").href).toBe("/?v=system");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=system");
   expect(canonicalizeRoute("/?v=onboarding&system=health&connection_view=machines").href).toBe("/?v=system&system=health");
   expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections").href).toBe("/?v=system&system=health");
-  expect(canonicalizeRoute("/?v=system&system=settings&settings_view=members").href).toBe("/?v=system&system=settings");
-  expect(patchRoute("/?v=system&system=settings", { settings_view: "address" })).toEqual({ href: "/?v=system&system=settings&settings_view=address", history: "push" });
+  expect(canonicalizeRoute("/?v=system&system=settings&settings_view=members").href).toBe("/?v=system&system=members");
+  expect(patchRoute("/?v=system", { settings_view: "address" })).toEqual({ href: "/?v=system&settings_view=address", history: "push" });
   expect(patchRoute("/?v=agent", { agent_view: "connect" })).toEqual({ href: "/?v=agent&agent_view=connect", history: "replace" });
   expect(patchRoute("/?v=automation", { automation_view: "messages" })).toEqual({ href: "/?v=automation&automation_view=messages", history: "replace" });
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=external-tools").href).toBe("/?v=system&system=settings");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=external-tools").href).toBe("/?v=system");
   expect(patchRoute("/?v=projects", { q: "agent" })).toEqual({
     href: "/?v=projects&q=agent",
     history: "replace",

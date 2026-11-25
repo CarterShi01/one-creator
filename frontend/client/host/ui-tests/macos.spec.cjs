@@ -119,12 +119,13 @@ test("the Dock menu carries what the Windows tray carries", async ({}, info) => 
   const { app, page } = await launch(info.outputPath("dock"));
   try {
     const labels = await app.evaluate(({ app: electronApp }) => electronApp.dock.getMenu().items.map((item) => item.label));
-    expect(labels).toEqual(["打开 OC", "连接与运行状态", "检查更新"]);
+    expect(labels).toEqual(["打开 OC", "连接", "检查 OC 应用更新…"]);
     await app.evaluate(({ app: electronApp }) => {
-      electronApp.dock.getMenu().items.find((item) => item.label === "检查更新").click();
+      electronApp.dock.getMenu().items.find((item) => item.label === "检查 OC 应用更新…").click();
     });
-    await expect(page).toHaveURL("oc-app://workspace/connect?updates=1");
-    await expect(page.locator("details.oc-update")).toHaveJSProperty("open", true);
+    // Not connected yet: the first-run screen opens its copy of the one application updater.
+    await expect(page).toHaveURL("oc-app://workspace/connect");
+    await expect(page.locator("details#app-updates")).toHaveJSProperty("open", true);
     await expect(page.getByText("更新只从 OC 官网获取")).toBeVisible();
   } finally { await app.close(); }
 });

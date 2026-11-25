@@ -7,7 +7,7 @@ import { useOperationMutation as useMutation } from "@/query/operation-mutation"
 import { F10SettingsAdmission } from "@/floorplans";
 import { IdentityBand } from "@/ui";
 import { Dialog } from "@/ui/primitives";
-import { queryKeys, systemApi, systemQueries } from "@/query";
+import { queryKeys, safeOrigin, serverInfoQueries, systemApi, systemQueries } from "@/query";
 import { AddressEditor, CertificateLine, day } from "./instance-address";
 import "./overview-surface.css";
 
@@ -47,6 +47,8 @@ export function HostOverviewSurface({ route, onNavigate }: { readonly route: Rou
   const client = useQueryClient();
   const address = useQuery(systemQueries.address());
   const update = useQuery(systemQueries.update());
+  // The official site is whatever this OC was deployed with.
+  const official = safeOrigin(useQuery(serverInfoQueries.get()).data?.official_origin);
   const [editing, setEditing] = useState(route.params.settings_view === "address");
   const [confirming, setConfirming] = useState(false);
   const request = useMutation({
@@ -60,7 +62,10 @@ export function HostOverviewSurface({ route, onNavigate }: { readonly route: Rou
 
   const location = address.isPending ? <dd>正在读取…</dd>
     : !address.data ? <dd>暂时读不到这台主机的位置。<button type="button" className="quiet" onClick={() => void address.refetch()}>重新读取</button></dd>
-    : local ? <dd><strong>这台电脑</strong><small>只有这台电脑上的应用和 Agent 能访问，不对外开放任何端口。</small></dd>
+    : local ? <dd><strong>这台电脑</strong><small>只有这台电脑上的应用和 Agent 能访问，不对外开放任何端口。</small>
+      {address.data.origin ? <small><code>{address.data.origin}</code></small> : null}
+      <small>想用手机、其他电脑或云端的 Agent 访问，需要把 OC 装到你自己的服务器上；数据可以在「主机 › 文件」导出后在服务器上导入。
+        {official ? <> <a href={`${official}/#linux-headless`} target="_blank" rel="noreferrer">查看服务器安装方法</a></> : null}</small></dd>
     : <dd><strong>你自己的服务器</strong>
       <small><code>{address.data.origin ?? host ?? "—"}</code>{address.data.address_kind ? `（${address.data.address_kind === "ip" ? "公网 IP" : "自己的域名"}）` : ""}</small>
       {address.data.certificate ? <small>HTTPS 证书<CertificateLine address={address.data} /></small> : null}
@@ -76,7 +81,7 @@ export function HostOverviewSurface({ route, onNavigate }: { readonly route: Rou
       <small role={update.data.phase === "failed" || update.data.phase === "rolled_back" ? "alert" : "status"}>{phaseText(update.data)}
         {update.data.updated_at ? ` · ${day(update.data.updated_at)} 检查` : ""}</small></dd>;
 
-  const primary = <section className="oc-host-overview" aria-label="主机概览">
+  const primary = <section className="oc-host-overview">
     <dl>
       <div className="oc-host-overview__row">
         <dt>位置</dt>{location}

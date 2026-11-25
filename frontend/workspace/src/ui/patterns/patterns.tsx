@@ -105,7 +105,17 @@ export function IdentityBand({
   readonly actions?: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => { setSlot(document.getElementById(PAGE_SUMMARY_SLOT)); }, []);
+  useLayoutEffect(() => {
+    // Only a slot that is on screen takes the summary (the phone's top bar hides it); re-check when the window resizes.
+    const find = () => {
+      const element = document.getElementById(PAGE_SUMMARY_SLOT);
+      const shown = element && (element.getClientRects().length > 0 || element.parentElement?.getClientRects().length) ? element : null;
+      setSlot((current) => current === shown ? current : shown);
+    };
+    find();
+    window.addEventListener("resize", find);
+    return () => window.removeEventListener("resize", find);
+  }, []);
   return (
     <header className="oc-identity-band" data-page-heading data-summary-in-shell={slot ? true : undefined}>
       <h1 className="oc-visually-hidden" tabIndex={-1} data-restoration-key="surface-title">{title}</h1>

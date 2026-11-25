@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * 外观: which palette this device shows (系统 › 设置 › 外观).
+ * 外观: which palette this device shows (应用设置 › 外观).
  *
  * Appearance belongs to the device, not to the signed-in person: the first-run
  * screen appears before anyone is signed in and must already wear the right

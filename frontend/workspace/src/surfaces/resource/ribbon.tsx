@@ -154,8 +154,9 @@ export function Ribbon({ groups, target, scope, filters, reviewCount, active, on
         </section>;
       })}
     </div>
+    {/* With filters the scope is what they say; the chip would repeat it and take the commands' room. */}
     {filters ? <span className="oc-resource-ribbon__filters">{filters}</span> : null}
-    <span className="oc-resource-ribbon__scope" title={`这些操作作用于：${scope}`}><span className="oc-visually-hidden">范围：</span>{scope}</span>
+    {filters ? null : <span className="oc-resource-ribbon__scope" title={`这些操作作用于：${scope}`}><span className="oc-visually-hidden">范围：</span>{scope}</span>}
   </div>;
 }
 

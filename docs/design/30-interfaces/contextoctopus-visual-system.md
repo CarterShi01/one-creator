@@ -81,13 +81,13 @@ Handbook 有自己的 CSS 变量，不能声称它所有 token 都自动继承�
 | 状态 | 6px 圆点 + 文字；数量是一种小圆角徽标；选中用 selected 底色，不用强调色底或左侧色条 |
 
 外观是设备设置（`design/appearance.ts`，`localStorage` 键 `oc.appearance.v1`）：默认跟随系统，白天暖白、夜间暖黑；
-入口在 系统 › 设置 › 外观 与命令面板「色调：…」。强制颜色（高对比）由 CSS 处理。
+入口在 应用设置 › 外观（左下；浏览器里叫「外观」）与命令面板「色调：…」。强制颜色（高对比）由 CSS 处理。
 原生窗口的底色与 Windows 标题栏按钮区随色调更新（`windowState.setColors`）。
 
 代码锚点：
 `frontend/workspace/src/design/styles/tokens.css:1`、
 `frontend/workspace/src/design/appearance.ts:1`、
-`frontend/workspace/src/surfaces/system/appearance-surface.tsx:1`、
+`frontend/workspace/src/surfaces/app/appearance-settings.tsx:1`、
 `frontend/client/host/lib/window-colors.cjs:1`。
 
 ## 导航与内容呈现

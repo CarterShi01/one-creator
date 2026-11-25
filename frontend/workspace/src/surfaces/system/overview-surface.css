@@ -1,5 +1,5 @@
 /* 主机 › 概览: three labelled rows, an action at the end of each. */
-.oc-host-overview { max-width: 60rem; padding: var(--oc-space-5) var(--oc-page-gutter) var(--oc-space-10); }
+.oc-host-overview { max-width: 60rem; padding: 0 0 var(--oc-space-10); }
 .oc-host-overview > dl { margin: 0; padding: 0 var(--oc-space-6); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large); background: var(--oc-color-instrument); }
 .oc-host-overview__row { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; gap: var(--oc-space-4); align-items: start; padding: var(--oc-space-4) 0; border-top: 1px solid var(--oc-color-line); }
 .oc-host-overview > dl > .oc-host-overview__row:first-child { border-top: 0; }

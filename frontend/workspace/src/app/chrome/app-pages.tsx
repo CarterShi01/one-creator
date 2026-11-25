@@ -9,12 +9,25 @@ export const APP_SETTINGS_HREF = "/cockpit?v=settings";
 /** 连接 (from the host mark at the top left): this computer's connection to its host. */
 export const CONNECTION_HREF = "/cockpit?v=connection";
 
+/** Asks a screen outside the Workspace (the first-run screen) to show its own copy of a settings part. */
+export const OPEN_APP_PART_EVENT = "oc-open-app-part";
+
+function inWorkspace(): boolean {
+  return ["/", "/cockpit", "/cockpit/"].includes(window.location.pathname);
+}
+
 function open(href: string): void {
-  if (["/", "/cockpit", "/cockpit/"].includes(window.location.pathname)) navigateWorkspace(href, true);
+  if (inWorkspace()) navigateWorkspace(href, true);
   else window.location.assign(href);
 }
 
 export function openAppSettings(tab?: AppSettingsTab): void {
+  // Before this computer is connected the Workspace cannot open; the first-run screen
+  // carries the same diagnostics and the same application updater, so they open there.
+  if (!inWorkspace() && (tab === "diagnostics" || tab === "updates")) {
+    window.dispatchEvent(new CustomEvent(OPEN_APP_PART_EVENT, { detail: tab }));
+    return;
+  }
   open(tab ? `${APP_SETTINGS_HREF}&settings_view=${tab}` : APP_SETTINGS_HREF);
 }
 

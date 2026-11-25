@@ -42,7 +42,7 @@ export function HostMark({ collapsed = false }: { readonly collapsed?: boolean }
         <BrandMark />
         <span className="oc-host-mark__text">
           <strong>{PRODUCT_NAME}</strong>
-          <small><i className="oc-host-mark__dot" aria-hidden />{identity.tone === "ok" ? name : `${name} ${identity.status}`}</small>
+          <small><i className="oc-host-mark__dot" aria-hidden /><span>{identity.tone === "ok" ? name : `${name} · ${identity.status}`}</span></small>
         </span>
         <i className="oc-host-mark__chevron" aria-hidden>⌄</i>
         {collapsed ? <i className="oc-host-mark__dot oc-host-mark__dot--corner" aria-hidden /> : null}
