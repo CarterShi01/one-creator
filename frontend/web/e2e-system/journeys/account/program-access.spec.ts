@@ -31,7 +31,7 @@ test("J09 已允许列表显示程序钥匙但不显示秘密，撤销立即生�
       const connect = page.getByRole("article", { name: "接入 Agent" });
       await expect(connect).toContainText("复制到 Agent");
       await expect(connect).toContainText("在浏览器确认");
-      await expect(page.getByRole("banner")).toContainText("一条命令或一句话");
+      await expect(connect).toContainText("通用一句话");
       await expect(page.getByRole("button", { name: "添加程序访问" })).toHaveCount(0);
       await openAllowed();
       const issued = await page.request.post("/v1/account/hands", {
