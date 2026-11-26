@@ -550,7 +550,5 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
     facts={task ? taskFacts(task, lease.data?.lease ?? null) : undefined}
     heading={{ title: "工作", summary: filtered }}
     tabs={tabs} view={view}
-    scope={task?.title ?? (objectId ? `#${objectId}` : "全部工作")}
-    scopeMeta={task ? `#${task.id} · ${lease.data?.lease?.state === "waiting_human" ? "等你回答" : statusLabel[task.status]}` : filtered || undefined}
     collection={collection} explorer={explorer} object={opened} />;
 }

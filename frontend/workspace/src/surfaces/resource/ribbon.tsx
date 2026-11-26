@@ -12,9 +12,9 @@ import { ActionIcon } from "@/ui/enterprise";
  * The action ribbon (resource-experience spec 9): one band, three rows tall,
  * like the Home tab of a word processor.
  *
- *   范围 | New | Use | Organize | Review |            view area
+ *   New | Use | Organize | Review |            view area
  *
- * The scope says what every button acts on. Each group shows its large actions
+ * The buttons act on what is selected; the band does not spell that out. Each group shows its large actions
  * (icon above, name below) and then its small ones, three to a column. An Agent
  * action copies one sentence; a variant's ▾ opens the other ways of doing it.
  * The band keeps its height at every width and gives up width in the order of
@@ -26,16 +26,7 @@ export interface RibbonPress { readonly ref: string; readonly variant?: string |
 
 type Availability = Exclude<ActionAvailability, { state: "hidden" }>;
 
-export interface RibbonScope {
-  /** 「作用于」 or 「作用于 · 项目」. */
-  readonly kicker: string;
-  /** 「全部项目」 or the selected object's name. */
-  readonly name: string;
-  /** One line under the name, e.g. 「12 位成员 · 2 位候选」. */
-  readonly meta?: string | undefined;
-}
-
-const SCOPE_FULL = 152, SCOPE_SLIM = 112, GROUP_CHROME = 17, GAP = 2;
+const GROUP_CHROME = 17, GAP = 2;
 
 // ---- hover card ---------------------------------------------------------------------
 
@@ -190,7 +181,7 @@ function RibbonGroupView({ plan, ...props }: GroupProps & { readonly plan: Ribbo
 /** Offscreen copies of every action in each size; read once per catalog and font load. */
 function MeasureLayer({ groups, availability, onMeasured, version }: {
   readonly groups: readonly RibbonGroup[]; readonly availability: ReadonlyMap<string, Availability>;
-  readonly onMeasured: (measure: Omit<RibbonMeasure, "view" | "scope">) => void; readonly version: string;
+  readonly onMeasured: (measure: Omit<RibbonMeasure, "view">) => void; readonly version: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -265,11 +256,10 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
 
 // ---- the ribbon --------------------------------------------------------------------------------
 
-export function Ribbon({ groups, availability, target, scope, view, reviewCount, pressed, onRun, onFocusRail }: {
+export function Ribbon({ groups, availability, target, view, reviewCount, pressed, onRun, onFocusRail }: {
   readonly groups: readonly RibbonGroup[];
   readonly availability: ReadonlyMap<string, Availability>;
   readonly target?: ActionTarget | undefined;
-  readonly scope: RibbonScope;
   /** Filters of the current view: the view area, folded into one 筛选 button when narrow. */
   readonly view?: ReactNode;
   readonly reviewCount: number | null;
@@ -295,7 +285,7 @@ export function Ribbon({ groups, availability, target, scope, view, reviewCount,
   const viewRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [fonts, setFonts] = useState(0);
-  const [measured, setMeasured] = useState<Omit<RibbonMeasure, "view" | "scope"> | null>(null);
+  const [measured, setMeasured] = useState<Omit<RibbonMeasure, "view"> | null>(null);
   const [viewWidths, setViewWidths] = useState<{ full: number; collapsed: number }>({ full: 0, collapsed: 0 });
   const [filtersOpen, setFiltersOpen] = useState(false);
   useEffect(() => {
@@ -308,11 +298,11 @@ export function Ribbon({ groups, availability, target, scope, view, reviewCount,
     document.fonts?.addEventListener?.("loadingdone", loaded);
     return () => { observer.disconnect(); document.fonts?.removeEventListener?.("loadingdone", loaded); };
   }, []);
-  const onMeasured = useCallback((value: Omit<RibbonMeasure, "view" | "scope">) => setMeasured(value), []);
+  const onMeasured = useCallback((value: Omit<RibbonMeasure, "view">) => setMeasured(value), []);
 
   const plan = useMemo<RibbonPlan | null>(() => {
     if (!measured || !width || !viewWidths.full) return null;
-    return planRibbon({ ...measured, scope: { full: SCOPE_FULL, slim: SCOPE_SLIM },
+    return planRibbon({ ...measured,
       view: { full: viewWidths.full, collapsed: view ? viewWidths.collapsed || Math.min(viewWidths.full, 160) : viewWidths.full } }, width - 1);
   }, [measured, width, viewWidths, view]);
   const collapsedView = Boolean(view) && plan?.viewCollapsed === true;
@@ -338,18 +328,13 @@ export function Ribbon({ groups, availability, target, scope, view, reviewCount,
 
   const pressedState = pressed;
   const shared = { availability, target, pressed: pressedState, onRun };
-  return <div ref={bar} className="oc-ribbon" role="toolbar" aria-label="功能区" data-slim={plan?.slim || undefined}
+  return <div ref={bar} className="oc-ribbon" role="toolbar" aria-label="功能区"
     onKeyDown={(event) => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) moveFocus(event); }}
     onFocus={(event) => {
       const item = (event.target as HTMLElement).closest<HTMLElement>("[data-ribbon-nav]");
       if (!item) return;
       for (const other of event.currentTarget.querySelectorAll<HTMLElement>("[data-ribbon-nav]")) other.tabIndex = other === item ? 0 : -1;
     }}>
-    <div className="oc-ribbon__scope" title={`这些操作作用于：${scope.name}`}>
-      <small>{scope.kicker}</small>
-      <strong>{scope.name}</strong>
-      {scope.meta ? <em>{scope.meta}</em> : null}
-    </div>
     {groups.map((group) => <RibbonGroupView key={group.group} group={group} plan={plan?.groups.find((item) => item.key === group.group)}
       directIcons={plan?.directIcons ?? false} agentIcons={plan?.agentIcons ?? false} {...shared} />)}
     <div ref={viewRef} className="oc-ribbon__view" data-collapsed={collapsedView || undefined}>

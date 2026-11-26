@@ -402,7 +402,6 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
   });
   const agents = dispatch.data?.agents ?? [];
   const machines = dispatch.data?.machines ?? [];
-  const kindNames = useKindNames();
   const agentKey = connect ? "" : route.params.agent ?? "";
   const machineKey = connect ? "" : route.params.machine ?? "";
   const sessionKey = connect ? "" : route.params.session ?? "";
@@ -515,7 +514,6 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
       <button type="button" onClick={() => onNavigate(CONNECT_HREF)}>接入 Agent</button></ResourceEmpty></div>
     : <AgentWall agents={agents} sessions={all} onOpen={(next) => onNavigate(agentHref(next))} />;
   const summary = dispatch.data ? `${agents.length} 个 Agent 连着你的 OC` : "";
-  const online = agents.filter((agent) => agentOnline({ idleSeconds: agent.idle_seconds })).length;
 
   const detail = Boolean(machineKey || agentKey || connect);
   const explorer: ExplorerSpec | undefined = detail ? {
@@ -554,15 +552,9 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     label: `已选 ${batchSessions.length} 个 Session`,
     sentenceValue: batchSessions.map((session) => `- ${session.session_ref}｜${session.title}｜${session.session_at || session.created_at}｜${session.project ?? "未指定项目"}`).join("\n").slice(0, 8192),
   } : undefined;
-  const scopeMeta = selectedSession ? `${selectedSession.status_label} · ${selectedSession.project ?? "未指定项目"}`
-    : selectedMachine ? `${selectedMachine.online ? "在线" : "离线"} · ${selectedMachine.held.length}/${selectedMachine.capacity} 正在执行`
-    : selectedAgent ? `${kindLabel(selectedAgent, kindNames)}${selectedAgent.machine_label ?? selectedAgent.machine ? ` · ${selectedAgent.machine_label ?? selectedAgent.machine}` : ""}${selection ? ` · ${selection.label}` : ""}`
-    : dispatch.data ? `${agents.length} 个已接入${online ? ` · ${online} 个在线` : ""}` : undefined;
 
   return <ResourcePage module="agent" target={target} label="Agent" onNavigate={onNavigate} primaryPending={dispatch.isPending}
     facts={facts} selection={selection} actionInputs={actionInputs}
     heading={connect && !agentKey && !machineKey ? { title: "接入 Agent", summary: "一条命令或一句话，加上你在浏览器里同意一次" } : { title: "Agent", summary }}
-    scope={target?.title ?? "全部 Agent"}
-    scopeMeta={scopeMeta}
     collection={collection} explorer={explorer} object={object} />;
 }

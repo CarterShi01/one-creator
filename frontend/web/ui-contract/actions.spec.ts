@@ -23,9 +23,9 @@ test("a Project page hands its actions to the person's Agent as one copied sente
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto("/cockpit?v=projects");
   const ribbon = page.getByRole("toolbar", { name: "功能区" });
-  // The collection's actions only, and the scope says what they act on.
+  // The collection's actions only. The band never spells out what it acts on.
   await expect.poll(() => ribbonRefs(page)).toEqual(["project/create", "project/organize-all", "project/review-portfolio"]);
-  await expect(ribbon.locator(".oc-ribbon__scope")).toContainText("全部项目");
+  await expect(ribbon).not.toContainText("作用于");
   // The rail entries are not actions: they live in the view area, outside the groups.
   await expect(ribbon.locator('.oc-ribbon__group [data-action]')).toHaveCount(3);
   await expect(ribbon.locator(".oc-ribbon__view").getByRole("button", { name: /等你决定/ })).toBeVisible();
@@ -40,7 +40,6 @@ test("a Project page hands its actions to the person's Agent as one copied sente
     "project/organize", "project/merge", "project/distill", "project/edit", "project/move", "project/pause", "project/trash", "project/archive",
     "project/history",
   ]);
-  await expect(ribbon.locator(".oc-ribbon__scope")).toContainText("algorithm_practice");
   // No page is open yet: the page operations say why they cannot run.
   for (const ref of ["project/edit", "project/move", "project/trash"]) {
     await expect(ribbon.locator(`[data-action="${ref}"]`)).toHaveAttribute("aria-disabled", "true");

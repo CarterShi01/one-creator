@@ -14,12 +14,6 @@
   position: relative; display: flex; align-items: stretch; height: 108px; min-width: 0; overflow: hidden;
   border-bottom: 1px solid var(--oc-color-line); background: var(--oc-color-instrument);
 }
-.oc-ribbon__scope { position: relative; flex: none; width: 152px; padding: 14px 14px 0 22px; border-right: 1px solid var(--oc-color-line); }
-.oc-ribbon[data-slim] .oc-ribbon__scope { width: 112px; padding-right: 10px; }
-.oc-ribbon__scope::before { position: absolute; top: 16px; bottom: 16px; left: 10px; width: 2px; border-radius: 1px; background: var(--oc-color-trace); content: ""; }
-.oc-ribbon__scope small { display: block; color: var(--oc-color-muted); font-size: var(--oc-font-size-utility); line-height: 16px; }
-.oc-ribbon__scope strong { display: block; margin-top: 1px; overflow: hidden; font-size: var(--oc-font-size-reading); font-weight: 600; letter-spacing: -.005em; line-height: 21px; text-overflow: ellipsis; white-space: nowrap; }
-.oc-ribbon__scope em { display: block; margin-top: 2px; overflow: hidden; color: var(--oc-color-steel); font-size: var(--oc-font-size-meta); font-style: normal; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 
 .oc-ribbon__group { position: relative; display: flex; flex: none; flex-direction: column; padding: 7px 8px 0; border-right: 1px solid var(--oc-color-line); }
 .oc-ribbon__body { display: flex; gap: 2px; height: 82px; }

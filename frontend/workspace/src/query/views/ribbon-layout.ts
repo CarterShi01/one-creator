@@ -5,7 +5,7 @@
  * fixed; when the window narrows it gives up width in this order, each step
  * only when the previous one was not enough:
  *
- *   1. the view area's filters fold into one 筛选 button, the scope gets slim;
+ *   1. the view area's filters fold into one 筛选 button;
  *   2. from the rightmost group, the last actions move into that group's 更多
  *      (a group always keeps its first column);
  *   3. from the rightmost group, large actions become small;
@@ -41,7 +41,6 @@ export interface RibbonGroupSize {
 }
 
 export interface RibbonMeasure {
-  readonly scope: { readonly full: number; readonly slim: number };
   readonly view: { readonly full: number; readonly collapsed: number };
   readonly groups: readonly RibbonGroupSize[];
   /** A whole group drawn as one button. */
@@ -68,7 +67,6 @@ export interface RibbonGroupPlan {
 }
 
 export interface RibbonPlan {
-  readonly slim: boolean;
   readonly viewCollapsed: boolean;
   readonly directIcons: boolean;
   readonly agentIcons: boolean;
@@ -78,7 +76,6 @@ export interface RibbonPlan {
 }
 
 interface State {
-  slim: boolean;
   viewCollapsed: boolean;
   directIcons: boolean;
   agentIcons: boolean;
@@ -138,11 +135,10 @@ function groupPlan(group: RibbonGroupSize, state: State, measure: RibbonMeasure)
 
 function evaluate(state: State, measure: RibbonMeasure, available: number): RibbonPlan {
   const groups = measure.groups.map((group) => groupPlan(group, state, measure));
-  const width = (state.slim ? measure.scope.slim : measure.scope.full)
-    + (state.viewCollapsed ? measure.view.collapsed : measure.view.full)
+  const width = (state.viewCollapsed ? measure.view.collapsed : measure.view.full)
     + groups.reduce((sum, group) => sum + group.width, 0);
   return {
-    slim: state.slim, viewCollapsed: state.viewCollapsed, directIcons: state.directIcons, agentIcons: state.agentIcons,
+    viewCollapsed: state.viewCollapsed, directIcons: state.directIcons, agentIcons: state.agentIcons,
     groups, width, fits: width <= available + 0.5,
   };
 }
@@ -154,7 +150,7 @@ function clone(state: State): State {
 /** The ribbon's layout for `available` pixels; `fits` is false only when even the last step is too wide. */
 export function planRibbon(measure: RibbonMeasure, available: number): RibbonPlan {
   const state: State = {
-    slim: false, viewCollapsed: false, directIcons: false, agentIcons: false,
+    viewCollapsed: false, directIcons: false, agentIcons: false,
     fold: new Map(), shrunk: new Set(), collapsed: new Set(),
   };
   const fits = () => evaluate(state, measure, available).fits;
@@ -163,7 +159,7 @@ export function planRibbon(measure: RibbonMeasure, available: number): RibbonPla
   // Right to left: the groups a person reaches for least give way first.
   const rightToLeft = [...measure.groups].reverse();
 
-  state.slim = true; state.viewCollapsed = true;
+  state.viewCollapsed = true;
   if (fits()) return done();
 
   for (const group of rightToLeft) {

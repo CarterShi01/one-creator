@@ -6,7 +6,6 @@ import { planRibbon } from "../../src/query/views/ribbon-layout.ts";
 const item = (ref, kind, prominent, small = 80) => ({ ref, kind, prominent, big: 64, small, icon: 28 });
 // The Project object's ribbon: New, Use, Organize (seven operations), Review.
 const measure = {
-  scope: { full: 152, slim: 112 },
   view: { full: 160, collapsed: 72 },
   collapsedGroup: 70, groupChrome: 17, gap: 2,
   groups: [
@@ -22,7 +21,6 @@ const group = (plan, key) => plan.groups.find((value) => value.key === key);
 test("a wide window shows every action, large ones as their own column, small ones three to a column", () => {
   const plan = planRibbon(measure, 2000);
   assert.equal(plan.fits, true);
-  assert.equal(plan.slim, false);
   assert.equal(plan.viewCollapsed, false);
   assert.deepEqual(group(plan, "new").columns, [{ kind: "big", ref: "save" }, { kind: "small", refs: ["create-sub", "new-page", "upload"] }]);
   assert.deepEqual(group(plan, "organize").columns.map((column) => column.kind === "big" ? column.ref : column.refs),
@@ -35,7 +33,7 @@ test("a wide window shows every action, large ones as their own column, small on
 test("narrowing gives way in the spec's order and never drops a group's first column", () => {
   const full = planRibbon(measure, 2000).width;
   const step1 = planRibbon(measure, full - 1);
-  assert.equal(step1.slim && step1.viewCollapsed, true);
+  assert.equal(step1.viewCollapsed, true);
   assert.ok(step1.groups.every((value) => value.folded.length === 0));
 
   // Folding starts with the rightmost group that can give anything: Organize's last operations.
@@ -44,7 +42,7 @@ test("narrowing gives way in the spec's order and never drops a group's first co
   assert.deepEqual(group(step2, "organize").folded, ["archive"]);
   assert.equal(group(step2, "new").folded.length, 0);
 
-  const tight = planRibbon(measure, 560);
+  const tight = planRibbon(measure, 448);
   assert.equal(tight.fits, true);
   for (const value of tight.groups) {
     if (value.collapsed) continue;
@@ -54,17 +52,17 @@ test("narrowing gives way in the spec's order and never drops a group's first co
   if (!group(tight, "organize").collapsed) assert.equal(group(tight, "organize").columns[0].ref ?? group(tight, "organize").columns[0].refs[0], "organize");
 
   // Very narrow: Review and Organize collapse before Use and New.
-  const narrow = planRibbon(measure, 420);
+  const narrow = planRibbon(measure, 308);
   assert.equal(group(narrow, "review").collapsed, true);
   assert.equal(group(narrow, "organize").collapsed, true);
-  const narrowest = planRibbon(measure, 300);
+  const narrowest = planRibbon(measure, 188);
   assert.equal(narrowest.groups.every((value) => value.collapsed), true);
   assert.equal(narrowest.agentIcons, true);
 });
 
 test("folded actions come back as soon as they fit again, left groups first", () => {
   const full = planRibbon(measure, 2000).width;
-  for (let width = full; width > 260; width -= 7) {
+  for (let width = full; width > 148; width -= 7) {
     const plan = planRibbon(measure, width);
     // Monotone: a wider ribbon never hides more than a narrower one.
     const wider = planRibbon(measure, width + 7);

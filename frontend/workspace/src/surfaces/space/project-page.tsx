@@ -546,9 +546,6 @@ export function ProjectsPage({ route, onNavigate }: {
     </article>;
 
   return <ResourcePage module="project" primaryPending={index.isPending} target={target} label="项目" facts={facts}
-    scope={project?.title ?? (slug || (route.params.tag ? `带「${route.params.tag}」的项目` : "全部项目"))}
-    scopeMeta={project ? `${STATUS_LABEL[project.status] ?? project.status}${projects.filter((item) => item.parent === project.slug).length ? ` · ${projects.filter((item) => item.parent === project.slug).length} 个子项目` : ""}`
-      : index.isPending ? undefined : `${total} 个项目`}
     heading={{ title: "项目", summary: index.isPending ? "正在读取…" : `${total} 个项目` }}
     view={slug ? undefined : <ProjectFilters projects={projects} route={route} onNavigate={onNavigate} />}
     collection={collection} explorer={explorer} object={object} onNavigate={onNavigate} />;

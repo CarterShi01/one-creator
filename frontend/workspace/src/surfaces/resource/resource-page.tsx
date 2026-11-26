@@ -38,10 +38,6 @@ function objectKey(target?: ActionTarget): string {
   return target ? `${target.kind}:${target.id}` : "";
 }
 
-const KIND_LABEL: Readonly<Record<ActionTarget["kind"], string>> = {
-  project: "项目", task: "任务", agent: "Agent", member: "成员", machine: "机器", session: "Session",
-};
-
 function ActivityRows({ entries, self, lastCopy }: {
   readonly entries: readonly ActivityEntry[]; readonly self: string; readonly lastCopy: LastCopy | null;
 }) {
@@ -97,14 +93,15 @@ function AgentActionInputForm({ spec, onSubmit, onCancel }: {
 /**
  * The template every resource page uses (resource-experience spec 4):
  *
- *   ribbon: scope | New | Use | Organize | Review | view area
+ *   ribbon: New | Use | Organize | Review | view area
  *   collection state:  card wall or board          | right rail
  *   detail state:      explorer | object            | right rail
  *
  * Two states, not four page kinds. Without a selection the collection fills
  * the middle; opening an object turns the left column into the explorer (a
  * back arrow to the collection, a search, the tree) and opens the object
- * beside it. The ribbon always shows the actions of what the scope names.
+ * beside it. The ribbon always shows the actions of what is selected: the
+ * collection, or the open object. It does not say so in words.
  *
  * Rules every page on this template keeps:
  * - A write that cannot be undone (archive, stop, remove, disconnect, delete)
@@ -120,14 +117,11 @@ function AgentActionInputForm({ spec, onSubmit, onCancel }: {
  * - Task status words come from `TASK_STATUS_LABEL` (@oc/contract/task); the
  *   unattended run on a person's computer is called 托管 everywhere on 工作.
  */
-export function ResourcePage({ module, target, scope, scopeMeta, selection, actionInputs, facts, heading, tabs, view, collection, explorer, object, onNavigate, label, primaryPending = false }: {
+export function ResourcePage({ module, target, selection, actionInputs, facts, heading, tabs, view, collection, explorer, object, onNavigate, label, primaryPending = false }: {
   readonly module: ResourceModule;
   /** The selected object; absent on the collection. */
   readonly target?: ActionTarget | undefined;
   /** What the ribbon acts on: 「全部项目」, or the selected object's name. */
-  readonly scope: string;
-  /** One line under the scope, e.g. 「12 位成员 · 2 位候选」. */
-  readonly scopeMeta?: string | undefined;
   /** A bounded secondary selection used by one action; it never replaces the route target. */
   readonly selection?: { readonly label: string; readonly sentenceValue: string } | undefined;
   /** Declarative fields for Agent actions whose copied sentence needs complete parameters. */
@@ -259,7 +253,6 @@ export function ResourcePage({ module, target, scope, scopeMeta, selection, acti
       {tabs ? <div className="oc-resource-page__tabs">{tabs}</div> : null}
       <div className="oc-resource-page__ribbon">
         <Ribbon groups={groups} availability={availability} target={target} view={view}
-          scope={{ kicker: target ? `作用于 · ${KIND_LABEL[target.kind]}` : "作用于", name: scope, meta: scopeMeta }}
           reviewCount={review.pending && !review.items.length ? null : review.items.length}
           pressed={pressed} onRun={run} onFocusRail={focusRail} />
         {/* Notes float over the page under the ribbon; they never push the content down. */}

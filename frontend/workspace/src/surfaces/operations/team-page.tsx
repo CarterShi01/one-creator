@@ -405,15 +405,11 @@ export function TeamPage({ route, onNavigate }: {
     : <div className="oc-team-state" role="alert"><p>找不到这个成员，它可能已被改名或移除。</p>
       <button type="button" onClick={() => onNavigate(teamHref(group))}>回到全部团队</button></div>;
 
-  const accepted = members.filter((member) => member.group !== "candidate").length;
-  const candidates = members.length - accepted;
   return <ResourcePage module="team" target={target} label="团队" onNavigate={onNavigate} primaryPending={loading}
     facts={selected ? memberFacts(selected) : undefined}
     heading={{ title: "团队", summary: loading ? "" : counts.join(" · ") }}
     view={name || !members.length ? undefined : <label className="oc-team-filter"><span>来源</span>
       <ComboBox label="来源" value={group} onChange={(value) => onNavigate(teamHref(value))}
         options={[{ value: "", label: "全部成员" }, ...(["candidate", "captured", "builtin"] as const).map((key) => ({ value: key, label: GROUP_LABEL[key] }))]} /></label>}
-    scope={selected?.title ?? (name || (group ? `${GROUP_LABEL[group as Group]}的成员` : "全部团队"))}
-    scopeMeta={selected ? GROUP_LABEL[selected.group] : loading ? undefined : `${accepted} 位成员${candidates ? ` · ${candidates} 位候选` : ""}`}
     collection={collection} explorer={explorer} object={object} />;
 }
