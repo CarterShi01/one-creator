@@ -303,6 +303,10 @@ class Connection:
                 self.process.kill()
             except OSError:
                 pass
+            try:
+                self.process.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                pass
 
     @property
     def alive(self) -> bool:
@@ -442,8 +446,11 @@ class AcpEngine:
             if not isinstance(version, int) or version < acp.PROTOCOL_VERSION:
                 return {"state": VERSION_LOW, "checked_at": checked, "facts": facts}
             # A gated Agent says so on session/new (auth_required). The empty
-            # session is never prompted, so nothing is spent.
-            with tempfile.TemporaryDirectory(prefix="oc-hosting-probe-") as folder:
+            # session is never prompted, so nothing is spent. Close the Agent
+            # before TemporaryDirectory removes its workspace: Windows refuses
+            # to delete a directory still held by a child process.
+            with tempfile.TemporaryDirectory(prefix="oc-hosting-probe-",
+                                             ignore_cleanup_errors=True) as folder:
                 try:
                     connection.call(acp.SESSION_NEW, acp.session_new_params(folder, []),
                                     SESSION_TIMEOUT)
@@ -452,6 +459,8 @@ class AcpEngine:
                         return {"state": AUTH, "checked_at": checked, "facts": facts}
                     return {"state": LAUNCH, "checked_at": checked, "facts": facts,
                             "reason": str(error)[:200]}
+                finally:
+                    connection.close(0.5)
             return {"state": READY, "checked_at": checked, "facts": facts}
         except _RpcError as error:
             if error.code == acp.AUTH_REQUIRED:
@@ -459,6 +468,17 @@ class AcpEngine:
             return {"state": LAUNCH, "checked_at": checked, "reason": str(error)[:200]}
         finally:
             connection.close(0.5)
+
+    def _probe_safely(self, row: dict) -> dict:
+        """Keep one broken Agent from erasing every other detection result."""
+
+        checked = self.clock()
+        try:
+            return self._probe_one(row)
+        except Exception as error:  # noqa: BLE001 - this is the per-Agent fault boundary
+            log.exception("checking Agent %s failed", row.get("id"))
+            return {"state": LAUNCH, "checked_at": checked,
+                    "reason": f"{type(error).__name__}: {error}"[:200]}
 
     def probe(self, *, force: bool = False) -> dict[str, dict]:
         """Start each installed Agent once, read what it says, close it; cached briefly."""
@@ -469,11 +489,16 @@ class AcpEngine:
                 return dict(self._probe)
         rows = catalog.hosting_agents()
         with ThreadPoolExecutor(max_workers=4) as pool:
-            results = dict(zip((row["id"] for row in rows), pool.map(self._probe_one, rows)))
+            results = dict(zip((row["id"] for row in rows), pool.map(self._probe_safely, rows)))
         with self._lock:
             self._probe, self._probed_at = results, self.clock()
         if self._agents_file is not None:
-            write_private(self._agents_file, json.dumps(results, ensure_ascii=False, indent=1) + "\n")
+            try:
+                write_private(self._agents_file, json.dumps(results, ensure_ascii=False, indent=1) + "\n")
+            except OSError:
+                # The receipt is diagnostic cache, not authority. A transient
+                # disk/AV lock must not turn valid live checks into ten unknowns.
+                log.exception("saving the Agent check receipt failed")
         return dict(results)
 
     def ensure_ready(self) -> None:

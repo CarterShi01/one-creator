@@ -52,6 +52,7 @@ const FAILURES = Object.freeze({
   invalid_project: "这个文件夹不能用于托管。请选一个具体的项目文件夹，不要选整个磁盘或主目录。",
   invalid_request: "托管设置无效。",
   busy: "托管正在处理上一个操作，请稍候。",
+  agent_probe_failed: "托管引擎没能检查这台电脑上的 Agent。请重试；多次出现请导出诊断日志。",
   no_login_command: "这个 Agent 没有可以在终端里运行的登录命令。",
   terminal_failed: "没能打开终端，请自己打开一个终端运行登录命令。",
 });
@@ -261,7 +262,7 @@ function createHosting({
       // Only what the running component reported; null when it is not running.
       status: child && reported ? reported.state : null,
       degradedReason: child && reported?.state === "degraded" ? reported.reason : null,
-      error,
+      error: error ?? (agents?.engine_ready === false ? "agent_probe_failed" : null),
     };
   }
   function agentView(row) {
@@ -531,6 +532,8 @@ function createHosting({
       return exclusive(async () => {
         agents = await control({ action: "agents" }, AGENTS_TIMEOUT_MS);
         snapshot = agents;
+        record("agents", agents.engine_ready === true ? "ok" : "failed",
+          agents.engine_ready === true ? null : "agent_probe_failed");
         changed();
         return view();
       });

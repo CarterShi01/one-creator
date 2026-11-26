@@ -24,10 +24,10 @@ const EVENTS = new Set([
 ]);
 // Hosting Agents on this computer: where it is and why it stopped. No path,
 // project name, address or credential is ever part of these records.
-const HOSTING_STAGES = new Set(["register", "start", "exit", "stop", "restart", "remove"]);
+const HOSTING_STAGES = new Set(["register", "agents", "start", "exit", "stop", "restart", "remove"]);
 const HOSTING_CODES = new Set([
   "not_bundled", "not_connected", "registration_refused", "registration_failed", "component_failed",
-  "start_failed", "keeps_stopping", "invalid_project", "invalid_request", "busy",
+  "start_failed", "keeps_stopping", "invalid_project", "invalid_request", "busy", "agent_probe_failed",
 ]);
 // Where a device sign-in is, and why it ended. Codes are this client's own
 // closed vocabulary; no server text, address, code, state or account is kept.

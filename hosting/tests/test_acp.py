@@ -235,6 +235,55 @@ class AcpEngineTest(EngineCase):
         with self.mode(mode="normal", version="0"):
             self.assertEqual(engine.probe(force=True)["fake"]["state"], "version-too-low")
 
+    def test_probe_closes_the_agent_before_removing_its_windows_workspace(self):
+        engine = self.engine()
+        events = []
+        case, root = self, self.root
+
+        class Connection:
+            def call(self, method, _params, _timeout):
+                events.append(method)
+                if method == acp.INITIALIZE:
+                    return {"protocolVersion": 1, "agentCapabilities": {}}
+                return {"sessionId": "probe"}
+
+            def close(self, _grace):
+                events.append("close")
+
+        class WindowsWorkspace:
+            def __enter__(self):
+                events.append("workspace-open")
+                return str(root / "probe")
+
+            def __exit__(self, *_args):
+                # Windows cannot remove an Agent's current/open directory. The
+                # old ordering reached this point before closing the process.
+                case.assertEqual(events[-1], "close")
+                events.append("workspace-removed")
+
+        with patch.object(engine, "_connect", return_value=Connection()), \
+                patch.object(engine_module.tempfile, "TemporaryDirectory",
+                             return_value=WindowsWorkspace()):
+            found = engine._probe_one(catalog.entry("fake"))
+        self.assertEqual(found["state"], "ready")
+        self.assertLess(events.index("close"), events.index("workspace-removed"))
+
+    def test_one_unexpected_agent_failure_does_not_erase_the_other_checks(self):
+        engine = self.engine(clock=lambda: 1_795_000_000.0)
+
+        def check(row):
+            if row["id"] == "fake":
+                raise PermissionError("workspace still held")
+            return {"state": "not-installed", "checked_at": 1_795_000_000.0}
+
+        with patch.object(engine, "_probe_one", side_effect=check):
+            found = engine.probe(force=True)
+        self.assertEqual(found["fake"]["state"], "launch-failed")
+        self.assertEqual(found["fake"]["checked_at"], 1_795_000_000.0)
+        self.assertIn("PermissionError", found["fake"]["reason"])
+        self.assertEqual(found["absent"]["state"], "not-installed")
+        self.assertTrue((self.root / "state" / "agents.json").is_file())
+
     def test_a_launch_failure_is_reported_not_raised(self):
         engine = self.engine()
         ref = engine.open(self.spec("bundled"))

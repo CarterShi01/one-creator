@@ -14,7 +14,7 @@ const ORIGIN = "https://oc.example";
 const SECRET = "oc_bootstrap_one-time-code-000000";
 
 /** A stand-in for the bundled component: answers control requests, and "runs" until its input closes. */
-function component({ failRun = () => false } = {}) {
+function component({ failRun = () => false, agentError = null } = {}) {
   const state = { enabled: false, oc_url: null, projects: {}, confirm: "project-files", autostart: false, concurrency: 1, allowed_agents: [],
     machine: "machine://laptop", machine_label: "Laptop" };
   const calls = [];
@@ -46,10 +46,12 @@ function component({ failRun = () => false } = {}) {
         else state.projects[request.project] = request.folder;
       } else if (request.action === "project-remove") delete state.projects[request.project];
       else if (request.action === "configure") Object.assign(state, request.settings);
-      else if (request.action === "agents") answer = { ok: true, engine_ready: true, engine_error: null,
-        agents: [{ id: "claude", name: "Claude Code", state: "ready", allowed: true, checked_at: "2026-11-24T08:00:00Z",
+      else if (request.action === "agents") answer = { ok: true, engine_ready: agentError === null, engine_error: agentError,
+        agents: [{ id: "claude", name: "Claude Code", state: agentError ? "unknown" : "ready", allowed: true,
+          checked_at: agentError ? null : "2026-11-24T08:00:00Z",
           install_hint: "npm install -g @anthropic-ai/claude-code", login_hint: "claude /login", login_command: ["claude", "/login"] },
-        { id: "codex", name: "Codex", state: "needs-auth", allowed: true, checked_at: "2026-11-24T08:00:00Z",
+        { id: "codex", name: "Codex", state: agentError ? "unknown" : "needs-auth", allowed: true,
+          checked_at: agentError ? null : "2026-11-24T08:00:00Z",
           install_hint: "npm install -g @openai/codex", login_hint: "codex login", login_command: ["codex", "login"] }] };
       if (answer.ok) answer = { ...answer, schema: "oc.hosting/1", ...state, holds: [], budgets: { tasks_started: 0, max_tasks_per_day: 8 } };
       queueMicrotask(() => { child.stdout.emit("data", JSON.stringify(answer)); child.emit("close", answer.ok ? 0 : 1); });
@@ -285,6 +287,17 @@ test("folders, limits and Agents are set through the component, and bad input ne
   assert.equal(detected.agents[0].installHint, "npm install -g @anthropic-ai/claude-code");
   assert.equal(detected.engineReady, true);
   assert.deepEqual((await hosting.removeProject("demo")).projects, {});
+});
+
+test("an engine-wide Agent check failure is explicit without exposing its raw detail", async () => {
+  const { hosting, logged } = harness({ agentError: "PermissionError: C:\\private\\probe" });
+  const detected = await hosting.detectAgents();
+  assert.equal(detected.engineReady, false);
+  assert.equal(detected.error, "agent_probe_failed");
+  assert.equal(JSON.stringify(detected).includes("private"), false);
+  assert.deepEqual(detected.agents.map((agent) => [agent.state, agent.checkedAt]),
+    [["unknown", null], ["unknown", null]]);
+  assert.deepEqual(logged.at(-1), { event: "hosting", stage: "agents", result: "failed", code: "agent_probe_failed" });
 });
 
 test("autostart is a setting of the component applied to the system without restarting hosting", async () => {
