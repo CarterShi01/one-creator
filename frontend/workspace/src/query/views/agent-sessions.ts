@@ -26,7 +26,7 @@ export function sessionOutputDestination(output: AgentSessionOutput): { readonly
   }
   if (output.kind === "task") {
     const match = /^(?:work:\/\/task\/|T-)?([0-9]+)$/.exec(ref);
-    return match ? { href: `/cockpit?${new URLSearchParams({ v: "work", work_view: "dag", task: match[1]!, sel: match[1]! }).toString()}`, label: "打开工作" } : null;
+    return match ? { href: `/cockpit?${new URLSearchParams({ v: "work", task: match[1]! }).toString()}`, label: "打开工作" } : null;
   }
   if (output.kind === "team_draft") {
     return { href: "/cockpit?v=team", label: "打开团队" };

@@ -258,15 +258,13 @@ test("主机 › 文件 works like a file manager: folders, path, sortable list,
   await shot(page, "10b-files-preview");
 });
 
-test("pages share one skeleton: tabs above operations, no title row", async ({ page }) => {
+test("pages share one skeleton: operations on top, no tab row, no title row", async ({ page }) => {
   await nativeHost(page, { mode: "join" });
   await hostApis(page, { managed: true });
   await page.goto("/cockpit?v=work");
-  const tabs = page.locator(".oc-resource-page__tabs");
-  const ribbon = page.getByRole("toolbar", { name: "功能区" });
-  await expect(tabs).toBeVisible();
-  const [tabsBox, ribbonBox] = [await tabs.boundingBox(), await ribbon.boundingBox()];
-  expect(tabsBox!.y).toBeLessThan(ribbonBox!.y);
+  // 工作 has no 看板 | 依赖图 tabs any more: the graph is a state of an opened Task.
+  await expect(page.getByRole("toolbar", { name: "功能区" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "工作视图" })).toHaveCount(0);
   await expect(page.locator(".oc-resource-page h1:not(.oc-visually-hidden)")).toHaveCount(0);
   await shot(page, "11-work-skeleton");
   await page.goto("/cockpit?v=agent");

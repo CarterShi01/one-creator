@@ -548,5 +548,6 @@ export function ProjectsPage({ route, onNavigate }: {
   return <ResourcePage module="project" primaryPending={index.isPending} target={target} label="项目" facts={facts}
     heading={{ title: "项目", summary: index.isPending ? "正在读取…" : `${total} 个项目` }}
     view={slug ? undefined : <ProjectFilters projects={projects} route={route} onNavigate={onNavigate} />}
+    bar={project ? <span className="oc-region-bar__title"><b>项目</b><small>{[project.parent ? projects.find((item) => item.slug === project.parent)?.title ?? project.parent : "", project.title].filter(Boolean).join(" / ")}</small></span> : undefined}
     collection={collection} explorer={explorer} object={object} onNavigate={onNavigate} />;
 }

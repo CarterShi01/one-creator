@@ -141,7 +141,7 @@ const scenarios = [
   { name: "host-members", path: "/cockpit?v=system&system=members", surface: "system.members", text: "成员" },
   { name: "system-health", path: "/cockpit?v=system&system=health", surface: "system.health", text: "事实台账" },
   { name: "app-settings", path: "/cockpit?v=settings", surface: "app.settings", text: "色调" },
-  { name: "work-dag", path: "/cockpit?v=work&work_view=dag&task=305&sel=305", surface: "work.dag", text: "这是最后一步" },
+  { name: "work-dag", path: "/cockpit?v=work&work_view=dag&task=305", surface: "work.dag", text: "这件工作的上下游" },
 ];
 
 for (const scenario of scenarios) {
@@ -180,13 +180,13 @@ test("object tabs, Task DAG, history and refresh retain desktop presentation and
   await page.getByRole("link", { name: /^进行中 .* 卡住 .* 可以开始/ }).click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice/);
   await page.locator('.oc-m5-board [data-task-row="305"]').click();
-  await page.getByRole("link", { name: "看依赖图 · 3 个 Task" }).click();
+  await page.getByRole("navigation", { name: "任务的两种看法" }).getByRole("link", { name: "依赖图" }).click();
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
-  await expect(page).toHaveURL(/work_view=dag&project=algorithm_practice&task=305(?:&sel=305)?/);
+  await expect(page).toHaveURL(/work_view=dag&project=algorithm_practice&task=305$/);
   await screenshot(page, "1440-project-dag");
   await page.reload();
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "工作视图" }).getByRole("link", { name: "依赖图" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "任务的两种看法" }).getByRole("link", { name: "依赖图" })).toHaveAttribute("aria-current", "page");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await navigation.getByRole("link", { name: "Agent", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Agent", exact: true, level: 1 })).toBeVisible();
@@ -211,10 +211,8 @@ test("900px selected DAG and long CJK object/account labels stay within the desk
   await page.goto(desktop("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305"));
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "工作" })).toBeVisible();
-  // At this width the ribbon folds its filters into 筛选 (spec 9.10); the long title is intact inside.
-  await page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: "筛选" }).click();
-  await expect(page.getByRole("combobox", { name: "项目", exact: true })).toContainText(project.title);
-  await page.keyboard.press("Escape");
+  // The graph is the Task's second state: the tree beside it names the long project in full.
+  await expect(page.getByRole("tree", { name: "工作" })).toContainText(project.title);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await screenshot(page, "900-project-dag-long-labels");
   const trigger = page.getByRole("button", { name: /long-context-owner@example.com.*账户菜单/ });

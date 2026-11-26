@@ -25,17 +25,29 @@ function trafficLightPosition(route) {
   return { x: BUTTON_INSET, y: Math.round((header - BUTTON_ROW) / 2) };
 }
 
+/**
+ * Windows draws its window buttons (minimise, maximise, close) as an overlay
+ * band over the top-right corner. The band is as tall as the header of the
+ * screen that is showing, less the header's 1px bottom line, so the buttons
+ * sit inside the header and the line runs on under them.
+ */
+function titleBarOverlayHeight(route) {
+  return HEADER_HEIGHTS[screenOf(route)] - 1;
+}
+
 /** Window options that only macOS takes; empty elsewhere. */
 function macWindowOptions(route, platform = process.platform) {
   if (platform !== "darwin") return {};
   return { titleBarStyle: "hiddenInset", trafficLightPosition: trafficLightPosition(route) };
 }
 
-/** Keep the buttons centred as the window moves between the two screens. */
+/** Keep the buttons on the header as the window moves between the two screens. */
 function followHeader(window, platform = process.platform) {
-  if (platform !== "darwin") return;
+  if (platform !== "darwin" && platform !== "win32") return;
   const place = (_event, url) => {
-    if (!window.isDestroyed()) window.setWindowButtonPosition(trafficLightPosition(url));
+    if (window.isDestroyed()) return;
+    if (platform === "darwin") window.setWindowButtonPosition(trafficLightPosition(url));
+    else if (typeof window.setTitleBarOverlay === "function") window.setTitleBarOverlay({ height: titleBarOverlayHeight(url) });
   };
   window.webContents.on("did-navigate", place);
   window.webContents.on("did-navigate-in-page", place);
@@ -55,4 +67,4 @@ function reportFullScreen(window, platform = process.platform) {
   window.on("leave-full-screen", report);
 }
 
-module.exports = { HEADER_HEIGHTS, followHeader, macWindowOptions, reportFullScreen, screenOf, trafficLightPosition };
+module.exports = { HEADER_HEIGHTS, followHeader, macWindowOptions, reportFullScreen, screenOf, titleBarOverlayHeight, trafficLightPosition };

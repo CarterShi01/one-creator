@@ -26,7 +26,7 @@ test("waiting-lease navigation rejects ambiguous, malformed and unrelated messag
     { subject_refs: ["kanban://algorithm_practice/_work/305"] },
   ]) expect(messageTaskLink({ ...message, ...changes } as Message)).toBeNull();
   expect(messageTaskLink({ ...message, subject_refs: [...message.subject_refs, ...message.subject_refs] })).toEqual(messageTaskLink(message));
-  expect(messageTaskLink(message)?.href).toBe("/cockpit?v=work&work_view=dag&task=305&sel=305");
+  expect(messageTaskLink(message)?.href).toBe("/cockpit?v=work&task=305");
   expect(messageTaskLink({ ...message, state: "resolved" })?.label).toBe("查看 Task");
 });
 
@@ -73,7 +73,8 @@ for (const entry of [MESSAGES, "/m"]) test(`waiting lease message from ${entry} 
   if (entry === "/m") expect(url.pathname).toBe("/m/work");
   else {
     expect(url.searchParams.get("v")).toBe("work");
-    expect(url.searchParams.get("work_view")).toBe("dag");
+    // The Task's detail, not its graph: the question is answered there.
+    expect(url.searchParams.get("work_view")).toBeNull();
   }
   expect(url.searchParams.get("task")).toBe("305");
   const question = entry === "/m" ? page.getByRole("form", { name: "回答 Agent 的问题" })
@@ -89,7 +90,7 @@ test("the bell goes straight to the Task that waits, from any page", async ({ pa
   await expect(bell).toBeVisible();
   await bell.click();
   await page.getByRole("link", { name: /Task #305 的 Claude Code/ }).click();
-  await expect(page).toHaveURL(/v=work&work_view=dag&task=305/);
+  await expect(page).toHaveURL(/v=work&task=305/);
 });
 
 test("Refresh reads message authority and removes resolved lease waits", async ({ page }) => {

@@ -21,7 +21,7 @@ test("archive output pointers open their owning resource without a reverse index
   assert.match(project.href, /obj=project%3Ademo/);
   assert.match(project.href, /path=releases/);
   assert.deepEqual(sessionOutputDestination({ kind: "task", ref: "work://task/42" }),
-    { href: "/cockpit?v=work&work_view=dag&task=42&sel=42", label: "打开工作" });
+    { href: "/cockpit?v=work&task=42", label: "打开工作" });
   assert.deepEqual(sessionOutputDestination({ kind: "team_draft", ref: "draft-7" }),
     { href: "/cockpit?v=team", label: "打开团队" });
   assert.equal(sessionOutputDestination({ kind: "page", ref: "project://bad/path" }), null);

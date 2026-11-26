@@ -2,8 +2,9 @@ import type { MouseEvent, ReactNode } from "react";
 import { ActionIcon } from "@/ui/enterprise";
 
 /**
- * The left column of a detail (resource-experience spec 4.2): a real back
- * arrow to the collection, a search that only filters the tree, and the tree.
+ * The left column of a detail (resource-experience spec 4.2): one bar with a
+ * back arrow to the collection (it says only 「返回」; its accessible name
+ * says where to) and a search that only filters the tree; then the tree.
  *
  * The arrow goes to the collection this object belongs to (`back.href`), not
  * to whatever the browser history holds, so a detail opened from a link still
@@ -11,7 +12,7 @@ import { ActionIcon } from "@/ui/enterprise";
  * is the one way back.
  */
 export interface ExplorerSpec {
-  /** 「全部项目」 / 「全部团队」 / 「返回看板」, and where it goes. */
+  /** Where 「返回」 goes; `label` names it for assistive technology, e.g. 「全部项目」. */
   readonly back?: { readonly label: string; readonly href: string } | undefined;
   /**
    * A module with no collection screen (Agent) has nothing to go back to: the
@@ -38,9 +39,10 @@ export function ResourceExplorer({ spec, onNavigate }: { readonly spec: Explorer
     onNavigate(href);
   };
   return <nav className="oc-explorer" aria-label={spec.label}>
+    <div className="oc-region-bar" data-region="tree">
     {back ? <a className="oc-explorer__back" href={back.href} aria-label={back.label.startsWith("返回") ? back.label : `返回${back.label}`}
       data-explorer-back="" onClick={go(back.href)}>
-      <ActionIcon name="arrow-left" size={16} /><span>{back.label}</span>
+      <ActionIcon name="arrow-left" size={16} /><span>返回</span>
     </a> : null}
     {action ? <a className="oc-explorer__back" href={action.href} data-explorer-action="" onClick={go(action.href)}>
       <ActionIcon name="plus" size={16} /><span>{action.label}</span>
@@ -50,6 +52,7 @@ export function ResourceExplorer({ spec, onNavigate }: { readonly spec: Explorer
       <input type="search" aria-label={spec.search.label} placeholder={spec.search.placeholder} value={spec.search.value}
         onChange={(event) => spec.search!.onChange(event.target.value)} />
     </label> : null}
+    </div>
     <div className="oc-explorer__tree">{spec.tree}</div>
   </nav>;
 }

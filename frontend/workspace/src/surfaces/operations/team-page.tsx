@@ -411,5 +411,6 @@ export function TeamPage({ route, onNavigate }: {
     view={name || !members.length ? undefined : <label className="oc-team-filter"><span>来源</span>
       <ComboBox label="来源" value={group} onChange={(value) => onNavigate(teamHref(value))}
         options={[{ value: "", label: "全部成员" }, ...(["candidate", "captured", "builtin"] as const).map((key) => ({ value: key, label: GROUP_LABEL[key] }))]} /></label>}
+    bar={selected ? <span className="oc-region-bar__title"><b>成员</b><small>{GROUP_LABEL[selected.group]}</small></span> : undefined}
     collection={collection} explorer={explorer} object={object} />;
 }

@@ -28,7 +28,7 @@ for (const viewport of [
     { name: "machine link", path: "/link?request=ABCD-EFGH", readyText: "允许连接这台机器？" },
     { name: "M5 project", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
     { name: "M5 project work", path: "/cockpit?v=work&project=algorithm_practice", readyText: "DP 状态定义复盘" },
-    { name: "M5 project DAG", path: "/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305", readyText: "这是最后一步" },
+    { name: "M5 project DAG", path: "/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305", readyText: "DP 状态定义复盘" },
     { name: "Project Content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md", readyText: "三次卡顿都发生在状态定义阶段。" },
     { name: "Agent connections", path: "/cockpit?v=agent", readyText: "个 Agent 连着你的 OC" },
     { name: "Agent allowed access", path: "/cockpit?v=agent&agent_view=connect", readyText: "已允许" },

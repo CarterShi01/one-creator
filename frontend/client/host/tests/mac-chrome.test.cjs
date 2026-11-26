@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const path = require("node:path");
-const { HEADER_HEIGHTS, followHeader, macWindowOptions, screenOf, trafficLightPosition } = require("../lib/mac-chrome.cjs");
+const { HEADER_HEIGHTS, followHeader, macWindowOptions, screenOf, titleBarOverlayHeight, trafficLightPosition } = require("../lib/mac-chrome.cjs");
 
 test("the macOS window buttons are centred on the header of the screen that is showing", () => {
   assert.equal(screenOf("/connect?auto=1"), "connection");
@@ -39,7 +39,7 @@ test("the buttons follow navigation between the two screens, and never touch a d
   const placed = [];
   const window = { webContents: new EventEmitter(), destroyed: false,
     isDestroyed() { return this.destroyed; }, setWindowButtonPosition: (value) => placed.push(value) };
-  followHeader(window, "win32");
+  followHeader(window, "linux");
   assert.equal(window.webContents.listenerCount("did-navigate"), 0);
   followHeader(window, "darwin");
   window.webContents.emit("did-navigate", {}, "oc-app://workspace/connect");
@@ -48,6 +48,22 @@ test("the buttons follow navigation between the two screens, and never touch a d
   window.destroyed = true;
   window.webContents.emit("did-navigate-in-page", {}, "oc-app://workspace/connect");
   assert.equal(placed.length, 2);
+});
+
+test("the Windows button band is as tall as the header showing, so the buttons line up with it", () => {
+  // Inside the header; its 1px bottom line runs on under the buttons.
+  assert.equal(titleBarOverlayHeight("oc-app://workspace/cockpit?v=work"), HEADER_HEIGHTS.workspace - 1);
+  assert.equal(titleBarOverlayHeight("/connect"), HEADER_HEIGHTS.connection - 1);
+  const heights = [];
+  const window = { webContents: new EventEmitter(), destroyed: false, isDestroyed() { return this.destroyed; },
+    setTitleBarOverlay: (value) => heights.push(value), setWindowButtonPosition: () => assert.fail("not on Windows") };
+  followHeader(window, "win32");
+  window.webContents.emit("did-navigate", {}, "oc-app://workspace/connect");
+  window.webContents.emit("did-navigate-in-page", {}, "oc-app://workspace/cockpit");
+  assert.deepEqual(heights, [{ height: HEADER_HEIGHTS.connection - 1 }, { height: HEADER_HEIGHTS.workspace - 1 }]);
+  // The window is created with the band of the screen it opens on, not a fixed height.
+  const main = fs.readFileSync(path.join(__dirname, "..", "main.cjs"), "utf8");
+  assert.match(main, /titleBarOverlay: \{[^}]*height: titleBarOverlayHeight\(route\)/);
 });
 
 test("the workspace leaves room for the macOS buttons and gives the window a strip to be moved by", () => {

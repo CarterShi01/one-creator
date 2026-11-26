@@ -11,7 +11,6 @@ const { pathToFileURL } = require("node:url");
 const { endpoint, externalUrl, request, trustedAppSender, productState, serverCompatibility } = require("./lib/policy.cjs");
 const { invokeRuntime, runtimeCommand } = require("./lib/runtime.cjs");
 const { appLink } = require("./lib/app-link.cjs");
-const { HEADER } = require("./lib/layout.cjs");
 const { APP_ORIGIN, APP_SCHEME, CONTENT_SECURITY_POLICY, isAppUrl, resolveAppFile } = require("./lib/app-protocol.cjs");
 const { apiRequest, createApiProxy } = require("./lib/api-proxy.cjs");
 const { openPathRequest } = require("./lib/open-path.cjs");
@@ -29,7 +28,7 @@ const { createResourceStream } = require("./lib/resource-stream.cjs");
 const { createWindowState, visibleBounds, workspaceRoute } = require("./lib/window-state.cjs");
 const { commandMetadata, commandMenuTemplate, macIdleMenuTemplate, HOST_COMMANDS } = require("./lib/command-menu.cjs");
 const { closeIntent, dockMenuTemplate, hideWindow, presentForDialog, showHidden } = require("./lib/mac-lifecycle.cjs");
-const { followHeader, macWindowOptions, reportFullScreen } = require("./lib/mac-chrome.cjs");
+const { followHeader, macWindowOptions, reportFullScreen, titleBarOverlayHeight } = require("./lib/mac-chrome.cjs");
 const { DEFAULT_WINDOW_COLORS, applyWindowColors, windowColorOptions, windowColors } = require("./lib/window-colors.cjs");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { createDesktopSettings } = require("./lib/desktop-settings.cjs");
@@ -623,7 +622,7 @@ async function createProductWindow(route, restored = null) {
     title: "OC", icon: iconPath, backgroundColor: windowColorOptions(lastWindowColors).backgroundColor,
     ...(process.platform === "win32" ? {
       titleBarStyle: "hidden",
-      titleBarOverlay: { ...windowColorOptions(lastWindowColors, process.platform).titleBarOverlay, height: HEADER },
+      titleBarOverlay: { ...windowColorOptions(lastWindowColors, process.platform).titleBarOverlay, height: titleBarOverlayHeight(route) },
       autoHideMenuBar: true,
     } : macWindowOptions(route)),
     webPreferences: {

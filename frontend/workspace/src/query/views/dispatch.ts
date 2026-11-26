@@ -99,14 +99,12 @@ export function taskFromRef(ref: string | null | undefined): { readonly taskId: 
 }
 
 /**
- * The Task detail: the Work dependency graph with this Task opened. A Project
- * filter is kept only when the caller is already filtering by one.
+ * The Task detail: the Task opened beside the Work tree (its graph is the
+ * detail's second state). A Project filter is kept only when the caller is
+ * already filtering by one.
  */
 export function taskDetailHref(taskId: string, project?: string | null): string {
-  // The Task opens as the selected object beside its dependency graph.
-  return `/cockpit?${new URLSearchParams({
-    v: "work", work_view: "dag", ...(project ? { project } : {}), task: taskId, sel: taskId,
-  }).toString()}`;
+  return `/cockpit?${new URLSearchParams({ v: "work", ...(project ? { project } : {}), task: taskId }).toString()}`;
 }
 
 /** "algorithm_practice" or "无项目" — how a Task's optional Project reads. */

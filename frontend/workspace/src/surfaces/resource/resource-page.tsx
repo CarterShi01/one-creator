@@ -117,7 +117,7 @@ function AgentActionInputForm({ spec, onSubmit, onCancel }: {
  * - Task status words come from `TASK_STATUS_LABEL` (@oc/contract/task); the
  *   unattended run on a person's computer is called 托管 everywhere on 工作.
  */
-export function ResourcePage({ module, target, selection, actionInputs, facts, heading, tabs, view, collection, explorer, object, onNavigate, label, primaryPending = false }: {
+export function ResourcePage({ module, target, selection, actionInputs, facts, heading, view, bar, collection, explorer, object, onNavigate, label, primaryPending = false }: {
   readonly module: ResourceModule;
   /** The selected object; absent on the collection. */
   readonly target?: ActionTarget | undefined;
@@ -133,10 +133,14 @@ export function ResourcePage({ module, target, selection, actionInputs, facts, h
   readonly facts?: ReadonlySet<string> | undefined;
   /** The page's name (the breadcrumb already shows it) and its one-line summary for the top bar. */
   readonly heading?: { readonly title: string; readonly summary?: ReactNode };
-  /** Views of this page (only 工作 has them): the row above the ribbon. */
-  readonly tabs?: ReactNode;
-  /** Filters of the current view: the ribbon's view area. */
+  /** Filters of the collection: they sit in the main region's bar, at its right end. */
   readonly view?: ReactNode;
+  /**
+   * The main region's bar: what is open, and the switches that belong to it
+   * alone (e.g. 详情 | 依赖图). The tree has its own bar (返回 + 查找); the rail
+   * has none: it is two halves, 改动记录 above 等你决定.
+   */
+  readonly bar?: ReactNode;
   /** The first screen: a card wall or a board. Shown while there is no explorer. */
   readonly collection?: ReactNode;
   /** The detail state's left column; its presence is what makes the page a detail. */
@@ -250,9 +254,8 @@ export function ResourcePage({ module, target, selection, actionInputs, facts, h
   return <ResourcePageContext.Provider value={state}>
     <div className="oc-resource-page" data-module={module} data-detail={detail} aria-label={label} role="region">
       {heading ? <IdentityBand title={heading.title} meta={heading.summary} /> : null}
-      {tabs ? <div className="oc-resource-page__tabs">{tabs}</div> : null}
       <div className="oc-resource-page__ribbon">
-        <Ribbon groups={groups} availability={availability} target={target} view={view}
+        <Ribbon groups={groups} availability={availability} target={target}
           reviewCount={review.pending && !review.items.length ? null : review.items.length}
           pressed={pressed} onRun={run} onFocusRail={focusRail} />
         {/* Notes float over the page under the ribbon; they never push the content down. */}
@@ -266,21 +269,27 @@ export function ResourcePage({ module, target, selection, actionInputs, facts, h
         {detail
           ? <>
             <ResourceExplorer spec={explorer!} onNavigate={onNavigate} />
-            <div className="oc-resource-page__object">{object}</div>
+            <div className="oc-resource-page__object">
+              {bar ? <div className="oc-region-bar" data-region="object">{bar}</div> : null}
+              {object}
+            </div>
           </>
-          : <div className="oc-resource-page__collection">{collection}</div>}
-        <aside className="oc-resource-page__rail" aria-label="待决定与改动记录">
-          <section ref={reviewRef} tabIndex={-1} aria-labelledby="oc-resource-review-title">
-            <h2 id="oc-resource-review-title">等你决定 {review.pending && !review.items.length ? null : <span className="oc-resource-page__count" data-zero={!review.items.length || undefined}>{review.items.length}</span>}</h2>
-            {review.failed ? <p role="alert" className="oc-resource-muted">待决定的内容暂时读不到。</p>
-              : review.items.length ? review.items.map((item) => <ReviewCard key={item.key} item={item} />)
-              : review.pending ? <Skeleton variant="lines" rows={2} label="正在读取待决定的内容" /> : <p className="oc-resource-muted">现在没有等你决定的改动。</p>}
-          </section>
+          : <div className="oc-resource-page__collection">
+            {bar || view ? <div className="oc-region-bar" data-region="collection">{bar}<span className="oc-region-bar__grow" />{view}</div> : null}
+            {collection}
+          </div>}
+        <aside className="oc-resource-page__rail" aria-label="改动记录与待决定">
           <section ref={activityRef} tabIndex={-1} aria-labelledby="oc-resource-activity-title">
             <h2 id="oc-resource-activity-title">改动记录</h2>
             {activity.failed ? <p role="alert" className="oc-resource-muted">改动记录暂时读不到。</p>
               : activity.entries.length ? <ActivityRows entries={activity.entries} self={activity.self} lastCopy={lastCopy} />
               : activity.pending ? <Skeleton variant="lines" rows={3} label="正在读取改动记录" /> : <p className="oc-resource-muted">还没有改动记录。</p>}
+          </section>
+          <section ref={reviewRef} tabIndex={-1} aria-labelledby="oc-resource-review-title">
+            <h2 id="oc-resource-review-title">等你决定 {review.pending && !review.items.length ? null : <span className="oc-resource-page__count" data-zero={!review.items.length || undefined}>{review.items.length}</span>}</h2>
+            {review.failed ? <p role="alert" className="oc-resource-muted">待决定的内容暂时读不到。</p>
+              : review.items.length ? review.items.map((item) => <ReviewCard key={item.key} item={item} />)
+              : review.pending ? <Skeleton variant="lines" rows={2} label="正在读取待决定的内容" /> : <p className="oc-resource-muted">现在没有等你决定的改动。</p>}
           </section>
         </aside>
       </div>

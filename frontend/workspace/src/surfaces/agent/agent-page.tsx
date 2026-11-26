@@ -538,10 +538,15 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     sentenceValue: batchSessions.map((session) => `- ${session.session_ref}｜${session.title}｜${session.session_at || session.created_at}｜${session.project ?? "未指定项目"}`).join("\n").slice(0, 8192),
   } : undefined;
 
+  const openKind = selectedSession ? "Session" : selectedMachine ? "机器" : "Agent";
+  const openMeta = selectedSession ? `${selectedSession.status_label} · ${selectedSession.project ?? "未指定项目"}`
+    : selectedMachine ? `${selectedMachine.online ? "在线" : "离线"} · ${selectedMachine.held.length}/${selectedMachine.capacity} 正在执行`
+    : selectedAgent ? selectedAgent.machine_label ?? selectedAgent.machine ?? "" : "";
+  const bar = detail ? <span className="oc-region-bar__title"><b>{openKind}</b>{openMeta ? <small>{openMeta}</small> : null}</span> : undefined;
   return <>
     <ResourcePage module="agent" target={target} label="Agent" onNavigate={onNavigate} primaryPending={dispatch.isPending}
       facts={facts} selection={selection} actionInputs={actionInputs} heading={{ title: "Agent", summary }}
-      collection={collection} explorer={explorer} object={object} />
+      bar={bar} collection={collection} explorer={explorer} object={object} />
     <Dialog open={connect} onOpenChange={(open: boolean) => { if (!open) onNavigate(underHref); }} title="接入 Agent" className="oc-connect-dialog">
       <ConnectPanel agents={agents} onNavigate={onNavigate} />
       <div className="oc-connect-dialog__foot"><button type="button" onClick={() => onNavigate(underHref)}>完成</button></div>
