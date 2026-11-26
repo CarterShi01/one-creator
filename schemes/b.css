@@ -1,0 +1,6 @@
+.oc-ribbon { background: var(--oc-color-canvas); border-bottom-color: var(--oc-color-line-strong); }
+.oc-ribbon__group { border-right-color: var(--oc-color-line-strong); }
+.oc-resource-page, .oc-resource-page__object, .oc-resource-page__tabs, .oc-explorer, .oc-resource-page__rail { background: var(--oc-color-instrument); }
+.oc-ribbon__item:hover, .oc-ribbon__caret:hover, .oc-ribbon__group-button:hover, .oc-ribbon__rail:hover, .oc-ribbon__view-button:hover, .oc-ribbon__split[data-size="big"]:hover { background: var(--oc-color-selected); }
+.oc-ribbon__item[data-size="big"] .oc-ribbon__icon, .oc-ribbon__item[data-size="big"][data-kind="agent"] .oc-ribbon__icon { background: var(--oc-color-instrument); box-shadow: inset 0 0 0 1px var(--oc-color-line-strong); }
+.oc-card, .oc-card:hover { background: var(--oc-color-workspace); }
