@@ -257,6 +257,15 @@ function FolderListing({ project, path, onOpen, onFolder }: {
   </ul>;
 }
 
+/** The project search: it lives in the main region's bar; the query is the address's `q`. */
+function ProjectSearch({ route, slug }: { readonly route: RouteSnapshot; readonly slug: string }) {
+  return <input type="search" aria-label="在这个项目里搜索" placeholder="在这个项目里搜索" value={route.params.q ?? ""}
+    onChange={(event) => {
+      window.history.replaceState(null, "", projectHref(route, slug, { path: route.params.path ?? "", q: event.target.value }));
+      window.dispatchEvent(new Event("cockpit-route-change"));
+    }} />;
+}
+
 function ProjectContent({ project, route, editable, editing, onEditing, receipt, onRestore, onNavigate }: {
   readonly project: ProjectCard; readonly route: RouteSnapshot; readonly editable: ReadonlySet<string>;
   readonly editing: boolean; readonly onEditing: (value: boolean) => void;
@@ -271,10 +280,6 @@ function ProjectContent({ project, route, editable, editing, onEditing, receipt,
   const [folder, setFolder] = useState("");
   const [error, setError] = useState("");
   const openEntry = (entry: ProjectDocumentEntry) => onNavigate(projectHref(route, slug, { path: parentOf(relative(slug, entry.ref)), doc: entry.ref }));
-  const setQuery = (value: string) => {
-    window.history.replaceState(null, "", projectHref(route, slug, { path, q: value }));
-    window.dispatchEvent(new Event("cockpit-route-change"));
-  };
   const mkdir = async (event: FormEvent) => {
     event.preventDefault();
     const name = folder.trim();
@@ -296,7 +301,6 @@ function ProjectContent({ project, route, editable, editing, onEditing, receipt,
           <button type="submit">建立</button><button type="button" onClick={() => setCreating(false)}>取消</button>
         </form>
         : <button type="button" className="quiet oc-project-pages__add" onClick={() => setCreating(true)}>＋ 新建目录</button> : null}
-      <input type="search" aria-label="在这个项目里搜索" placeholder="在这个项目里搜索" value={query} onChange={(event) => setQuery(event.target.value)} />
     </header>
     {receipt?.history.length ? <p className="oc-project-undo" role="status">已回收「{receipt.name}」<button type="button" onClick={onRestore}>恢复</button></p> : null}
     {error ? <p role="alert">{error}</p> : null}
@@ -548,6 +552,7 @@ export function ProjectsPage({ route, onNavigate }: {
   return <ResourcePage module="project" primaryPending={index.isPending} target={target} label="项目" facts={facts}
     heading={{ title: "项目", summary: index.isPending ? "正在读取…" : `${total} 个项目` }}
     view={slug ? undefined : <ProjectFilters projects={projects} route={route} onNavigate={onNavigate} />}
-    bar={project ? <span className="oc-region-bar__title"><b>项目</b><small>{[project.parent ? projects.find((item) => item.slug === project.parent)?.title ?? project.parent : "", project.title].filter(Boolean).join(" / ")}</small></span> : undefined}
+    bar={project ? <><span className="oc-region-bar__title"><b>项目</b><small>{[project.parent ? projects.find((item) => item.slug === project.parent)?.title ?? project.parent : "", project.title].filter(Boolean).join(" / ")}</small></span>
+      <span className="oc-region-bar__grow" /><ProjectSearch route={route} slug={project.slug} /></> : undefined}
     collection={collection} explorer={explorer} object={object} onNavigate={onNavigate} />;
 }

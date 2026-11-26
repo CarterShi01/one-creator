@@ -9,7 +9,8 @@ const MUTATION_RESPONSE_TIMEOUT = 60_000;
 
 async function openBoard(page: Page): Promise<void> {
   await enter(page, `/?v=work&project=${encodeURIComponent(project)}`, "工作");
-  await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
+  // 工作 has one first screen, the board; the graph is a state of an opened Task.
+  await expect(page.locator(".oc-m5-board")).toBeVisible();
 }
 
 async function authorityTask(page: Page, title: string, knownId?: string): Promise<{ id: string; active: boolean; column: string }> {
@@ -217,8 +218,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       const authority = await authorityTask(page, title, createdAuthority.id);
       expect(authority.active).toBe(false);
       await openBoard(page);
-      await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
-      await expect(page.locator(".oc-m5-board")).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "工作视图" })).toHaveCount(0);
       await expect(page.getByText("正在读取本列…")).toHaveCount(0);
       await expect(page.getByText(title, { exact: true })).toHaveCount(0);
       await checkpoint(page, testInfo, timeline, { case_id: "C025", step: "archive-persisted", visible: "归档任务已从活动看板消失，authority 仍保留非活动记录", authority, founder_review: "归档的后果与活动看板的边界是否符合预期" });

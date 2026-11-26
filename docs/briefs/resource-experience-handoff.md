@@ -150,3 +150,31 @@
 - 动作带的排布只改 `planRibbon`（有单元测试）；量宽度的屏外副本在 `MeasureLayer`，不带 `data-action`，选择器只会找到真按钮。
 - 首屏的「记住位置」存在工作区界面状态（`state/workspace-ui`，按 OC 地址与账号隔离）；从别的模块进来时由 `ResourcePage` 清掉该模块的记忆。
 - 字号与字重只用 token（六档字号、400/600 两档），见 ADR 0170。
+
+## 七、2026-11-26 修订
+
+> 分支 `fix/ribbon-surface-colours`，从 master `a3078b54a` 拉出。决策：[ADR 0175](../adr/0175-resource-pages-paper-frame-region-bars-task-graph-is-a-detail-state.md)。
+> 方案图与实现截图：预览分支 `preview/ribbon-colours`（根目录是四套配色，`design/` 是横条设计，`implemented/` 是真实页面）。
+
+所有者看了上一轮后要求的改动，全部已实现：
+
+| 改动 | 做法 | 代码 |
+|---|---|---|
+| 颜色：功能区暖纸、正文与顶栏一样亮 | 四套方案中选了「纸框」：动作带 = 左侧导航的 `canvas`，树 / 正文 / 右栏 = `instrument`，大动作是白键，卡片 `workspace` | `surfaces/resource/resource.css` |
+| 不写「作用于 XXX」 | 范围标识删除，`planRibbon` 不再给它留宽度 | `ribbon.tsx`、`query/views/ribbon-layout.ts` |
+| Agent 不要卡片墙 | 打开就是树 + 排在最前的 Agent；「接入 Agent」在树的横条上，打开弹窗，关掉回原处 | `surfaces/agent/agent-page.tsx` |
+| 每个区域顶上一条横条 | 树：`← 返回` + 查找（只写「返回」）；正文：当前打开的是什么 + 它自己的切换 / 搜索 / 集合筛选；右栏不加横条 | `explorer.tsx`、`resource-page.tsx` 的 `bar` |
+| 右栏 | 上下两块：改动记录在上，一条线，等你决定在下 | `resource-page.tsx` |
+| 工作去掉「看板 \| 依赖图」 | 依赖图是打开任务后的第二种状态（「详情 \| 依赖图」），树不动；任务链接改指向详情；旧的带 `sel` 的依赖图链接打开详情 | `surfaces/work/work-page.tsx`、`query/views/dispatch.ts`、`agent-sessions.ts` |
+| 项目里的搜索 | 从正文「内容」旁挪到正文横条 | `surfaces/space/project-page.tsx` |
+| Windows 右上角三个按钮比顶栏低 | 按钮带高度跟随当前页面顶栏（减 1px，让分隔线贯穿）；原来固定 48px | `client/host/lib/mac-chrome.cjs`、`main.cjs` |
+
+开发机上：workspace 类型检查、lint、单测 151/151；受影响的界面合同（web 的 actions / layout / smoke / a11y / object-anatomy / human-wait-message，desktop 的 desktop-workspace / management-scope）通过；
+宿主单测与改动前相同（11 条原有失败）。仍然失败、与本次无关的：web `core.spec` 界面清单、`setup.spec` 两条、`agent-adapters`「其他 Agent」、desktop「离线不冒充可用 Agent」。
+
+测试机要看的：
+
+- **W1 Windows 窗口按钮**：工作区里最小化 / 最大化 / 关闭三个按钮与顶栏同高、垂直居中，顶栏底线从按钮下面贯穿；进连接页（48px 顶栏）再回来，按钮带跟着变；四个配色主题下按钮带底色与顶栏一致。
+- **W2 颜色**：四个配色主题下，动作带与左侧导航是同一种纸色，带下全亮；暖黑、深海里动作带文字可读。
+- **W3 Agent**：首次进入就是一个 Agent 的详情；「接入 Agent」弹窗可以复制、展开其他方式和已允许的访问，关掉回到原来的 Agent。
+- **W4 工作**：看板 → 打开任务 → 切到依赖图 → 点另一个节点 → 切回详情，树的选中始终跟着；从消息「去回答问题」进来是详情。

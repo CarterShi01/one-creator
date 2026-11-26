@@ -40,3 +40,4 @@ superseded_by: null
 - 新增一个条件 = 在 `ACTION_CONDITIONS` 加一行，并让对应页面在 `query/views/resource-facts.ts` 报告它。
 - 新增一种做法 = 先在动作的 procedure 里写明这种做法怎么做，再登记 `variants`；只改菜单不改 procedure 的做法不被接受。
 - 设计文档里「没有的动作不显示、不变灰」「功能区一行」的说法作废，以本记录和设计文档的现行描述为准。
+- 2026-11-26：页面部分（范围标识、Agent 卡片墙、工作的两个视图、颜色分配）由 [0175](0175-resource-pages-paper-frame-region-bars-task-graph-is-a-detail-state.md) 修订；本记录的动作带、目录字段、条件与对外地址仍然有效。
