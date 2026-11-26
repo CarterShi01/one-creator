@@ -91,3 +91,8 @@
 .oc-connect-problem div { display: flex; gap: var(--oc-space-2); margin-top: 8px; }
 .oc-agent-tree__machine { color: var(--oc-color-muted); }
 .oc-agent-tree__machine strong { font-weight: 400; font-size: var(--oc-font-size-meta); }
+
+/* 接入 Agent is a dialog over the Agent page, not a page of its own. */
+.oc-connect-dialog { width: min(44rem, calc(100vw - 32px)); padding: 0; }
+.oc-connect-dialog .oc-connect { max-width: none; padding: var(--oc-space-6) var(--oc-space-6) var(--oc-space-4); }
+.oc-connect-dialog__foot { display: flex; justify-content: flex-end; padding: var(--oc-space-3) var(--oc-space-6); border-top: 1px solid var(--oc-color-line); }

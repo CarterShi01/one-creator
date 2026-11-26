@@ -80,10 +80,10 @@ test("domain navigation remains available when the sidebar or its branch is coll
   await expect(page.getByRole("navigation", { name: "Agent 视图" })).toHaveCount(0);
   await expect(navigation.getByRole("button", { name: "收起Agent", exact: true })).toHaveCount(0);
   await page.goto(desktop("/cockpit?v=agent&agent_view=connect"));
-  await page.locator("[data-desktop-collapse]").click();
-  // The detail state's back arrow returns to the collection, sidebar collapsed or not.
-  await page.getByRole("link", { name: "返回全部 Agent" }).click();
+  // 接入 Agent is a modal dialog over the Agent page; closing it leaves the page, which collapses as any other.
+  await page.getByRole("dialog", { name: "接入 Agent" }).getByRole("button", { name: "完成" }).click();
   await expect(page).not.toHaveURL(/agent_view=connect/);
+  await page.locator("[data-desktop-collapse]").click();
   await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeAttached();
   // 自动化 keeps its own four views in the same place when its branch is collapsed.
   await page.goto(desktop("/cockpit?v=automation&automation_view=schedules"));

@@ -280,12 +280,13 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=agent");
-  await expect(page.getByRole("list", { name: "全部 Agent" })).toBeVisible();
-  await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
-  // 接入新 Agent is an action in the ribbon, not a second view of the page.
+  // No wall of Agents: the page opens on one of them, beside the tree.
+  await expect(page.locator(".oc-collection")).toHaveCount(0);
+  await expect(page.locator("article.oc-object")).toBeVisible();
+  // 接入 Agent is its own action, a dialog over the page, not a second view of it.
   await expect(page.getByRole("navigation", { name: "Agent 视图" })).toHaveCount(0);
   await page.goto("/cockpit?v=agent&agent_view=connect");
-  const connect = page.getByRole("article", { name: "接入 Agent" });
+  const connect = page.getByRole("dialog", { name: "接入 Agent" }).getByRole("article", { name: "接入 Agent" });
   await expect(connect).toBeVisible();
   // With no announced public origin, the setup contract is the OC origin this browser is talking to.
   await expect(connect).toContainText(`${new URL(page.url()).origin}/mcp`);

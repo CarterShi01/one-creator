@@ -107,7 +107,9 @@ test("resource pages: card wall, explorer, ribbon and its variant menu have no c
   };
   for (const href of ["/cockpit?v=projects", "/cockpit?v=projects&obj=project%3Aalgorithm_practice", "/cockpit?v=agent&agent_view=connect", "/cockpit?v=work&task=305"]) {
     await page.goto(href);
-    await expect(page.getByRole("toolbar", { name: "功能区" })).toBeVisible();
+    // 接入 Agent is a modal dialog: the page under it, ribbon included, is inert while it is open.
+    if (href.includes("agent_view=connect")) await expect(page.getByRole("dialog", { name: "接入 Agent" })).toContainText("在浏览器确认");
+    else await expect(page.getByRole("toolbar", { name: "功能区" })).toBeVisible();
     await expect(page.locator(".oc-skeleton")).toHaveCount(0);
     expect(await scan(), href).toEqual([]);
   }

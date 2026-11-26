@@ -11,8 +11,9 @@ import {
 import type { ActionTarget, AgentConnectCommand, AgentSetupState, AllowedAccess } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { Skeleton } from "@/ui";
+import { Dialog } from "@/ui/primitives";
 import { ActionIcon } from "@/ui/enterprise";
-import { CollectionGrid, navigateHandler, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useReportView, useResourcePage } from "../resource";
+import { navigateHandler, registerDirectActions, ResourceEmpty, ResourcePage, useReportView } from "../resource";
 import type { DirectActionContext, DirectActionHandler, ExplorerSpec } from "../resource";
 import { AgentResourceTree, sessionBelongsTo } from "./agent-tree";
 import { MachineObject, SessionObject } from "./agent-objects";
@@ -163,7 +164,7 @@ function ConnectPanel({ agents, onNavigate }: { readonly agents: readonly Dispat
         <i aria-hidden>2</i>
         <div>
           <h2 id="connect-step-2">在浏览器确认</h2>
-          <p>Agent 会打开一个授权页。确认它是谁、允许它做什么，接入就完成了，它会出现在「全部 Agent」里。不需要在 Agent 那台机器上安装 OC。</p>
+          <p>Agent 会打开一个授权页。确认它是谁、允许它做什么，接入就完成了，它会出现在左侧的 Agent 列表里。不需要在 Agent 那台机器上安装 OC。</p>
         </div>
       </section>
     </> : null}
@@ -218,32 +219,6 @@ function AllowedList({ agents }: { readonly agents: readonly DispatchAgent[] }) 
 }
 
 // ---- collection -------------------------------------------------------------------
-
-function initialOf(agent: DispatchAgent): string {
-  return (agent.label || agent.agent).slice(0, 1).toUpperCase();
-}
-
-/** The first screen: every connected Agent as a card, ranked (spec 5.1). */
-function AgentWall({ agents, sessions, onOpen }: {
-  readonly agents: readonly DispatchAgent[]; readonly sessions: readonly AgentSession[]; readonly onOpen: (key: string) => void;
-}) {
-  const page = useResourcePage();
-  const names = useKindNames();
-  const ranked = useMemo(() => rankAgents(agents.map((agent) => ({
-    key: agent.agent_key, pendingSessions: sessions.filter((session) => sessionBelongsTo(session, agent) && ["discovered", "pending"].includes(session.status)).length,
-    lastSeen: agent.last_seen_at, idleSeconds: agent.idle_seconds,
-  }))), [agents, sessions]);
-  const byKey = useMemo(() => new Map(agents.map((agent) => [agent.agent_key, agent] as const)), [agents]);
-  return <CollectionGrid memoryKey="agent:" order={ranked.order} settled={Boolean(page)} label="全部 Agent"
-    heading={<>全部 Agent<small>有会话待归档的在前，其余按最近调用</small></>}
-    renderCard={(key) => {
-      const agent = byKey.get(key)!;
-      const where = agent.machine_label ?? agent.machine;
-      return <ResourceCard initial={initialOf(agent)} title={agent.label || agent.agent} href={agentHref(key)} onOpen={() => onOpen(key)}
-        state={agentState(agent)}
-        summary={`${kindLabel(agent, names)}${where ? ` · ${where}` : ""} · ${takesWork(agent)}`} rank={ranked.ranks.get(key)} data={{ "data-agent-row": key, ...(unregistered(agent) ? { "data-registered": "false" } : {}) }} />;
-    }} />;
-}
 
 // ---- object -------------------------------------------------------------------------
 
@@ -400,15 +375,26 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     queryKey: queryKeys.agent.sessions(""), staleTime: 10_000, retry: false, enabled: sessionsReady,
     queryFn: ({ signal }) => agentKnowledgeApi.sessions("", signal, 200),
   });
-  const agents = dispatch.data?.agents ?? [];
+  const agents = useMemo(() => dispatch.data?.agents ?? [], [dispatch.data?.agents]);
   const machines = dispatch.data?.machines ?? [];
-  const agentKey = connect ? "" : route.params.agent ?? "";
-  const machineKey = connect ? "" : route.params.machine ?? "";
-  const sessionKey = connect ? "" : route.params.session ?? "";
+  const all = useMemo(() => sessions.data?.sessions ?? [], [sessions.data?.sessions]);
+  // There is no wall of Agents: a person has a handful, so the page opens on one of them,
+  // the one the wall would have put first (sessions waiting, then online, then most recent).
+  const first = useMemo(() => rankAgents(agents.map((agent) => ({
+    key: agent.agent_key, pendingSessions: all.filter((session) => sessionBelongsTo(session, agent) && ["discovered", "pending"].includes(session.status)).length,
+    lastSeen: agent.last_seen_at, idleSeconds: agent.idle_seconds,
+  }))).order[0] ?? "", [agents, all]);
+  // 接入 Agent is a dialog over the page: what was open stays open underneath and comes back on close.
+  const under = useRef({ agent: "", machine: "", session: "" });
+  if (!connect) under.current = { agent: route.params.agent ?? "", machine: route.params.machine ?? "", session: route.params.session ?? "" };
+  const machineKey = under.current.machine;
+  const agentKey = under.current.agent || (machineKey ? "" : first);
+  const sessionKey = under.current.session;
+  const underHref = under.current.session && under.current.agent ? sessionHref(under.current.agent, under.current.session)
+    : under.current.agent ? agentHref(under.current.agent) : under.current.machine ? machineHref(under.current.machine) : CONNECTED_HREF;
   const selectedAgent = agents.find((row) => row.agent_key === agentKey);
   const selectedMachine = machines.find((row) => row.machine === machineKey);
   useReportView(selectedAgent ? `agent://${selectedAgent.agent_key}` : null);
-  const all = useMemo(() => sessions.data?.sessions ?? [], [sessions.data?.sessions]);
   const agentSessions = useQuery({
     queryKey: queryKeys.agent.sessions(selectedAgent?.client_id ?? ""), staleTime: 10_000, retry: false,
     enabled: Boolean(selectedAgent?.client_id),
@@ -512,12 +498,12 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
       <button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></div>
     : !agents.length ? <div className="oc-collection"><ResourceEmpty title="尚未接入 Agent"><p>接入只需要一个 MCP 地址和你在浏览器里同意一次。</p>
       <button type="button" onClick={() => onNavigate(CONNECT_HREF)}>接入 Agent</button></ResourceEmpty></div>
-    : <AgentWall agents={agents} sessions={all} onOpen={(next) => onNavigate(agentHref(next))} />;
+    : null;
   const summary = dispatch.data ? `${agents.length} 个 Agent 连着你的 OC` : "";
 
-  const detail = Boolean(machineKey || agentKey || connect);
+  const detail = Boolean(machineKey || agentKey);
   const explorer: ExplorerSpec | undefined = detail ? {
-    back: { label: "全部 Agent", href: CONNECTED_HREF }, label: "Agent 资源",
+    action: { label: "接入 Agent", href: CONNECT_HREF }, label: "Agent 资源",
     search: { value: search, onChange: setSearch, placeholder: "查找机器、Agent、Session…", label: "查找 Agent 资源" },
     tree: dispatch.isPending ? <Skeleton rows={4} label="正在读取 Agent" /> : <AgentResourceTree agents={agents} machines={machines} sessions={treeSessions}
       selectedMachine={machineKey} selectedAgent={agentKey} selectedSession={sessionKey} query={search}
@@ -525,8 +511,7 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
       onOpenSession={(agent, session) => onNavigate(sessionHref(agent, session))} />,
   } : undefined;
 
-  const object = connect && !agentKey && !machineKey ? <ConnectPanel agents={agents} onNavigate={onNavigate} />
-    : sessionKey && selectedAgent && agentSessions.isPending ? <Skeleton variant="page" label="正在读取 Session" />
+  const object = sessionKey && selectedAgent && agentSessions.isPending ? <Skeleton variant="page" label="正在读取 Session" />
     : selectedSession ? <SessionObject session={selectedSession} agent={selectedAgent} onNavigate={onNavigate} />
     : selectedMachine ? <MachineObject machine={selectedMachine} agents={agents} onNavigate={onNavigate} />
     : !agentKey && !machineKey ? null
@@ -543,7 +528,7 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
       onNavigate={onNavigate} />
     : dispatch.isPending ? <Skeleton variant="page" label="正在读取 Agent" />
     : <div className="oc-agent-state" role="alert"><p>找不到这个对象，它可能已被移除或归档位置已经变化。</p>
-      <button type="button" onClick={() => onNavigate(CONNECTED_HREF)}>回到全部 Agent</button></div>;
+      <button type="button" onClick={() => onNavigate(CONNECTED_HREF)}>回到 Agent</button></div>;
 
   const facts: ReadonlySet<string> | undefined = selectedSession ? sessionFacts(selectedSession)
     : selectedAgent ? new Set<string>([...agentFacts(selectedAgent), ...(batchSessions.length ? ["agent.session-selected"] : [])])
@@ -553,8 +538,13 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     sentenceValue: batchSessions.map((session) => `- ${session.session_ref}｜${session.title}｜${session.session_at || session.created_at}｜${session.project ?? "未指定项目"}`).join("\n").slice(0, 8192),
   } : undefined;
 
-  return <ResourcePage module="agent" target={target} label="Agent" onNavigate={onNavigate} primaryPending={dispatch.isPending}
-    facts={facts} selection={selection} actionInputs={actionInputs}
-    heading={connect && !agentKey && !machineKey ? { title: "接入 Agent", summary: "一条命令或一句话，加上你在浏览器里同意一次" } : { title: "Agent", summary }}
-    collection={collection} explorer={explorer} object={object} />;
+  return <>
+    <ResourcePage module="agent" target={target} label="Agent" onNavigate={onNavigate} primaryPending={dispatch.isPending}
+      facts={facts} selection={selection} actionInputs={actionInputs} heading={{ title: "Agent", summary }}
+      collection={collection} explorer={explorer} object={object} />
+    <Dialog open={connect} onOpenChange={(open: boolean) => { if (!open) onNavigate(underHref); }} title="接入 Agent" className="oc-connect-dialog">
+      <ConnectPanel agents={agents} onNavigate={onNavigate} />
+      <div className="oc-connect-dialog__foot"><button type="button" onClick={() => onNavigate(underHref)}>完成</button></div>
+    </Dialog>
+  </>;
 }

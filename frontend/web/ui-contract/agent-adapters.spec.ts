@@ -12,7 +12,7 @@ test("the 接入新 Agent tab leads with the exact commands and offers no launch
     if (/^\/v1\/(hands|runtime-center)\b|^\/v1\/automation\/(?!messages$)/.test(path)) retired.push(path);
   });
   await page.goto("/cockpit?v=agent&agent_view=connections");
-  await page.getByRole("toolbar", { name: "功能区" }).getByRole("button", { name: "接入 Agent", exact: true }).click();
+  await page.getByRole("navigation", { name: "Agent 资源" }).getByRole("link", { name: "接入 Agent", exact: true }).click();
   const connect = page.getByRole("article", { name: "接入 Agent" });
   // Where it connects comes first: this OC's own address (spec 8.1).
   await expect(connect.locator(".oc-connect__at code")).toHaveText(new URL(page.url()).origin);
@@ -56,12 +56,14 @@ test("an Agent the person allowed is listed at once; a kind OC does not know rea
     ],
   } as unknown as typeof m9DispatchFixture);
   await page.goto("/cockpit?v=agent&agent_view=connections");
-  const cards = page.locator(".oc-collection [data-agent-row]");
-  await expect(cards).toHaveCount(2);
-  const fresh = page.locator('.oc-collection [data-registered="false"]');
+  const rows = page.getByRole("navigation", { name: "Agent 资源" }).locator("[data-agent-row]");
+  await expect(rows).toHaveCount(2);
+  const fresh = page.getByRole("navigation", { name: "Agent 资源" }).locator('[data-registered="false"]');
   await expect(fresh).toHaveCount(1);
-  await expect(fresh.locator(".oc-card__state")).toHaveText("已连接");
-  await expect(fresh).toContainText("其他 Agent");
+  await fresh.click();
+  const object = page.locator("article.oc-object");
+  await expect(object.locator(".oc-object__title .oc-status")).toHaveText("已连接");
+  await expect(object).toContainText("其他 Agent");
   await expect(fresh).not.toContainText("尚未登记");
   // Nothing about it is guessed.
   await expect(page.getByRole("button", { name: "叫一声" })).toHaveCount(0);

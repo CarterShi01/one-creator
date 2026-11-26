@@ -102,12 +102,27 @@ test("an action with several ways offers them in a menu that shows each way's se
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("请用 OC 的 team/organize 整理我的团队。");
 });
 
-test("the Agent page offers 接入 Agent on the collection and the Agent's own actions on one Agent", async ({ page }) => {
+test("the Agent page opens on one Agent with its own actions; 接入 Agent is a dialog over it", async ({ page }) => {
+  const own = ["agent/inventory", "agent/resume", "agent/archive-session", "agent/organize-sessions", "agent/archive-selected-sessions", "agent/rename", "agent/disconnect"];
+  // No wall in between: the first Agent is open, and the ribbon is already its own.
   await page.goto("/cockpit?v=agent");
-  await expect.poll(() => ribbonRefs(page)).toEqual(["agent/connect"]);
+  await expect(page.getByRole("article", { name: "Claude Code · Singapore 2" })).toBeVisible();
+  await expect.poll(() => ribbonRefs(page)).toEqual(own);
+  // 接入 Agent keeps what was open underneath and gives it back on close.
+  await page.goto("/cockpit?v=agent&agent=agent-codex-laptop");
+  const codex = page.locator("article.oc-object h1");
+  const name = await codex.innerText();
+  await page.getByRole("navigation", { name: "Agent 资源" }).getByRole("link", { name: "接入 Agent", exact: true }).click();
+  await expect(page).toHaveURL(/agent_view=connect/);
+  const dialog = page.getByRole("dialog", { name: "接入 Agent" });
+  await expect(dialog).toContainText("在浏览器确认");
+  await expect(codex).toHaveText(name);
+  await dialog.getByRole("button", { name: "完成" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/agent=agent-codex-laptop/);
   await page.goto("/cockpit?v=agent&agent=agent-claude-studio");
   // 归档这次会话 organizes (spec 9.11); 断开 is dangerous and closes its group.
-  await expect.poll(() => ribbonRefs(page)).toEqual(["agent/inventory", "agent/resume", "agent/archive-session", "agent/organize-sessions", "agent/rename", "agent/disconnect"]);
+  await expect.poll(() => ribbonRefs(page)).toEqual(own);
   await expect(page.getByRole("toolbar", { name: "功能区" }).locator('[data-action="agent/disconnect"]')).toHaveAttribute("data-danger", "true");
 });
 

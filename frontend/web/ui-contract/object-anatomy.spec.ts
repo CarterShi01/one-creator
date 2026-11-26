@@ -62,8 +62,9 @@ test("the four objects share one anatomy and one row response", async ({ page })
 });
 
 test("a card and its page say the state with the same dot and word", async ({ page }) => {
-  await page.goto("/cockpit?v=agent");
-  const card = page.locator(".oc-card", { hasText: "Claude Code" }).first();
+  // Agent has no wall (a person has a handful); a team member shows the same rule.
+  await page.goto("/cockpit?v=team");
+  const card = page.locator(".oc-card", { hasText: "operator" }).first();
   const word = (await card.locator(".oc-card__state").innerText()).trim();
   await expect(card.locator(".oc-card__state")).toHaveClass(/oc-status/);
   await card.click();

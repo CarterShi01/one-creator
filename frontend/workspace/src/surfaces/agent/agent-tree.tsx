@@ -56,7 +56,7 @@ export function AgentResourceTree({ agents, machines, sessions, selectedMachine,
         current: agent.agent_key === selectedAgent && !selectedSession ? "page" : undefined,
         icon: <ActionIcon name="bot" size={15} />, restorationKey: key,
         metadata: <span className="oc-tree-meta">{owned.length ? `${owned.length}` : agent.last_seen_at ? whenLabel(agent.last_seen_at) : "—"}</span>,
-        dataAttributes: { "data-agent-row": agent.agent_key },
+        dataAttributes: { "data-agent-row": agent.agent_key, ...(agent.registered === false ? { "data-registered": "false" } : {}) },
       });
       if (!open) return;
       for (const session of visibleSessions) result.push({
