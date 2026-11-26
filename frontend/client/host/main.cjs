@@ -46,6 +46,7 @@ protocol.registerSchemesAsPrivileged([{
 const iconPath = path.join(__dirname, "assets", "oc.png");
 const testMode = !app.isPackaged && process.env.OC_DESKTOP_TEST === "1";
 const prepareUninstallMode = process.argv.filter((argument) => argument === "--prepare-uninstall").length === 1;
+const startInBackground = process.argv.includes("--background");
 const data = productState(process.argv, app.getPath("home"));
 if (data.custom) app.setPath("userData", path.join(data.root, "browser-profile"));
 if (testMode && process.env.OC_DESKTOP_TEST_STATE) app.setPath("userData", process.env.OC_DESKTOP_TEST_STATE);
@@ -61,6 +62,7 @@ app.on("will-quit", () => log("lifecycle", { event: "quit" }));
 const windows = new Map();
 const windowIds = new WeakMap();
 const windowCommands = new Map();
+const pendingQuitPrompts = new Map();
 let focusedWindow = null;
 let windowState;
 let windowIdentity = null;
@@ -90,10 +92,40 @@ let updaterService;
 let notificationError = null;
 let updateResumeError = null;
 
+function loginItemStatus() {
+  if (!["win32", "darwin"].includes(process.platform)) return { enabled: false, supported: false, error: null };
+  try {
+    const options = process.platform === "win32" ? { path: process.execPath, args: ["--background"] } : undefined;
+    const value = app.getLoginItemSettings(options);
+    return { enabled: value.openAtLogin === true, supported: true, error: null };
+  } catch {
+    return { enabled: false, supported: true, error: "无法读取系统的登录启动设置。" };
+  }
+}
+
+function configureLoginItem(enabled) {
+  try {
+    app.setLoginItemSettings(process.platform === "win32"
+      ? { openAtLogin: enabled, path: process.execPath, args: ["--background"] }
+      : { openAtLogin: enabled });
+  } catch {
+    throw new Error("没有改成，请检查系统是否允许 OC 管理登录启动项。");
+  }
+  const result = loginItemStatus();
+  if (result.error || result.enabled !== enabled) throw new Error(result.error || "系统没有接受登录启动设置。");
+}
+
+function wasOpenedAtLogin() {
+  if (startInBackground) return true;
+  if (process.platform !== "darwin") return false;
+  try { return app.getLoginItemSettings().wasOpenedAtLogin === true; } catch { return false; }
+}
+
 function desktopStatus() {
   return {
     notifications: { enabled: desktopSettings?.state.notifications ?? false, supported: Notification.isSupported(), error: notificationError },
     shortcut: globalKey?.state() ?? { accelerator: "CommandOrControl+Shift+Space", registered: false, error: null },
+    autostart: loginItemStatus(),
     storageError: desktopSettings?.error ?? null,
   };
 }
@@ -670,6 +702,8 @@ async function createProductWindow(route, restored = null) {
     void windowContext.run(window, () => closeWindow(event));
   });
   window.on("closed", () => {
+    const pendingQuit = pendingQuitPrompts.get(window.id);
+    if (pendingQuit) { pendingQuitPrompts.delete(window.id); pendingQuit.finish("cancel"); }
     windows.delete(id);
     windowCommands.delete(id);
     if (focusedWindow === window) focusedWindow = null;
@@ -688,6 +722,28 @@ async function quitApplication() {
   await windowContext.run(window, () => closeWindow({ preventDefault() {} }, true));
 }
 
+function productQuitPrompt(window, prompt) {
+  if (!windowCommands.has(window.id) || window.isDestroyed()) return null;
+  const existing = pendingQuitPrompts.get(window.id);
+  if (existing) { presentForDialog(window); return existing.promise; }
+  const requestId = `quit_${Date.now().toString(36)}_${window.id}`;
+  let finish;
+  const promise = new Promise((resolve) => { finish = resolve; });
+  pendingQuitPrompts.set(window.id, { requestId, promise, finish, actions: new Set(prompt.actions.map((action) => action.id)) });
+  presentForDialog(window);
+  window.webContents.send("oc:quit-request", { requestId, ...prompt });
+  return promise;
+}
+
+function answerProductQuit(window, requestId, response) {
+  const pending = pendingQuitPrompts.get(window.id);
+  if (!pending || pending.requestId !== requestId || !pending.actions.has(response)) {
+    throw new TypeError("退出确认已经失效，请重新操作。");
+  }
+  pendingQuitPrompts.delete(window.id);
+  pending.finish(response);
+}
+
 async function closeWindow(event, all = false) {
   const window = activeWindow();
   const ask = (options) => { presentForDialog(window); return dialog.showMessageBox(window, options); };
@@ -700,22 +756,46 @@ async function closeWindow(event, all = false) {
   if (hosting.state().running) {
     // Closing the window is not a wish to stop hosting: OC stays in the tray.
     if (!all) { try { background(); } catch (error) { dialog.showErrorBox("无法转入后台", error.message); } return; }
-    const { response } = await ask({
-      type: "question", buttons: ["取消", "停止托管并退出"], defaultId: 0, cancelId: 0,
-      message: "退出 OC 会停止这台电脑的托管",
-      detail: "正在做的任务会交回 OC，之后可以由别的电脑或你自己继续。下次打开 OC 时托管会自动恢复。",
+    const productResponse = productQuitPrompt(window, {
+      title: "退出 OC 会停止这台电脑的托管",
+      body: "正在做的任务会安全交回 OC，之后可以由别的电脑或你自己继续。",
+      consequence: "这台电脑上的 Agent 会断开，托管和自动执行会停止；下次打开 OC 后托管才会恢复。",
+      actions: [{ id: "cancel", label: "取消" }, { id: "quit", label: "停止托管并退出", tone: "danger" }],
     });
-    if (response !== 1) return;
+    if (productResponse) { if (await productResponse !== "quit") return; }
+    else {
+      const { response } = await ask({
+        type: "question", buttons: ["取消", "停止托管并退出"], defaultId: 0, cancelId: 0,
+        message: "退出 OC 会停止这台电脑的托管",
+        detail: "正在做的任务会交回 OC，之后可以由别的电脑或你自己继续。下次打开 OC 时托管会自动恢复。",
+      });
+      if (response !== 1) return;
+    }
     await hosting.shutdown();
   }
   if (!lastState.mode || lastState.viewerOnly) {
     if (!all && lastState.mode && desktopSettings?.state.notifications) {
-      const { response } = await ask({
-        type: "question", buttons: ["取消", "继续接收通知", "退出 OC"], defaultId: 0, cancelId: 0,
-        message: "关闭 OC", detail: "留在后台可以继续接收需要你处理的消息，点击系统通知或使用全局快捷键可重新打开。",
+      const productResponse = productQuitPrompt(window, {
+        title: "关闭 OC",
+        body: "留在后台可以继续接收需要你处理的消息；点击系统通知或使用全局快捷键可重新打开。",
+        consequence: "完全退出后，这台电脑上的 Agent 会断开，托管和自动执行会停止；重新打开 OC 后才能继续。",
+        actions: [
+          { id: "cancel", label: "取消" },
+          { id: "background", label: "继续接收通知", tone: "primary" },
+          { id: "quit", label: "退出 OC", tone: "danger" },
+        ],
       });
-      if (response === 1) { try { background(); } catch (error) { dialog.showErrorBox("无法转入后台", error.message); } return; }
-      if (response !== 2) return;
+      let choice;
+      if (productResponse) choice = await productResponse;
+      else {
+        const { response } = await ask({
+          type: "question", buttons: ["取消", "继续接收通知", "退出 OC"], defaultId: 0, cancelId: 0,
+          message: "关闭 OC", detail: "留在后台可以继续接收需要你处理的消息，点击系统通知或使用全局快捷键可重新打开。",
+        });
+        choice = ["cancel", "background", "quit"][response] ?? "cancel";
+      }
+      if (choice === "background") { try { background(); } catch (error) { dialog.showErrorBox("无法转入后台", error.message); } return; }
+      if (choice !== "quit") return;
     }
     quitting = true;
     saveWindows();
@@ -985,7 +1065,8 @@ else {
       throw new TypeError("不支持的缓存操作。");
     });
     handle("oc:compatibility", async (event) => { authorize(event); return compatibility(); });
-    handle("oc:desktop", async (_event, value) => {
+    handle("oc:desktop", async (event, value) => {
+      authorize(event);
       if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.action !== "string"
         || Object.keys(value).some((key) => !["action", "input"].includes(key))
         || Object.keys(value).length !== (value.action === "configure" ? 2 : 1)) throw new TypeError("桌面操作无效。");
@@ -993,12 +1074,15 @@ else {
       if (value.action === "configure") {
         const input = value.input;
         if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length === 0
-          || Object.keys(input).some((key) => !["notifications", "shortcut"].includes(key))
-          || (Object.hasOwn(input, "notifications") && typeof input.notifications !== "boolean")) throw new TypeError("桌面设置无效。");
+          || Object.keys(input).some((key) => !["notifications", "shortcut", "autostart"].includes(key))
+          || (Object.hasOwn(input, "notifications") && typeof input.notifications !== "boolean")
+          || (Object.hasOwn(input, "autostart") && typeof input.autostart !== "boolean")) throw new TypeError("桌面设置无效。");
+        const saved = Object.fromEntries(Object.entries(input).filter(([key]) => key !== "autostart"));
         if (Object.hasOwn(input, "shortcut")) {
-          const result = globalKey.register(input.shortcut, () => desktopSettings.save(input));
+          const result = globalKey.register(input.shortcut, () => desktopSettings.save(saved));
           if (result.error) { desktopChanged(); throw new Error(result.error); }
-        } else desktopSettings.save(input);
+        } else if (Object.keys(saved).length) desktopSettings.save(saved);
+        if (Object.hasOwn(input, "autostart")) configureLoginItem(input.autostart);
         if (!desktopSettings.state.notifications) messageNotifications.reset();
         notificationError = null; desktopChanged(); return desktopStatus();
       }
@@ -1124,6 +1208,7 @@ else {
         windowCommands.set(window.id, commandMetadata(value.commands));
         if (window === activeWindow()) showCommandMenu(window);
       } else if (value.action === "invoke") await invokeHostCommand(value.id, window);
+      else if (value.action === "quit-response") answerProductQuit(window, value.requestId, value.response);
       else throw new TypeError("命令请求无效。");
     });
     handle("oc:window", async (_event, value) => {
@@ -1164,6 +1249,10 @@ else {
         await createProductWindow(sameAccount ? record.route ?? defaultRoute : "/cockpit", record);
       }
     } else await createProductWindow(defaultRoute);
+    if (wasOpenedAtLogin()) {
+      background();
+      for (const window of windows.values()) window.hide();
+    }
     if (restored.client) {
       void invoke("status").catch(() => {
         log("host", { event: "connection", state: "error", server: currentOrigin });

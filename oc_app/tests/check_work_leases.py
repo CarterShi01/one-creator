@@ -141,6 +141,12 @@ def _publish_evidence(work, task_id) -> None:
     work.write_context(subject, ref="acceptance.md", body="Verified.\n\nOC-ACCEPTANCE: PASS\n")
 
 
+def _publish_outcome(work, task_id, outcome: str) -> None:
+    subject = f"work://task/{task_id}"
+    work.write_context(subject, ref="findings.md", body=f"Attempt concluded as {outcome}.")
+    work.write_context(subject, ref="acceptance.md", body=f"Evidence recorded.\n\nOC-ACCEPTANCE: {outcome}\n")
+
+
 def check() -> None:
     with (tempfile.TemporaryDirectory(prefix="oc-work-leases-") as directory,
           content_fixture(directory) as content):
@@ -222,13 +228,25 @@ def check() -> None:
 
         # Progress extends the lease and is recorded on the timeline.
         clock.advance(300)
-        report = leases.report_progress(token, "Half way", percent=50)
+        report = leases.report_progress(
+            token, "Installer is starting", percent=50, expected_silence_seconds=1200,
+        )
         assert report["ok"] and report["control"]["desired"] == "continue"
         assert report["expires_at"] > claimed["lease"]["expires_at"]
+        assert report["report_by"] < report["expires_at"]
         view = leases.task_lease(first["id"])
         assert [event["kind"] for event in view["timeline"]] == ["claimed", "progress"]
         assert view["lease"]["last_progress"]["percent"] == 50
+        assert view["lease"]["last_progress"]["expected_silence_seconds"] == 1200
         assert "token" not in str(view)
+        clock.advance(1000)
+        assert leases.check_lease(token)["state"] == "active"
+        try:
+            leases.report_progress(token, "Too long", expected_silence_seconds=3601)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("an unbounded quiet window was accepted")
 
         # Submitting without evidence changes nothing.
         refused = leases.submit_task(token)
@@ -241,7 +259,9 @@ def check() -> None:
         report = leases.report_progress(token, "Noted")
         assert report["control"] == {"desired": "continue", "note": "Use the new API",
                                      "pause_reason": "", "revision": 1}
-        leases.report_progress(token, "Applied", control_revision=1)
+        assert report["control_acknowledged"] is False
+        acknowledged = leases.check_lease(token, control_revision=1)
+        assert acknowledged["control_acknowledged"] is True
         assert leases.task_lease(first["id"])["lease"]["control_delivered"] is True
         leases.control_task(first["id"], "pause", note="Hold on")
         paused = leases.report_progress(token, "Paused")["control"]
@@ -704,6 +724,23 @@ def check_recovery_and_boundaries() -> None:
         else:
             raise AssertionError("a non-owner ran the dispatch sweep")
         assert leases.sweep_unattended()["ok"] is True
+
+        # An evidenced non-pass attempt has a truthful first-class close. Partial
+        # returns the Task for another attempt; blocked keeps it off the queue.
+        evidenced = _automatic(work, "Truthful non-pass outcome")
+        partial_hold = leases.claim_task(evidenced["id"], "pi")["work"]
+        _publish_outcome(work, evidenced["id"], "PARTIAL")
+        partial = leases.submit_task(
+            partial_hold["lease"]["token"], "One criterion remains", outcome="partial",
+        )
+        assert partial["state"] == "partial" and partial["task_status"] == "ready"
+        blocked_hold = leases.claim_task(evidenced["id"], "pi")["work"]
+        _publish_outcome(work, evidenced["id"], "BLOCKED")
+        blocked = leases.submit_task(
+            blocked_hold["lease"]["token"], "External service unavailable", outcome="blocked",
+        )
+        assert blocked["state"] == "blocked" and blocked["task_status"] == "blocked"
+        assert blocked["completion"]["declared_acceptance"] == "BLOCKED"
 
         # A holder who loses project access can no longer act on the lease.
         identity.use("alice", "oc-hand-laptop")

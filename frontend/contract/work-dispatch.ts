@@ -53,6 +53,8 @@ export interface LeaseProgress {
   readonly summary: string;
   readonly at: string;
   readonly percent?: number | null;
+  /** A declared atomic step during which this Agent could not call OC. */
+  readonly expected_silence_seconds?: number | null;
 }
 
 export interface LeaseClose {

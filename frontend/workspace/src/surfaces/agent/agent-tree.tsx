@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AgentSession } from "@oc/contract/agent-records";
 import type { DispatchAgent, DispatchMachine } from "@oc/contract/work-dispatch";
-import { whenLabel } from "@/query";
+import { agentDisplayNames, whenLabel } from "@/query";
 import { AccessibleTree, type AccessibleTreeRow } from "@/ui";
 import { ActionIcon } from "@/ui/enterprise";
 
@@ -40,6 +40,7 @@ export function AgentResourceTree({ agents, machines, sessions, selectedMachine,
   const rows = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
     const result: AccessibleTreeRow[] = [];
+    const displayNames = agentDisplayNames(agents);
     const sessionMatches = (session: AgentSession) => !q || `${session.title} ${session.summary} ${session.project ?? ""}`.toLocaleLowerCase().includes(q);
     const agentMatches = (agent: DispatchAgent) => !q || `${agent.label} ${agent.agent} ${agent.machine_label ?? ""}`.toLocaleLowerCase().includes(q);
 
@@ -51,7 +52,7 @@ export function AgentResourceTree({ agents, machines, sessions, selectedMachine,
       const key = `agent:${agent.agent_key}`;
       const open = Boolean(q) || expanded.has(key) || agent.agent_key === selectedAgent;
       result.push({
-        id: key, depth, label: agent.label || agent.agent, expandable: owned.length > 0, expanded: open,
+        id: key, depth, label: displayNames.get(agent.agent_key) ?? (agent.label || agent.agent), expandable: owned.length > 0, expanded: open,
         selected: agent.agent_key === selectedAgent && !selectedSession,
         current: agent.agent_key === selectedAgent && !selectedSession ? "page" : undefined,
         icon: <ActionIcon name="bot" size={15} />, restorationKey: key,

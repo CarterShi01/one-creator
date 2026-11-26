@@ -47,6 +47,8 @@ INITIALIZE_TIMEOUT = 60.0
 SESSION_TIMEOUT = 120.0
 STOP_GRACE = 2.0
 PROBE_MAX_AGE = 300.0
+PROBE_STALE_SECONDS = 3600.0
+PROBE_DIRECTORY_PREFIX = "oc-hosting-probe-"
 #: What ``agents`` reports for one Agent kind on this computer.
 INSTALLED, READY, AUTH, VERSION_LOW, LAUNCH, MISSING = (
     "installed", "ready", "needs-auth", "version-too-low", "launch-failed", "not-installed")
@@ -157,6 +159,34 @@ def bridge_command() -> list[str]:
         except ValueError:
             pass
     return [sys.executable, "-s", "-m", "oc_hosting", "mcp-bridge"]
+
+
+def cleanup_probe_workspaces(*, root: Path | None = None, clock=time.time) -> int:
+    """Remove only old, empty probe directories left by transient Windows locks.
+
+    A live or non-empty directory is never touched. Cleanup is deliberately
+    best effort: antivirus, an Agent descendant or another OC process may still
+    own a handle, and that must not make Agent detection fail again.
+    """
+
+    folder = Path(root) if root is not None else Path(tempfile.gettempdir())
+    removed = 0
+    try:
+        candidates = tuple(folder.iterdir())
+    except OSError:
+        return 0
+    cutoff = clock() - PROBE_STALE_SECONDS
+    for candidate in candidates:
+        if not candidate.name.startswith(PROBE_DIRECTORY_PREFIX):
+            continue
+        try:
+            if candidate.is_symlink() or not candidate.is_dir() or candidate.stat().st_mtime > cutoff:
+                continue
+            candidate.rmdir()  # Empty only; never erase an Agent-created file.
+            removed += 1
+        except OSError:
+            continue
+    return removed
 
 
 # ---------------------------------------------------------------- connection
@@ -449,7 +479,7 @@ class AcpEngine:
             # session is never prompted, so nothing is spent. Close the Agent
             # before TemporaryDirectory removes its workspace: Windows refuses
             # to delete a directory still held by a child process.
-            with tempfile.TemporaryDirectory(prefix="oc-hosting-probe-",
+            with tempfile.TemporaryDirectory(prefix=PROBE_DIRECTORY_PREFIX,
                                              ignore_cleanup_errors=True) as folder:
                 try:
                     connection.call(acp.SESSION_NEW, acp.session_new_params(folder, []),
@@ -487,6 +517,7 @@ class AcpEngine:
             fresh = self._probe and self.clock() - self._probed_at < PROBE_MAX_AGE
             if fresh and not force:
                 return dict(self._probe)
+        cleanup_probe_workspaces(clock=self.clock)
         rows = catalog.hosting_agents()
         with ThreadPoolExecutor(max_workers=4) as pool:
             results = dict(zip((row["id"] for row in rows), pool.map(self._probe_safely, rows)))

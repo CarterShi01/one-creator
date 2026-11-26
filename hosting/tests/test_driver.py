@@ -19,6 +19,10 @@ from fakes import Clock, FakeEngine, FakeLeases
 
 class DriverTest(unittest.TestCase):
     def setUp(self) -> None:
+        disk = patch("oc_hosting.driver.shutil.disk_usage",
+                     return_value=SimpleNamespace(free=20 * 1024**3))
+        disk.start()
+        self.addCleanup(disk.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.folder = Path(self.tmp.name) / "demo"
         self.folder.mkdir()

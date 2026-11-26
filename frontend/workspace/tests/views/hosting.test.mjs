@@ -80,7 +80,7 @@ test("the hosting install command is built from this OC's own setup contract", a
   const paths = [];
   const reader = { get: async (path) => { paths.push(path); return contract; } };
   const setup = await hostingSetup(reader, "https://oc.example.test");
-  assert.deepEqual(paths, ["/api/setup"]);
+  assert.deepEqual(paths, ["/v1/distribution/setup"]);
   assert.equal(setup?.schema, "oc.hosting-setup/1");
   assert.equal(setup?.wake, "hosted");
   assert.equal(setup?.connect_command, "oc-hosting connect https://oc.example.test");

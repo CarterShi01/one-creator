@@ -289,12 +289,12 @@ export function instantLabel(value: string | null | undefined): string {
 }
 
 
-/** The hosting section of this OC's public setup contract, or null when it has none. */
+/** The hosting section of this OC's setup contract, via the signed-in /v1 lane. */
 export async function hostingSetup(reader: OcReader, publicOrigin: string, signal?: AbortSignal): Promise<HostingSetup | null> {
   const origin = setupOrigin(publicOrigin.replace(/\/+$/, "/"));
   if (!origin) return null;
   try {
-    return validateAgentSetup(await reader.get("/api/setup", signal), origin).hosting ?? null;
+    return validateAgentSetup(await reader.get("/v1/distribution/setup", signal), origin).hosting ?? null;
   } catch {
     return null;
   }

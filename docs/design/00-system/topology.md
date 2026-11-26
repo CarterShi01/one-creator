@@ -40,7 +40,8 @@ owns: [runtime-topology]
 | Storage | OC 数据物理路径、存储政策及备份恢复 | 外部 Agent 私有状态的完整托管 |
 | 官方服务 | 官方身份、账户与发行入口 | 用户私有实例业务数据的托管承诺 |
 
-原生运行时的业务服务单元是 `oc-app`；私有云增加 `edge`。Architecture MCP 有独立 Host，不能因为
+原生运行时的业务服务单元是 `oc-app`，并由监督器运行不对外监听的 `storage-health` 派生收据生产者；
+私有云再增加 `edge`。Architecture MCP 有独立 Host，不能因为
 OC App `/mcp` 可达就认为结构服务也已经部署或获授权；原生包没有交付完整可运行的 Architecture 服务。
 原生默认监听为 `127.0.0.1:8787`，私有云经 edge 的 443 访问；开发 Compose 的 8932/8933 是另一套显式配置，
 不是原生实例的内外端口映射。精确产物与平台条件见

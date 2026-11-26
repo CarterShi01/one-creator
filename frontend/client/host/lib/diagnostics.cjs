@@ -38,6 +38,7 @@ const AUTH_CODES = new Set([
   "keychain_unavailable", "state_mismatch", "code_missing",
 ]);
 const LINK_ACTIONS = new Set(["open", "account", "connection", "connect", "connect-chosen", "rejected"]);
+const IPC_CODES = new Set(["ipc_request_failed", "ipc_channel_closed", "ipc_request_blocked", "ipc_aborted"]);
 const ACTIONS = new Set([
   "重新读取", "重新连接", "连接设置", "继续登录", "退出登录", "确认", "取消", "保存",
   "关闭", "返回", "前往", "展开侧栏", "收起侧栏", "项目目录", "诊断", "导出诊断日志",
@@ -60,7 +61,11 @@ const SEGMENTS = new Set(("v1 health live ready me server-info project projects 
   + "agent agents resident information operations system storage status connections infrastructure "
   + "runtime instructions reviews dispatch leases lease claim renew submit control answer "
   + "knowledge reconcile reconciliation plans plan bindings binding capabilities governance "
-  + "distribution targets artifacts bootstrap changes").split(/\s+/));
+  + "distribution targets artifacts bootstrap changes setup actions add address answer append archive attention automation-run "
+  + "automation-run-output automation-runs automations comments confirm decision definition definitions deliver delivery-result "
+  + "dependencies draft draft-decision drafts event events intent list machines manifest mkdir move overview project-knowledge "
+  + "promotion promotions provider providers receipts remove request restore run run-now schedule schedules seat seen self state "
+  + "task-origin trash triage update upgrade-profiles upload write").split(/\s+/));
 
 function safePath(value) {
   if (typeof value !== "string") return undefined;
@@ -87,6 +92,9 @@ function safeContent(type, value) {
   const out = { event: value.event };
   if (RUNTIME_ACTIONS.has(value.command)) out.command = value.command;
   if (["ipc", "compatibility"].includes(value.stage)) out.stage = value.stage;
+  if (value.event === "request-failed" && value.stage === "ipc" && IPC_CODES.has(value.code)) {
+    out.code = value.code;
+  }
   if (value.event === "device-auth") {
     if (AUTH_STAGES.has(value.stage)) out.stage = value.stage;
     if (["ok", "failed"].includes(value.result)) out.result = value.result;

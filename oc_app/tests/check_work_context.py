@@ -118,6 +118,32 @@ async def check() -> None:
         passed = application.completion_decision(task_id)
         assert passed["allowed"] is True
         assert passed["policy_id"] == "oc.work.task-collaboration"
+        assert passed["outcome"] == "succeeded"
+        application.write_context(
+            task_ref, ref="acceptance.md",
+            body="One bounded criterion remains.\n\nOC-ACCEPTANCE: PARTIAL",
+        )
+        partial = application.completion_decision(task_id, outcome="partial")
+        assert partial["allowed"] is True
+        assert application.completion_decision(task_id)["allowed"] is False
+        application.write_context(
+            task_ref, ref="acceptance.md",
+            body="A real blocker remains.\n\nOC-ACCEPTANCE: BLOCKED",
+        )
+        blocked = application.completion_decision(task_id, outcome="blocked")
+        assert blocked["allowed"] is True
+        application.write_context(
+            task_ref, ref="acceptance.md",
+            body="Contradictory conclusions are invalid.\n\n"
+                 "OC-ACCEPTANCE: PASS\nOC-ACCEPTANCE: PARTIAL",
+        )
+        contradictory = application.completion_decision(task_id, outcome="succeeded")
+        assert contradictory["allowed"] is False
+        assert contradictory["acceptance_conclusion_count"] == 2
+        application.write_context(
+            task_ref, ref="acceptance.md",
+            body="Release is verified.\n\nOC-ACCEPTANCE: PASS",
+        )
         assert application.move_task(task_id, "done")["task"]["status"] == "done"
 
         for managed in ("spec.md", "brief.md", "inherited.md"):

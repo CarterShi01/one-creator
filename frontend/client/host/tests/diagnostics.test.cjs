@@ -113,7 +113,11 @@ test("IPC schema and correlation headers reject malformed input", (t) => {
   assert.throws(() => log.setEnabled("false"));
   assert.throws(() => apiRequest({ path: "/v1/me", headers: { "x-request-id": "arbitrary private text" } }));
   assert.equal(safePath("/v1/space/files/private-name?token=secret"), "/v1/space/files/:resource");
+  assert.equal(safePath("/v1/agent/overview"), "/v1/agent/overview");
   assert.equal(safeRoute("/cockpit?v=private&path=private"), "/cockpit");
+  log.append({ type: "error", content: { event: "request-failed", stage: "ipc", method: "GET",
+    path: "/v1/agent/overview", error: "Error", code: "ipc_channel_closed" } });
+  assert.equal(log.read().records.at(-1).content.code, "ipc_channel_closed");
 });
 
 test("noncanonical or corrupted timestamps cannot smuggle text through a diagnostic export", (t) => {

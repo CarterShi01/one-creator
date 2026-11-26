@@ -60,6 +60,8 @@ contextBridge.exposeInMainWorld("oc", Object.freeze({
     publish: (commands) => invokeNative("oc:commands", { action: "publish", commands }),
     observe: (callback) => listen("oc:command", callback),
     invokeHost: (id, operationId = null) => invokeNative("oc:commands", { action: "invoke", id }, operationId),
+    observeQuit: (callback) => listen("oc:quit-request", callback),
+    respondQuit: (requestId, response) => invokeNative("oc:commands", { action: "quit-response", requestId, response }),
   }),
   windows: Object.freeze({
     open: (href, operationId = null, epoch = connectionEpoch) => invokeNative("oc:window", href, operationId, epoch),

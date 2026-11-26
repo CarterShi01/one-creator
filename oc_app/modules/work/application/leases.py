@@ -35,6 +35,7 @@ from ..policies.task_lease import (
     OPEN_STATES,
     TASK_LEASE_POLICY,
     LeaseSettings,
+    MAX_EXPECTED_SILENCE_SECONDS,
     agent_id,
     claim_refusal,
     clean_text,
@@ -848,7 +849,9 @@ class WorkLeaseApplication:
         }
 
     def report_progress(self, lease: str, summary: str, *, percent: int | None = None,
-                        control_revision: int | None = None, session: dict | None = None) -> dict:
+                        control_revision: int | None = None,
+                        expected_silence_seconds: int | None = None,
+                        session: dict | None = None) -> dict:
         """Record one sentence of progress, extend the lease and return what to do next."""
 
         now = self._now()
@@ -857,6 +860,15 @@ class WorkLeaseApplication:
         progress = {"summary": text, "at": now}
         if percent is not None:
             progress["percent"] = max(0, min(int(percent), 100))
+        silence = 0
+        if expected_silence_seconds is not None:
+            silence = int(expected_silence_seconds)
+            if silence < self.settings.report_every_seconds or silence > MAX_EXPECTED_SILENCE_SECONDS:
+                raise ValueError(
+                    f"expected_silence_seconds must be between {self.settings.report_every_seconds} "
+                    f"and {MAX_EXPECTED_SILENCE_SECONDS}"
+                )
+            progress["expected_silence_seconds"] = silence
         saved, acked = None, False
         # A person may steer or answer at the same instant; the report is the
         # holder's heartbeat, so it re-reads and applies again rather than fail.
@@ -867,7 +879,9 @@ class WorkLeaseApplication:
             held, _session_changed = self._with_hosted_session(held, session, now=now)
             updated = {**held, "last_progress": progress, "updated_at": now}
             if held["state"] == "active":
-                updated["expires_at"] = later(now, self.settings.ttl_seconds)
+                extension = max(self.settings.ttl_seconds,
+                                silence + self.settings.report_every_seconds)
+                updated["expires_at"] = later(now, extension)
             answer = held.get("answer")
             if answer and not answer.get("delivered"):
                 # This response carries the answer to the holder.
@@ -887,7 +901,8 @@ class WorkLeaseApplication:
         if saved is None:
             raise LeaseConflict("the lease is changing; report again")
         self._event(saved, "progress", text, detail={
-            key: value for key, value in progress.items() if key == "percent"
+            key: value for key, value in progress.items()
+            if key in {"percent", "expected_silence_seconds"}
         }, at=now)
         if acked:
             self._event(saved, "control_acked", "The Agent received the latest instruction",
@@ -901,10 +916,17 @@ class WorkLeaseApplication:
             "ok": True, "state": saved["state"], "lease_id": saved["lease_id"],
             "expires_at": saved["expires_at"],
             "report_every_seconds": self.settings.report_every_seconds,
-            "control": control, "answer": saved.get("answer"),
+            "report_by": later(now, silence or self.settings.report_every_seconds),
+            "control": control,
+            "control_acknowledged": (
+                int(saved.get("acked_control_revision") or 0)
+                >= int(saved.get("control_revision") or 0)
+            ),
+            "answer": saved.get("answer"),
         }
 
-    def check_lease(self, lease: str, *, session: dict | None = None) -> dict:
+    def check_lease(self, lease: str, *, control_revision: int | None = None,
+                    session: dict | None = None) -> dict:
         """Read what the person wants now and keep a live hold alive; no timeline entry.
 
         A hosting computer calls this every few seconds while its Agent works, so a stop
@@ -920,17 +942,28 @@ class WorkLeaseApplication:
         renew = (held["state"] == "active"
                 and seconds_between(now, held["expires_at"])
                 < self.settings.ttl_seconds - self.settings.report_every_seconds)
-        if session_changed or renew:
+        acked = False
+        ack_saved = False
+        confirmed = int(held.get("acked_control_revision") or 0)
+        if control_revision is not None:
+            confirmed = min(int(control_revision), int(held.get("control_revision") or 0))
+            acked = confirmed > int(held.get("acked_control_revision") or 0)
+        if session_changed or renew or acked:
             try:
                 saved = self._save_lease(
                     {**held,
                      **({"expires_at": later(now, self.settings.ttl_seconds)} if renew else {}),
+                     **({"acked_control_revision": confirmed} if acked else {}),
                      "updated_at": now},
                     expected_revision=int(held["revision"]),
                     change="session" if session_changed else None,
                 )
+                ack_saved = acked
             except LeaseConflict:
                 saved = self.repository.get(held["lease_id"]) or held
+        if ack_saved and int(saved.get("acked_control_revision") or 0) >= confirmed:
+            self._event(saved, "control_acked", "The Agent received the latest instruction",
+                        detail={"control_revision": confirmed}, at=now)
         holder = saved.get("holder") or {}
         if holder.get("agent"):
             try:
@@ -947,6 +980,10 @@ class WorkLeaseApplication:
         return {
             "ok": True, "state": saved["state"], "lease_id": saved["lease_id"],
             "expires_at": saved["expires_at"], "control": control,
+            "control_acknowledged": (
+                int(saved.get("acked_control_revision") or 0)
+                >= int(saved.get("control_revision") or 0)
+            ),
             "answer_pending": bool(answer) and not answer.get("delivered"),
             "question": saved.get("question") if saved["state"] == "waiting_human" else None,
             "task_status": task.get("status"),
@@ -1007,8 +1044,8 @@ class WorkLeaseApplication:
             "control": control_view(saved),
         }
 
-    def submit_task(self, lease: str, summary: str = "") -> dict:
-        """Finish the Task when its published evidence passes the completion gate."""
+    def submit_task(self, lease: str, summary: str = "", outcome: str = "succeeded") -> dict:
+        """Close one evidenced attempt as succeeded, partial or blocked."""
 
         now = self._now()
         self._expire_due(now=now)
@@ -1022,7 +1059,8 @@ class WorkLeaseApplication:
             return {"ok": False, "ended": False, "state": held["state"],
                     "reason": "the lease is paused", "control": control_view(held)}
         project, task_id = held["project"], str(held["task_id"])
-        decision = self.work.completion_decision(task_id)
+        selected = str(outcome or "").strip().lower()
+        decision = self.work.completion_decision(task_id, outcome=selected)
         if not decision.get("allowed"):
             missing = list(decision.get("missing") or ())
             self._event(held, "rejected", "Submission lacks completion evidence",
@@ -1031,6 +1069,26 @@ class WorkLeaseApplication:
                     "reason": "completion evidence is incomplete", "missing": missing,
                     "completion": decision, "control": control_view(held)}
         task = self.work.get_task(task_id)
+        if selected != "succeeded":
+            blocked = selected == "blocked"
+            closed = self._finish(
+                held, "released", reason=f"submitted_{selected}",
+                detail=clean_text(summary, 500), blocked=blocked, now=now,
+            )
+            self._event(
+                closed, "submitted", clean_text(summary, 500) or f"Task {selected}",
+                detail={"outcome": selected, "completion": decision}, at=now,
+            )
+            self._attend("resolve_waiting", closed, at=now)
+            if blocked:
+                self._attend("blocked", closed, reason="submitted", at=now)
+            self._refresh_attention(project, now=now)
+            self._record("lease-submitted", closed, outcome=selected)
+            current = self.work.get_task(task_id)
+            return {
+                "ok": True, "ended": True, "state": selected, "outcome": selected,
+                "task_status": (current or {}).get("status"), "completion": decision,
+            }
         try:
             done = self.work.complete_leased_task(
                 task_id, expected_revision=str(task.get("revision")),
@@ -1063,7 +1121,7 @@ class WorkLeaseApplication:
             row.get("ref") for row in self._claimable(project)
             if task_id in {str(value) for value in row.get("dependencies") or ()}
         ]
-        return {"ok": True, "ended": True, "state": "succeeded",
+        return {"ok": True, "ended": True, "state": "succeeded", "outcome": "succeeded",
                 "task": done["task"], "completion": done.get("completion"),
                 "unblocked": unblocked}
 

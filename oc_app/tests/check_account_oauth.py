@@ -88,6 +88,13 @@ def main() -> int:
         assert principal.client_id == client["client_id"]
         assert principal.scopes == frozenset({"oc:mcp"})
         assert principal.claims["credential_kind"] == "oauth_mcp"
+        assert principal.claims["hand"] == "Desktop Agent"
+        assert not principal.claims["hand"].startswith("oauth-")
+        assert oauth.rename_client(
+            client["client_id"], owner="alice", name="Writing Agent"
+        )["ok"]
+        renamed = credentials.verify(tokens["access_token"], expected_resource=RESOURCE)
+        assert renamed and renamed.claims["hand"] == "Writing Agent"
         assert credentials.verify(tokens["access_token"], expected_resource=RESOURCE + "/other") is None
         persisted = json.dumps({
             "credentials": store.rows("oc_account_credential"),

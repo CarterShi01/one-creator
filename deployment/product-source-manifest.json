@@ -25,6 +25,7 @@
   },
   "services": [
     "oc-app",
+    "storage-health",
     "edge"
   ],
   "required_roots": {
@@ -163,6 +164,8 @@
         "storage/*.py",
         "storage/adapters/**/*.py",
         "storage/providers/local/**/*.py",
+        "storage/storage-ops/doctor.py",
+        "storage/storage-ops/refresh_health.py",
         "substrate/**/*.py",
         "distribution/__init__.py",
         "distribution/bundle/**/*.py",

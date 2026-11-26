@@ -18,15 +18,17 @@ class TaskPublication(PostProcess):
                 "when needed. Write concise, durable findings: "
                 "outcomes, decisions, changed refs, evidence links, blockers, and unexpected "
                 "discoveries that a person or direct dependent Task can use. Record evidence "
-                "against every brief acceptance criterion in acceptance.md. Add the exact "
-                "standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually "
-                "passed. During automatic execution, judge those criteria from the requested "
+                "against every brief acceptance criterion in acceptance.md. End it with exactly "
+                "one standalone conclusion: `OC-ACCEPTANCE: PASS` only after every criterion "
+                "passed, `OC-ACCEPTANCE: PARTIAL` when bounded evidence remains incomplete, or "
+                "`OC-ACCEPTANCE: BLOCKED` when a genuine deliverable blocker remains. During "
+                "automatic execution, judge those criteria from the requested "
                 "deliverable and observable evidence, not from the Task's lifecycle status: "
                 "Work moves an automatic Task to done when its holder submits. Do not call "
                 "move-task, and do not withhold the PASS line merely because the Task is not "
-                "done yet or a direct lifecycle mutation is refused. Partial evidence, an "
-                "out-of-workspace workaround, or a genuine deliverable blocker must not include "
-                "that line. Report the actual publication state before finishing."
+                "done yet or a direct lifecycle mutation is refused. Submit with the matching "
+                "succeeded, partial or blocked outcome; never label partial or blocked evidence "
+                "PASS. Report the actual publication state before finishing."
             ),
         )
 

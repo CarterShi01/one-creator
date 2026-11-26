@@ -155,10 +155,10 @@ test("a sentence's blanks are marked for the person to fill in", () => {
 
 test("parameterized Agent actions preview blanks and copy complete values", () => {
   const scan = agent("agent/organize-sessions", "agent", "organize", 10, {
-    sentence: "请扫描{target}会话。项目：{project}，时间：{period}。",
+    sentence: "请扫描 {target} 会话。项目：{project}，时间：{period}。",
   });
   const selected = { kind: "agent", id: "agent_1", title: "Codex" };
-  assert.equal(ribbonSentence(scan, selected), "请扫描Codex（agent_1）会话。项目：＿，时间：＿。");
+  assert.equal(ribbonSentence(scan, selected), "请扫描 Codex（agent_1） 会话。项目：＿，时间：＿。");
   assert.equal(ribbonSentence(scan, selected, undefined, { project: "oc", period: "最近 30 天" }),
-    "请扫描Codex（agent_1）会话。项目：oc，时间：最近 30 天。");
+    "请扫描 Codex（agent_1） 会话。项目：oc，时间：最近 30 天。");
 });

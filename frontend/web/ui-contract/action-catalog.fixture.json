@@ -59,7 +59,7 @@
    "module": "agent",
    "name": "organize-sessions",
    "title": "扫描 Session",
-   "sentence": "请用 OC 的 agent/organize-sessions 扫描{target}会话。项目：{project}，时间：{period}；只列清单。",
+   "sentence": "请用 OC 的 agent/organize-sessions 扫描 {target} 会话。项目：{project}，时间：{period}；只列清单。",
    "target": "agent",
    "kind": "agent",
    "group": "organize",

@@ -73,6 +73,12 @@ function GeneralSettings() {
     } finally { setBusy(false); }
   };
   return <section className="oc-app-settings" aria-label="通用">
+    <Row title="登录时启动" hint="登录这台电脑后在后台启动 OC，继续接收通知；托管是否自动恢复仍由托管设置单独决定。">
+      <label className="oc-app-settings__check"><input type="checkbox" checked={status.autostart.enabled} disabled={busy || !status.autostart.supported}
+        onChange={(event) => { const autostart = event.target.checked; void act(() => desktop.configure({ autostart })); }} />登录后自动启动 OC</label>
+      {!status.autostart.supported ? <p role="status">这台电脑的系统暂不支持由 OC 管理登录启动。</p> : null}
+      {status.autostart.error ? <p role="alert">{status.autostart.error}</p> : null}
+    </Row>
     <Row title="系统通知" hint="OC 不在前台时，提示需要你处理的消息；不显示正文，点击直达那条消息。">
       <label className="oc-app-settings__check"><input type="checkbox" checked={status.notifications.enabled} disabled={busy || !status.notifications.supported}
         onChange={(event) => { const enabled = event.target.checked; void act(() => desktop.configure({ notifications: enabled })); }} />启用系统通知</label>

@@ -84,6 +84,23 @@ def _live(row: dict) -> bool:
     return not row.get("revoked") and not _expired(row, _now())
 
 
+def _oauth_display_label(row: dict) -> str:
+    """Return the person's product-facing name for an OAuth Agent.
+
+    OAuth credential labels are deliberately random revocation handles.  They
+    must never become an Agent, Session, lease, or diagnostic label.  Resolve
+    the live registered-client name at verification time so a person's rename
+    also takes effect without rotating credentials.
+    """
+
+    client_id = str(row.get("oauth_client_id") or "")
+    client = next((candidate for candidate in current().rows("oc_account_oauth_client")
+                   if candidate.get("client_id") == client_id), {})
+    label = " ".join(str(client.get("display_name")
+                         or client.get("client_name") or "").split())
+    return label[:80] or "MCP Agent"
+
+
 def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
           ttl_seconds: int | None = None, projects: list[str] | tuple[str, ...] | None = None,
           machine_ref: str | None = None, oauth_client_id: str | None = None,
@@ -213,9 +230,11 @@ def _verify(token: str, *, expected_resource: str | None = None) -> tuple[Princi
     # human business routes; bootstrap credentials remain capability-free.
     client_id = (str(row.get("oauth_client_id")) if kind == "oauth_mcp"
                  else f"oc-{kind}-{row.get('label')}")
+    display_label = (_oauth_display_label(row) if kind == "oauth_mcp"
+                     else str(row.get("label") or ""))
     return Principal(subject=owner, client_id=client_id,
                      scopes=frozenset(scopes), claims={"credential_kind": kind,
-                     "hand": row.get("label"), "engine": row.get("engine"), "roles": (kind,),
+                     "hand": display_label, "engine": row.get("engine"), "roles": (kind,),
                      "account_epoch": int(account.get("session_epoch", 1))}), row
 
 

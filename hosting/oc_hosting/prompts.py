@@ -14,8 +14,8 @@ You are running unattended: nobody is watching this terminal.
 - Use OC through the MCP connection named `oc`: open the `work/claim` role to work with your lease; publish your conclusion and acceptance evidence through the execution role named in the Task.
 - Never wait in the terminal for a person. When a person has to decide something, call `work/claim/ask-human`, then call `report-progress` every few minutes to see whether there is an answer.
 - After each stage, write one sentence with `report-progress`. Its answer carries what the person wants now (continue / pause / wait / stop); follow it.
-- When everything is done: publish the conclusion and acceptance evidence first, then call `submit-task`. If `submit-task` says evidence is missing, add it and submit again.
-- If you really cannot go on, call `release-task` and say why.
+- When the attempt is done: publish findings and an exact PASS, PARTIAL or BLOCKED acceptance conclusion, then call `submit-task` with the matching `succeeded`, `partial` or `blocked` outcome. If evidence is missing, add it and submit again.
+- Use `release-task` only when you cannot form an evidenced result; say why.
 - Work on this one Task only; do not change files unrelated to it."""
 
 

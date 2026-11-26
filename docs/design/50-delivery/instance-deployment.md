@@ -2,9 +2,9 @@
 doc: design
 title: "ContextOctopus 实例部署"
 status: current
-summary: "原生实例以独立数据根运行 oc-app；Linux 公网放置增加 HTTPS edge 与 systemd；身份认领、更新和备份保持明确边界。"
+summary: "原生实例以独立数据根运行 oc-app 与 Storage 健康收据生产者；Linux 公网放置增加 HTTPS edge 与 systemd；身份认领、更新和备份保持明确边界。"
 canon_ref: delivery
-last_reconciled: "2026-11-20"
+last_reconciled: "2026-11-26"
 owns: [instance-deployment]
 acceptance_questions:
   - "本机与 Linux 公网实例实际运行哪些进程和端口？"
@@ -24,7 +24,9 @@ acceptance_questions:
 
 本机桌面调用 `deployment.native` 建立/启动原生实例，不要求 Docker 或 WSL。
 原生 runtime 携带 Python 3.12、锁定依赖、受保护业务库和 Web；
-只有 `oc-app` 服务进程，默认回环 `127.0.0.1:8787`，内容为 local、业务状态为 SQLite。
+监督器运行 `oc-app` 与不监听端口的 `storage-health` 收据生产者；`oc-app` 默认回环
+`127.0.0.1:8787`，内容为 local、业务状态为 SQLite。`storage-health` 启动后立即巡检，
+之后每 15 分钟原子更新安全收据；请求线程只读收据，不执行 Git/SQLite/备份探针。
 端口在初始化时固定，MCP issuer 和登录回调使用同一稳定 origin。
 
 Linux 公网实例复用相同业务 runtime，额外运行 Caddy edge，对外 HTTPS:443，

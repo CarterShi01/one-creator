@@ -9,6 +9,7 @@ test.beforeEach(async ({ page }) => {
     let value: DesktopStatus = {
       notifications: { enabled: true, supported: true, error: null },
       shortcut: { accelerator: "Control+Shift+Space", registered: true, error: null },
+      autostart: { enabled: false, supported: true, error: null },
       storageError: null,
     };
     const listeners = new Set<(value: DesktopStatus) => void>();
@@ -37,7 +38,8 @@ test.beforeEach(async ({ page }) => {
               emit(); throw new Error("Shortcut conflict");
             }
             value = { ...value, notifications: { ...value.notifications, enabled: input.notifications ?? value.notifications.enabled },
-              shortcut: { accelerator: input.shortcut ?? value.shortcut.accelerator, registered: true, error: null } };
+              shortcut: { accelerator: input.shortcut ?? value.shortcut.accelerator, registered: true, error: null },
+              autostart: { ...value.autostart, enabled: input.autostart ?? value.autostart.enabled } };
             return emit();
           },
           notify: async () => ({ shown: true }),
@@ -55,6 +57,9 @@ test("应用设置 › 通用 uses the sealed bridge, exposes a shortcut conflic
   await expect(page).toHaveURL(/v=settings/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: "启用系统通知" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "登录后自动启动 OC" })).not.toBeChecked();
+  await page.getByRole("checkbox", { name: "登录后自动启动 OC" }).check();
+  await expect(page.getByRole("checkbox", { name: "登录后自动启动 OC" })).toBeChecked();
   await page.getByRole("checkbox", { name: "启用系统通知" }).uncheck();
   await expect(page.getByRole("checkbox", { name: "启用系统通知" })).not.toBeChecked();
   await page.getByRole("textbox", { name: "唤起快捷键" }).fill("Ctrl+Alt+O");

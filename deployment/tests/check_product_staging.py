@@ -74,6 +74,7 @@ def main():
             if name.endswith((".py", ".pyi")):
                 compile((destination / name).read_bytes(), name, "exec")
         for name in ["storage/adapters/filesystem.py", "storage/files.py",
+                     "storage/storage-ops/doctor.py", "storage/storage-ops/refresh_health.py",
                      "oc_app/bootstrap/owner_import.py",
                      "oc_app/modules/team/adapters/migration.py",
                      "oc_app/modules/project/context_genres.yaml", "hands/adapters/agents.json",

@@ -217,6 +217,15 @@ function base64Bytes(value: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+/** A bounded diagnosis for Electron transport failures; exception text never enters logs. */
+function ipcFailureCode(error: unknown): string {
+  const text = error instanceof Error ? `${error.name} ${error.message}`.toLocaleLowerCase() : "";
+  if (text.includes("abort")) return "ipc_aborted";
+  if (text.includes("destroyed") || text.includes("disposed") || text.includes("channel closed")) return "ipc_channel_closed";
+  if (text.includes("only allows") || text.includes("只允许") || text.includes("blocked")) return "ipc_request_blocked";
+  return "ipc_request_failed";
+}
+
 /** A `fetch` that sends `/v1` data requests through the main process. */
 export function nativeFetch(host: NativeHost): typeof globalThis.fetch {
   return async (input, init = {}) => {
@@ -239,7 +248,8 @@ export function nativeFetch(host: NativeHost): typeof globalThis.fetch {
       ...(typeof init.body === "string" ? { body: init.body } : {}),
     }); } catch (error) {
       recordDiagnostic("error", { event: "request-failed", stage: "ipc", durationMs: Math.round(performance.now() - started),
-        method: init.method ?? "GET", path: url.pathname, error: error instanceof Error ? error.name : "Error" }, operationId);
+        method: init.method ?? "GET", path: url.pathname, error: error instanceof Error ? error.name : "Error",
+        code: ipcFailureCode(error) }, operationId);
       throw error;
     }
     recordDiagnostic("host", { event: "request", stage: "ipc", durationMs: Math.round(performance.now() - started),

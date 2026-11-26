@@ -1,4 +1,7 @@
-class WorkConflictError(RuntimeError):
+from oc_app.kernel.failures import RevisionConflict
+
+
+class WorkConflictError(RevisionConflict):
     """A caller attempted to mutate a stale Task revision."""
 
 

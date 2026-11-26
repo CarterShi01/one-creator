@@ -12,6 +12,7 @@ import { WorkspaceCommandPalette } from "../chrome/WorkspaceCommandPalette";
 import { currentCacheIdentity } from "../../query/persistence";
 import { useWorkspaceHistory } from "./history";
 import { WorkspaceShellPlaceholder } from "./WorkspacePlaceholder";
+import { NativeQuitDialog } from "../chrome/NativeQuitDialog";
 import { peekRequestEpoch } from "../../platform/request-context";
 
 export interface WorkspaceShellProps {
@@ -30,7 +31,7 @@ function ApplicationShell({ shell: Shell, principal, onLogout, scope }: {
   useNavigationCommands(controller.branches);
   useWorkspaceHistory(scope);
   const palette = useCommandPaletteOpen();
-  return <><Shell principal={principal} onLogout={onLogout} controller={controller} />{palette ? <WorkspaceCommandPalette /> : null}</>;
+  return <><Shell principal={principal} onLogout={onLogout} controller={controller} />{palette ? <WorkspaceCommandPalette /> : null}<NativeQuitDialog /></>;
 }
 
 export function AdmissionGate() {

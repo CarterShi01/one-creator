@@ -20,6 +20,10 @@ superseded_by: null
 > 2026-11-10 创始人确认：Omnigent 与 Prefect 一起删除，删除前打标签
 > `pre-omnigent-prefect-removal-2026-11-10`。ADR 0122、0126 由本 ADR 取代，ADR 0150 中运行时进程清单
 > 按本 ADR 收窄。测试部署机上的验证实验尚未进行，见「落地与门禁」。
+>
+> 2026-11-26 修订：原生监督器增加 `storage-health` 本地派生收据生产者。它不监听端口、不领取 Task、
+> 不运行自动化或工作流，只把 Storage Doctor 的有界结果异步写成 Cockpit 可读收据；本 ADR 删除
+> Omnigent/Prefect/automation 执行面的决定不变。
 
 ## 决策
 
@@ -57,7 +61,8 @@ Omnigent 的 provider、Host、受管会话、执行现场工作台、为其存�
 `oc connect` 与 `oc enroll --managed`、原生运行时里的 `omnigent-server` 进程及其依赖环境全部删除，
 不保留可选包。Prefect 服务、`work-automation` 进程、`automation/` 包与运行中心一并删除。
 
-- 原生运行时只剩 `oc-app`，私有云再加 HTTPS `edge`；只占 443。
+- 原生运行时只保留 `oc-app` 与不监听端口的 `storage-health` 派生收据生产者，私有云再加 HTTPS
+  `edge`；公网只占 443。
 - 旧实例照常启动：旧版 placement 读入时丢弃工作台端口与域名，只在地址变化时按新格式改写；
   退役的密钥留在密钥文件里但不再交给任何进程；`data/omnigent`、`data/prefect` 不再创建，也不删除。
 - 旧的任务与会话绑定、尝试记录等表保留在库里，不迁移、不删除。删表要另经创始人确认。

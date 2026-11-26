@@ -138,8 +138,27 @@ def build_services(
         },
     )
 
+    # Storage Health is a safe asynchronous receipt.  The cockpit reads that
+    # receipt and must never run an integrity/backup probe on a request thread.
+    # Keep its producer in the same supervised product lifecycle as OC App so
+    # every installed Instance has a current receipt without host cron.
+    storage_health = ServiceSpec(
+        name="storage-health",
+        argv=(str(bundle.python), str(core_cwd / "storage" / "storage-ops" / "refresh_health.py"),
+              "--storage-root", str(storage), "--watch-seconds", "900"),
+        cwd=core_cwd,
+        health_url=None,
+        depends_on=("oc-app",),
+        environment={
+            **_host_environment(data / "oc"),
+            **bundle.core_environment(),
+            "OC_STORAGE_ROOT": str(storage),
+            "PYTHONUNBUFFERED": "1",
+        },
+    )
+
     if not placement.public:
-        return (oc_app,)
+        return (oc_app, storage_health)
     edge = ServiceSpec(
         name="edge",
         argv=(str(bundle.edge_binary), "run", "--adapter", "caddyfile",
@@ -153,7 +172,7 @@ def build_services(
             "XDG_CONFIG_HOME": str(data / "edge"),
         },
     )
-    return (oc_app, edge)
+    return (oc_app, storage_health, edge)
 
 
 def edge_config_path(root: Path) -> Path:

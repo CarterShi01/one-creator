@@ -365,7 +365,7 @@ class ProductBoundaryTests(unittest.TestCase):
 
     def test_runtime_contract_binds_services_selection_and_pins(self):
         self.assertEqual(set(check_contract(ROOT)["services"]),
-                         {"oc-app", "edge"})
+                         {"oc-app", "storage-health", "edge"})
         import shutil
         shutil.copytree(ROOT / "deployment/native", self.root / "deployment/native")
         builder = self.root / "deployment/native/build_bundle.py"

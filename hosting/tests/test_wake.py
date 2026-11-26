@@ -7,6 +7,8 @@ import threading
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from oc_hosting.config import Config
 from oc_hosting.driver import FALLBACK_CLAIM, OC_UNREACHABLE, Driver
@@ -51,6 +53,10 @@ READY = ["event: ready", 'data: {"sequence":0}', ""]
 
 class DriverFixture(unittest.TestCase):
     def setUp(self) -> None:
+        disk = patch("oc_hosting.driver.shutil.disk_usage",
+                     return_value=SimpleNamespace(free=20 * 1024**3))
+        disk.start()
+        self.addCleanup(disk.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         folder = Path(self.tmp.name) / "demo"

@@ -55,6 +55,7 @@ function AgentRows({ state, bridge, working, act }: {
     <div className="oc-hosting__foot"><small>至少要有一个就绪。</small>
       <button type="button" disabled={working !== null} onClick={() => { void act("detect", () => bridge.detectAgents()); }}>
         {working === "detect" ? "正在检查…" : "重新检查"}</button></div>
+    <small>这里只列支持本机托管协议的 Agent。OpenCode 支持托管；OpenClaw 是另一款产品，目前只支持在「接入 Agent」中连接 OC。</small>
   </div>;
 }
 

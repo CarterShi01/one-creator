@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   actionsQueries, activityFromAgentChanges, activityFromHistory, activityPath, agentKnowledgeApi, changeNotices,
   filterActivity, filterReview, hubQueries, markReceipts, operationsApi, probeQueries, queryKeys, reviewFromAttention,
-  reviewFromDrafts, reviewFromSessions, ribbonActions, spaceFilesApi, useAfterFirstPaint,
+  reviewFromDrafts, reviewFromSessions, ribbonActions, spaceFilesApi, useAfterFirstPaint, fallbackPoll,
 } from "@/query";
 import type { ActionTarget, ActivityEntry, ResourceModule, ReviewItem } from "@/query";
 import type { OcAction } from "@oc/contract/actions";
@@ -40,6 +40,7 @@ export function useReview(module: ResourceModule, target?: ActionTarget, ready =
   const attention = useQuery({ ...hubQueries.attention(), enabled: ready && shellReady });
   const sessions = useQuery({
     queryKey: queryKeys.agent.sessions(""), enabled: ready && module === "agent", staleTime: 10_000, retry: false,
+    refetchInterval: fallbackPoll(15_000),
     queryFn: ({ signal }) => agentKnowledgeApi.sessions("", signal, 200),
   });
   const drafts = useQuery({

@@ -5,7 +5,7 @@ import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { AgentSession } from "@oc/contract/agent-records";
 import type { DispatchAgent } from "@oc/contract/work-dispatch";
 import {
-  agentApi, agentFacts, agentKnowledgeApi, agentKnowledgeQueries, agentOnline, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, rankAgents,
+  agentApi, agentDisplayNames, agentFacts, agentKindLabel, agentKindNames, agentKnowledgeApi, agentKnowledgeQueries, agentOnline, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, rankAgents,
   recommendedConnect, sessionCounts, sessionFacts, sessionStatusTone, useAfterPrimary, whenLabel,
 } from "@/query";
 import type { ActionTarget, AgentConnectCommand, AgentSetupState, AllowedAccess } from "@/query";
@@ -61,13 +61,7 @@ function takesWork(agent: DispatchAgent): string {
 /** Directory id → the name every page shows (agent-setup/4). */
 function useKindNames(): ReadonlyMap<string, string> {
   const setup = useQuery(agentQueries.setupInstruction());
-  return new Map((setup.data?.directory ?? []).map((row) => [row.id, row.name] as const));
-}
-
-/** The Agent's kind by its directory name; a kind OC does not know reads 其他 Agent. */
-function kindLabel(agent: DispatchAgent, names: ReadonlyMap<string, string>): string {
-  const kind = agent.agent && agent.agent !== "unknown" ? agent.agent : "";
-  return (kind && names.get(kind)) || (kind && !unregistered(agent) ? kind : "其他 Agent");
+  return agentKindNames(setup.data?.directory ?? []);
 }
 
 // ---- 接入 Agent (spec 8) -------------------------------------------------------------
@@ -288,8 +282,9 @@ function SelfDescription({ clientId }: { readonly clientId: string }) {
   </dl>;
 }
 
-function AgentObject({ agent, sessions, lastScanAt, pending, selectedSessions, onToggleSession, onSelectAll, onNavigate }: {
+function AgentObject({ agent, displayName, sessions, lastScanAt, pending, selectedSessions, onToggleSession, onSelectAll, onNavigate }: {
   readonly agent: DispatchAgent; readonly sessions: readonly AgentSession[]; readonly pending: boolean;
+  readonly displayName: string;
   readonly lastScanAt: string | null; readonly selectedSessions: ReadonlySet<string>;
   readonly onToggleSession: (ref: string, checked: boolean) => void; readonly onSelectAll: (checked: boolean) => void;
   readonly onNavigate: (href: string) => void;
@@ -306,11 +301,11 @@ function AgentObject({ agent, sessions, lastScanAt, pending, selectedSessions, o
   return <article className="oc-object oc-agent-object" aria-labelledby="agent-object-title">
     <header className="oc-object__head">
       <div className="oc-object__title">
-        <h1 id="agent-object-title" tabIndex={-1} data-restoration-key="surface-title">{agent.label || agent.agent}</h1>
+        <h1 id="agent-object-title" tabIndex={-1} data-restoration-key="surface-title">{displayName}</h1>
         <span className="oc-status" data-tone={agentState(agent).tone ? "idle" : "ok"}>{agentState(agent).label}</span>
       </div>
       <dl className="oc-object__facts oc-agent-facts">
-        <div><dt>种类</dt><dd>{kindLabel(agent, names)}</dd></div>
+        <div><dt>种类</dt><dd>{agentKindLabel(agent, names)}</dd></div>
         <div><dt>所在电脑</dt><dd>{agent.machine_label ?? agent.machine ?? "—"}</dd></div>
         <div><dt>最近调用</dt><dd>{idleLabel(agent)}</dd></div>
         <div><dt>领任务</dt><dd>{takesWork(agent)}</dd></div>
@@ -376,6 +371,7 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     queryFn: ({ signal }) => agentKnowledgeApi.sessions("", signal, 200),
   });
   const agents = useMemo(() => dispatch.data?.agents ?? [], [dispatch.data?.agents]);
+  const displayNames = useMemo(() => agentDisplayNames(agents), [agents]);
   const machines = dispatch.data?.machines ?? [];
   const all = useMemo(() => sessions.data?.sessions ?? [], [sessions.data?.sessions]);
   // There is no wall of Agents: a person has a handful, so the page opens on one of them,
@@ -515,7 +511,7 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
     : selectedSession ? <SessionObject session={selectedSession} agent={selectedAgent} onNavigate={onNavigate} />
     : selectedMachine ? <MachineObject machine={selectedMachine} agents={agents} onNavigate={onNavigate} />
     : !agentKey && !machineKey ? null
-    : selectedAgent ? <AgentObject agent={selectedAgent} sessions={selectedAgentSessions}
+    : selectedAgent ? <AgentObject agent={selectedAgent} displayName={displayNames.get(selectedAgent.agent_key) ?? (selectedAgent.label || selectedAgent.agent)} sessions={selectedAgentSessions}
       lastScanAt={agentSessions.data?.last_scan_at ?? null} pending={agentSessions.isPending || sessions.isPending}
       selectedSessions={selectedSessionRefs}
       onToggleSession={(ref, checked) => setSelectedSessionRefs((current) => {

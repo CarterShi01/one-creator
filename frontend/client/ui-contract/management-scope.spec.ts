@@ -58,8 +58,8 @@ async function nativeHost(page: Page, { mode, phase = "ready", update = "idle" }
           onChange: (listener: (value: typeof updateState) => void) => { updateListeners.add(listener); return () => updateListeners.delete(listener); },
         },
         desktop: {
-          state: async () => ({ notifications: { enabled: true, supported: true, error: null }, shortcut: { accelerator: "Control+Shift+Space", registered: true, error: null }, storageError: null }),
-          configure: async () => ({ notifications: { enabled: true, supported: true, error: null }, shortcut: { accelerator: "Control+Shift+Space", registered: true, error: null }, storageError: null }),
+          state: async () => ({ notifications: { enabled: true, supported: true, error: null }, shortcut: { accelerator: "Control+Shift+Space", registered: true, error: null }, autostart: { enabled: false, supported: true, error: null }, storageError: null }),
+          configure: async () => ({ notifications: { enabled: true, supported: true, error: null }, shortcut: { accelerator: "Control+Shift+Space", registered: true, error: null }, autostart: { enabled: false, supported: true, error: null }, storageError: null }),
           notify: async () => ({ shown: true }),
           observe: () => () => {},
         },

@@ -123,13 +123,13 @@ class TaskContextApplication:
             ],
         }
 
-    def completion(self, task_id: str) -> dict:
+    def completion(self, task_id: str, outcome: str = "succeeded") -> dict:
         task = self.get_task(task_id)
         try:
             view = self.view(task, byte_budget=262_144)
         except (FileNotFoundError, RuntimeError, ValueError):
             view = {"context_ref": task["context_ref"], "documents": []}
-        return {"task_ref": task["ref"], **decide_completion(view)}
+        return {"task_ref": task["ref"], **decide_completion(view, outcome=outcome)}
 
     def view(self, task: dict, byte_budget: int = 262_144) -> dict:
         """The managed documents of one projected Task the caller already read."""

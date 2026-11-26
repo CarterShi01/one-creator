@@ -54,7 +54,7 @@ ACTIONS = (
             "bounded candidate metadata in OC; archive nothing until the person chooses one."
         ),
         uses=("agent/list-session-targets", "agent/list-sessions", "agent/report-session-scan"),
-        sentence="请用 OC 的 agent/organize-sessions 扫描{target}会话。项目：{project}，时间：{period}；只列清单。",
+        sentence="请用 OC 的 agent/organize-sessions 扫描 {target} 会话。项目：{project}，时间：{period}；只列清单。",
     ),
     Action(
         module="agent", name="prepare-scanned-session", title="准备归档", target="session",

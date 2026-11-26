@@ -63,14 +63,20 @@ class ReportProgress(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="report-progress",
-            description="Report one sentence of progress, extend the lease and receive the current instruction.",
+            description=(
+                "Report one sentence of progress, extend the lease and receive the current instruction. "
+                "Pass control_revision after receiving that direction. Before an atomic long step, "
+                "expected_silence_seconds reserves a bounded no-callback window."
+            ),
         )
 
     async def invoke(self, lease: str, summary: str, percent: int | None = None,
                      control_revision: int | None = None,
+                     expected_silence_seconds: int | None = None,
                      session: dict | None = None) -> dict:
         return services(self).work_lease_api.report_progress(
-            lease, summary, percent=percent, control_revision=control_revision, session=session,
+            lease, summary, percent=percent, control_revision=control_revision,
+            expected_silence_seconds=expected_silence_seconds, session=session,
         )
 
 
@@ -78,11 +84,17 @@ class CheckLease(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="check-lease",
-            description="Read the held Task's current instruction and keep the lease alive, without a timeline entry.",
+            description=(
+                "Read the held Task's current instruction and keep the lease alive, without a progress entry. "
+                "Pass the received control revision on the next call to acknowledge it."
+            ),
         )
 
-    async def invoke(self, lease: str, session: dict | None = None) -> dict:
-        return services(self).work_lease_api.check_lease(lease, session=session)
+    async def invoke(self, lease: str, control_revision: int | None = None,
+                     session: dict | None = None) -> dict:
+        return services(self).work_lease_api.check_lease(
+            lease, control_revision=control_revision, session=session,
+        )
 
 
 class AskHuman(Tool):
@@ -106,11 +118,14 @@ class SubmitTask(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="submit-task",
-            description="Finish the held Task once findings and acceptance evidence are published.",
+            description=(
+                "Close the held Task attempt after publishing findings and an exact PASS, "
+                "PARTIAL or BLOCKED acceptance conclusion."
+            ),
         )
 
-    async def invoke(self, lease: str, summary: str = "") -> dict:
-        return services(self).work_lease_api.submit_task(lease, summary)
+    async def invoke(self, lease: str, summary: str = "", outcome: str = "succeeded") -> dict:
+        return services(self).work_lease_api.submit_task(lease, summary, outcome=outcome)
 
 
 class ReleaseTask(Tool):
@@ -137,9 +152,10 @@ class ClaimRole(Role):
                 "show it to anyone. Follow the `instructions` returned with the Task: work in "
                 "the execution Role it names, call report-progress at the stated interval, "
                 "and obey `control` in every answer: continue, pause, wait or stop. Ask a "
-                "person with ask-human instead of guessing. Finish with submit-task; it "
-                "succeeds only after findings and acceptance evidence are published. If you "
-                "cannot continue, call release-task. Do not change the Task's lifecycle "
+                "person with ask-human instead of guessing. Finish with submit-task and the "
+                "truthful succeeded, partial or blocked outcome after findings and matching "
+                "acceptance evidence are published. Use release-task only when an evidenced "
+                "result cannot be formed. Do not change the Task's lifecycle "
                 "column yourself and do not work on a Task you do not hold."
             ),
             tools=[

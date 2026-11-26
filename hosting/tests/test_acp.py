@@ -284,6 +284,28 @@ class AcpEngineTest(EngineCase):
         self.assertEqual(found["absent"]["state"], "not-installed")
         self.assertTrue((self.root / "state" / "agents.json").is_file())
 
+    def test_probe_cleanup_removes_only_old_empty_workspaces(self):
+        now = 1_795_000_000.0
+        old = self.root / "oc-hosting-probe-old"
+        fresh = self.root / "oc-hosting-probe-fresh"
+        occupied = self.root / "oc-hosting-probe-occupied"
+        unrelated = self.root / "other-empty"
+        for folder in (old, fresh, occupied, unrelated):
+            folder.mkdir()
+        (occupied / "agent-output.txt").write_text("preserve", encoding="utf-8")
+        os.utime(old, (now - engine_module.PROBE_STALE_SECONDS - 1,) * 2)
+        os.utime(occupied, (now - engine_module.PROBE_STALE_SECONDS - 1,) * 2)
+        os.utime(unrelated, (now - engine_module.PROBE_STALE_SECONDS - 1,) * 2)
+        os.utime(fresh, (now,) * 2)
+
+        removed = engine_module.cleanup_probe_workspaces(root=self.root, clock=lambda: now)
+
+        self.assertEqual(removed, 1)
+        self.assertFalse(old.exists())
+        self.assertTrue(fresh.is_dir())
+        self.assertTrue((occupied / "agent-output.txt").is_file())
+        self.assertTrue(unrelated.is_dir())
+
     def test_a_launch_failure_is_reported_not_raised(self):
         engine = self.engine()
         ref = engine.open(self.spec("bundled"))

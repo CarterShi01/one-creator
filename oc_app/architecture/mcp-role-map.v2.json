@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:1b1133f38b297346231bf2085c7e26a98f2a81cd76bc06a06f7d55b38f9085a7",
+  "content_digest": "sha256:4d8b4b1a27a275555a42ff7855432c1a06d69bdd0da530dd1fcaff06236ecdb4",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,7 +12,7 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:320d5e8befa7a9470d095d03beb28517b319c6fdffdf7457071c8257249595db",
+        "content_digest": "sha256:d2f748b73155967c1b77eac74288a36fa8aff52258c3a1892ccea7539de34a7d",
         "counts": {
           "role": 58,
           "skill": 81,
@@ -2722,8 +2722,8 @@
             "presentation": null,
             "ref": "work/task-execution/task-result",
             "role": {
-              "authored_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-              "effective_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "authored_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. End it with exactly one standalone conclusion: `OC-ACCEPTANCE: PASS` only after every criterion passed, `OC-ACCEPTANCE: PARTIAL` when bounded evidence remains incomplete, or `OC-ACCEPTANCE: BLOCKED` when a genuine deliverable blocker remains. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Submit with the matching succeeded, partial or blocked outcome; never label partial or blocked evidence PASS. Report the actual publication state before finishing.",
+              "effective_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. End it with exactly one standalone conclusion: `OC-ACCEPTANCE: PASS` only after every criterion passed, `OC-ACCEPTANCE: PARTIAL` when bounded evidence remains incomplete, or `OC-ACCEPTANCE: BLOCKED` when a genuine deliverable blocker remains. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Submit with the matching succeeded, partial or blocked outcome; never label partial or blocked evidence PASS. Report the actual publication state before finishing.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -2805,8 +2805,8 @@
             "presentation": null,
             "ref": "work/root-task-execution/root-task-result/task-result",
             "role": {
-              "authored_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-              "effective_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "authored_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. End it with exactly one standalone conclusion: `OC-ACCEPTANCE: PASS` only after every criterion passed, `OC-ACCEPTANCE: PARTIAL` when bounded evidence remains incomplete, or `OC-ACCEPTANCE: BLOCKED` when a genuine deliverable blocker remains. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Submit with the matching succeeded, partial or blocked outcome; never label partial or blocked evidence PASS. Report the actual publication state before finishing.",
+              "effective_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. End it with exactly one standalone conclusion: `OC-ACCEPTANCE: PASS` only after every criterion passed, `OC-ACCEPTANCE: PARTIAL` when bounded evidence remains incomplete, or `OC-ACCEPTANCE: BLOCKED` when a genuine deliverable blocker remains. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Submit with the matching succeeded, partial or blocked outcome; never label partial or blocked evidence PASS. Report the actual publication state before finishing.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -3359,8 +3359,8 @@
             "presentation": null,
             "ref": "work/claim",
             "role": {
-              "authored_instructions": "Use this Role when OC work is waiting for an Agent. Call next-task with your agent id (for example claude, codex, workbuddy); it returns either one Task with a lease, or the reason nothing is offered and when to ask again. The lease token proves you hold the Task: pass it to every later call and never show it to anyone. Follow the `instructions` returned with the Task: work in the execution Role it names, call report-progress at the stated interval, and obey `control` in every answer: continue, pause, wait or stop. Ask a person with ask-human instead of guessing. Finish with submit-task; it succeeds only after findings and acceptance evidence are published. If you cannot continue, call release-task. Do not change the Task's lifecycle column yourself and do not work on a Task you do not hold.",
-              "effective_instructions": "Use this Role when OC work is waiting for an Agent. Call next-task with your agent id (for example claude, codex, workbuddy); it returns either one Task with a lease, or the reason nothing is offered and when to ask again. The lease token proves you hold the Task: pass it to every later call and never show it to anyone. Follow the `instructions` returned with the Task: work in the execution Role it names, call report-progress at the stated interval, and obey `control` in every answer: continue, pause, wait or stop. Ask a person with ask-human instead of guessing. Finish with submit-task; it succeeds only after findings and acceptance evidence are published. If you cannot continue, call release-task. Do not change the Task's lifecycle column yourself and do not work on a Task you do not hold.",
+              "authored_instructions": "Use this Role when OC work is waiting for an Agent. Call next-task with your agent id (for example claude, codex, workbuddy); it returns either one Task with a lease, or the reason nothing is offered and when to ask again. The lease token proves you hold the Task: pass it to every later call and never show it to anyone. Follow the `instructions` returned with the Task: work in the execution Role it names, call report-progress at the stated interval, and obey `control` in every answer: continue, pause, wait or stop. Ask a person with ask-human instead of guessing. Finish with submit-task and the truthful succeeded, partial or blocked outcome after findings and matching acceptance evidence are published. Use release-task only when an evidenced result cannot be formed. Do not change the Task's lifecycle column yourself and do not work on a Task you do not hold.",
+              "effective_instructions": "Use this Role when OC work is waiting for an Agent. Call next-task with your agent id (for example claude, codex, workbuddy); it returns either one Task with a lease, or the reason nothing is offered and when to ask again. The lease token proves you hold the Task: pass it to every later call and never show it to anyone. Follow the `instructions` returned with the Task: work in the execution Role it names, call report-progress at the stated interval, and obey `control` in every answer: continue, pause, wait or stop. Ask a person with ask-human instead of guessing. Finish with submit-task and the truthful succeeded, partial or blocked outcome after findings and matching acceptance evidence are published. Use release-task only when an evidenced result cannot be formed. Do not change the Task's lifecycle column yourself and do not work on a Task you do not hold.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -3584,7 +3584,7 @@
               "work/take",
               "work/take-task"
             ],
-            "description": "Report one sentence of progress, extend the lease and receive the current instruction.",
+            "description": "Report one sentence of progress, extend the lease and receive the current instruction. Pass control_revision after receiving that direction. Before an atomic long step, expected_silence_seconds reserves a bounded no-callback window.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -3601,6 +3601,17 @@
               "input_schema": {
                 "properties": {
                   "control_revision": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "expected_silence_seconds": {
                     "anyOf": [
                       {
                         "type": "integer"
@@ -3653,7 +3664,7 @@
           },
           {
             "dependents": [],
-            "description": "Read the held Task's current instruction and keep the lease alive, without a timeline entry.",
+            "description": "Read the held Task's current instruction and keep the lease alive, without a progress entry. Pass the received control revision on the next call to acknowledge it.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -3669,6 +3680,17 @@
               "execution_available": true,
               "input_schema": {
                 "properties": {
+                  "control_revision": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
                   "lease": {
                     "type": "string"
                   },
@@ -3767,7 +3789,7 @@
               "work/take",
               "work/take-task"
             ],
-            "description": "Finish the held Task once findings and acceptance evidence are published.",
+            "description": "Close the held Task attempt after publishing findings and an exact PASS, PARTIAL or BLOCKED acceptance conclusion.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -3784,6 +3806,10 @@
               "input_schema": {
                 "properties": {
                   "lease": {
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "default": "succeeded",
                     "type": "string"
                   },
                   "summary": {

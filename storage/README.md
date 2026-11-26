@@ -172,7 +172,8 @@ v2 的既有 store id 和物理 path 保持不变；新增 Provider 以独立 st
   （如 `retired.drop.v7` 去掉 `hand_host_link`、`oc_assistant_session_binding` 与两张 `oc_schedule_*`）；
 - Layout 的每条规则都有红例，`validate_layout.py --selftest` 是结构闸。
 - Cockpit 只读 `derived/indexes/storage-health.json` safe receipt；请求路径不得运行 Doctor、Git/SQLite probe
-  或递归 Desk hash。收据由 `refresh_health.py` 显式刷新，无可靠信号时标 `available: false`。
+  或递归 Desk hash。原生监督器运行 `storage-health`，启动时及每 15 分钟由 `refresh_health.py`
+  刷新收据；脚本也保留显式单次运行模式。无可靠信号时标 `available: false`。
 
 验证：
 

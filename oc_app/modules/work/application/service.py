@@ -1252,10 +1252,10 @@ class WorkApplication:
     def prepare_context(self, task_id: str) -> dict:
         return self._task_context.prepare(task_id)
 
-    def completion_decision(self, task_id: str) -> dict:
+    def completion_decision(self, task_id: str, outcome: str = "succeeded") -> dict:
         """Evaluate the server-owned Task completion gate without moving state."""
 
-        return self._task_context.completion(task_id)
+        return self._task_context.completion(task_id, outcome=outcome)
 
     def context_view(self, task_id: str, *, project: str | None = None,
                      byte_budget: int = 262_144) -> dict:

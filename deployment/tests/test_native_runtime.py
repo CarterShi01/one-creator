@@ -198,7 +198,7 @@ class ServicesTest(_Directory):
             specs = services.build_services(self.root, _bundle(self.base), placement,
                                             state.load_secrets(self.root))
         names = [spec.name for spec in specs]
-        self.assertEqual(names, ["oc-app"])
+        self.assertEqual(names, ["oc-app", "storage-health"])
         by_name = {spec.name: spec for spec in specs}
         for spec in specs:
             self.assertNotIn("AWS_SECRET_ACCESS_KEY", spec.environment)
@@ -207,6 +207,10 @@ class ServicesTest(_Directory):
             for dependency in spec.depends_on:
                 self.assertLess(names.index(dependency), names.index(spec.name))
         oc_app = by_name["oc-app"].environment
+        health = by_name["storage-health"]
+        self.assertEqual(health.depends_on, ("oc-app",))
+        self.assertIn("storage/storage-ops/refresh_health.py", health.argv[1].replace("\\", "/"))
+        self.assertEqual(health.environment["OC_STORAGE_ROOT"], oc_app["OC_STORAGE_ROOT"])
         self.assertEqual(oc_app["OC_APP_HOST"], "127.0.0.1")
         self.assertEqual(oc_app["OC_IDENTITY_ISSUER"], "https://api.workos.com")
         self.assertEqual(oc_app["OC_SERVER_UPDATE_ROOT"], "/var/lib/contextoctopus/update")
@@ -507,7 +511,7 @@ class PrivateCloudPlacementTest(_Directory):
         specs = services.build_services(self.root, self.cloud_bundle(), placement,
                                         state.load_secrets(self.root))
         by_name = {spec.name: spec for spec in specs}
-        self.assertEqual(list(by_name), ["oc-app", "edge"])
+        self.assertEqual(list(by_name), ["oc-app", "storage-health", "edge"])
         self.assertEqual(by_name["edge"].depends_on, ("oc-app",))
         oc_app = by_name["oc-app"].environment
         self.assertEqual(oc_app["OC_APP_HOST"], "127.0.0.1")  # only the edge is public

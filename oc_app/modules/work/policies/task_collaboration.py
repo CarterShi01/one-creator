@@ -17,7 +17,7 @@ from oc_app.modules.team.api.types import ProfileGraphVersion
 
 TASK_COLLABORATION_POLICY = {
     "policy_id": "oc.work.task-collaboration",
-    "version": 2,
+    "version": 3,
 }
 
 _EXECUTION_REFS = {
@@ -36,7 +36,19 @@ _EXECUTION_REFS = {
 
 MANAGED_CONTEXT_DOCUMENTS = frozenset({"spec.md", "brief.md", "inherited.md"})
 
-_ACCEPTANCE_PASS = re.compile(r"(?mi)^\s*OC-ACCEPTANCE:\s*PASS\s*$")
+_ACCEPTANCE_OUTCOME = re.compile(
+    r"(?mi)^\s*OC-ACCEPTANCE:\s*(PASS|PARTIAL|BLOCKED)\s*$",
+)
+_SUBMISSION_OUTCOMES = {
+    "succeeded": "PASS",
+    "partial": "PARTIAL",
+    "blocked": "BLOCKED",
+}
+_ACCEPTANCE_LABELS = {
+    "succeeded": "验收通过结论",
+    "partial": "验收部分完成结论",
+    "blocked": "验收阻塞结论",
+}
 
 
 def direct_handoff_sources(
@@ -114,26 +126,38 @@ def task_execution_descriptor(task: dict) -> dict:
     return descriptor
 
 
-def completion_decision(context_view: dict) -> dict:
+def completion_decision(context_view: dict, outcome: str = "succeeded") -> dict:
     """Return a stable, auditable completion decision from Task Context."""
+
+    selected = str(outcome or "").strip().lower()
+    if selected not in _SUBMISSION_OUTCOMES:
+        raise ValueError("outcome must be succeeded, partial or blocked")
 
     documents = context_view.get("documents") if isinstance(context_view, dict) else []
     by_name = {
         str(row.get("name") or ""): str(row.get("content") or "").strip()
         for row in documents or () if isinstance(row, dict)
     }
+    declarations = [value.upper() for value in _ACCEPTANCE_OUTCOME.findall(
+        by_name.get("acceptance.md", ""),
+    )]
+    declared = declarations[0] if len(declarations) == 1 else None
+    expected = _SUBMISSION_OUTCOMES[selected]
     checks = {
         "findings_published": bool(by_name.get("findings.md")),
-        "acceptance_passed": bool(_ACCEPTANCE_PASS.search(by_name.get("acceptance.md", ""))),
+        "acceptance_concluded": declared == expected,
     }
     missing = [
         label for name, label in (
             ("findings_published", "执行发现"),
-            ("acceptance_passed", "验收通过结论"),
+            ("acceptance_concluded", _ACCEPTANCE_LABELS[selected]),
         ) if not checks[name]
     ]
     return {
         **TASK_COLLABORATION_POLICY,
+        "outcome": selected,
+        "declared_acceptance": declared,
+        "acceptance_conclusion_count": len(declarations),
         "allowed": not missing,
         "checks": checks,
         "missing": missing,

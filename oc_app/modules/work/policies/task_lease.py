@@ -41,6 +41,9 @@ WAKE_LEVELS = ("hosted", "human")
 MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
 #: Concurrency slots one hosting computer may hold for one Agent kind.
 MAX_SLOTS = 8
+#: One atomic installer, reboot, or device operation may be quiet for at most
+#: an hour.  It is declared before the step, never a blanket longer lease.
+MAX_EXPECTED_SILENCE_SECONDS = 60 * 60
 
 EVENT_KINDS = frozenset({
     "claimed", "progress", "asked", "answered", "control", "control_acked",
@@ -55,7 +58,12 @@ HOLDER_INSTRUCTIONS = (
     "You hold this Task exclusively until the lease ends. Enter the execution Role named "
     "in `execution.execution_ref` and work only on this Task. Call report-progress with one "
     "short sentence at least every `report_every_seconds`; each call extends the lease and "
-    "returns `control`; follow the direction in `control.note` when it is not empty. On "
+    "returns `control`; follow the direction in `control.note` when it is not empty, then "
+    "acknowledge it by passing its `revision` as `control_revision` on report-progress or "
+    "check-lease. A direction is standing guidance until the person replaces it; "
+    "`control_acknowledged` distinguishes an already received direction from a new one. "
+    "Before an atomic installer, reboot, or other step that cannot call OC at the normal "
+    "interval, report once with its bounded `expected_silence_seconds`. On "
     "`pause`, save resumable state to notes.md and report again later. "
     "On `stop`, stop immediately and write nothing more: the lease is gone. Use ask-human "
     "when a person must decide, then keep reporting until an answer arrives. Publish findings "
@@ -286,6 +294,7 @@ def reachability(presence: dict, *, now: str, online: bool = False) -> dict:
 __all__ = [
     "CLOSED_STATES", "CONTROL_ACTIONS", "CONTROL_DESIRED", "EVENT_KINDS",
     "HOLDER_INSTRUCTIONS", "HOSTED_SESSION_STATES", "LEASE_STATES", "LeaseSettings", "MACHINE_REF", "MAX_SLOTS",
+    "MAX_EXPECTED_SILENCE_SECONDS",
     "OPEN_STATES", "TASK_LEASE_POLICY", "WAKE_INSTRUCTION", "WAKE_LEVELS",
     "agent_id", "agent_value", "claim_refusal", "clean_text", "control_view", "format_time",
     "hand_matches", "hosted_session_report", "later", "machine_value", "parse_time", "reachability",
