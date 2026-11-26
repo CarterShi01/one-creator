@@ -144,7 +144,7 @@ def build_services(
     # every installed Instance has a current receipt without host cron.
     storage_health = ServiceSpec(
         name="storage-health",
-        argv=(str(bundle.python), str(core_cwd / "storage" / "storage-ops" / "refresh_health.py"),
+        argv=(str(bundle.python), "-s", "-m", "storage.health_worker",
               "--storage-root", str(storage), "--watch-seconds", "900"),
         cwd=core_cwd,
         health_url=None,

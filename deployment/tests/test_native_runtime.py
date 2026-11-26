@@ -209,7 +209,7 @@ class ServicesTest(_Directory):
         oc_app = by_name["oc-app"].environment
         health = by_name["storage-health"]
         self.assertEqual(health.depends_on, ("oc-app",))
-        self.assertIn("storage/storage-ops/refresh_health.py", health.argv[1].replace("\\", "/"))
+        self.assertEqual(health.argv[1:4], ("-s", "-m", "storage.health_worker"))
         self.assertEqual(health.environment["OC_STORAGE_ROOT"], oc_app["OC_STORAGE_ROOT"])
         self.assertEqual(oc_app["OC_APP_HOST"], "127.0.0.1")
         self.assertEqual(oc_app["OC_IDENTITY_ISSUER"], "https://api.workos.com")
