@@ -338,7 +338,8 @@ if [[ ! -f "$runtime/runtime.json" ]]; then
   rm -f -- "$archive.partial"
 fi
 export OC_NATIVE_RUNTIME="$runtime" PYTHONPATH="$runtime/product:$runtime/envs/core" \
-  PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
+  PYTHONNOUSERSITE=1 PYTHONSAFEPATH=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
+cd /
 exec "$runtime/python/bin/python3" -s -m deployment.native.server install --runtime "$runtime" "$@"
 '''
 

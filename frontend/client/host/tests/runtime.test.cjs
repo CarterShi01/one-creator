@@ -66,6 +66,7 @@ test("packaged applications use their bundled runtime, not system Python", () =>
   assert.equal(command.env.VIRTUAL_ENV, undefined);
   assert.equal(command.env.PATH, "/bin");
   assert.equal(command.env.OC_NATIVE_RUNTIME, runtime);
+  assert.equal(command.env.PYTHONSAFEPATH, "1");
   const core = path.join(runtime, "envs", "core");
   const search = [path.join(runtime, "facade"), path.join(runtime, "product"), core];
   if (process.platform === "win32") search.push(path.join(core, "win32"), path.join(core, "win32", "lib"), path.join(core, "pythonwin"));

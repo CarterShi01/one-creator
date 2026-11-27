@@ -74,6 +74,8 @@ class PublicHostContractTest(unittest.TestCase):
     def test_native_bootstrap_preserves_the_explicit_host_argv(self) -> None:
         self.assertIn('deployment.native.server install --runtime "$runtime" "$@"', release._BOOTSTRAP)
         self.assertIn("sha256sum --check --status", release._BOOTSTRAP)
+        self.assertIn("PYTHONSAFEPATH=1", release._BOOTSTRAP)
+        self.assertIn('PYTHONUTF8=1\ncd /\nexec "$runtime/python', release._BOOTSTRAP)
         self.assertNotIn("--insecure", release._BOOTSTRAP)
 
     def test_binary_rollback_never_claims_data_unchanged_without_readback(self) -> None:

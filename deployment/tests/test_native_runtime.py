@@ -73,10 +73,28 @@ class BundleEnvironmentTest(_Directory):
         self.assertEqual(site_paths(environment),
                          [environment, environment / "win32", environment / "win32" / "lib"])
         self.assertEqual(site_paths(product), [product])
+        bundled = _python_environment((product, environment))
+        self.assertEqual(bundled["PYTHONSAFEPATH"], "1")
         self.assertEqual(
-            _python_environment((product, environment))["PYTHONPATH"].split(os.pathsep),
+            bundled["PYTHONPATH"].split(os.pathsep),
             [str(product), str(environment), str(environment / "win32"),
              str(environment / "win32" / "lib")])
+
+    def test_bundled_modules_cannot_be_shadowed_by_the_launch_directory(self) -> None:
+        from deployment.native.bundle import _python_environment
+
+        trusted = self.base / "trusted"
+        launch = self.base / "untrusted-working-directory"
+        trusted.mkdir()
+        launch.mkdir()
+        (trusted / "oc_safe_path_probe.py").write_text("print('signed-runtime')\n", encoding="utf-8")
+        (launch / "oc_safe_path_probe.py").write_text("print('working-directory')\n", encoding="utf-8")
+        environment = {**os.environ, **_python_environment((trusted,))}
+        completed = subprocess.run(
+            [sys.executable, "-s", "-m", "oc_safe_path_probe"], cwd=launch,
+            env=environment, capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(completed.stdout.strip(), "signed-runtime")
 
 
 class StateTest(_Directory):
@@ -948,7 +966,12 @@ class ServerInstallTest(_Directory):
         self.assertIn("User=contextoctopus", unit)
         self.assertIn("AmbientCapabilities=CAP_NET_BIND_SERVICE", unit)
         self.assertIn("-m deployment.native run --root", unit)
-        self.assertIn("deployment.native.server", self.system.command_path.read_text())
+        self.assertIn("WorkingDirectory=/", unit)
+        self.assertNotIn(f"WorkingDirectory={self.system.data_root}", unit)
+        command_text = self.system.command_path.read_text()
+        self.assertIn("deployment.native.server", command_text)
+        self.assertIn("PYTHONSAFEPATH=1", command_text)
+        self.assertIn("\ncd /\nexec env ", command_text)
         self.assertIn("update --automatic", self.system.update_unit_path.read_text())
         self.assertIn("NoNewPrivileges=true", self.system.update_unit_path.read_text())
         self.assertIn("TimeoutStartSec=3h", self.system.update_unit_path.read_text())

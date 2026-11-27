@@ -404,6 +404,7 @@ test("the release build stages the component with the manifest the application r
   assert.deepEqual(windows.args, ["-s", "-m", "oc_hosting"]);
   // The module path follows the application wherever it was installed.
   assert.equal(windows.env.PYTHONPATH, `${destination}\\product`);
+  assert.equal(windows.env.PYTHONSAFEPATH, "1");
 
   fs.rmSync(path.join(bundle, "bin"), { recursive: true });
   assert.throws(() => stage(bundle, destination, "linux", { adapters }), /bin\/oc-hosting/);

@@ -31,7 +31,8 @@ function manifestFor(platform, root, exists = fs.existsSync) {
     // module path is given through the environment, relative to the bundle.
     return {
       schema: MANIFEST_SCHEMA, file, args: ["-s", "-m", "oc_hosting"],
-      env: { ...common, PYTHONPATH: "{root}\\product", PYTHONNOUSERSITE: "1", PYTHONDONTWRITEBYTECODE: "1" },
+      env: { ...common, PYTHONPATH: "{root}\\product", PYTHONNOUSERSITE: "1",
+        PYTHONSAFEPATH: "1", PYTHONDONTWRITEBYTECODE: "1" },
     };
   }
   const file = path.join("bin", "oc-hosting");

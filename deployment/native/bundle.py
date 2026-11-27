@@ -83,7 +83,8 @@ def site_paths(directory: Path) -> list[Path]:
 
 def _python_environment(paths: tuple[Path, ...]) -> dict[str, str]:
     environment = {"PYTHONNOUSERSITE": "1", "PYTHONUNBUFFERED": "1",
-                   "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUTF8": "1"}
+                   "PYTHONSAFEPATH": "1", "PYTHONDONTWRITEBYTECODE": "1",
+                   "PYTHONUTF8": "1"}
     if paths:
         environment["PYTHONPATH"] = os.pathsep.join(
             str(entry) for path in paths for entry in site_paths(path))

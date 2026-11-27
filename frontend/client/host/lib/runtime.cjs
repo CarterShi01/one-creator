@@ -37,6 +37,9 @@ function runtimeCommand({ packaged, resourcesPath, python = "python3", environme
   Object.assign(env, {
     PYTHONPATH: search.join(path.delimiter),
     PYTHONNOUSERSITE: "1",
+    // Do not let the application launch directory shadow signed modules in
+    // the packaged runtime when Python resolves ``-m desktop.runtime``.
+    PYTHONSAFEPATH: "1",
     PYTHONDONTWRITEBYTECODE: "1",
     PYTHONUTF8: "1",
     OC_NATIVE_RUNTIME: runtime,

@@ -127,7 +127,7 @@ while [ -L "$SELF" ]; do
 done
 ROOT=$(CDPATH= cd -- "$(dirname -- "$SELF")/.." && pwd)
 export PYTHONPATH="$ROOT/product"
-export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
+export PYTHONNOUSERSITE=1 PYTHONSAFEPATH=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
 export OC_HOSTING_ROOT="$ROOT"
 '''
     _write_launcher(
@@ -136,7 +136,7 @@ export OC_HOSTING_ROOT="$ROOT"
     )
     _write_launcher(
         runtime / "bin" / "oc-hosting",
-        common + 'exec "$ROOT/python/bin/python3" -s -m oc_hosting "$@"\n',
+        common + 'cd /\nexec "$ROOT/python/bin/python3" -s -m oc_hosting "$@"\n',
     )
 
 
