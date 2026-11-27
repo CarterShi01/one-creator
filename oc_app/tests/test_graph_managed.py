@@ -1,6 +1,6 @@
 """Production managed composition (P1): seed -> serve -> change -> hot release.
 
-Uses the real cold-compiled OC Runtime (257 nodes), the reviewed seed
+Uses the real cold-compiled OC Runtime, the reviewed seed
 manifest, the production OCHostPolicy and the native bridge. Only request
 identities are constructed here (as an authenticated transport would).
 No business Tool is invoked.
@@ -201,7 +201,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 head = self.graph.head()
                 self.assertEqual(head.revision, "1")
                 nodes = head.definition.nodes
-                self.assertEqual(len(nodes), 257)
+                self.assertEqual(len(nodes), len(self.graph.manifest.node_ids))
                 self.assertIs(nodes[self.ids["work"]].mutable, False)
                 self.assertIs(nodes[self.ids["account"]].mutable, False)
                 self.assertIs(nodes[self.ids["team/security"]].mutable, False)
@@ -217,7 +217,8 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
     async def test_first_start_seeds_an_empty_store_once(self):
         async with self.graph.serving():
             first = self.graph.head()
-            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 257))
+            self.assertEqual((first.revision, len(first.definition.nodes)),
+                             ("1", len(self.graph.manifest.node_ids)))
         with patch.object(ManagedOCGraph, "seed", side_effect=AssertionError("re-seed")):
             async with self.graph.serving():
                 self.assertEqual(self.graph.head().definition_digest, first.definition_digest)
@@ -320,7 +321,8 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             again = await graph_admin.run("seed", self.settings, compiled=self.compiled)
             self.assertEqual((again["seeded"], again["revision"]), (False, "1"))
             status = await graph_admin.run("status", self.settings, compiled=self.compiled)
-            self.assertEqual((status["ok"], status["nodes"]), (True, 257))
+            self.assertEqual((status["ok"], status["nodes"]),
+                             (True, len(self.graph.manifest.node_ids)))
             compatible = await graph_admin.run(
                 "compatibility", self.settings, compiled=self.compiled)
             self.assertTrue(compatible["compatible"], compatible)
@@ -375,6 +377,48 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
              checked["core_nodes_retired"], checked["bound_to_retired"]),
             (False, True, "core_nodes_retired", [dropped], []),
         )
+
+    async def test_nodes_added_by_the_build_require_a_core_migration(self):
+        from dataclasses import replace as replace_fields
+
+        from oc_app.bootstrap import graph_admin
+
+        added = "oc.rt.skill.future-addition"
+        async with self.graph.administration():
+            self.graph.seed()
+            shipped = self.graph.manifest
+            self.graph.manifest = replace_fields(
+                shipped,
+                node_ids=shipped.node_ids + (("agent/future-addition", added),),
+            )
+            try:
+                self.assertEqual(self.graph.missing_core_ids(), [added])
+                checked = graph_admin.compatibility(self.graph)
+            finally:
+                self.graph.manifest = shipped
+        self.assertEqual(
+            (checked["compatible"], checked["migratable"], checked["error"],
+             checked["core_nodes_added"], checked["bound_to_retired"]),
+            (False, True, "core_nodes_added", [added], []),
+        )
+
+    async def test_serving_refuses_a_build_with_unmigrated_core_additions(self):
+        from dataclasses import replace as replace_fields
+
+        async with self.graph.administration():
+            self.graph.seed()
+        shipped = self.graph.manifest
+        self.graph.manifest = replace_fields(
+            shipped,
+            node_ids=shipped.node_ids + (("agent/future-addition", "oc.rt.skill.future-addition"),),
+        )
+        try:
+            with self.assertRaises(GraphError) as refused:
+                async with self.graph.serving():
+                    self.fail("an unmigrated graph must never serve")
+        finally:
+            self.graph.manifest = shipped
+        self.assertEqual(refused.exception.code, "core_nodes_added")
 
     async def test_user_tool_bound_to_a_retired_tool_refuses_the_core_upgrade(self):
         from dataclasses import replace as replace_fields

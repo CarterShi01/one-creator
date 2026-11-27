@@ -112,6 +112,12 @@ def compatibility(graph: ManagedOCGraph) -> dict:
                 "migratable": False, "graph_id": graph.graph_id,
                 "revision": head.revision, "error": "bound_to_retired",
                 "bound_to_retired": bound}
+    added = graph.missing_core_ids()
+    if added:
+        return {"ok": True, "compatible": False, "initialized": True,
+                "migratable": True, "graph_id": graph.graph_id,
+                "revision": head.revision, "error": "core_nodes_added",
+                "core_nodes_added": added, "bound_to_retired": []}
     try:
         graph.provider.compile(head)
     except GraphError as error:

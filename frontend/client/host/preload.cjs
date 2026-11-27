@@ -38,6 +38,11 @@ function listen(channel, callback) {
 contextBridge.exposeInMainWorld("oc", Object.freeze({
   platform: process.platform,
   onNavigate: (callback) => listen("oc:navigate", callback),
+  clipboard: Object.freeze({
+    // Clipboard is intentionally connection-independent. A copy remains a
+    // local action while the selected OC/account is changing.
+    write: (text) => invokeNative("oc:clipboard", text, null, null),
+  }),
   desktop: Object.freeze({
     state: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "state" }, operationId, epoch),
     configure: (input, operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "configure", input }, operationId, epoch),

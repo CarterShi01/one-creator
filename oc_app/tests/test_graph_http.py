@@ -444,6 +444,17 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(value, {"count": 0, "roles": [], "candidates": [],
                                  "groups": {"内置": 0, "我沉淀的": 0, "培养中": 0}})
 
+    async def test_unavailable_build_node_does_not_deny_unrelated_catalog_routes(self):
+        async with journey() as j:
+            # A build may briefly know an additive core identity before an old
+            # accepted graph has been migrated.  The deployment gate must fix
+            # that mismatch, but it must not make the entire catalog request
+            # an all-or-nothing selector and turn unrelated pages into 403s.
+            j.state.selection |= {"future-build-node"}
+            status, value = await request(j.app, token=j.token)
+            self.assertEqual(status, 200)
+            self.assertEqual(value["roles"][0]["name"], "worker")
+
     async def test_declared_http_consumers_share_scope_and_async_return(self):
         async with journey() as j:
             consumers = (

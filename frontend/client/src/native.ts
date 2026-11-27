@@ -75,6 +75,9 @@ export type { AppUpdatePhase as UpdatePhase, AppUpdateState as UpdateState } fro
 import type { AppUpdateState as UpdateState } from "@/platform/app-updates";
 
 export interface NativeHost {
+  readonly clipboard?: {
+    write(text: string): Promise<{ readonly written: boolean }>;
+  };
   readonly desktop?: import("@/platform/desktop").DesktopBridge;
   readonly hosting?: import("@/platform/hosting").HostingBridge;
   readonly commands?: import("@/platform/commands").CommandMenuBridge;

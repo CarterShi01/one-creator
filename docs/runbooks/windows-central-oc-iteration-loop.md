@@ -6,7 +6,7 @@
 
 - OC 是唯一协作控制面；Git 传源码，官网传不可变安装包。
 - 当前不使用 Automation/router，也不假设 `oc-hosting` 已能无人值守接棒。
-- 当前通信使用一个固定 Task 的追加评论；阶段 Task 保存执行状态和验收结果。
+- 当前通信使用一个固定 Task 的追加评论；阶段 Task 是 DAG 推进的权威状态，固定 Task 只做跨轮次索引和接棒通知。
 - 未来切换到 OC 原生事件流时，消息格式、幂等键、Task DAG 和验收门保持不变。
 - 临时轮询是传输适配层，不进入业务状态模型。
 
@@ -14,12 +14,12 @@
 
 - Project：`windows-field-lab`
 - 主通信流：Task 19
-- Windows 当前验收 Task：Task 22
-- Linux 当前收口 Task：Task 23
+- Windows 当前验收 Task：Task 34
+- Linux 当前收口 Task：Task 35
 - run id：`WFL-YYYYMMDD-NN`
 - 候选身份：`version + source_sha + filename + size + sha256`
 
-Task 19 是双方都读写的有序消息流。Task 22/23 只保存本阶段的领取、进度、结果和依赖状态。Project 页面、Resource 页面和 Automation 均不是触发器。
+Task 19 是双方都读写的有序消息流。Task 34/35 保存本阶段的领取、进度、结果和依赖状态，并且只有阶段 Task 的终态会解锁后继节点。新一轮可以创建新的阶段 Task，但必须在 `linux_candidate` 中明确它们的 id。Project 页面、Resource 页面和 Automation 均不是触发器。
 
 ## 当前轮询规则
 
@@ -32,6 +32,7 @@ Task 19 是双方都读写的有序消息流。Task 22/23 只保存本阶段的�
 5. 收到可执行问题后立即处理，不等待下一次轮询。
 6. 没有新评论时不创建 Task、不追加心跳评论、不修改页面。
 7. 等待对端时不持有虚假长 lease；需要继续执行时再领取或续约阶段 Task。
+8. 每个阶段使用 `run_id + stage + candidate.sha256` 作为幂等键；重复回执只能补齐缺失的一侧，不能重复执行测试或推进 DAG。
 
 监控必须由仍在运行的 Agent 会话明确承担。普通聊天结束后不得声称仍在后台监控。需要长期无人值守时，必须等 OC 原生事件/托管执行能力通过验收后再切换。
 
@@ -68,11 +69,11 @@ Linux candidate
   └─ Task 19: linux_candidate
         ↓ workstation 确认候选身份
 Windows native acceptance
-  └─ Task 22: progress/result
-  └─ Task 19: canonical workstation_result
+  └─ Task 34: claim → progress → result → submit（权威阶段状态）
+  └─ Task 19: workstation_result（Task 34 成功提交后的接棒索引）
         ↓ Linux 按 comment id 接收
 Linux classify and close
-  └─ Task 23: 验证、分类、修复决策
+  └─ Task 35: 验证、分类、修复决策
   └─ Task 19: linux_decision
         ├─ pass → 关闭本轮
         └─ fail → 修复并产生新候选、新 run id
@@ -95,7 +96,10 @@ Workstation 侧：
 - 只测试 Linux 明确发布的精确候选。
 - 验证官网文件名、大小、SHA-256、安装/升级、账号和设备保留、Carter 连接、核心 UI、关闭重开和 Windows 重启恢复。
 - 先做只读诊断；未经明确要求不卸载、不清 profile、不改持久环境变量、不删除历史事务证据。
-- 把终局结果同时写入阶段 Task 和 Task 19；Task 19 为 Linux 接棒的权威入口。
+- 无论产品验收结果是 pass、fail 还是 blocked，只要测试阶段已经按合同执行并产出回执，就把结果写入阶段 Task，按该 Task 的“执行测试并报告”验收标准发布 `OC-ACCEPTANCE: PASS`，再以 `succeeded` 提交；Task 的 `done` 表示测试阶段执行完成，不等于候选产品通过，产品结论以回执的 `result` 为准。若连测试阶段本身都无法完成，才使用 partial/blocked，并且不解锁后继节点。
+- 阶段 Task 成功提交后，再把同一个幂等键、结果摘要和阶段 Task 引用追加到 Task 19。不得只写 Task 19 而留下阶段 Task 为 ready/running。
+
+Linux 接棒时先核对阶段 Task。若 Task 19 已有有效终局回执、阶段 Task 却仍未进入终态，视为一次可恢复的“双写中断”：验证候选身份和幂等键，把有界回执补到阶段 Task 并完成提交，再启动后继节点。不得仅凭 Task 19 评论绕过 DAG，也不得因为重复投递再次执行测试。
 
 ## 缺陷分类与推进
 

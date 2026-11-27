@@ -193,7 +193,14 @@ class ManagedHttpApiApplication(HttpApiApplication):
             with self.contexts.bind(principal), bound(principal):
                 async with self.team_catalog.request(
                     runtime, current=self.contexts.catalog_current,
-                    selection=self.contexts.transport_current().selection,
+                    # Runtime selection is the accepted graph generation, not
+                    # the host build's complete manifest.  Catalog evidence
+                    # still intersects that graph with the authenticated
+                    # transport context and rechecks it on exit.  Keeping the
+                    # build manifest out of the request means one missed core
+                    # migration cannot turn an unrelated node into an atomic
+                    # permission failure for every Team-backed HTTP route.
+                    selection=None,
                 ):
                     # Validate snapshot/transport identity even for an owner
                     # operation that ultimately does not read any Profile.

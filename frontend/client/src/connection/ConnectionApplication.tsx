@@ -471,7 +471,8 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   }
 
   function copy(text: string, done: string) {
-    void navigator.clipboard.writeText(text).then(() => setCopyNote(done), () => setCopyNote("复制被阻止了，请手动选择上面的文字复制。"));
+    const write = host.clipboard ? host.clipboard.write(text) : navigator.clipboard.writeText(text);
+    void write.then(() => setCopyNote(done), () => setCopyNote("复制被阻止了，请手动选择上面的文字复制。"));
   }
 
 

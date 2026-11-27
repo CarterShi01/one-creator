@@ -505,6 +505,20 @@ class ManagedOCGraph:
 
     # -- core migration (locked core changed in a new build) --------------
 
+    def missing_core_ids(self) -> list[str]:
+        """Core nodes shipped by this build that the accepted head does not hold.
+
+        Compilation can only validate nodes that are present in the accepted
+        definition.  Consequently an additive core change used to look
+        compatible even though the running graph was still the previous
+        build's graph.  Treat additions exactly like retirements: they require
+        the existing atomic core-migration path before the graph may serve.
+        """
+        with self.policy.deployment("check added core"):
+            head = self.owner.read(self.graph_id).definition
+        current = {identity for _, identity in self.manifest.node_ids}
+        return sorted(current - set(head.nodes))
+
     def retired_core_ids(self) -> list[str]:
         """Seeded nodes this build no longer ships that the accepted head still holds.
 
@@ -602,6 +616,12 @@ class ManagedOCGraph:
                 # this build (deterministic; an existing graph is never overwritten).
                 _LOG.warning("seeding empty managed graph store", extra={"graph_id": self.graph_id})
                 self.seed(reason="first start: seed the reviewed Runtime graph")
+            missing = self.missing_core_ids()
+            if missing:
+                raise GraphError(
+                    "core_nodes_added",
+                    "Managed core migration is required before serving this build",
+                )
             async with self.bridge.channels.lifespan():
                 # The release worker acts as the deployment (it inherits this
                 # scope); request handling never does.

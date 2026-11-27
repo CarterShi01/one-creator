@@ -52,12 +52,19 @@ export function useReview(module: ResourceModule, target?: ActionTarget, ready =
     const items: ReviewItem[] = [...reviewFromAttention(attention.data?.items ?? [])];
     if (module === "agent") items.push(...reviewFromSessions(sessions.data?.sessions ?? []));
     if (module === "team") items.push(...reviewFromDrafts(drafts.data?.drafts ?? []));
+    const secondaryPending = module === "agent" ? sessions.isPending
+      : module === "team" ? drafts.isPending : false;
+    const secondaryFailed = module === "agent" ? sessions.isError && !sessions.data
+      : module === "team" ? drafts.isError && !drafts.data : false;
     return {
       items: filterReview(items, module, target),
-      pending: attention.isPending,
-      failed: attention.isError && !attention.data,
+      pending: attention.isPending || secondaryPending,
+      failed: (attention.isError && !attention.data) || secondaryFailed,
     };
-  }, [attention.data, attention.isPending, attention.isError, sessions.data, drafts.data, module, target?.kind, target?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [attention.data, attention.isPending, attention.isError,
+    sessions.data, sessions.isPending, sessions.isError,
+    drafts.data, drafts.isPending, drafts.isError,
+    module, target]);
 }
 
 /**

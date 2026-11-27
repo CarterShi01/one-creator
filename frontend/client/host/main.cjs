@@ -4,7 +4,7 @@
 // from the oc-app:// protocol; the connected OC server only answers data requests,
 // which this process sends with the device's application session attached.
 
-const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, dialog, shell, protocol, net, safeStorage, screen, Notification, globalShortcut, autoUpdater: updaterLifecycle } = require("electron");
+const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, dialog, shell, protocol, net, safeStorage, screen, Notification, globalShortcut, clipboard, autoUpdater: updaterLifecycle } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -36,6 +36,7 @@ const { createGlobalShortcut } = require("./lib/global-shortcut.cjs");
 const { createDesktopNotifications } = require("./lib/desktop-notifications.cjs");
 const { createUpdater, prepareUpdateRuntime, restoreUpdateRuntime } = require("./lib/updater.cjs");
 const { createRuntimeOperationGate } = require("./lib/runtime-operation.cjs");
+const { writeClipboard } = require("./lib/clipboard.cjs");
 const packageMetadata = require("./package.json");
 
 protocol.registerSchemesAsPrivileged([{
@@ -1065,6 +1066,10 @@ else {
       throw new TypeError("不支持的缓存操作。");
     });
     handle("oc:compatibility", async (event) => { authorize(event); return compatibility(); });
+    handle("oc:clipboard", async (event, value) => {
+      authorize(event);
+      return writeClipboard(clipboard, value);
+    });
     handle("oc:desktop", async (event, value) => {
       authorize(event);
       if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.action !== "string"
