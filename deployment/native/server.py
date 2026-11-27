@@ -472,6 +472,38 @@ def _ensure_update_directories(system: System) -> None:
     os.chmod(system.update_requests, 0o700)
 
 
+def _write_integration(system: System) -> None:
+    """Write root integration from the code loaded by this interpreter."""
+    system.write(system.unit_path, render_unit(system), 0o644)
+    system.write(system.command_path, render_command(system), 0o755)
+    system.write(system.update_unit_path, render_update_unit(system), 0o644)
+    system.write(system.update_timer_path, render_update_timer(), 0o644)
+    system.write(system.update_path_unit_path, render_update_path(system), 0o644)
+    system.run(["systemctl", "daemon-reload"])
+
+
+def _reconcile_integration(system: System, runtime: Path) -> dict[str, Any]:
+    """Let the active signed runtime own its system integration templates.
+
+    An updater process has already imported the *previous* release before it
+    switches ``current``. Rendering only in that process therefore leaves new
+    unit, launcher and hardening changes unapplied. This internal command runs
+    under the selected runtime after the atomic switch, so the target release
+    is the final template authority.
+    """
+    _require_root(system)
+    runtime = runtime.resolve()
+    current = system.current.resolve()
+    if runtime != current:
+        raise ServerError("runtime_invalid", "只能刷新当前已激活运行组件的系统集成。")
+    executable = Path(sys.executable).resolve()
+    if executable != runtime and runtime not in executable.parents:
+        raise ServerError("runtime_invalid", "系统集成必须由当前运行组件自身刷新。")
+    release_id = read_manifest(runtime)["release_id"]
+    _write_integration(system)
+    return {"reconciled": True, "release_id": release_id}
+
+
 def _activate_runtime(system: System, runtime: Path) -> str:
     runtime = _managed_runtime(system, runtime)
     manifest = read_manifest(runtime)
@@ -481,12 +513,17 @@ def _activate_runtime(system: System, runtime: Path) -> str:
         temporary.unlink()
     os.symlink(runtime, temporary)
     os.replace(temporary, link)
-    system.write(system.unit_path, render_unit(system), 0o644)
-    system.write(system.command_path, render_command(system), 0o755)
-    system.write(system.update_unit_path, render_update_unit(system), 0o644)
-    system.write(system.update_timer_path, render_update_timer(), 0o644)
-    system.write(system.update_path_unit_path, render_update_path(system), 0o644)
-    system.run(["systemctl", "daemon-reload"])
+    # Keep a complete fallback for transitions from releases that predate the
+    # target-owned reconciler, then have the target runtime overwrite it with
+    # its own signed templates. Future integration changes consequently take
+    # effect on update, not only on a later installer rerun.
+    _write_integration(system)
+    if manifest.get("server_integration") == "target-reconcile-v1":
+        environment = [f"{name}={value}" for name, value in _python_environment(runtime).items()]
+        system.run([
+            "env", *environment, str(runtime / "python/bin/python3"), "-s", "-m",
+            "deployment.native.server", "reconcile-integration", "--runtime", str(runtime),
+        ])
     return manifest["release_id"]
 
 
@@ -702,9 +739,9 @@ def update(system: System, runtime: Path | None = None,
     if report:
         report("restarting", {"candidate_release": target})
     system.run(["systemctl", "stop", f"{SERVICE}.service"])
-    _activate_runtime(system, runtime)
-    system.run(["systemctl", "start", f"{SERVICE}.service"])
     try:
+        _activate_runtime(system, runtime)
+        system.run(["systemctl", "start", f"{SERVICE}.service"])
         _wait_ready(system)
     except ServerError:
         if previous is None:
@@ -817,6 +854,8 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
     updater = commands.add_parser("update", help="更新到官方发布的最新版本")
     updater.add_argument("--runtime", type=Path, help="改用本地已解压的运行组件目录")
     updater.add_argument("--automatic", action="store_true", help=argparse.SUPPRESS)
+    reconciler = commands.add_parser("reconcile-integration", help=argparse.SUPPRESS)
+    reconciler.add_argument("--runtime", type=Path, required=True, help=argparse.SUPPRESS)
     remover = commands.add_parser("uninstall", help="卸载（默认保留数据）")
     remover.add_argument("--delete-data", action="store_true")
     remover.add_argument("--confirm", action="store_true")
@@ -872,6 +911,8 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
             if args.automatic and args.runtime is not None:
                 raise ServerError("invalid_request", "自动更新不接受本地运行组件。")
             result = automatic_update(system) if args.automatic else update(system, args.runtime)
+        elif args.command == "reconcile-integration":
+            result = _reconcile_integration(system, args.runtime)
         elif args.command == "uninstall":
             if not args.confirm:
                 raise ServerError("confirmation_required", "卸载请加上 --confirm；数据默认保留。")

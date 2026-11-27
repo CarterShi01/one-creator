@@ -855,6 +855,10 @@ class _FakeSystem:
     def run(self, argv, *, timeout=120.0, check=True, input_text=None):
         import subprocess
         self.calls.append(list(argv))
+        failed_reconcile = getattr(self, "fail_reconcile_release", None)
+        if (argv[0] == "env" and "reconcile-integration" in argv
+                and failed_reconcile is not None and failed_reconcile in " ".join(argv)):
+            raise self._server.ServerError("command_failed", "target reconcile failed")
         out = ""
         if argv[0] == "runuser":
             command = argv[argv.index("deployment.native") + 1]
@@ -882,7 +886,7 @@ class _FakeSystem:
         return subprocess.CompletedProcess(argv, 1 if argv[:2] == ["id", "-u"] else 0, out, "")
 
 
-def _fake_runtime(base: Path, release_id: str) -> Path:
+def _fake_runtime(base: Path, release_id: str, *, target_reconcile: bool = False) -> Path:
     runtime = base / "opt-src" / release_id
     for part in ("python/bin", "product", "envs/core", "edge"):
         (runtime / part).mkdir(parents=True)
@@ -890,8 +894,10 @@ def _fake_runtime(base: Path, release_id: str) -> Path:
         (runtime / file).write_text("")
     os.chmod(runtime / "python/bin/python3", 0o755)
     os.chmod(runtime / "edge/caddy", 0o755)
-    (runtime / "runtime.json").write_text(json.dumps(
-        {"schema": "contextoctopus.native-bundle/1", "release_id": release_id}))
+    manifest = {"schema": "contextoctopus.native-bundle/1", "release_id": release_id}
+    if target_reconcile:
+        manifest["server_integration"] = "target-reconcile-v1"
+    (runtime / "runtime.json").write_text(json.dumps(manifest))
     return runtime
 
 
@@ -1013,7 +1019,7 @@ class ServerInstallTest(_Directory):
 
     def test_update_switches_runtime_and_rolls_back_a_failed_start(self) -> None:
         self.server.install(self.system, self.runtime, PUBLIC_IP)
-        newer = _fake_runtime(self.base, "1.1.0-bbbbbbbbbbbb")
+        newer = _fake_runtime(self.base, "1.1.0-bbbbbbbbbbbb", target_reconcile=True)
         original_stage = self.server._managed_runtime
         stages = []
 
@@ -1034,7 +1040,16 @@ class ServerInstallTest(_Directory):
         self.assertIn("正在准备更新 1.1.0-bbbbbbbbbbbb", output)
         self.assertIn("更新已准备好，正在重启 OC", output)
         self.assertIn("更新完成：1.1.0-bbbbbbbbbbbb", output)
-        broken = _fake_runtime(self.base, "1.2.0-cccccccccccc")
+        target_reconcile = next(
+            call for call in self.system.calls
+            if "reconcile-integration" in call and "1.1.0-bbbbbbbbbbbb" in " ".join(call)
+        )
+        self.assertEqual(target_reconcile[0], "env")
+        self.assertIn("PYTHONSAFEPATH=1", target_reconcile)
+        self.assertIn(str(managed_newer / "python/bin/python3"), target_reconcile)
+        self.assertEqual(
+            target_reconcile[target_reconcile.index("--runtime") + 1], str(managed_newer))
+        broken = _fake_runtime(self.base, "1.2.0-cccccccccccc", target_reconcile=True)
         self.system.fail_release = "1.2.0-cccccccccccc"
         backups = self.system.instance / "backups"
         backups.mkdir(parents=True, exist_ok=True)
@@ -1045,6 +1060,44 @@ class ServerInstallTest(_Directory):
         self.assertEqual(raised.exception.code, "update_rolled_back")
         self.assertEqual(Path(os.readlink(self.system.current)), managed_newer)
         self.assertIn("instance restore", self.commands())
+
+    def test_integration_reconcile_accepts_only_the_active_runtime_it_executes_from(self) -> None:
+        self.server.install(self.system, self.runtime, PUBLIC_IP)
+        active = self.system.current.resolve()
+        with mock.patch.object(self.server.sys, "executable", str(active / "python/bin/python3")):
+            result = self.server._reconcile_integration(self.system, active)
+        self.assertEqual(result, {"reconciled": True, "release_id": "1.0.0-aaaaaaaaaaaa"})
+        self.assertIn("PYTHONSAFEPATH=1", self.system.command_path.read_text())
+        other = _fake_runtime(self.base, "1.1.0-bbbbbbbbbbbb")
+        with mock.patch.object(self.server.sys, "executable", str(other / "python/bin/python3")):
+            with self.assertRaises(self.server.ServerError) as raised:
+                self.server._reconcile_integration(self.system, other)
+        self.assertEqual(raised.exception.code, "runtime_invalid")
+
+    def test_a_legacy_target_uses_the_compatible_templates_without_a_new_command(self) -> None:
+        self.server.install(self.system, self.runtime, PUBLIC_IP)
+        legacy = _fake_runtime(self.base, "1.1.0-bbbbbbbbbbbb")
+        self.system.calls.clear()
+        result = self.server.update(self.system, legacy)
+        self.assertTrue(result["updated"])
+        self.assertFalse(any("reconcile-integration" in call for call in self.system.calls))
+
+    def test_target_integration_failure_rolls_back_before_service_recovery(self) -> None:
+        self.server.install(self.system, self.runtime, PUBLIC_IP)
+        previous = Path(os.readlink(self.system.current))
+        target = _fake_runtime(self.base, "1.1.0-bbbbbbbbbbbb", target_reconcile=True)
+        self.system.fail_reconcile_release = "1.1.0-bbbbbbbbbbbb"
+        backups = self.system.instance / "backups"
+        backups.mkdir(parents=True, exist_ok=True)
+        (backups / "pre-update-1.1.0-bbbbbbbbbbbb.zip").write_text("")
+        self.system.calls.clear()
+        with self.assertRaises(self.server.ServerError) as raised:
+            self.server.update(self.system, target)
+        self.assertEqual(raised.exception.code, "update_rolled_back")
+        self.assertEqual(Path(os.readlink(self.system.current)), previous)
+        self.assertIn("instance restore", self.commands())
+        self.assertGreaterEqual(
+            self.system.calls.count(["systemctl", "start", "contextoctopus.service"]), 1)
 
     def test_online_update_immediately_reports_check_progress_and_retries(self) -> None:
         manifest_path = self.runtime / "runtime.json"

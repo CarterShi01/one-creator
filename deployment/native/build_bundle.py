@@ -482,6 +482,7 @@ def build(arguments: argparse.Namespace) -> dict:
     manifest = {
         "schema": "contextoctopus.native-bundle/1",
         "release_id": arguments.release_id,
+        "server_integration": "target-reconcile-v1",
         "official_home": arguments.official_home.rstrip("/"),
         "platform": arguments.platform,
         "python_version": PYTHON_VERSION,
