@@ -29,7 +29,8 @@ test("one desktop sidebar contains all registered primary and nested product des
   await expect(page.locator(".oc-system-top-bar, .oc-next-mobile-nav")).toHaveCount(0);
   const navigation = page.getByRole("navigation", { name: "业务导航", exact: true });
   await expect(navigation).toHaveCount(1);
-  const ids = ["agent", "projects", "team", "work", "automation", "system", "automation-router", "automation-messages", "automation-running", "automation-schedules", "system-overview", "system-files", "system-members", "system-status"];
+  const ids = ["agent", "projects", "team", "work", "automation", "system", "user", "projects-all", "projects-types", "team-mine", "team-market",
+    "user-inbox", "user-sent", "user-account", "user-bindings", "automation-router", "automation-messages", "automation-running", "automation-schedules", "system-overview", "system-files", "system-members", "system-status"];
   const found = new Set<string>();
   const collect = async () => {
     for (const destination of await navigation.locator("[data-navigation-id]:visible").all()) {
@@ -40,9 +41,13 @@ test("one desktop sidebar contains all registered primary and nested product des
     }
   };
   await collect();
+  for (const label of ["项目", "团队", "用户中心"]) {
+    await navigation.getByRole("button", { name: `展开${label}`, exact: true }).click();
+    await collect();
+  }
   await navigation.getByRole("button", { name: "展开自动化", exact: true }).click();
   await collect();
-  await navigation.getByRole("button", { name: "展开主机", exact: true }).click();
+  await navigation.getByRole("button", { name: "展开运行中心", exact: true }).click();
   await collect();
   expect([...found].sort()).toEqual([...ids].sort());
   await expect(navigation.getByRole("link", { name: "已连接", exact: true })).toHaveCount(0);
@@ -64,7 +69,7 @@ test("desktop category preview keeps one branch open without changing the curren
   await expect(navigation.getByRole("button", { name: "展开工作", exact: true })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "依赖图", exact: true })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "接入新 Agent", exact: true })).toHaveCount(0);
-  await navigation.getByRole("button", { name: "展开主机", exact: true }).click();
+  await navigation.getByRole("button", { name: "展开运行中心", exact: true }).click();
   await expect(navigation.getByRole("link", { name: "执行", exact: true })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "运行状态", exact: true })).toBeVisible();
   // 主机 has no 设置 layer; the only 设置 is this application's, at the bottom left.
@@ -312,7 +317,7 @@ test("top-right account opens downward with official native management, safe con
   await trigger.click();
   const popover = page.locator(".oc-account-menu__popover");
   // The top right is the person only: the OC account and signing out.
-  await expect(popover.getByRole("menuitem")).toHaveText([/OC 账户 ↗/, "退出登录"]);
+  await expect(popover.getByRole("menuitem")).toHaveText([/用户中心/, /OC 账户 ↗/, "退出登录"]);
   await expect(page.getByRole("button", { name: "连接设置", exact: true })).toHaveCount(0);
   // The account sits in the header's top-right corner, outside the sidebar, and opens downward.
   await expect(page.locator("[data-desktop-header] [data-desktop-account]")).toHaveCount(1);

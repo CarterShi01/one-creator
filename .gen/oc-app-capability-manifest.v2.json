@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:0645447f69e2b9c83a8c4c9ed52d5bd68c25483b7f6e61147ba03cbdf98898c8",
+  "content_digest": "sha256:c481cebcefb3794c01f7cd73158f160808d3c34e1ff9b317552785f266dcbc90",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -12,6 +12,46 @@
       "ref": "oc-app://tool/account/account-session-epoch",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/apply-change-operation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/apply-change-operation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "account/begin-change-operation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/begin-change-operation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "account/change-operations-index",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/change-operations-index",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/diff-change-operation",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/diff-change-operation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/finish-change-operation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/finish-change-operation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "account/get-account-permissions",
@@ -46,6 +86,14 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "account/list-change-operations",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/list-change-operations",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "account/my-projects",
       "primitive": "tool",
       "read_only": true,
@@ -60,6 +108,22 @@
       "ref": "oc-app://tool/account/permission-catalog",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/read-change-operation",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/read-change-operation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/resume-change-operation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/resume-change-operation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "account/revoke-account-sessions",
@@ -82,6 +146,54 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/account/set-account-status",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "account/sharing/create-draft",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/sharing/create-draft",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "account/sharing/edit-draft-file",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/sharing/edit-draft-file",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "account/sharing/get-draft",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/sharing/get-draft",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/sharing/list-drafts",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/sharing/list-drafts",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/sharing/read-draft-file",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/sharing/read-draft-file",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/sharing/update-draft",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/sharing/update-draft",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -987,5 +1099,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:27e055b708da29fd62a3925514bec416e9d5afca3f95621683bfe1c419f81d69"
+  "source_revision": "sha256:dbcf2147b773acf2aacb9fda1da182efeb74584711198a56e37df8743454d243"
 }

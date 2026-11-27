@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Protocol
 
 
@@ -15,6 +15,7 @@ class ManagedTeamAuthoring(Protocol):
     """
 
     def require_actor(self, principal_id: str) -> None: ...
+    def set_change_recorder(self, recorder: Callable[..., dict] | None) -> None: ...
     def review(self, draft: Mapping[str, object], proposal_id: str) -> dict: ...
     def approve(self, draft: Mapping[str, object], review: Mapping[str, object],
                 *, reviewed_digest: str, approval_ref: str,

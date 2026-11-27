@@ -74,14 +74,63 @@ class ProjectFiles:
         """Preserve the current bytes of a file for the space change history."""
         return None if self._history is None else self._history.keep_file(self.files, path)
 
-    def _record(self, op, path, **fields):
+    @property
+    def _operations(self):
+        return getattr(self._history, "operations", None)
+
+    def _space_path(self, path):
+        return f"projects/{self.project}/{path}"
+
+    @contextmanager
+    def _operation(self, op, path, target=None):
+        if self._operations is None:
+            yield
+            return
+        labels = {"write": "更新", "mkdir": "新建目录", "move": "移动", "trash": "删除"}
+        with self._operations.owner_call(
+            actor=self.principal, path=self._space_path(path),
+            target=self._space_path(target) if target else None,
+            intent=f"{labels[op]} {path}",
+        ):
+            yield
+
+    def _prepare(self, op, path, *, before=None, after=None, before_exists=True,
+                 after_exists=True, target=None, kind="file", size=None):
+        if self._operations is None:
+            return None
+        return self._operations.prepare(
+            actor=self.principal, op=op, path=self._space_path(path),
+            target=self._space_path(target) if target else None,
+            before=before, after=after, before_exists=before_exists,
+            after_exists=after_exists, kind=kind, size=size, resource_ref=self._ref(path),
+        )
+
+    def _applied(self, mutation):
+        if mutation is None:
+            return
+        try:
+            self._operations.applied(mutation)
+        except Exception as exc:
+            raise ProjectResourceAuditError(
+                "Project Resource committed but its Operation commit evidence failed; do not blindly retry"
+            ) from exc
+
+    def _record(self, op, path, *, _mutation=None, **fields):
         if self._history is None:
             return None
         space = f"projects/{self.project}"
         try:
-            return self._history.record(actor=self.principal, op=op, path=f"{space}/{path}",
-                                 **{k: (f"{space}/{v}" if k == "target" else v)
-                                    for k, v in fields.items() if v is not None})
+            evidence = ({"operation_id": _mutation["operation_id"], "mutation_id": _mutation["id"],
+                         "version_order": _mutation["version_order"]}
+                        if _mutation else {})
+            entry = self._history.record(
+                actor=self.principal, op=op, path=f"{space}/{path}", **evidence,
+                **{k: (f"{space}/{v}" if k == "target" else v)
+                   for k, v in fields.items() if v is not None},
+            )
+            if _mutation is not None:
+                self._operations.recorded(_mutation, entry)
+            return entry
         except Exception as exc:
             error = ProjectResourceAuditError(
                 "Project Resource mutation committed but its change history failed"
@@ -211,7 +260,7 @@ class ProjectFiles:
         data = bytes(data)
         if len(data) > self.max_file_bytes:
             raise ProjectResourceLimit("file exceeds provider max_file_bytes (at most 8 MiB)")
-        with self._errors(), self.store.locked():
+        with self._errors(), self._operation("write", path), self.store.locked():
             try:
                 old = self.files.stat(path, hash_content=expected_etag is not None)
             except FileNotFoundError:
@@ -224,30 +273,56 @@ class ProjectFiles:
             if self._usage() - (old["size"] if old else 0) + len(data) > self.quota_bytes:
                 raise ProjectResourceLimit("Project Resource quota exceeded")
             before = self._keep(path) if old is not None else None
+            # Preserve both immutable versions before the cross-medium business
+            # write. A history-object failure must not look like a failed save.
+            after = None if self._history is None else self._history.keep(data)
+            mutation = self._prepare("write", path, size=len(data), before=before, after=after,
+                                     before_exists=old is not None)
             result = self._info(self.files.write(path, data, expected_etag=expected_etag,
                                                  create_only=expected_etag is None))
-            after = None if self._history is None else self._history.keep(data)
-        self._record("write", path, size=len(data), before=before, after=after)
+            self._applied(mutation)
+            self._record("write", path, size=len(data), before=before, after=after, _mutation=mutation)
         return result
 
     def mkdir(self, path: str) -> dict:
         path = _visible(path)
-        with self._errors(), self.store.locked():
+        with self._errors(), self._operation("mkdir", path), self.store.locked():
+            try:
+                existing = self.files.stat(path, hash_content=False)
+            except FileNotFoundError:
+                existing = None
+            mutation = self._prepare("mkdir", path, kind="directory", before_exists=existing is not None)
             self.files.mkdir(path)
+            self._applied(mutation)
             result = self._stat(path)
-        self._record("mkdir", path)
+            self._record("mkdir", path, _mutation=mutation)
         return result
 
     def move(self, source: str, target: str, *, expected_etag: str) -> dict:
         source, target = _visible(source), _visible(target)
-        with self._errors(), self.store.locked():
+        with self._errors(), self._operation("move", source, target), self.store.locked():
             current = self._stat(source)
             if current["etag"] != expected_etag:
                 raise ProjectResourceConflict("etag mismatch")
+            items = [(source, self._keep(source) if current["kind"] == "file" else None,
+                      current["kind"])]
+            if current["kind"] == "directory" and self._operations is not None:
+                rows, _ = self._tree(source)
+                items.extend((row["path"], self._keep(row["path"]), "file")
+                             for row in rows if row["kind"] == "file")
+            prepared = []
+            for path, digest, kind in items:
+                destination = target + path[len(source):]
+                prepared.append((path, destination, digest, self._prepare(
+                    "move", path, target=destination, before=digest, after=digest, kind=kind,
+                )))
             self.files.move(source, target)
+            for _, _, _, mutation in prepared:
+                self._applied(mutation)
             result = self._stat(target)
-        self._record("move", source, target=target,
-                     after=result["etag"] if result["kind"] == "file" else None)
+            for path, destination, digest, mutation in prepared:
+                self._record("move", path, target=destination, before=digest, after=digest,
+                             _mutation=mutation)
         return result
 
     def trash(self, path: str, *, expected_etag: str) -> dict:
@@ -257,7 +332,7 @@ class ProjectFiles:
         file (one ``trash`` entry per file), and restoring is a history restore.
         """
         path = _visible(path)
-        with self._errors(), self.store.locked():
+        with self._errors(), self._operation("trash", path), self.store.locked():
             actual = self._stat(path)
             if actual["etag"] != expected_etag:
                 raise ProjectResourceConflict("etag mismatch")
@@ -267,12 +342,21 @@ class ProjectFiles:
                 rows, _ = self._tree(path)
                 removed = sorted(row["path"] for row in rows if row["kind"] == "file")
             kept = [(item, self._keep(item)) for item in removed]
+            prepared = [(item, before, "file", self._prepare(
+                "trash", item, before=before, after_exists=False,
+            )) for item, before in kept]
+            if actual["kind"] == "directory" and self._operations is not None:
+                prepared.append((path, None, "directory", self._prepare(
+                    "trash", path, kind="directory", after_exists=False,
+                )))
             self.files.delete(path, recursive=actual["kind"] != "file")
-        history = []
-        for item, before in kept:
-            entry = self._record("trash", item, before=before)
-            if entry is not None:
-                history.append(entry["id"])
+            for _, _, _, mutation in prepared:
+                self._applied(mutation)
+            history = []
+            for item, before, kind, mutation in prepared:
+                entry = self._record("trash", item, before=before, _mutation=mutation)
+                if entry is not None and kind == "file":
+                    history.append(entry["id"])
         return dict(ref=self._ref(path), etag=actual["etag"], kind=actual["kind"],
                     history=history)
 

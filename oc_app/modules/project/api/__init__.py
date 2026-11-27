@@ -1,5 +1,5 @@
 """Public Project façade and stable boundary contracts."""
 
-from .facade import ProjectAPI
+from .facade import ProjectAPI, ProjectTypeCatalogAPI
 
-__all__ = ["ProjectAPI"]
+__all__ = ["ProjectAPI", "ProjectTypeCatalogAPI"]

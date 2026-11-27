@@ -27,8 +27,14 @@ const surfaces = [
   ["agent.connect", "R-resource-page", ["v", "agent_view"]],
   ["projects.index", "R-resource-page", ["v", "tag", "dim", "group", "q", "obj"]],
   ["projects.overview", "R-resource-page", ["v", "tag", "obj", "path", "doc", "q"]],
+  ["projects.types", "R-resource-page", ["v", "project_view", "type_key", "q"]],
   ["team.roles", "R-resource-page", ["v", "q", "group"]],
   ["team.object", "R-resource-page", ["v", "q", "obj", "group"]],
+  ["team.market", "R-resource-page", ["v", "team_view", "entry_id", "harness", "q"]],
+  ["user.inbox", "F3-list-object", ["v", "user_view", "share"]],
+  ["user.sent", "F3-list-object", ["v", "user_view", "draft", "draft_path", "share"]],
+  ["user.account", "F10-settings-admission", ["v", "user_view"]],
+  ["user.bindings", "F10-settings-admission", ["v", "user_view"]],
   ["work.board", "R-resource-page", ["v", "work_view", "project", "q", "task"]],
   ["work.dag", "R-resource-page", ["v", "work_view", "project", "q", "task", "sel"]],
   ["automation.router", "F10-settings-admission", ["v", "automation_view"]],
@@ -46,17 +52,19 @@ const surfaces = [
 ] as const;
 
 /**
- * Surfaces offered by the installed phone app (messages, running work, Work
- * and a read-only Files view; the phone's own Agent tab is not a Cockpit
- * surface). Every surface is offered on desktop and web; the product narrows
- * these lists later without touching routing.
+ * The private browser and phone offer light reading, questions and control,
+ * sharing and Account. Their presentation does not grant authorization.
  */
 const MOBILE_SURFACES: ReadonlySet<string> = new Set([
-  "automation.messages", "automation.running", "work.board", "work.dag", "system.files", "app.settings",
+  "automation.messages", "automation.running", "work.board", "projects.index", "projects.overview",
+  "user.inbox", "user.sent", "user.account", "user.bindings",
 ]);
 
-/** Only the installed desktop application has a connection of its own to show. */
-const DESKTOP_ONLY_SURFACES: ReadonlySet<string> = new Set(["app.connection"]);
+const DESKTOP_ONLY_SURFACES: ReadonlySet<string> = new Set([
+  "app.settings", "app.connection", "agent.connections", "agent.connect", "projects.types", "team.roles", "team.object", "team.market",
+  "work.dag", "automation.router", "automation.schedules",
+  "system.overview", "system.files", "system.members", "system.health", "system.architecture",
+]);
 
 const supportBySurface: Readonly<Record<string, SupportState>> = Object.fromEntries(
   surfaces.map(([id]) => [id, "complete"]),
@@ -103,7 +111,7 @@ function surfaceId(route: RouteSnapshot): string {
     return "agent.connections";
   }
   if (p.v === "system") {
-    // 主机: 概览 · 文件 · 成员 · 运行状态 (健康 and 架构 are the two tabs of 运行状态).
+    // 运行中心 keeps its system URLs.
     if (p.system === "files") return "system.files";
     if (p.system === "members") return "system.members";
     if (p.system === "health") return "system.health";
@@ -112,11 +120,19 @@ function surfaceId(route: RouteSnapshot): string {
   }
   if (p.v === "settings") return "app.settings";
   if (p.v === "connection") return "app.connection";
+  if (p.v === "user") {
+    if (p.user_view === "sent") return "user.sent";
+    if (p.user_view === "account") return "user.account";
+    if (p.user_view === "bindings") return "user.bindings";
+    return "user.inbox";
+  }
   if (!p.v || p.v === "projects") {
+    if (p.project_view === "types") return "projects.types";
     if (!p.obj?.startsWith("project:")) return "projects.index";
     return "projects.overview";
   }
   if (p.v === "team") {
+    if (p.team_view === "market") return "team.market";
     if (p.obj?.startsWith("role:")) return "team.object";
     return "team.roles";
   }
@@ -146,9 +162,9 @@ export function resolveSurface(input: string | URL): SurfaceResolution {
   const id = surfaceId(route);
   const definition = SURFACE_MANIFEST.find((surface) => surface.id === id);
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
-  const context = (["v", "agent_view", "automation_view", "obj", "ptab", "team_node", "team_view", "work_view", "system", "knowledge"] as const)
+  const context = (["v", "project_view", "user_view", "draft", "agent_view", "automation_view", "obj", "ptab", "team_node", "team_view", "work_view", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
-  const detailKey = (["session", "agent", "machine", "run", "project", "job", "msg", "task", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
+  const detailKey = (["draft_path", "draft", "share", "entry_id", "type_key", "session", "agent", "machine", "run", "project", "job", "msg", "task", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
   const support = definition.support;

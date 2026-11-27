@@ -5,6 +5,7 @@ import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 import { FileHomeRepository } from "../dist/src/home/file-store.js";
@@ -24,7 +25,7 @@ async function freePort() {
 
 async function startServer(env) {
   const port = await freePort();
-  const child = spawn(process.execPath, [new URL("../dist/src/server.js", import.meta.url).pathname], {
+  const child = spawn(process.execPath, [fileURLToPath(new URL("../dist/src/server.js", import.meta.url))], {
     env: { PATH: process.env.PATH, OC_IDENTITY_HOST: "127.0.0.1", OC_IDENTITY_PORT: String(port), ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });

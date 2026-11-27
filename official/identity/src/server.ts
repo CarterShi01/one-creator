@@ -31,8 +31,14 @@ import {
   homeSessionCookie,
 } from "./home/session.js";
 import { cockpitStartUrl } from "./launch.js";
+import { validShareId } from "../contract/share-links.js";
+import { SharingError } from "./sharing/errors.js";
 import { PREVIEW_ACCESS_COOKIE, PreviewAccessGate } from "./preview-access.js";
 import { UpstreamMonitor } from "./upstream-monitor.js";
+import { SharingInstanceAuthenticator } from "./sharing/auth.js";
+import { FileSharingRepository } from "./sharing/file-store.js";
+import { SharingHttp } from "./sharing/http.js";
+import { SharingService } from "./sharing/service.js";
 
 /**
  * ContextOctopus official identity service (official plane).
@@ -79,6 +85,15 @@ const HOME_IDENTITY_HANDOFF = HOME_REPOSITORY && config.home ? new OfficialIdent
   ),
 ) : null;
 const PREVIEW_ACCESS = config.previewAccess ? new PreviewAccessGate(config.previewAccess) : null;
+const SHARING_REPOSITORY = config.sharing
+  ? new FileSharingRepository(config.sharing.stateDir, config.sharing.masterKeyBase64, { budgets: config.sharing.budgets }) : null;
+const SHARING = HOME_REPOSITORY && SHARING_REPOSITORY
+  ? new SharingService(HOME_REPOSITORY, SHARING_REPOSITORY) : null;
+const SHARING_INSTANCES = HOME_REPOSITORY && SHARING_REPOSITORY
+  ? new SharingInstanceAuthenticator(HOME_REPOSITORY, SHARING_REPOSITORY) : null;
+const SHARING_HTTP = new SharingHttp(
+  HOME, SHARING, SHARING_INSTANCES, config.home?.handoff.issuer ?? null,
+);
 
 function identityLoginUrl(returnTo?: string): string | null {
   if (!IDENTITY) return null;
@@ -178,6 +193,8 @@ function sendHomeError(res: ServerResponse, error: unknown): void {
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
   const path = url.pathname;
+
+  if (await SHARING_HTTP.handle(req, res, url)) return;
 
   if (path === "/api/health") {
     // `ok` is liveness of this process only. Whether a new sign-in can
@@ -352,9 +369,22 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     try {
       const launch = HOME.cockpitLaunch(account.id, cockpitOpen[1]!);
+      const shareId = url.searchParams.get("share_id");
+      if (shareId !== null) {
+        if (!validShareId(shareId) || [...url.searchParams.keys()].some((key) => key !== "share_id")
+            || url.searchParams.getAll("share_id").length !== 1) {
+          throw new SharingError(400, "invalid_sharing_query", "A share import requires one valid share ID.");
+        }
+        if (!SHARING) throw new SharingError(503, "sharing_disabled", "Official sharing is not configured.");
+        SHARING.package({ account, instanceId: null }, shareId);
+        if (!/^https?:\/\//.test(launch.cockpitPath)) {
+          throw new SharingError(409, "share_target_address_unavailable", "This OC has no browser address. Open its client on the computer where it is installed.");
+        }
+      }
       // Ownership is checked here; the session is the Instance's own business.
-      return redirect(res, 303, cockpitStartUrl(launch.cockpitPath, config.home.handoff.issuer));
+      return redirect(res, 303, cockpitStartUrl(launch.cockpitPath, config.home.handoff.issuer, shareId ?? undefined, cockpitOpen[1]!));
     } catch (error) {
+      if (error instanceof SharingError) return send(res, error.status, { error: error.code, detail: error.message });
       return sendHomeError(res, error);
     }
   }

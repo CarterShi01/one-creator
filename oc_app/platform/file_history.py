@@ -4,6 +4,7 @@ Layout under the shared content root (the space folder)::
 
     content/.oc/history/log/<YYYY-MM-DD>.jsonl   one JSON entry per line
     content/.oc/history/objects/<ab>/<sha256>    file contents by digest
+    content/.oc/history/sequences/<ab>/<hash>    per-path causal order
 
 Entries record who changed which space path, how, and the content digest
 before and after. Contents are stored once per digest, so any recorded version
@@ -23,6 +24,7 @@ from storage import FileConflict
 
 LOG_ROOT = "content/.oc/history/log"
 OBJECT_ROOT = "content/.oc/history/objects"
+_SEQUENCE_ROOT = "content/.oc/history/sequences"
 _DAY_LIMIT = 8 * 1024 * 1024
 
 
@@ -51,6 +53,7 @@ class FileHistory:
         self.log = store.scope(LOG_ROOT)
         self.objects = store.scope(OBJECT_ROOT)
         self.clock = clock or _utc_now
+        self.operations: Any = None
 
     # -- contents ----------------------------------------------------------
 
@@ -86,6 +89,8 @@ class FileHistory:
 
     def content(self, digest: str) -> bytes:
         row = self.objects.read(self._object_path(digest), byte_budget=self.store.max_file_bytes)
+        if row.get("truncated"):
+            raise ValueError("stored history version exceeds its content budget")
         data = bytes(row["data"])
         if digest_of(data) != digest:
             raise ValueError("stored history content does not match its digest")
@@ -93,14 +98,49 @@ class FileHistory:
 
     # -- log ---------------------------------------------------------------
 
+    def reserve_order(self, path: str, target: str | None = None) -> int:
+        """Allocate a per-path causal order before touching the business file.
+
+        A repaired append can arrive after a newer writer. Append position or a
+        wall clock must not then make that older recovered version the head.
+        Per-path counters avoid exposing activity counts of unrelated resources.
+        """
+        keys = [hashlib.sha256(item.encode("utf-8")).hexdigest()
+                for item in dict.fromkeys(item for item in (path, target) if item)]
+        sequences = self.store.scope(_SEQUENCE_ROOT)
+        with self.store.locked(create=True):
+            current = []
+            for key in keys:
+                try:
+                    row = sequences.read(f"{key[:2]}/{key}", byte_budget=64)
+                except FileNotFoundError:
+                    value = 0
+                else:
+                    if row.get("truncated"):
+                        raise ValueError("invalid history version order")
+                    value = int(bytes(row["data"]))
+                    if value < 0:
+                        raise ValueError("invalid history version order")
+                current.append(value)
+            order = max(current, default=0) + 1
+            for key in keys:
+                sequences.write(f"{key[:2]}/{key}", str(order).encode("ascii"))
+        return order
+
     def record(self, *, actor: str, op: str, path: str, target: str | None = None,
                size: int | None = None, before: str | None = None,
-               after: str | None = None) -> dict[str, Any]:
+               after: str | None = None, operation_id: str | None = None,
+               mutation_id: str | None = None, occurred_at: str | None = None,
+               recovered: bool = False, version_order: int | None = None) -> dict[str, Any]:
         """Append one entry; its id is ``<day>.<line>`` and sorts within the day."""
-        at = self.clock()
+        at = occurred_at or self.clock()
         day = at[:10]
         name = f"{day}.jsonl"
         with self.store.locked(create=True):
+            if version_order is None:
+                version_order = self.reserve_order(path, target)
+            if type(version_order) is not int or version_order < 1:
+                raise ValueError("invalid history version order")
             try:
                 row = self.log.read(name, byte_budget=_DAY_LIMIT)
                 text, etag = bytes(row["data"]).decode("utf-8"), row["etag"]
@@ -110,12 +150,17 @@ class FileHistory:
                 text, etag = "", None
             line = len([item for item in text.split("\n") if item]) + 1
             entry: dict[str, Any] = {"id": f"{day}.{line}", "at": at, "actor": actor, "op": op,
-                                     "path": path}
+                                     "path": path, "version_order": version_order}
             for key, value in (("target", target), ("size", size), ("before", before),
-                               ("after", after)):
+                               ("after", after), ("operation_id", operation_id),
+                               ("mutation_id", mutation_id)):
                 if value is not None:
                     entry[key] = value
+            if recovered:
+                entry["recovered"] = True
             data = (text + json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+            if len(data) > _DAY_LIMIT:
+                raise ValueError("history day file exceeds its bound")
             if etag is None:
                 self.log.write(name, data, create_only=True)
             else:
@@ -132,6 +177,8 @@ class FileHistory:
 
     def _day(self, name: str) -> list[dict[str, Any]]:
         row = self.log.read(name, byte_budget=_DAY_LIMIT)
+        if row.get("truncated"):
+            raise ValueError("history day file exceeds its bound")
         return [json.loads(line) for line in bytes(row["data"]).decode("utf-8").split("\n") if line]
 
     def entries(self, *, prefix: str = "", limit: int = 50,
@@ -172,9 +219,19 @@ class FileHistory:
 
     def latest(self, path: str) -> dict[str, Any] | None:
         """The newest entry that left content at ``path`` (or removed it)."""
+        latest = None
         for name in self._days():
             for entry in reversed(self._day(name)):
                 if entry.get("path") == path or entry.get("target") == path:
+                    if latest is None or entry.get("version_order", 0) > latest.get("version_order", 0):
+                        latest = entry
+        return latest
+
+    def for_mutation(self, mutation_id: str) -> dict[str, Any] | None:
+        """Find a committed append after a crash between history and journal."""
+        for name in self._days():
+            for entry in reversed(self._day(name)):
+                if entry.get("mutation_id") == mutation_id:
                     return entry
         return None
 

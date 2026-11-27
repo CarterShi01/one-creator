@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import re
 import tempfile
@@ -101,7 +102,14 @@ def _declarations() -> None:
         assert [skill.name for skill in built] == [
             action.name for action in AGENT if action.module == module], module
     # Module consolidation: discuss and review-portfolio replaced two Team members.
-    assert (len(ACTIONS), len(AGENT), len(DIRECT)) == (52, 31, 21)
+    assert (len(ACTIONS), len(AGENT), len(DIRECT)) == (54, 31, 23)
+    for ref, target in (("project/share-draft", "project"), ("team/share-draft", "member")):
+        action = by_ref[ref]
+        assert action.kind == "direct" and action.target == target
+        assert (action.group, action.order, action.icon) == ("use", 35, "send")
+        assert action.requires == (("member.accepted",) if target == "member" else ())
+        assert action.sentence == "" and action.uses == ()
+        assert ref not in {item.ref for item in AGENT}
     portfolio = next(skill for skill in import_module("oc_app.capabilities.project.actions").action_skills()
                      if skill.name == "review-portfolio")
     # It reads over MCP; it never asks an Agent to run a local command.
@@ -224,6 +232,10 @@ def _catalog() -> None:
     # A ribbon asks for both kinds; declared-but-unavailable buttons stay out.
     ribbon = catalog.list_actions(kind="all")["actions"]
     assert [row["ref"] for row in ribbon] == [action.ref for action in ACTIONS if action.available]
+    fixture = json.loads((REPO / "frontend/web/ui-contract/action-catalog.fixture.json").read_text(encoding="utf-8"))
+    assert fixture == catalog.list_actions(kind="all"), "Refresh the human Action fixture from the real catalog"
+    assert {"project/share-draft", "team/share-draft"} <= {
+        row["ref"] for row in catalog.list_actions(kind="direct")["actions"]}
     assert {"agent/rename", "agent/disconnect"} <= {action.ref for action in DIRECT if action.available}
     assert all(row["command"] for row in catalog.list_actions(kind="direct")["actions"])
     # Collection buttons (target "") are listed apart from a selected object's.
@@ -282,7 +294,9 @@ async def _served() -> None:
                 opened = await api.open_for_person(action.ref)
                 assert action.ref in opened["instructions"]
                 # The shared opening contract (ENTRY) leads every procedure.
-                assert "Write only what they explicitly agreed to." in opened["instructions"]
+                assert "Do not request per-file or per-version approval" in opened["instructions"]
+                assert "Before any write, show the person every item" not in opened["instructions"]
+                assert "owner/action-specific consent requirement" in opened["instructions"]
                 assert {item["ref"] for item in opened.get("uses", ())} == set(action.uses)
             # A module's actions are visible as soon as the module is opened.
             members = await api.open("project")

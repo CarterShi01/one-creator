@@ -123,5 +123,7 @@ test("closed event contract and dependent team, files, mobile reads", () => {
   assert.equal(resourceAffectsQuery("team", ["space", "page"]), true);
   assert.equal(resourceAffectsQuery("space", ["space-files", "tree"]), true);
   assert.equal(resourceAffectsQuery("work", ["mobile-next", "work"]), true);
+  assert.equal(resourceAffectsQuery("work", ["space-files", "change-history"]), true);
+  assert.equal(resourceAffectsQuery("team", ["space-files", "change-history"]), true);
   assert.equal(resourceAffectsQuery("message", ["work", "board"]), false);
 });

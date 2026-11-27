@@ -6,6 +6,7 @@ import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 import { AUTH_STAGES, flowIdOf, IdentityStageError, stageEvent } from "../dist/src/auth-log.js";
@@ -154,7 +155,7 @@ test("the callback logs the stage of a real round trip and never a secret", asyn
   const providerOrigin = `http://127.0.0.1:${provider.address().port}`;
   const port = await freePort();
   const handoffKey = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" });
-  const child = spawn(process.execPath, [new URL("../dist/src/server.js", import.meta.url).pathname], {
+  const child = spawn(process.execPath, [fileURLToPath(new URL("../dist/src/server.js", import.meta.url))], {
     env: {
       PATH: process.env.PATH, OC_IDENTITY_HOST: "127.0.0.1", OC_IDENTITY_PORT: String(port), OC_COOKIE_SECURE: "0",
       OC_IDENTITY_PROVIDER: "workos", WORKOS_CLIENT_ID: "client_round_trip", WORKOS_API_KEY: "sk_test_round_trip_secret",

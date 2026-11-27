@@ -529,6 +529,17 @@ async function handleAppLink(raw) {
   resumeWindow();
   if (link.action === "account") return openAccount();
   if (link.action === "connection") { navigate("/connect"); return { opened: true }; }
+  if (link.action === "import-share") {
+    connectChoiceUntil = 0;
+    chosenOc = null;
+    const query = new URLSearchParams({
+      share: link.shareId, share_instance: link.instanceId,
+      ...(link.origin ? { endpoint: link.origin } : {}),
+    });
+    log("host", { event: "app-link", action: "import-share" });
+    navigate(`/connect?${query}`);
+    return { opened: true };
+  }
   if (link.action === "connect") {
     // The link names an address and nothing else. It is followed without a
     // second question only when this person asked for it here moments ago and

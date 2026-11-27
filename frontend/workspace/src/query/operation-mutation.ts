@@ -2,6 +2,7 @@ import {
   useMutation, notifyManager, type DefaultError, type MutateOptions, type MutationFunctionContext, type QueryClient,
   type UseMutateAsyncFunction, type UseMutateFunction, type UseMutationOptions, type UseMutationResult,
 } from "@tanstack/react-query";
+import { CockpitApiError } from "@frontend/frontend-core";
 import { currentOperationId, recordDiagnostic, withOperation } from "../platform/diagnostics";
 import { changedRequestError, requestEpoch } from "../platform/request-context";
 import { connectionState, updateConnectionState } from "./connection-state";
@@ -45,6 +46,9 @@ function assertWritable(epoch: number): void {
 }
 
 function failureMessage(error: unknown): string {
+  if (error instanceof CockpitApiError && error.details?.committed === true) {
+    return "服务器确认更改已经发生，但本次请求的回执处理失败。请核对现有结果，不要另建资源或盲目重复提交。";
+  }
   const status = error && typeof error === "object" && "status" in error ? error.status : null;
   if (status === 0) return "无法确认操作结果，请恢复连接后重新读取并检查，不要重复提交。";
   if (status === 401) return "无法确认这次操作的身份，请检查连接和登录。";

@@ -644,14 +644,16 @@ function ensurePrivateDirectory(directory: string): void {
   }
   if (!existsSync(directory)) mkdirSync(directory, { recursive: true, mode: 0o700 });
   const info = lstatSync(directory);
-  if (!info.isDirectory() || info.isSymbolicLink() || (info.mode & 0o777) !== 0o700) {
+  if (!info.isDirectory() || info.isSymbolicLink()
+      || (process.platform !== "win32" && (info.mode & 0o777) !== 0o700)) {
     throw new Error("OC_HOME_STATE_DIR must be a real mode-0700 directory");
   }
 }
 
 function ensurePrivateFile(path: string): void {
   const info = lstatSync(path);
-  if (!info.isFile() || info.isSymbolicLink() || (info.mode & 0o777) !== 0o600) {
+  if (!info.isFile() || info.isSymbolicLink()
+      || (process.platform !== "win32" && (info.mode & 0o777) !== 0o600)) {
     throw new Error("Home state must be a real mode-0600 file");
   }
 }
@@ -718,8 +720,10 @@ export class FileHomeRepository implements HomeRepository {
       closeSync(descriptor);
       descriptor = null;
       renameSync(temporary, this.path);
-      const directory = openSync(directoryPath, constants.O_RDONLY);
-      try { fsyncSync(directory); } finally { closeSync(directory); }
+      if (process.platform !== "win32") {
+        const directory = openSync(directoryPath, constants.O_RDONLY);
+        try { fsyncSync(directory); } finally { closeSync(directory); }
+      }
     } finally {
       if (descriptor !== null) closeSync(descriptor);
       if (existsSync(temporary)) unlinkSync(temporary);

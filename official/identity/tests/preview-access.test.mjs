@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:net";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 import { PREVIEW_ACCESS_COOKIE, PreviewAccessGate } from "../dist/src/preview-access.js";
@@ -32,7 +33,7 @@ async function freePort() {
 
 async function startPreviewServer() {
   const port = await freePort();
-  const child = spawn(process.execPath, [new URL("../dist/src/server.js", import.meta.url).pathname], {
+  const child = spawn(process.execPath, [fileURLToPath(new URL("../dist/src/server.js", import.meta.url))], {
     env: {
       PATH: process.env.PATH,
       OC_IDENTITY_HOST: "127.0.0.1",
@@ -63,7 +64,10 @@ test("preview code produces only a signed, expiring HttpOnly session", () => {
   assert.match(cookie, /; Path=\/; Max-Age=604800; HttpOnly; SameSite=Lax; Secure$/);
   const value = cookie.split(";", 1)[0].split("=", 2)[1];
   assert.equal(access.accepts(value, now), true);
-  assert.equal(access.accepts(`${value.slice(0, -1)}x`, now), false);
+  // Change a signature byte, not potentially unused base64url tail bits.
+  const signatureStart = value.lastIndexOf(".") + 1;
+  const changed = value[signatureStart] === "A" ? "B" : "A";
+  assert.equal(access.accepts(`${value.slice(0, signatureStart)}${changed}${value.slice(signatureStart + 1)}`, now), false);
   assert.equal(access.accepts(value, now + 7 * 24 * 3600 * 1_000 + 1_000), false);
 });
 

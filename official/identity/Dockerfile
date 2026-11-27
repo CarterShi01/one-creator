@@ -18,7 +18,7 @@ RUN npm ci
 COPY tsconfig.json ./
 COPY contract ./contract
 COPY src ./src
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
 FROM ${NODE_IMAGE}
 ARG SOURCE_REVISION=unknown
@@ -29,8 +29,10 @@ LABEL org.opencontainers.image.title="ContextOctopus Official Identity" \
 WORKDIR /app
 ENV NODE_ENV=production
 
-# 零运行时依赖（只用 node: 内置），运行层不需要 node_modules
+# Only production dependencies accompany the compiled official service.
+COPY --from=build /src/package.json /src/package-lock.json ./
 COPY --from=build /src/dist ./dist
+COPY --from=build /src/node_modules ./node_modules
 
 USER node
 EXPOSE 18787

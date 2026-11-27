@@ -5,13 +5,16 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  actionsQueries, activityFromAgentChanges, activityFromHistory, activityPath, agentKnowledgeApi, changeNotices,
+  actionsQueries, activityFromAgentChanges, activityPath, agentKnowledgeApi, changeNotices,
   filterActivity, filterReview, hubQueries, markReceipts, operationsApi, probeQueries, queryKeys, reviewFromAttention,
   reviewFromDrafts, reviewFromSessions, ribbonActions, spaceFilesApi, useAfterFirstPaint, fallbackPoll,
 } from "@/query";
 import type { ActionTarget, ActivityEntry, ResourceModule, ReviewItem } from "@/query";
 import type { OcAction } from "@oc/contract/actions";
 import { directActionsVersion, knowsCommand, observeDirectActions } from "./direct-actions";
+import { changeHistoryApi, changeHistoryKeys } from "@/query/change-history.api";
+import { activityFromChangeHistory } from "@/query/views/resource-activity";
+import { statusOf } from "@/query/views/reader";
 
 /** The selection's actions, before availability (the page's facts) is applied. */
 export function useRibbon(module: ResourceModule, target?: ActionTarget, ready = true): {
@@ -61,9 +64,8 @@ export function useReview(module: ResourceModule, target?: ActionTarget, ready =
 }
 
 /**
- * Activity rows: the space history of the resource (or object), receipts
- * marked from the open Agent change notices. The resource stream invalidates
- * both reads, so a receipt appears without a reload.
+ * Default to durable, intent-level reports. Keep unlinked old history as
+ * single-change evidence, and never group it by actor, session or a time window.
  */
 export function useActivity(module: ResourceModule, target?: ActionTarget, ready = true): {
   readonly entries: readonly ActivityEntry[];
@@ -72,6 +74,12 @@ export function useActivity(module: ResourceModule, target?: ActionTarget, ready
   readonly failed: boolean;
 } {
   const path = activityPath(module, target);
+  const operations = useQuery({
+    queryKey: changeHistoryKeys.list(path ?? ""),
+    queryFn: ({ signal }) => changeHistoryApi.list(path!, signal),
+    enabled: ready && path !== null, staleTime: 5_000, retry: false,
+    refetchInterval: fallbackPoll(15_000),
+  });
   const history = useQuery({
     queryKey: queryKeys.spaceFiles.history(path ?? ""),
     queryFn: ({ signal }) => spaceFilesApi.history(path!, "", signal),
@@ -80,16 +88,22 @@ export function useActivity(module: ResourceModule, target?: ActionTarget, ready
   const notices = useQuery({ ...hubQueries.messages("open", "change"), enabled: ready });
   const principal = useQuery(probeQueries.principal());
   return useMemo(() => {
+    const operationBlocked = operations.isError && [401, 403].includes(statusOf(operations.error) ?? 0);
+    const historyBlocked = history.isError && [401, 403].includes(statusOf(history.error) ?? 0);
+    const reports = operationBlocked ? [] : operations.data?.operations ?? [];
     const rows = [
-      ...activityFromHistory(history.data?.entries ?? []),
+      ...activityFromChangeHistory(reports, historyBlocked ? [] : history.data?.entries ?? []),
       ...activityFromAgentChanges(notices.data?.messages ?? []),
     ];
     const marked = markReceipts(rows, changeNotices(notices.data?.messages ?? []));
     return {
       entries: filterActivity(marked, module, target),
       self: principal.data?.principal?.id ?? "",
-      pending: path !== null && history.isPending,
-      failed: history.isError && !history.data,
+      pending: path !== null && (history.isPending || operations.isPending),
+      failed: (operations.isError && (!operations.data || operationBlocked) && statusOf(operations.error) !== 404)
+        || (history.isError && (!history.data || historyBlocked) && reports.length === 0
+          && !(operations.isSuccess && statusOf(history.error) === 403)),
     };
-  }, [history.data, history.isPending, history.isError, notices.data, principal.data, module, path, target?.kind, target?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [operations.data, operations.isPending, operations.isError, operations.error, history.data, history.isPending,
+    history.isError, history.error, operations.isSuccess, notices.data, principal.data, module, path, target]);
 }

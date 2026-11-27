@@ -21,6 +21,7 @@ from the certificate authority.
 from __future__ import annotations
 
 import argparse
+import base64
 from datetime import datetime, timezone
 import ipaddress
 import json
@@ -79,7 +80,7 @@ class System:
     def is_root(self) -> bool:
         return os.geteuid() == 0
 
-    def run(self, argv: list[str], *, timeout: float = 120.0, check: bool = True,
+    def run(self, argv: list[str], *, timeout: float | None = 120.0, check: bool = True,
             input_text: str | None = None) -> subprocess.CompletedProcess[str]:
         completed = subprocess.run(argv, capture_output=True, text=True, timeout=timeout,  # noqa: S603
                                    check=False, input=input_text)
@@ -238,7 +239,7 @@ def _python_environment(runtime: Path) -> dict[str, str]:
 
 
 def instance_command(system: System, arguments: list[str], *, runtime: Path | None = None,
-                     timeout: float = 1200.0) -> dict[str, Any]:
+                     timeout: float | None = 1200.0, input_text: str | None = None) -> dict[str, Any]:
     """Run one ``python -m deployment.native`` command as the service user."""
     runtime = runtime or system.current
     environment = [f"{name}={value}" for name, value in _python_environment(runtime).items()]
@@ -246,7 +247,10 @@ def instance_command(system: System, arguments: list[str], *, runtime: Path | No
             "PATH=/usr/sbin:/usr/bin:/sbin:/bin", f"HOME={system.data_root}", *environment,
             str(runtime / "python" / "bin" / "python3"), "-s", "-m", "deployment.native",
             *arguments, "--root", str(system.instance)]
-    completed = system.run(argv, timeout=timeout, check=False)
+    if input_text is None:
+        completed = system.run(argv, timeout=timeout, check=False)
+    else:
+        completed = system.run(argv, timeout=timeout, check=False, input_text=input_text)
     lines = completed.stdout.strip().splitlines()
     try:
         document = json.loads(lines[-1]) if lines else {}
@@ -497,6 +501,24 @@ def _wait_ready(system: System, timeout: float = 900.0,
 # Commands
 
 
+def _backup_key_input(system: System, key_file: Path, *, destination: Path | None = None) -> str:
+    from deployment.native import backup_crypto
+
+    _require_root(system)
+    try:
+        material = backup_crypto.read_key(system.data_root, key_file, destination=destination)
+    except backup_crypto.BackupCryptoError as error:
+        raise ServerError(error.code, error.message) from error
+    # The service never receives an operator's key file, argv secret or environment secret.
+    return base64.b64encode(material).decode("ascii") + "\n"
+
+
+def _backup_instance_command(system: System, arguments: list[str], key_input: str | None) -> dict[str, Any]:
+    if key_input is None:
+        return instance_command(system, arguments)
+    return instance_command(system, [*arguments, "--backup-key-stdin"], timeout=None, input_text=key_input)
+
+
 def install(
     system: System,
     runtime: Path,
@@ -696,7 +718,11 @@ def update(system: System, runtime: Path | None = None,
         if report:
             report("rolled_back", {"candidate_release": target,
                                     "rollback_release": previous.name})
-        raise ServerError("update_rolled_back", "更新没有成功，已恢复到原来的版本，数据没有变化。")
+        raise ServerError(
+            "update_rolled_back",
+            "更新没有成功，已回到原来的程序版本。请核对升级前备份、恢复结果及业务数据；"
+            "程序回退不代表数据已恢复。",
+        )
     system.out(f"更新完成：{target}。")
     return {"updated": True, "release_id": target,
             "previous": previous.name if previous else None}
@@ -759,11 +785,29 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
     commands.add_parser("finish-setup", help="完成账户确认")
     address = commands.add_parser("address", help="查看或修改访问地址")
     address.add_argument("host", nargs="?", help="新的公网 IP 或域名；省略则显示当前地址")
-    backup = commands.add_parser("backup", help="备份全部数据到一个文件")
+    keygen = commands.add_parser(
+        "backup-keygen", help="生成独立32字节私密密钥文件，不输出密钥内容",
+        description="只创建新的私密32字节密钥文件，不输出内容。须在服务器数据根之外；请独立异机保管，丢钥无法恢复。")
+    keygen.add_argument("--key-file", type=Path, required=True,
+                        help="实例目录外、已存在私密目录中的新文件；不覆盖现有密钥")
+    backup = commands.add_parser(
+        "backup", help="备份（默认明文 ZIP；可显式加密）",
+        description="不指定 --key-file 仍是明文 ZIP；指定后使用独立32字节密钥加密。"
+                    "自动更新 pre-update 回退备份仍为受文件权限保护的本地明文，不会自动加密现有备份。")
     backup.add_argument("--archive", type=Path)
-    restore = commands.add_parser("restore", help="从备份恢复")
+    backup.add_argument("--key-file", type=Path,
+                        help="用户独立持有的32字节私密文件；指定后生成 AES-256-GCM .ocbackup")
+    verify = commands.add_parser("backup-verify", help="只校验备份和认证，不更改实例或停止服务")
+    verify.add_argument("--archive", type=Path, required=True)
+    verify.add_argument("--key-file", type=Path, help="加密备份须指定同一密钥；明文 ZIP 不指定")
+    restore = commands.add_parser(
+        "restore", help="从明文 ZIP 或可选加密备份恢复",
+        description="先完整校验备份，再停止服务并恢复。加密备份须使用原密钥；明文 ZIP 不指定密钥。"
+                    "丢失密钥无法恢复；恢复仍须 --confirm 并在完成后回读数据。")
     restore.add_argument("--archive", type=Path, required=True)
     restore.add_argument("--confirm", action="store_true")
+    restore.add_argument("--key-file", type=Path,
+                         help="加密备份使用原来的独立密钥文件；默认不影响本地明文 pre-update 回退")
     updater = commands.add_parser("update", help="更新到官方发布的最新版本")
     updater.add_argument("--runtime", type=Path, help="改用本地已解压的运行组件目录")
     updater.add_argument("--automatic", action="store_true", help=argparse.SUPPRESS)
@@ -792,16 +836,30 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
                       else set_address(system, args.host))
             if args.host is None:
                 result = {key: result.get(key) for key in ("origin", "public_host", "placement")}
-        elif args.command == "backup":
+        elif args.command == "backup-keygen":
+            from deployment.native import backup_crypto
+
+            _require_root(system)
+            try:
+                result = backup_crypto.generate_key(system.data_root, args.key_file)
+            except backup_crypto.BackupCryptoError as error:
+                raise ServerError(error.code, error.message) from error
+        elif args.command in {"backup", "backup-verify"}:
             extra = ["--archive", str(args.archive)] if args.archive else []
-            result = instance_command(system, ["backup", *extra])
+            key_input = (_backup_key_input(system, args.key_file,
+                         destination=args.archive if args.command == "backup" else None)
+                         if args.key_file else None)
+            result = _backup_instance_command(system, [args.command, *extra], key_input)
         elif args.command == "restore":
             if not args.confirm:
                 raise ServerError("confirmation_required", "恢复会替换当前数据，请加上 --confirm。")
             _require_root(system)
+            key_input = _backup_key_input(system, args.key_file) if args.key_file else None
+            _backup_instance_command(system, ["backup-verify", "--archive", str(args.archive)], key_input)
             system.run(["systemctl", "stop", f"{SERVICE}.service"])
             try:
-                result = instance_command(system, ["restore", "--archive", str(args.archive), "--confirm"])
+                result = _backup_instance_command(
+                    system, ["restore", "--archive", str(args.archive), "--confirm"], key_input)
             finally:
                 system.run(["systemctl", "start", f"{SERVICE}.service"])
         elif args.command == "update":
@@ -832,4 +890,7 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     sys.exit(main())

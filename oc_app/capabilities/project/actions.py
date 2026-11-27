@@ -147,6 +147,11 @@ ACTIONS = (
         hint="把电脑上的文件上传到这个项目的资料里。",
     ),
     Action(
+        module="project", name="share-draft", title="生成分享草稿", target="project", kind="direct",
+        icon="send", command="project.share-draft", group="use", order=35,
+        hint="在本实例固定项目附件快照，到发件箱核对；不上传、不发送。",
+    ),
+    Action(
         module="project", name="edit", title="编辑", target="project", kind="direct",
         icon="pencil", requires=("project.page-selected",),
         command="project.edit", group="organize", order=40,

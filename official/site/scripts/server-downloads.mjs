@@ -46,7 +46,8 @@ export async function loadServerEntry(directory) {
   ];
   if (proof.ok !== true || proof.version !== catalog.version || proof.release_id !== catalog.release_id ||
       proof.artifact_count !== 4 || !Array.isArray(files) || files.length !== 4 ||
-      !files.some((file) => file.url === catalog.signature.url) ||
+      !files.some((file) => file.url === catalog.signature.url && /^[a-f0-9]{64}$/.test(file.sha256) &&
+        typeof file.sha256 === "string" && file.redirected === false && file.immutable_cache === true) ||
       expected.some((artifact) => !files.some((file) => file.url === artifact.url &&
         file.sha256 === artifact.sha256 && file.redirected === false && file.immutable_cache === true))) {
     throw new Error("Linux website publication is missing its bound public-file evidence");

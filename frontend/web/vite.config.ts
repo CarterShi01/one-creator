@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 import { VitePWA } from "vite-plugin-pwa";
@@ -11,6 +11,42 @@ const apiProxy = {
   "/mcp": apiTarget,
   "/api/setup": apiTarget,
   "/health": apiTarget,
+};
+
+const privateWebBundleEvidence: Plugin = {
+  name: "oc-private-web-bundle-evidence",
+  apply: "build",
+  enforce: "post",
+  generateBundle: { order: "post", handler(_options, bundle) {
+    const outputs = Object.values(bundle).filter((entry) => entry.type === "chunk");
+    if (!outputs.some((entry) => entry.isEntry && entry.facadeModuleId?.replaceAll("\\", "/").endsWith("/index.html"))) return;
+    const moduleName = (id: string) => {
+      const clean = id.replaceAll("\\", "/").replaceAll("\0", "");
+      const frontend = clean.lastIndexOf("/frontend/");
+      return frontend >= 0 ? clean.slice(frontend + 1) : clean.split("/").slice(-3).join("/");
+    };
+    const chunks = outputs.map((chunk) => ({
+      file: chunk.fileName, bytes: Buffer.byteLength(chunk.code), entry: chunk.isEntry,
+      imports: chunk.imports, dynamic_imports: chunk.dynamicImports,
+      modules: Object.entries(chunk.modules).flatMap(([id, info]) => {
+        if (typeof info.renderedLength !== "number") this.error("Private Web rendered-module evidence is unavailable");
+        return info.renderedLength > 0 ? [{ id: moduleName(id), rendered_bytes: info.renderedLength }] : [];
+      }),
+    }));
+    if (!chunks.length || chunks.some((chunk) => chunk.bytes > 0 && !chunk.modules.length)) this.error("Private Web build has no verifiable module ownership metadata");
+    const modules = [...new Set(chunks.flatMap((chunk) => chunk.modules.map((module) => module.id)))].sort();
+    const forbidden = modules.filter((id) => /^frontend\/workspace\/src\/(?:surfaces|floorplans)\//.test(id)
+      || /node_modules\/(?:cytoscape(?:-dagre)?|dagre|@dagrejs)\//.test(id));
+    if (forbidden.length) this.error(`Private Web contains desktop pages or heavy graph implementations: ${forbidden.join(", ")}`);
+    this.emitFile({
+      type: "asset", fileName: "private-web-bundle-evidence.json",
+      source: JSON.stringify({
+        schema: "oc.private-web-bundle/1", scope: "application JS, including dynamic chunks; service worker is built separately",
+        total_js_bytes: chunks.reduce((sum, chunk) => sum + chunk.bytes, 0), rendered_module_count: modules.length,
+        forbidden_desktop_or_graph_modules: forbidden, chunks,
+      }, null, 2),
+    });
+  } },
 };
 
 export default defineConfig({
@@ -27,6 +63,7 @@ export default defineConfig({
         ),
       },
     },
+    privateWebBundleEvidence,
     react(),
     VitePWA({
       strategies: "injectManifest", srcDir: "src/pwa", filename: "sw.js", injectRegister: false, manifest: false,
@@ -40,13 +77,12 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: "@", replacement: fileURLToPath(new URL("../workspace/src", import.meta.url)) },
-      { find: "@frontend/workspace", replacement: fileURLToPath(new URL("../workspace/src/index.ts", import.meta.url)) },
       { find: "@oc/contract", replacement: fileURLToPath(new URL("../contract", import.meta.url)) },
       // Mirror tsconfig `paths`: the bare package is the index, subpaths are source modules.
       { find: /^@frontend\/frontend-core$/, replacement: fileURLToPath(new URL("../frontend-core/src/index.ts", import.meta.url)) },
       { find: /^@frontend\/frontend-core\/(.*)$/, replacement: `${fileURLToPath(new URL("../frontend-core/src", import.meta.url))}/$1` },
     ],
-    dedupe: ["react", "react-dom", "@tanstack/react-query", "zustand"],
+    dedupe: ["react", "react-dom", "@tanstack/react-query"],
   },
   server: {
     fs: { allow: [".."] },

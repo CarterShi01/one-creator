@@ -171,15 +171,15 @@
             <article class="card" id="linux-headless">
               <span class="tag">{{Always on||全天在线}}</span>
               <h3>{{On your own server||装在你自己的服务器上}}</h3>
-              <p>{{Choose this to reach OC from your phone, other computers, or agents that run in the cloud. You need a Linux server that you manage.||想用手机、其他电脑或云端的 Agent 访问 OC，就选这个。需要一台由你自己管理的 Linux 服务器。}}</p>
+              <p>{{Deploy the private OC instance on a Linux machine you manage in Tencent Cloud, Alibaba Cloud, Baidu AI Cloud or another provider. Your phone, computers and authorized agents connect directly to it. This is not local Agent hosting.||把私有 OC 实例部署到自己管理的腾讯云、阿里云、百度智能云或其他 Linux 机器。手机、电脑和授权 Agent 直接连接它；这不是本机 Agent 托管。}}</p>
               <!-- OC_SERVER_INSTALL -->
               <details class="download-integrity">
                 <summary>{{What the server needs||服务器需要什么}}</summary>
                 <ul class="plain-list">
                   <li>{{Linux with systemd, on x86-64 or ARM64||带 systemd 的 Linux，x86-64 或 ARM64}}</li>
-                  <li>{{2 CPU cores, 4 GB of memory, 10 GB of free disk||2 核 CPU，4 GB 内存，10 GB 可用磁盘}}</li>
-                  <li>{{Ports 80, 443 and 8443 open||开放 80、443 和 8443 端口}}</li>
-                  <li>{{Afterwards, manage it with the <code>contextoctopus</code> command: status, address, backup, update and uninstall||安装后用 <code>contextoctopus</code> 命令管理：status、address、backup、update、uninstall}}</li>
+                  <li>{{Plan capacity for the runtime, data, update staging and off-machine backups; size it on a test machine for your workload.||为 runtime、数据、更新暂存与异机备份规划容量；在测试机按真实负载确定规格。}}</li>
+                  <li>{{Inbound TCP 80/443 in both the security group and OS firewall; keep 8787/8443 private. No Docker or mandatory domain.||安全组与系统防火墙入站 TCP 80/443；8787/8443 不对公网开放。不需要 Docker，不强制自备域名。}}</li>
+                  <li>{{The <code>contextoctopus</code> command supports status, address, finish-setup, backup, restore, update and uninstall. Progress above is self-reported, not remote monitoring.||<code>contextoctopus</code> 支持 status、address、finish-setup、backup、restore、update、uninstall。上方进度为自报记录，不是远程监控。}}</li>
                 </ul>
               </details>
             </article>
@@ -227,7 +227,7 @@
             <details class="faq-item"><summary>{{Do agents get in each other's way?||多个 Agent 同时工作会不会乱？}}</summary><p>{{No. A task is held by one agent at a time, and what each agent did and decided is written to the same place, where the others read it.||不会。一个任务同一时间只由一个 Agent 领取；每个 Agent 做了什么、定了什么，都记在同一个地方，其他 Agent 接着读。}}</p></details>
             <details class="faq-item"><summary>{{Do I need to know how to code?||需要会写代码吗？}}</summary><p>{{No. Installing OC is like installing any app, and connecting an agent is copy and paste.||不需要。安装 OC 和安装普通软件一样，接入 Agent 只需要复制粘贴。}}</p></details>
             <details class="faq-item"><summary>{{Where is my work kept?||我的工作内容存在哪里？}}</summary><p>{{On the computer or server where you installed OC. We keep only your account, your plan, and a record of which OC is yours. We never receive your projects, conversations or files.||存在你安装 OC 的那台电脑或服务器上。我们只保存你的账户、套餐，以及哪个 OC 属于你的记录，不会接收你的项目、对话或文件。}}</p></details>
-            <details class="faq-item"><summary>{{Can I use it on my phone or another computer?||能在手机或另一台电脑上用吗？}}</summary><p>{{Yes, when OC is installed on your own server. An OC installed on your computer works only on that computer, which is what keeps it private. You can move from one to the other with a backup.||可以，前提是把 OC 装在你自己的服务器上。装在电脑上的 OC 只能在那台电脑上使用，这正是它私密的原因。两者之间可以通过备份互相迁移。}}</p></details>
+            <details class="faq-item"><summary>{{Can I use it on my phone or another computer?||能在手机或另一台电脑上用吗？}}</summary><p>{{Yes, when OC is installed on your own server. The desktop app is the full workspace; phone and browser focus on progress, replies, controls, read-only material and explicit sharing. They connect directly to your private OC, not through an official data proxy. An OC installed on your computer works only on that computer; you can move between placements with a backup.||可以，前提是把 OC 装在你自己的服务器上。客户端是完整工作台；手机和浏览器专注进展、回答、控制、只读资料和明确分享，直接连接你的私有 OC，不经官网代理业务数据。装在电脑上的 OC 只能在那台电脑上使用；两种放置可通过备份迁移。}}</p></details>
             %OC_RELEASE_QUESTION%
           </div>
         </div>

@@ -55,6 +55,9 @@ class ResourceStreamTests(unittest.IsolatedAsyncioTestCase):
                 await send_json(send, 200 if query.get("task_id") == ["1"] else 403, {})
             elif path == "/v1/team/drafts":
                 await send_json(send, 200, {"drafts": [{"draft_id": "visible"}]})
+            elif path == "/v1/change-history/operation":
+                await send_json(send, 200 if query.get("id") == ["visible-operation"] else 403,
+                                {"id": query.get("id", [""])[0]})
             else:
                 await send_json(send, 403, {"error": "forbidden"})
             return True
@@ -121,6 +124,27 @@ class ResourceStreamTests(unittest.IsolatedAsyncioTestCase):
         self.publisher.publish("message", "message://msg_public")
         self.assertEqual(json.loads((await asyncio.wait_for(anext(generator), 1))["data"])["id"],
                          "message://msg_public")
+
+    async def test_operation_invalidation_checks_the_whole_exact_report_not_a_collection(self):
+        scope = {
+            "origin": "operation-history", "read_path": "/v1/change-history/operation",
+            "query": {"id": "visible-operation"}, "aggregate": True,
+        }
+        generator = await self.start()
+        self.publisher.publish("space", "projects/visible", scope=scope)
+        frame = await asyncio.wait_for(anext(generator), 1)
+        self.assertEqual(json.loads(frame["data"])["resource"], "space")
+        self.assertIn(("/v1/change-history/operation", {"id": ["visible-operation"]}), self.reads)
+        scope["query"] = {"id": "private-operation"}
+        self.assertFalse(await self.stream._visible(
+            ResourceChange("space", "projects/visible", 1, scope), "oc1.fixture", "alice",
+        ))
+        before = len(self.reads)
+        scope["read_path"] = "/v1/change-history/operations"
+        self.assertFalse(await self.stream._visible(
+            ResourceChange("space", "projects/visible", 1, scope), "oc1.fixture", "alice",
+        ))
+        self.assertEqual(len(self.reads), before)
 
     async def test_credential_revocation_closes_idle_stream_and_unsubscribes(self):
         generator = await self.start()

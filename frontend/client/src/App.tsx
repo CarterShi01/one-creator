@@ -29,7 +29,7 @@ export function ClientApplication({ host }: { readonly host: NativeHost | null }
     {/* macOS has no title bar: the screens shown before the shell borrow this strip to move the window by. */}
     {host?.platform === "darwin" ? <div className="oc-mac-drag-strip" aria-hidden="true" /> : null}
     <Dialog open={dropError} title="当前工作面不接收文件" onOpenChange={setDropError}>
-      <p>请进入项目资料目录，或到「主机 › 文件」导入空间压缩包。文件没有上传或执行。</p>
+      <p>请进入项目资料目录，或到「运行中心 › 文件」导入空间压缩包。文件没有上传或执行。</p>
       <button type="button" onClick={() => setDropError(false)}>知道了</button>
     </Dialog>
     <SurfaceErrorBoundary resetKey={connection ? "connection" : "workspace"}>

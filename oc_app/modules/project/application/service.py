@@ -10,8 +10,11 @@ from urllib.parse import unquote
 from oc_app.kernel.references import PROJECT_EDITABLE_COLLECTIONS
 from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
+from oc_app.platform.owner_change_projection import ChangeRecorder, owner_actor, owner_mutation_scope, record_owner_change
+from oc_app.platform.change_operations import OperationEvidenceError
 
 from . import commands
+from .change_projection import project_projection
 from .ports import ProjectRepository
 from ..domain import ProjectDomainError
 
@@ -35,6 +38,7 @@ class ProjectApplication:
     on_project_created: Callable[[Any], None] | None = None
     type_role_resolver: Callable[[list[str]], dict] | None = None
     changes: ChangePublisher | None = None
+    record_change: ChangeRecorder | None = None
 
     def navigation_snapshot(self) -> dict:
         from .navigation import navigation_snapshot
@@ -63,7 +67,8 @@ class ProjectApplication:
         changes = dict(changes)
         if expected_revision is None and self.actor_ref is not None:
             changes["owner_ref"] = self.actor_ref()
-        candidate = commands.prepare_project(
+        self._require_projection_boundary()
+        before, candidate = commands.prepare_project_change(
             self.repository,
             slug=slug,
             expected_revision=expected_revision,
@@ -77,14 +82,23 @@ class ProjectApplication:
         if expected_revision is not None:
             operation_types.update(self.repository.project(slug).types)
         type_roles = self._require_type_roles(sorted(operation_types))
-        result = commands.persist_project(
-            self.repository, candidate=candidate,
-            expected_revision=expected_revision,
-        )
-        result["type_roles"] = type_roles["required_roles"]
-        if expected_revision is None and self.on_project_created is not None:
-            self.on_project_created(self.repository.project(slug))
-        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        with owner_mutation_scope(actor=lambda: owner_actor(self.actor_ref), path=f"projects/{slug}/project.json"):
+            result = commands.persist_project(
+                self.repository, candidate=candidate,
+                expected_revision=expected_revision,
+            )
+            result["type_roles"] = type_roles["required_roles"]
+            if expected_revision is None and self.on_project_created is not None:
+                try:
+                    self.on_project_created(self.repository.project(slug))
+                except Exception as error:
+                    emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+                    self._record_metadata(before, candidate)
+                    raise OperationEvidenceError(
+                        "Project committed but its access projection did not finish; do not blindly recreate it"
+                    ) from error
+            emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+            self._record_metadata(before, candidate)
         return result
 
     def revise_project(
@@ -102,15 +116,40 @@ class ProjectApplication:
     ) -> dict:
         self._authorize(slug, "update")
         self._require_type_roles(self.repository.project(slug).types)
-        result = commands.transition_project(
-            self.repository,
-            slug=slug,
-            expected_revision=expected_revision,
-            to=to,
-            now=self.clock(),
-        )
-        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        self._require_projection_boundary()
+        with owner_mutation_scope(actor=lambda: owner_actor(self.actor_ref), path=f"projects/{slug}/project.json"):
+            result, before, after = commands.transition_project_change(
+                self.repository,
+                slug=slug,
+                expected_revision=expected_revision,
+                to=to,
+                now=self.clock(),
+            )
+            emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+            self._record_metadata(before, after)
         return result
+
+    def _require_projection_boundary(self) -> None:
+        if self.record_change is not None and getattr(self.repository, "connection", None) is not None:
+            raise ValueError("Project change recording requires the owning commit boundary, not a borrowed transaction")
+
+    def _record_metadata(self, before, after) -> None:
+        if self.record_change is None or project_projection(before) == project_projection(after):
+            return
+        try:
+            record_owner_change(
+                self.record_change, actor=owner_actor(self.actor_ref),
+                path=f"projects/{after.slug}/project.json", resource_ref=f"project://{after.slug}",
+                before=project_projection(before), after=project_projection(after),
+                before_version={"revision": before.revision} if before is not None else None,
+                after_version={"revision": after.revision},
+                idempotency_key=f"project:{after.slug}:{after.revision}",
+                intent=f"{'新建' if before is None else '更新'}项目「{after.title}」",
+            )
+        except OperationEvidenceError:
+            raise
+        except Exception as error:
+            raise OperationEvidenceError("Project committed but its metadata history is incomplete") from error
 
     # The page's lifecycle buttons: the same transition the Agent Tools use.
     def pause_project(self, *, slug: str, expected_revision: int) -> dict:

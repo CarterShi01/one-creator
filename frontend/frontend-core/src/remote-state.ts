@@ -14,20 +14,22 @@ export class CockpitApiError extends Error {
   readonly status: number;
   readonly kind: ApiErrorKind;
   readonly retryable: boolean;
+  readonly details?: Readonly<Record<string, unknown>>;
 
-  constructor(status: number, kind: ApiErrorKind, message: string, retryable: boolean) {
+  constructor(status: number, kind: ApiErrorKind, message: string, retryable: boolean, details?: Readonly<Record<string, unknown>>) {
     super(message);
     this.name = "CockpitApiError";
     this.status = status;
     this.kind = kind;
     this.retryable = retryable;
+    if (details !== undefined) this.details = details;
   }
 }
 
 export function apiErrorKind(status: number): ApiErrorKind {
   if (status === 401) return "authentication";
   if (status === 403) return "authorization";
-  if (status === 404) return "not-found";
+  if (status === 404 || status === 410) return "not-found";
   if (status === 409) return "conflict";
   if (status === 400 || status === 422) return "validation";
   return "server";

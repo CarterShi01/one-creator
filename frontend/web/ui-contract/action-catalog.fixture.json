@@ -387,6 +387,24 @@
    "danger": false
   },
   {
+   "ref": "project/share-draft",
+   "module": "project",
+   "name": "share-draft",
+   "title": "生成分享草稿",
+   "sentence": "",
+   "target": "project",
+   "kind": "direct",
+   "group": "use",
+   "hint": "在本实例固定项目附件快照，到发件箱核对；不上传、不发送。",
+   "command": "project.share-draft",
+   "order": 35,
+   "icon": "send",
+   "prominent": false,
+   "variants": [],
+   "requires": [],
+   "danger": false
+  },
+  {
    "ref": "project/edit",
    "module": "project",
    "name": "edit",
@@ -692,6 +710,26 @@
    "danger": false
   },
   {
+   "ref": "team/share-draft",
+   "module": "team",
+   "name": "share-draft",
+   "title": "生成分享草稿",
+   "sentence": "",
+   "target": "member",
+   "kind": "direct",
+   "group": "use",
+   "hint": "在本实例固定所选已接纳成员及允许的定义闭包，到发件箱核对；不上传、不发送。",
+   "command": "team.share-draft",
+   "order": 35,
+   "icon": "send",
+   "prominent": false,
+   "variants": [],
+   "requires": [
+    "member.accepted"
+   ],
+   "danger": false
+  },
+  {
    "ref": "team/edit",
    "module": "team",
    "name": "edit",
@@ -994,5 +1032,5 @@
    "danger": false
   }
  ],
- "count": 52
+ "count": 54
 }

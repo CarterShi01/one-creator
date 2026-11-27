@@ -8,8 +8,19 @@ from collections.abc import Mapping
 from typing import Any
 
 from contexture.core.graph.errors import GraphError
+from oc_app.platform.owner_change_projection import ChangeRecorder
 
 from .graph_team_drafts import parse_draft_reason
+
+
+def _profile_identity(node) -> str | None:
+    from .graph_team import PROFILE_EXTENSION
+    metadata = node.extensions.get(PROFILE_EXTENSION)
+    if metadata is None:
+        return None
+    if not isinstance(metadata, Mapping) or not isinstance(metadata.get("profile_id"), str):
+        raise ValueError("share_team_profile_metadata_invalid")
+    return metadata["profile_id"]
 
 
 class ProjectSpacePort:
@@ -80,8 +91,9 @@ class ManagedTeamSpace:
 
     SEED_REVISION = "1"
 
-    def __init__(self, graph: Any) -> None:
+    def __init__(self, graph: Any, *, record_change: ChangeRecorder | None = None) -> None:
         self.graph = graph
+        self.record_change = record_change
         self._cache: tuple[str, dict[str, bytes]] | None = None
 
     def _owner(self):
@@ -101,6 +113,85 @@ class ManagedTeamSpace:
         files = encode_directory(head.definition, node_ids=selected, revision=head.revision)
         self._cache = (head.definition_digest, files)
         return files
+
+    def export_member(self, name: str) -> dict[str, Any]:
+        from contexture.core.graph.directory import encode_directory
+        from .graph_team import team_profile_paths
+        from .graph_team_drafts import _paths
+        owner = self._owner()
+        with self.graph.policy.deployment("export one selected Team member"):
+            head = owner.read(self.graph.graph_id)
+        paths = _paths(head.definition)
+        node_id = paths.get(team_profile_paths(head.definition, paths).get(name, f"team/{name}"))
+        if node_id is None:
+            raise FileNotFoundError("share_team_member_not_found")
+        selected = []
+        pending = [node_id]
+        while pending:
+            identity = pending.pop()
+            if identity in selected:
+                continue
+            selected.append(identity)
+            if len(selected) > 2000:
+                raise ValueError("share_team_member_exceeds_budget")
+            node = head.definition.nodes[identity]
+            if node.members:
+                pending.extend(child for _, _, child in node.members.placements())
+        chosen = set(selected)
+        references = {
+            ref for identity in selected for ref in head.definition.nodes[identity].uses
+            if ref not in chosen
+        }
+        by_id = {identity: ref for ref, identity in paths.items()}
+        return {
+            "files": encode_directory(head.definition, node_ids=selected, revision=head.revision),
+            "revision": head.revision,
+            "dependencies": [
+                {"ref": by_id.get(identity, identity), "version": None, "required": True}
+                for identity in sorted(references)
+            ],
+        }
+
+    def template_member(self, entry: Mapping[str, Any], hand: str) -> dict[str, bytes]:
+        from contexture.core.graph.directory import (
+            DIRECTORY_SCHEMA, MANIFEST, ROLE_FILE, encode_directory, render_front_matter,
+        )
+        from .graph_team import PROFILE_EXTENSION
+        from .graph_team_drafts import _paths
+        with self.graph.policy.deployment("read Team parent identity for a curated package"):
+            head = self._owner().read(self.graph.graph_id)
+        parent_id = _paths(head.definition)["team"]
+        parent_files = encode_directory(head.definition, node_ids=[parent_id])
+        parent_file = next(path for path in parent_files if path.endswith("/" + ROLE_FILE))
+        parent_path = parent_file.removesuffix("/" + ROLE_FILE)
+        name = str(entry["id"])
+        role_id = "oc.rt.profile.market." + name
+        skill_id = "oc.rt.skill.market." + name
+        prefix = f"{parent_path}/roles/{name}"
+        metadata = {
+            "schema": "oc.profile-metadata/v1", "profile_id": name, "hand": hand,
+            "project": "*", "division": "market", "model": "", "fallback_hands": [],
+            "connectors": [], "mcp_bindings": [], "plugins": [], "is_orchestrator": False,
+            "compatible_harnesses": list(entry["harnesses"]),
+        }
+        manifest = {
+            "schema": DIRECTORY_SCHEMA, "graph_id": head.definition.graph_id,
+            "nodes": [role_id, skill_id],
+            "placeholders": {parent_path: parent_id},
+        }
+        return {
+            MANIFEST: (json.dumps(manifest, sort_keys=True) + "\n").encode(),
+            f"{prefix}/ROLE.md": render_front_matter(
+                {"id": role_id, "name": entry["name"],
+                 "description": entry["description"], "mutable": True,
+                 "extensions": {PROFILE_EXTENSION: metadata}},
+                str(entry["instructions"]),
+            ),
+            f"{prefix}/skills/guide/SKILL.md": render_front_matter(
+                {"id": skill_id, "name": "guide", "description": entry["description"]},
+                str(entry["instructions"]),
+            ),
+        }
 
     def history(self, *, limit: int) -> list[dict[str, Any]]:
         owner = self._owner()
@@ -125,17 +216,74 @@ class ManagedTeamSpace:
             rows.append(row)
         return rows
 
-    def _proposal(self, files: Mapping[str, bytes]):
-        from contexture.core.graph.directory import overlay_directory
+    def _proposal(self, files: Mapping[str, bytes], *, addition: str | None = None):
+        from contexture.core.graph.directory import (
+            MANIFEST, ROLE_FILE, encode_directory, overlay_directory, parse_front_matter,
+        )
 
         from .graph_policy import later, utc_now
+        from .graph_team import PROFILE_EXTENSION
+        from .graph_team_drafts import _paths
         owner = self._owner()
         context = self.graph.policy.principal_context()
         head = owner.read(self.graph.graph_id)
+        if addition is not None:
+            paths = _paths(head.definition)
+            if "team" not in paths or any(
+                _profile_identity(head.definition.nodes[identity]) == addition
+                for ref, identity in paths.items() if ref.startswith("team/")
+            ):
+                raise ValueError("team_member_already_exists_or_parent_missing")
+            team_id = paths["team"]
+            parent_files = encode_directory(head.definition, node_ids=[team_id])
+            parent_path = next(path for path in parent_files if path.endswith("/" + ROLE_FILE))
+            parent_prefix = parent_path.removesuffix("/" + ROLE_FILE) + "/roles/"
+            roots = []
+            for path, raw in files.items():
+                if not path.endswith("/" + ROLE_FILE) or not path.startswith(parent_prefix):
+                    continue
+                branch = path[len(parent_prefix):].removesuffix("/" + ROLE_FILE)
+                if "/" in branch:
+                    continue
+                fields, _ = parse_front_matter(raw, path)
+                extensions = fields.get("extensions")
+                metadata = extensions.get(PROFILE_EXTENSION) if isinstance(extensions, dict) else None
+                if isinstance(metadata, dict) and metadata.get("profile_id") == addition:
+                    roots.append(path.removesuffix(ROLE_FILE))
+            if len(roots) != 1 or any(path != MANIFEST and not path.startswith(roots[0]) for path in files):
+                raise ValueError("share_team_directory_must_add_only_the_selected_member")
         try:
             overlay = overlay_directory(head.definition, dict(files))
         except GraphError as error:
             raise ValueError(str(error)) from None
+        if addition is not None:
+            matches = [
+                identity for identity in overlay.created
+                if _profile_identity(overlay.candidate.nodes[identity]) == addition
+            ]
+            new_root = matches[0] if len(matches) == 1 else None
+            if new_root is None or overlay.deleted or set(overlay.updated) - {team_id}:
+                raise ValueError("share_team_import_cannot_modify_existing_definitions")
+            descendants = set()
+            pending = [new_root]
+            while pending:
+                identity = pending.pop()
+                if identity in descendants:
+                    continue
+                descendants.add(identity)
+                node = overlay.candidate.nodes[identity]
+                if node.members:
+                    pending.extend(child for _, _, child in node.members.placements())
+            if not set(overlay.created) <= descendants:
+                raise ValueError("share_team_import_has_unrelated_definitions")
+            before = head.definition.nodes[team_id].as_json()
+            after = overlay.candidate.nodes[team_id].as_json()
+            expected = {**before, "members": {
+                **before.get("members", {}),
+                "children": [*head.definition.nodes[team_id].members.children, new_root],
+            }}
+            if after != expected:
+                raise ValueError("share_team_import_cannot_change_parent_policy")
         if not overlay.changed:
             return overlay, None, context
         key = "oc.space-import." + overlay.candidate.digest()[7:39]
@@ -160,16 +308,52 @@ class ManagedTeamSpace:
                 "deleted": list(overlay.deleted), "ignored": list(overlay.ignored), "refused": []}
 
     def commit(self, files: Mapping[str, bytes]) -> dict[str, Any]:
+        from .graph_change_projection import record_team_definition_commit, team_definition_mutation_scope
         overlay, preview, context = self._proposal(files)
         if preview is None:
             return {"revision": None}
         if "graph.approve" not in context.host_permissions:
             raise PermissionError("only the Founder commits Team changes")
-        approval = self.graph.policy.approve(preview.prepared.approval_subject_digest, context=context)
-        committed = self._owner().commit(preview, approval_ref=approval)
+        with team_definition_mutation_scope(preview=preview, actor=context.actor_id):
+            approval = self.graph.policy.approve(preview.prepared.approval_subject_digest, context=context)
+            committed = self._owner().commit(preview, approval_ref=approval)
+            record_team_definition_commit(
+                self.record_change, owner=self._owner(), graph_id=self.graph.graph_id,
+                before_revision=str(preview.prepared.base.revision), receipt=committed,
+                actor=context.actor_id,
+            )
         return {"revision": int(committed["revision"]) if committed.get("revision") else None,
                 "created": list(overlay.created), "updated": list(overlay.updated),
                 "deleted": list(overlay.deleted)}
+
+    def preview_member(self, files: Mapping[str, bytes], name: str) -> dict[str, Any]:
+        try:
+            overlay, _, _ = self._proposal(files, addition=name)
+        except ValueError as error:
+            return {"changes": 0, "refused": [{"reason": str(error)[:300]}]}
+        return {
+            "changes": len(overlay.created) + len(overlay.updated),
+            "created": list(overlay.created), "updated": list(overlay.updated),
+            "deleted": [], "refused": [],
+        }
+
+    def commit_member(self, files: Mapping[str, bytes], name: str) -> dict[str, Any]:
+        from .graph_change_projection import record_team_definition_commit, team_definition_mutation_scope
+        overlay, preview, context = self._proposal(files, addition=name)
+        if preview is None:
+            return {"revision": None}
+        if "graph.approve" not in context.host_permissions:
+            raise PermissionError("only the Founder accepts imported Team definitions")
+        with team_definition_mutation_scope(preview=preview, actor=context.actor_id):
+            approval = self.graph.policy.approve(preview.prepared.approval_subject_digest, context=context)
+            committed = self._owner().commit(preview, approval_ref=approval)
+            record_team_definition_commit(
+                self.record_change, owner=self._owner(), graph_id=self.graph.graph_id,
+                before_revision=str(preview.prepared.base.revision), receipt=committed,
+                actor=context.actor_id,
+            )
+        return {"revision": int(committed["revision"]) if committed.get("revision") else None,
+                "created": list(overlay.created)}
 
 
 __all__ = ["ManagedTeamSpace", "ProjectSpacePort", "WorkSpacePort"]

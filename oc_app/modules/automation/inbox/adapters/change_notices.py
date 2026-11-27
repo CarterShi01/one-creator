@@ -18,6 +18,8 @@ from dataclasses import dataclass
 
 from contexture import current_principal
 
+from oc_app.platform.operation_context import current_operation
+
 from ..application import MessageApplication
 
 _AGENT_CREDENTIALS = frozenset({"hand", "oauth_mcp"})
@@ -54,6 +56,29 @@ def _subject(resource: str, identity: str, scope: object) -> tuple[str, str] | N
     return None
 
 
+def _operation_subjects(paths: tuple[str, ...]) -> tuple[str, tuple[str, ...]] | None:
+    refs: list[str] = []
+    primary = ""
+    for path in paths:
+        parts = path.split("/")
+        if parts[0] == "projects" and len(parts) > 1:
+            resource, ref = "project", f"project://{parts[1]}"
+        elif parts[0] == "team":
+            resource, ref = "team", TEAM_SUBJECT
+        elif parts[0] == "work" and len(parts) > 1 and parts[1].isdigit():
+            resource, ref = "work", f"work://task/{parts[1]}"
+        elif parts == ["work"]:
+            resource, ref = "work", "oc-app://work"
+        elif parts[0] == "agents" and len(parts) > 1:
+            resource, ref = "agent", f"agent://{parts[1]}"
+        else:
+            continue
+        primary = primary or resource
+        if ref not in refs:
+            refs.append(ref)
+    return (primary, tuple(refs)) if primary else None
+
+
 @dataclass(frozen=True, slots=True)
 class AgentChangeNotices:
     messages: MessageApplication
@@ -71,6 +96,21 @@ class AgentChangeNotices:
         found = _subject(change.resource, change.resource_id, change.scope)
         if found is None:
             return
+        operation = current_operation()
+        if operation is not None and getattr(change, "operation_id", None) == operation.operation_id:
+            grouped = _operation_subjects(operation.scope)
+            if grouped is not None:
+                # Stable fields and event key make retries, later writes and
+                # writes after acknowledgment one durable notice per intent.
+                resource, refs = grouped
+                self.messages.publish(
+                    _PRODUCERS[resource], source_event_key=f"operation:{operation.operation_id}",
+                    recipient_ref=f"principal://{principal.subject}",
+                    message_type=f"{resource}.change", summary="Agent 有一项改动记录",
+                    instruction="", subject_refs=(refs[0], f"oc-app://change-operation/{operation.operation_id}"),
+                    occurred_at=operation.started_at,
+                )
+                return
         subject, summary = found
         message_type = f"{change.resource}.change"
         if self.messages.open_for(producer, message_type, subject):

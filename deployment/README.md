@@ -54,13 +54,37 @@ ship).
 
 Desktop: the application drives everything through `desktop/runtime.py`.
 
-Server installation asks for OS elevation exactly once, because it creates the
-dedicated service account, `/opt` runtime, systemd service and port-443
-capability:
+For a server, open the official website's `/#linux-headless` guide, select your
+own machine/provider and supported Linux architecture, and supply its public
+IPv4 or DNS name. A domain is optional. This deploys the private OC instance,
+**not local Agent hosting**; the website does not purchase a VM or ask for cloud
+AK/SK or a long-lived SSH private key.
 
-```bash
-curl -fsSL https://oc.enjoyapier.cloud/install.sh | sudo bash
-```
+The guide requires the live catalog to match the verified publication and
+generates a bootstrap-checksummed command that invokes
+`sudo bash -s -- --host '<validated-public-host>'`. It preserves the exact
+bootstrap bytes, verifies SHA-256 before elevation and explicitly forwards the
+chosen host through the existing installer to native `create --public-host`.
+Do not substitute the catalog's legacy bare `curl | sudo bash` base command.
+Native server installation currently has address discovery/prompt fallback, but
+the website must not rely on it or confuse a local-only placement with a
+publicly reachable server.
+
+Installation asks for OS elevation because it creates the dedicated service
+account, `/opt` runtime, systemd service and port-443 capability. Inbound TCP
+80/443 must be available in both the security group and OS firewall; do not open
+8787/8443 to the public. A started service is not proof of external TLS
+reachability. Test the chosen IP/DNS from another machine with normal certificate
+validation before treating installation as usable. IP issuance and short-lived
+renewal remain real-cloud acceptance gates, not guarantees made by this guide.
+
+The terminal shows the current official claim link; `sudo contextoctopus
+finish-setup` resumes it after expiration, interruption or an official-service
+outage without reinstalling. The website can also resume an already-installed
+instance when no new installer catalog is available. The final client link
+passes the exact HTTPS origin; the instance still performs its own
+authentication. See the [private-cloud handbook](../docs/handbook/16-private-cloud.md)
+for stage checks and failure recovery.
 
 After that the product checks for updates every six hours with a randomized
 delay. An account manager may also use System → 设置 → 版本更新 →

@@ -28,18 +28,20 @@ test("builds the complete authoritative handbook as linked static HTML", async (
   context.after(async () => rm(temporary, { recursive: true, force: true }));
   const outputDir = resolve(temporary, "output");
   const result = await buildHandbook({ outputDir, revision: "handbook-test-r1" });
-  assert.equal(result.documents.length, 17);
+  assert.equal(result.documents.length, 18);
 
   const files = await readdir(outputDir);
-  assert.equal(files.filter((file) => file.endsWith(".html")).length, 17);
+  assert.equal(files.filter((file) => file.endsWith(".html")).length, 18);
   assert.equal(files.includes("90-product-review.html"), false);
   assert.equal(files.some((file) => file.endsWith(".md")), false);
   assert.ok(files.includes("index.html"));
+  assert.ok(files.includes("16-private-cloud.html"));
   assert.ok(files.includes("handbook.css"));
   assert.ok(files.includes("manifest.json"));
 
   const index = await readFile(resolve(outputDir, "index.html"), "utf8");
   const daily = await readFile(resolve(outputDir, "06-daily-loop.html"), "utf8");
+  const privateCloud = await readFile(resolve(outputDir, "16-private-cloud.html"), "utf8");
   assert.match(index, /<html lang="zh-CN" data-oc-handbook="1">/);
   assert.match(index, /<h1>OC Handbook<\/h1>/);
   assert.doesNotMatch(index, /status: normative/);
@@ -49,10 +51,17 @@ test("builds the complete authoritative handbook as linked static HTML", async (
   assert.match(daily, /href="07-plan-and-track-work\.html"/);
   assert.match(daily, /name="oc-build-revision" content="handbook-test-r1"/);
   assert.doesNotMatch(index, /90-product-review|产品设计 · Review/);
+  assert.match(index, /href="16-private-cloud\.html"/);
+  assert.match(privateCloud, /<h1>在自己的云机器运行 OC<\/h1>/);
+  assert.match(privateCloud, /不是本机 Agent 托管/);
+  assert.match(privateCloud, /href="13-recovery\.html#/);
+  assert.doesNotMatch(privateCloud, /href="[^"]+\.md/);
 
   const manifest = JSON.parse(await readFile(resolve(outputDir, "manifest.json"), "utf8"));
   assert.equal(manifest.revision, "handbook-test-r1");
-  assert.equal(manifest.documents.length, 17);
+  assert.equal(manifest.documents.length, 18);
+  assert.equal(manifest.documents.find((document) =>
+    document.source === "docs/handbook/16-private-cloud.md")?.output, "/handbook/16-private-cloud.html");
   assert.ok(manifest.documents.every((document) => /^[a-f0-9]{64}$/.test(document.sha256)));
   assert.deepEqual(manifest.documents.map((document) => document.output), result.documents.map((document) => document.output));
 

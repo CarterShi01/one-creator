@@ -50,8 +50,10 @@ test("official Home persists only a session digest and survives a restart", () =
     const statePath = join(context.directory, "home-state.json");
     const raw = readFileSync(statePath, "utf8");
     assert.equal(raw.includes(signedIn.token), false);
-    assert.equal(statSync(statePath).mode & 0o777, 0o600);
-    assert.equal(statSync(context.directory).mode & 0o777, 0o700);
+    if (process.platform !== "win32") {
+      assert.equal(statSync(statePath).mode & 0o777, 0o600);
+      assert.equal(statSync(context.directory).mode & 0o777, 0o700);
+    }
 
     const restarted = new HomeService(
       new FileHomeRepository(context.directory),

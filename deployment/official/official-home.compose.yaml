@@ -36,6 +36,16 @@ services:
       OC_IDENTITY_ISSUER: ${OC_IDENTITY_ISSUER:-https://api.workos.com/}
       OC_HOME_ENABLED: "1"
       OC_HOME_STATE_DIR: /var/lib/contextoctopus-home
+      # Explicitly sent shares only; private drafts never enter this service.
+      # Separate component files inside the existing persistent bind mount.
+      # Home's logical backup does not include them: back up this directory
+      # and its independent encryption key separately.
+      OC_SHARING_ENABLED: ${OC_SHARING_ENABLED:-0}
+      OC_SHARING_STATE_DIR: /var/lib/contextoctopus-home/sharing
+      OC_SHARING_MASTER_KEY_B64: ${OC_SHARING_MASTER_KEY_B64:-}
+      OC_SHARING_STORAGE_MAX_BYTES: ${OC_SHARING_STORAGE_MAX_BYTES:-10737418240}
+      OC_SHARING_SENDER_MAX_BYTES: ${OC_SHARING_SENDER_MAX_BYTES:-536870912}
+      OC_SHARING_SENDER_MAX_ITEMS: ${OC_SHARING_SENDER_MAX_ITEMS:-1000}
       OC_HOME_CLAIM_HASH_SECRET_B64: ${OC_HOME_CLAIM_HASH_SECRET_B64:?claim hash secret required}
       OC_HOME_BOOTSTRAP_INSTANCE_ID: ${OC_HOME_BOOTSTRAP_INSTANCE_ID:-}
       OC_HOME_BOOTSTRAP_INSTANCE_NAME: ${OC_HOME_BOOTSTRAP_INSTANCE_NAME:-Private Instance}

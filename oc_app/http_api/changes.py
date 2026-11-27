@@ -147,8 +147,9 @@ class ChangeStreamHttpApplication:
                 "resident": ("/v1/resident/",),
                 "system": ("/v1/system/",),
                 "work": ("/v1/work/",),
+                "space": ("/v1/change-history/operation",),
             }.get(change.resource, ())
-            if not path.startswith(allowed):
+            if not path.startswith(allowed) or (change.resource == "space" and path not in allowed):
                 return False
             query = change.scope.get("query")
             if query is not None and (not isinstance(query, Mapping) or any(
@@ -263,5 +264,4 @@ class ChangeStreamHttpApplication:
     def _events(self, request: WebRequest, subject: str, revision: tuple | None = None):
         recheck, render = self._stream_rules(request, subject, revision)
         return self.stream.frames(recheck, render)
-
 

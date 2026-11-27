@@ -99,13 +99,13 @@ def normalize_public_host(value: str) -> str:
         except UnicodeError as error:
             raise NativeStateError("域名格式不正确。") from error
         labels = ascii_host.split(".")
-        if (len(labels) < 2 or labels[-1].isdigit()
+        if (len(ascii_host) > 253 or len(labels) < 2 or labels[-1].isdigit()
                 or ascii_host.endswith((".local", ".localhost", ".internal"))
                 or not all(re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", label)
                            for label in labels)):
             raise NativeStateError("域名格式不正确。")
         return ascii_host
-    if address.version != 4 or not address.is_global:
+    if address.version != 4 or not address.is_global or address.is_multicast:
         raise NativeStateError("这不是一个公网 IPv4 地址，无法为它申请 HTTPS 证书。")
     return str(address)
 

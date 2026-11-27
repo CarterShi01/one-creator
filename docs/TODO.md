@@ -4,7 +4,26 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-11-20
+最近更新:2026-11-27
+
+---
+
+## 桌面优先与朋友分享：用户review及测试部署机接棒
+
+- **状态**:🟡 原方向已沟通，官网链接补齐的开发与本机验证完成，等待本次结果review；未合并、推送、签名发行或部署 ·
+  **归属**:architect / desktop / deployment / founder
+- **当前事实**:运行中心/用户中心、项目类型、精选专家、私有草稿/人工Send/真实双领域分享、
+  目标级改动报告与独立轻量Web已开发。官方Sharing复用既有identity进程、默认关闭；
+  Windows保护runtime实际启动/探测/停止，Linux保护runtime交叉构建，不冒称Linux真机已运行。
+  11-27追加官网URL、权限内容页、发送后复制、选目标OC及精确导入接入；原保护包是追加前阶段证据，分发需重建。
+- **堵点**:链接追加结果待review；真实OAuth/claim、OS协议唤起、签名安装、Linux权限/镜像/Nginx、云TLS/迁移与真实Agent矩阵未验。
+- **下一步**:review后固定源码与构建摘要，按主交接和专题矩阵交测试部署机；隔离账号/数据根/密钥，
+  不在生产做故障注入。普通实例成员的全局委托、Team同名升级/合并和远期全云另有明确设计门。
+- **验收**:两账号/多实例完成选择导出→私有草稿→人工Send→复制官网链接→权限查看→选择自己的OC→预览导入回读及失败恢复；
+  默认私有、权限撤回、幂等、diff与回退不越界。测试机不能拿本机数量替代真实环境证据。
+- **引用**:[主交接](work/wi_20261126-product-evolution/reports/report-handoff.md) ·
+  [原47项与链接追加矩阵](work/wi_20261126-product-evolution/reports/implementation-matrix.md) ·
+  [长期计划](work/wi_20261126-product-evolution/context/plan.md)
 
 ---
 

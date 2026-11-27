@@ -9,6 +9,7 @@ from oc_app.platform.http import BearerAuthenticator, CredentialKindAuthenticato
 from .routes import HUMAN_ROUTES
 from .routing import ModuleRouteHttpApplication
 from .project import ProjectHttpQuery
+from .project_types import ProjectTypesHttpQuery
 from .team import TeamHttpQuery
 from .work import WorkHttpQuery
 from .account import AccountHttpApplication
@@ -23,6 +24,8 @@ from .session import SessionHttpApplication
 from .space import SpaceHttpApplication
 from .changes import ChangeStreamHttpApplication
 from .hosting_wake import HostingWakeHttpApplication
+from .sharing import SharingHttpApplication
+from .change_history import ChangeHistoryHttpApplication
 
 
 @dataclass(slots=True)
@@ -76,6 +79,8 @@ class HttpApiApplication:
     changes: ChangeStreamHttpApplication | None = None
     hosting_wake: HostingWakeHttpApplication | None = None
     usage: UsageHttpApplication | None = None
+    sharing: SharingHttpApplication | None = None
+    change_history: ChangeHistoryHttpApplication | None = None
 
     def __post_init__(self) -> None:
         # The session surface composes existing human routes (the Account
@@ -105,6 +110,8 @@ class HttpApiApplication:
             return True
         if await self.message_commands.try_handle(scope, receive, send):
             return True
+        if self.sharing is not None and await self.sharing.try_handle(scope, receive, send):
+            return True
         if await self.module_queries.try_handle(scope, send):
             return True
         owner = path_owner(path)
@@ -122,6 +129,8 @@ class HttpApiApplication:
             return True
         if self.usage is not None and await self.usage.try_handle(scope, receive, send):
             return True
+        if self.change_history is not None and await self.change_history.try_handle(scope, receive, send):
+            return True
         if await self.module_routes.try_handle(scope, receive, send):
             return True
         if path.startswith("/v1/"):
@@ -131,7 +140,10 @@ class HttpApiApplication:
 
 
 def build_module_query_api(channels: Any, authenticate: BearerAuthenticator) -> ModuleQueryHttpApplication:
+    types = ((ProjectTypesHttpQuery(authenticate, channels.project_types_api),)
+             if hasattr(channels, "project_types_api") else ())
     return ModuleQueryHttpApplication((
+        *types,
         ProjectHttpQuery(authenticate, channels.project_api),
         WorkHttpQuery(authenticate, channels.work_api),
         TeamHttpQuery(authenticate, channels.team_api),
@@ -154,6 +166,10 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
     return HttpApiApplication(
         module_queries=build_module_query_api(channels, human),
         module_routes=build_module_route_api(channels, human),
+        sharing=(SharingHttpApplication(authenticate, channels.sharing_api)
+                 if hasattr(channels, "sharing_api") else None),
+        change_history=(ChangeHistoryHttpApplication(human, channels.operations_api)
+                        if hasattr(channels, "operations_api") else None),
         account=AccountHttpApplication(
             authenticate, channels.account_api,
             access_administration=(

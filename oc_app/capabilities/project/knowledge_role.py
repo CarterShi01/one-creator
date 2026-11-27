@@ -2,6 +2,8 @@
 
 from contexture import Role
 
+from oc_app.capabilities.change_operation_guidance import CHANGE_OPERATION_GUIDANCE
+
 from .knowledge_tools import (
     AppendProjectResource,
     DecideKnowledgePromotion,
@@ -26,6 +28,7 @@ class ProjectResourceRole(Role):
                 "is written to project://<project>/context/<genre>/<path>. New candidates are "
                 "created by a Root Task's ProjectKnowledgePublication, not by copying arbitrary "
                 "Task Context or transcripts. Archived Projects are read-only."
+                + CHANGE_OPERATION_GUIDANCE
             ),
             tools=[
                 ListKnowledgePromotions(), GetKnowledgePromotion(),

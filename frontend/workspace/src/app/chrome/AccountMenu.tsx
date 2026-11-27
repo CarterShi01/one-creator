@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, Menu } from "../../ui/primitives";
 import { systemQueries } from "@/query";
+import { navigateWorkspace } from "@/app/workspace/workspace-route";
 import "./account-menu.css";
 
 const ROLE_LABELS: Record<string, string> = { owner: "这台主机的所有者", admin: "这台主机的管理员", member: "这台主机的成员", auditor: "这台主机的审计员" };
@@ -46,6 +47,7 @@ export function AccountMenu({
         {role && ROLE_LABELS[role] ? <span data-account-role={role}>{ROLE_LABELS[role]}</span> : null}
       </header>}
       items={[
+        { id: "user-center", label: "用户中心", detail: "分享往来、账号信息与绑定", onSelect: () => navigateWorkspace("/cockpit?v=user&user_view=account") },
         ...(onManage ? [{ id: "account", label: "OC 账户 ↗", detail: "在浏览器中打开", onSelect: onManage }]
           : managementHref ? [{ id: "account", label: "OC 账户 ↗", detail: "在浏览器中打开", href: managementHref }] : []),
         { id: "logout", label: "退出登录", separated: true, onSelect: () => setConfirming(true) },

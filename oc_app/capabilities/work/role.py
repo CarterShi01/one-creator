@@ -3,6 +3,7 @@
 from contexture import Role, Tool
 
 from oc_app.capabilities.access import services
+from oc_app.capabilities.change_operation_results import committed_owner_result
 
 from .actions import action_skills
 from .claim import ClaimRole
@@ -56,6 +57,7 @@ class CreateTask(Tool):
     def __init__(self) -> None:
         super().__init__(name="create-task", description="Create a Task; it may optionally belong to a Project.")
 
+    @committed_owner_result
     async def invoke(
         self, title: str, project: str | None = None, description: str = "",
         dependencies: list[str] | None = None, assignee: str | None = None,
@@ -83,6 +85,7 @@ class UpdateTask(Tool):
     def __init__(self) -> None:
         super().__init__(name="update-task", description="Update Task content, Profile assignment, or execution mode.")
 
+    @committed_owner_result
     async def invoke(self, task_id: str, project: str | None = None, title: str | None = None,
                      description: str | None = None, assignee: str | None = None,
                      allocation: dict | None = None,
@@ -100,6 +103,7 @@ class MoveTask(Tool):
     def __init__(self) -> None:
         super().__init__(name="move-task", description="Move a Task to a lifecycle column.")
 
+    @committed_owner_result
     async def invoke(self, task_id: str, status: str, project: str | None = None,
                      expected_revision: str | None = None) -> dict:
         return services(self).work_api.move_task(
@@ -111,6 +115,7 @@ class AddDependency(Tool):
     def __init__(self) -> None:
         super().__init__(name="add-dependency", description="Make one Task wait for another Task; cycles are rejected.")
 
+    @committed_owner_result
     async def invoke(self, task_id: str, depends_on: str, project: str | None = None) -> dict:
         return services(self).work_api.add_dependency(task_id, depends_on, project=project)
 
@@ -119,6 +124,7 @@ class RemoveDependency(Tool):
     def __init__(self) -> None:
         super().__init__(name="remove-dependency", description="Remove one Task dependency edge.")
 
+    @committed_owner_result
     async def invoke(self, task_id: str, depends_on: str, project: str | None = None) -> dict:
         return services(self).work_api.remove_dependency(task_id, depends_on, project=project)
 
@@ -127,6 +133,7 @@ class ArchiveTask(Tool):
     def __init__(self) -> None:
         super().__init__(name="archive-task", description="Archive an unreferenced Task.")
 
+    @committed_owner_result
     async def invoke(self, task_id: str, project: str | None = None) -> dict:
         return services(self).work_api.archive_task(task_id, project=project)
 

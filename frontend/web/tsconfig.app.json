@@ -23,8 +23,6 @@
     "noUnusedParameters": true,
     "paths": {
       "@/*": ["../workspace/src/*"],
-      "@frontend/workspace": ["../workspace/src/index.ts"],
-      "@frontend/workspace/*": ["../workspace/src/*"],
       "@oc/contract/*": ["../contract/*"],
       "@frontend/frontend-core": ["../frontend-core/src/index.ts"],
       "@frontend/frontend-core/*": ["../frontend-core/src/*"]

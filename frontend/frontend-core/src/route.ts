@@ -3,7 +3,7 @@
 // team_area, team_task, ptab, content_view, promotion, run, team_node, team_view,
 // team_item, division, connection_view) stay parseable so that old links can be rewritten.
 export const ROUTE_PARAM_ORDER = [
-  "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "machine", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
+  "v", "project_view", "user_view", "type_key", "entry_id", "harness", "draft", "draft_path", "share", "share_intent", "share_instance", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "machine", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
   "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "system", "source",
   "desk_path", "health_view", "connection_view", "settings_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel", "surface",
@@ -14,6 +14,7 @@ export type HistoryPolicy = "push" | "replace" | "client-persist-only";
 export type RoutePatch = Partial<Record<RouteParam, string | null>>;
 
 export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPolicy, "client-persist-only">>> = {
+  project_view: "push", user_view: "push", type_key: "push", entry_id: "push", harness: "replace", draft: "push", draft_path: "push", share: "push", share_intent: "replace", share_instance: "replace",
   v: "push", assistant: "replace", assistant_target: "replace", provider_target: "replace", agent_view: "replace", automation_view: "replace", machine: "push", agent: "push", run: "push", binding: "push", job: "push", capability: "push", workbench: "replace", session: "push",
   project: "push", task: "push", task_project: "replace", task_scope: "replace", origin: "replace", lane: "replace", entry: "replace", kind: "replace", tag: "replace", obj: "push",
   dim: "replace", group: "replace", q: "replace", ptab: "replace", content_view: "replace", work_view: "replace", extension: "replace", task_view: "replace", intent: "push", doc: "push", promotion: "push", root: "push", path: "push", today_view: "replace", act: "replace",
@@ -64,9 +65,16 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     if (params.agent_view === "connect") return ["v", "agent_view"];
     return ["v", "agent_view", "machine", "agent", "session"];
   }
-  if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "path", "doc"];
+  if (v === "projects") return params.project_view === "types"
+    ? ["v", "project_view", "type_key", "q"]
+    : ["v", "tag", "obj", "dim", "group", "q", "path", "doc"];
   // `group` narrows the member wall to one origin (resource-experience spec 7.2); `q` searches the explorer's tree.
-  if (v === "team") return ["v", "q", "obj", "group"];
+  if (v === "team") return params.team_view === "market"
+    ? ["v", "team_view", "entry_id", "harness", "q"] : ["v", "q", "obj", "group"];
+  if (v === "user") return params.user_view === "sent"
+    ? ["v", "user_view", "draft", "draft_path", "share", "share_intent", "share_instance"]
+    : !params.user_view || params.user_view === "inbox" ? ["v", "user_view", "share", "share_intent", "share_instance"]
+    : ["v", "user_view"];
   if (v === "work") return ["v", "work_view", "project", "q", "task", "sel"];
   if (v === "system") return params.system === "health" ? ["v", "system", "source", "health_view"]
     : params.system === "architecture" ? ["v", "system", "role_surface", "role_ref"]
@@ -374,7 +382,7 @@ function retiredViews(params: Partial<Record<RouteParam, string>>): void {
 function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   // 项目 is the home. An address with no view, or an unknown one, opens the
   // project index and keeps its short form; `v=projects` stays the explicit one.
-  const acceptedViews = new Set(["home", "agent", "projects", "team", "work", "automation", "system", "settings", "connection"]);
+  const acceptedViews = new Set(["home", "agent", "projects", "team", "work", "automation", "system", "user", "settings", "connection"]);
   if (!acceptedViews.has(params.v ?? "home")) params.v = "home";
   if (params.v === "home") delete params.v;
   if (params.v === "automation") {
@@ -408,10 +416,13 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     // team_item / division), the Team areas 能力建设, 治理 and 能力优化 (team_area /
     // team_task / lens) and the resource and Skill/Tool object pages are gone; their
     // links land on the team. A member opens as `obj=role:<name>`.
-    for (const key of ["team_node", "team_view", "team_item", "division", "team_area", "team_task", "lens"] as const) delete params[key];
+    for (const key of ["team_node", "team_item", "division", "team_area", "team_task", "lens"] as const) delete params[key];
+    if (params.team_view !== "market") delete params.team_view;
     if (params.obj && !/^role:[^/]{1,128}$/.test(params.obj)) delete params.obj;
   }
   if (params.v === "projects") {
+    if (params.project_view !== "types") delete params.project_view;
+    if (params.type_key && !/^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$/.test(params.type_key)) delete params.type_key;
     if (params.dim === "category") delete params.dim;
     // One project page since round one (S6): the 概况 / 内容 tabs, the 长期文档 and
     // 沉淀审核 views (now the Review rail) and the Project Intent tab are gone.
@@ -425,6 +436,13 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
       delete params.doc;
       delete params.path;
     }
+  }
+  if (params.v === "user") {
+    if (!new Set(["inbox", "sent", "account", "bindings"]).has(params.user_view ?? "")) delete params.user_view;
+    if (params.user_view === "inbox") delete params.user_view;
+    if (params.user_view === "sent" && params.draft) delete params.share;
+    else delete params.draft_path;
+    if (params.draft_path && (params.draft_path.includes("\\") || params.draft_path.split("/").some((part) => !part || part === "." || part === ".."))) delete params.draft_path;
   }
   if (params.v === "work") {
     if (params.project !== undefined && !/^(none|[A-Za-z0-9._~-]{1,128})$/.test(params.project)) delete params.project;

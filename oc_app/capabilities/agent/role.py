@@ -11,6 +11,7 @@ from __future__ import annotations
 from contexture import Role, Tool
 
 from oc_app.capabilities.access import services
+from oc_app.capabilities.change_operation_guidance import CHANGE_OPERATION_GUIDANCE
 
 from .actions import action_skills
 from .sessions import PROTOCOL, session_tools
@@ -60,7 +61,7 @@ class AgentRole(Role):
                 "is its own self-description page: read it with read-self-description and replace "
                 "it with write-self-description. Scheduled work an Agent runs on its own platform "
                 "is recorded under automation/reports. Open `inventory` to record what this Agent is and "
-                "runs. " + PROTOCOL
+                "runs. " + PROTOCOL + CHANGE_OPERATION_GUIDANCE
             ),
             skills=action_skills(),
             tools=[ReadSelfDescription(), WriteSelfDescription(), *session_tools()],

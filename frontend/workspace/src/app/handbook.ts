@@ -29,11 +29,12 @@ function chapterFor(surfaceId: string): HandbookChapter {
   if (surfaceId === "automation.schedules") return chapters.assistant;
   if (surfaceId === "agent.connections") return chapters.machine;
   if (surfaceId === "agent.connect") return chapters.machine;
+  if (surfaceId.startsWith("user.")) return chapters.account;
   if (surfaceId.startsWith("projects.")) return chapters.project;
   if (surfaceId.startsWith("work.")) return chapters.planning;
   if (surfaceId === "system.files") return chapters.knowledge;
   if (surfaceId.startsWith("team.") || surfaceId === "system.architecture") return chapters.team;
-  // 主机: its overview and members are the Owner's chapter; its running state is recovery.
+  // 运行中心: its overview and members are the Owner's chapter.
   if (surfaceId === "system.overview" || surfaceId === "system.members") return chapters.owner;
   if (surfaceId === "system.health") return chapters.recovery;
   // This application: its settings, diagnostics and updates are recovery; its connection is connecting.

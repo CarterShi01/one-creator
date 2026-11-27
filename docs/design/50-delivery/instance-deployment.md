@@ -34,6 +34,23 @@ oc-app 仍只监听回环。发布 bundle 的服务器目标为 Linux x86_64/arm
 公网主机名必须符合配置校验，证书申请依赖实际公网、DNS/地址和可达端口。
 这不是官方替用户托管服务器，也不是自动购买云资源。
 
+### 官网 BYOC 接线
+
+`/#linux-headless` 是用户自有云机器的主旅程，不是本机 Agent 托管入口。
+已有机器主线提供腾讯云/阿里云/百度智能云的官方准备指南；另一路明确说明云厂商
+模板/镜像/API 尚未发布，不索取 AK/SK 或长期 SSH 私钥。
+用户确认 Linux target、准备条件和公网 IPv4/合法 IDNA DNS 后，官网先匹配完整
+实时 catalog binding，再生成校验 bootstrap SHA-256 后提权的命令，显式传入
+`--host`。既有 native bootstrap 的 `"$@"` 透传不变。目录缺失、HTML、重定向、
+字节/签名公开验证证据不匹配均不开放新装，不伪造可用发行。
+
+向导在浏览器本地保留有限期、自报步骤与失败码，不主动探测机器，不把自查勾选当
+实时健康或归属证明。已有安装可跳过新装并在 catalog 故障时继续检查、认领和连接。
+可达验证要求另一设备检查可信 HTTPS 和实际健康响应；认领复用终端的当前官方链接/
+`finish-setup`；客户端 deep link 只带入规范 HTTPS origin，不代替实例登录。
+更新、备份、显式恢复和改址均复用现有 native 命令，不新增 Docker/云 PaaS 控制器。
+IP 证书签发/续签、云网络和异机恢复仍须测试部署机提交独立证据。
+
 仓库 `ops/environments/core.yaml` 是另一套操作者 compose 环境，不能当用户安装规格。
 其 `oc_app/runtime/compose.yaml` 当前选择 OpenViking，而产品 selector 仅接受 local；
 该组合不能作为本次已验证可启动的交付配置。

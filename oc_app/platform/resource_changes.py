@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TypeAlias
 
+from .operation_context import current_operation
 
 __all__ = [
     "ChangePublisher",
@@ -99,11 +100,16 @@ class ResourceChange:
     resource_id: str
     ordinal: int
     scope: Scope | None = field(default=None, repr=False, hash=False)
+    operation_id: str | None = None
 
     def __post_init__(self) -> None:
         _validate_identity(self.resource, self.resource_id)
         if type(self.ordinal) is not int or self.ordinal < 1:
             raise ValueError("Ordinal must be a positive integer")
+        if self.operation_id is not None and (
+            not isinstance(self.operation_id, str) or not 1 <= len(self.operation_id) <= 128
+        ):
+            raise ValueError("Invalid Operation id")
         object.__setattr__(self, "scope", _freeze_scope(self.scope))
 
 
@@ -192,8 +198,10 @@ class ChangePublisher:
         with self._lock:
             if self._closed:
                 raise RuntimeError("Change publisher is closed")
+            operation = current_operation()
             change = ResourceChange(
-                resource, resource_id, self._ordinal + 1, frozen_scope
+                resource, resource_id, self._ordinal + 1, frozen_scope,
+                operation.operation_id if operation is not None else None,
             )
             self._ordinal = change.ordinal
             for subscriber in tuple(self._subscribers):

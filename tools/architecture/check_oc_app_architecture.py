@@ -119,6 +119,18 @@ def _python_files(root: Path) -> Iterable[Path]:
     return (path for path in root.rglob("*.py") if "__pycache__" not in path.parts)
 
 
+def _cache_only_module(path: Path) -> bool:
+    found = False
+    for entry in path.rglob("*"):
+        if not entry.is_file():
+            continue
+        found = True
+        if (entry.is_symlink() or "__pycache__" not in entry.relative_to(path).parts
+                or entry.suffix not in {".pyc", ".pyo"}):
+            return False
+    return found
+
+
 def _target_module(name: str) -> tuple[str, str | None] | None:
     parts = name.split(".")
     if len(parts) < 3 or parts[:2] != ["oc_app", "modules"]:
@@ -136,7 +148,7 @@ def _owner_modules(modules: Path) -> Iterable[tuple[str, Path, frozenset[str]]]:
     """Every checked module as (name, directory, required layers)."""
     for module_dir in sorted(
         path for path in modules.iterdir()
-        if path.is_dir() and not path.name.startswith("__")
+        if path.is_dir() and not path.name.startswith("__") and not _cache_only_module(path)
     ):
         components = COMPONENT_MODULES.get(module_dir.name)
         if components is None:
@@ -413,7 +425,7 @@ def check(repo: Path) -> tuple[list[str], dict[str, int]]:
     module_count = (
         sum(
             1 for path in (app / "modules").iterdir()
-            if path.is_dir() and not path.name.startswith("__")
+            if path.is_dir() and not path.name.startswith("__") and not _cache_only_module(path)
         )
         if (app / "modules").exists()
         else 0
@@ -442,6 +454,20 @@ def self_test() -> int:
             print("self-test FAILED: valid fixture was rejected")
             print("\n".join(errors))
             return 1
+        cache = app / "modules/retired_cache/adapters/__pycache__"
+        cache.mkdir(parents=True)
+        (cache / "old.cpython-312.pyc").write_bytes(b"stale bytecode")
+        errors, metrics = check(repo)
+        if errors or metrics["modules"] != 2:
+            print("self-test FAILED: cache-only retired module was treated as source")
+            return 1
+        live = cache.parent / "live.py"
+        live.write_text("# A real source file must restore layout enforcement.\n", encoding="utf-8")
+        errors, _ = check(repo)
+        if not any("retired_cache" in error and "missing final layers" in error for error in errors):
+            print("self-test FAILED: real source in a cached module bypassed layout enforcement")
+            return 1
+        live.unlink()
         ledger = repo / "tools/architecture/contracts/oc_app/disposition.yaml"
         ledger.parent.mkdir(parents=True)
         ledger.write_text(

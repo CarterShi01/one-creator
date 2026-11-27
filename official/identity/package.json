@@ -13,8 +13,12 @@
   "engines": {
     "node": ">=20"
   },
+  "dependencies": {
+    "yauzl": "3.4.0"
+  },
   "devDependencies": {
     "@types/node": "^24.13.2",
+    "@types/yauzl": "3.4.0",
     "typescript": "~6.0.2"
   }
 }

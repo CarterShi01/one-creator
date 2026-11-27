@@ -28,11 +28,13 @@ test("desktop messages link only to where the matter is settled and never resolv
   assert.doesNotMatch(messages, /href=\{message\./);
 });
 
-test("mobile product has no Agent tab and sends no private messages", async () => {
+test("mobile product has no native Agent chat; explicit Account sharing is a separate workflow", async () => {
   const entry = await source("src/mobile-next/MobileNextApplication.tsx");
   // The phone's Agent tab (Provider connection reports) was retired; /m/chat lands on /m.
   assert.doesNotMatch(entry, /MobileAgentSurface/);
   assert.doesNotMatch(entry, /MobileResidentChatSurface|assistantApi|streamAssistantEvents/);
+  assert.match(entry, /MobileUserSurface/);
+  assert.doesNotMatch(entry, /MobileReviewsSurface/);
 });
 
 test("mobile work shows held Tasks and starts no Agent session", async () => {

@@ -1,9 +1,10 @@
 """Source-pinned Runtime semantic review, never approval or source acceptance.
 
-The original 141 programs and three explicitly owned additions were read.
-The original source texts are preserved; ownership completion is a source
-proposal, not permission to adopt or execute it. Any remaining navigation gap
-is recorded, not accepted as literal Text.
+The 140 programs are source-pinned. The shared objective authorization and
+Operation protocol were explicitly reviewed across 34 programs; their other
+authored bodies are preserved. Ownership completion is a source proposal, not
+permission to adopt or execute it. Any remaining navigation gap is recorded,
+not accepted as literal Text.
 No discovery parser, business service invocation, or identity authority lives
 here. All target IDs come from the caller's exact reviewed SeedManifest.
 """
@@ -23,9 +24,9 @@ if TYPE_CHECKING:
 
 
 _PINS = {
-    "project": "9553339e6f218f7b1269f74936a784faf0fc4d78e073df8fda9bb20ae4682f3a",
+    "project": "df81890fc08c45d58b96ea2042688f7ae0519e52668844a449e04c28c11f4988",
     "project/types": "22a69d3d6d2788f69ec26b22e6035428e5fe1abce61f27e963f5b3d1549d28aa",
-    "project/resource": "60679d89ea4b07b3c40e86b365788d9335b37e44ca1afd8070beabfbc0db5f16",
+    "project/resource": "86a5cbd02f9ec63570871ed8da922a72e2cc4be5f62eabaf631989f793e880f7",
     "work": "297f2e0414e9224161bfde4a2da1132e6f67f230b17fdb708cf43ab911f5d6b1",
     "work/claim": "2c0b1384ff41b73d31e3be4820d9136f2f1d9abe2879e8b4ce73d8e3162d1fda",
     "work/planning": "288897ec58390d15275522050bb8fbdb800473804aa08af08218325f44f4a88c",
@@ -119,6 +120,7 @@ _PINS = {
     "automation/inbox": "ef81630e98311e3a9da03a571ae697d19cc80ebd7a8f61fcc51f5acc97d0ab63",
     "automation/router": "d2bb9021f409e3318235e869d8cbfbbeb851fc94cf3f2ca4e48f070abb11c7f6",
     "account": "ee4d5cb1466545bbaa43fddf23836a4a062f1b630a7c6f7a7fcf3a6b7ef37c5f",
+    "account/sharing": "6133717972f6745311b32348169979ab25222f761cfd7cc9f3605601584ab5ca",
     "automation/reports": "afb1a1686676f4700cf5ee64f48ace3e30e87c147a90845da3d9d7017ac7795f",
     "automation/reports/providers": "707e71cc0d5a85d5f8a83dffb4af06b6e0bc23d3a5c04132411837b554777f17",
     "automation/reports/providers/diagnose-provider": "76e37f500a3829969f4dc8c4b4aaa881422ae4d2002a47c939f79fdeb84aecc9",
@@ -128,45 +130,48 @@ _PINS = {
     "team/architect/write-adr-from-decision": "f779b7542bfeca1671caa4e5013a149891421a5f05a9972b6ca204eb2685cd9c",
     "team/architect/threat-modeling": "3637b876b5470059a8412515487753646f52581a38acb1b8ae75a0c448bf0e74",
     "team/security/secret-scan": "64eecaafc95a7337131e130c525c0d0ec9d17c9a219c9a6175619435c5dd7fc6",
-    "agent": "2deb545f66346859a1abecc0d0d9222e63c21120b9a1b8243f9fa4873a635dac",
-    "agent/inventory": "c71b90c4fffd671d40422b6aba18b418867be03ade85e3bbb360ad7db02dd8ef",
-    "project/save": "6c3191e0f6ff10e2505ccf8c12047032cd9f3172acc17a1bdf68d236ee3ce290",
-    "project/organize": "d17b2b04c79f7ccce42995182d61dde9e71398f6ecb33235771b04ffe21d7ace",
-    "project/merge": "8952487df1958390c683394024420acc27f8f1865273bb8a62b57be79b5f26d2",
-    "project/distill": "fd1a60f1e9f901e8d28dd02ea6ee1405ba6347750da4917795425695c713208d",
-    "project/create": "65bed5b4ab97eb81fbfb124875ac9ad1dba32583db0c8a3abb29492f7a7844e1",
-    "work/plan": "912d2565043149880194952bd513c5af7e881737aa5ff3d43a327c668a1656f8",
-    "work/explain": "d7846e45f124bc640155d0cd4fb134fad2a328de063638a873ced8ebb753b92d",
-    "work/tidy": "84a2d2b53cf4c3be0aaad592b98ad20090064f63e591c281a8319f4c13003629",
-    "team/consult": "48b9ab237576721ee540f8c4dd63aa07a3309ffbc07534464528cacafbf615c6",
-    "team/capture": "923b675bf89972fcab7cc021d30091d1cd87743e00bd586c063d995ee7c48900",
+    "agent": "12efae78f60fc23b38f01c665a6c78e0f21bfad9ad9981cbbfd9c80c78e0467a",
+    "agent/inventory": "dedc76dfdc29c54ef4c3b1eb9d839992e5bc562ee7d9ac46d7e3eb1d30ce1a1a",
+    "project/save": "1293a6d60963284925542ba251c56991cddf1474bbc5fa29d5204a48e2516960",
+    "project/organize": "fb93042fae0e9d3db001eea257bb7149dcd0d0e809bc710cdf97a98290e54497",
+    "project/merge": "881d8433add8e6979c4e3c2551538a7ddbacac80ebeb346858f4c6bfd21412aa",
+    "project/distill": "34e423ee2d1b431f7dbd0eccdaf8d59fff8d26c3f5cebd9d86a1152a8cf4413d",
+    "project/create": "14998bb96c7271ef2f5a8b82b913c3b481e1b7314b7bc5bea9e97b0a2564b91e",
+    "work/plan": "7939b917ea9738a88bf0b74a94ad4b7e6fbec0f877cc1206c14555085705ff20",
+    "work/explain": "84f3457c8e8fe6038cd15bc6414f7d0c9452b2d6bbfe36f827f0a1197eb78b99",
+    "work/tidy": "04393a789b80a9223e7f6f2803e0883424f22d71750b0750ef835d3e352eb357",
+    "team/consult": "d8dda96e627ae8d225c2227cdd734f61c222724da0881093082296610510f227",
+    "team/capture": "7ee54e0bd240af4e833e2fd72c0f681c8e80130d3e06158bff84851a61683e3b",
     "automation/personal-assistant": "bc680fbb244539fa04c44db25483d7eb6159a2682a7ca99466dc68ddf05504f6",
-    "automation/review": "3328a4993249df8ae3f7f77b4d8a232cd99fcaa11bddec46544640d01cd35a65",
-    "project/create-sub": "f0f75d283494c628353ed21d67ac22dfe971403c43d0acad2e095cd5687d311d",
-    "project/use": "ffc0a4efb1db1f3d5e105c264fe5c2642580b89ec1bd51435af694fc0e1af9a4",
-    "project/plan": "808ac332878e9fe41828f2f3f8aca1257e2c7f604e372bddc51f29bde3775e4d",
-    "project/organize-all": "09402e7a58a2e9cd3e868c793e43cc0e7b77742114d098fce20f4fc1f008c4bb",
-    "work/take": "b4b43760abb9ac7e8992faae8a74de68855844299ca95055313c7cfa46553875",
-    "work/take-task": "45e98d0290b9292b7edeff214f7e9fa09b886844044418d4547dd86efbd7e4c1",
-    "work/split": "0056516a1cd7d062f99854ef63c3d3e64f3c435ddcdd8181333a88497e455c88",
-    "agent/archive-session": "288ee8151ba7a14a03ca291940fd8e45ea2841c4107a6f383ae6a43185d7e194",
-    "agent/resume": "845b90b0da6f435e63a3b692f4b3fb8ad1a8d109718c4e5e4f7fd2d8e0f2acfc",
-    "agent/organize-sessions": "80ab07106e52b7982dad35b2bcb604a6e5ecb7f80005a068c204af471b8539ad",
-    "agent/prepare-scanned-session": "00e0980a25db0ba786d96176c6f424832f9307d76fcb7715930155c5bb07dcba",
-    "agent/archive-selected-sessions": "eed0c0e9ba029172632a599e93fb1da5f61879f03e4000e2faedf142540f1d7c",
-    "team/hire": "28eac43d89fc2a67585418bc7e550d4cd209b14485830246560cb83c87b065da",
-    "team/assign": "49c16f1420fc4b3c9cb19d792e3e4070b1f937c78d02aa357c7a16dc0e2f17d7",
-    "team/organize": "b61daa41acd747b18a74d7b5bc74f8e7169f7d9f5f89a7f431fc1b465e42420f",
-    "team/gaps": "121a97a8bd3f94c1c4461bc09a1e16a38388d5a8316f323127ed180ec2995821",
+    "automation/review": "938cac3d11529be949c3978350b37faafc2bef10f4a92d11e41ef7f76ad1b9d9",
+    "project/create-sub": "0f169bd468aec31ec04c576754cd621be5562854162ceaf9554cad961ee28cc0",
+    "project/use": "78898408e3e41ef6639628d62f6f542990730b9336c80a27014d50c17c6af619",
+    "project/plan": "e465d52a86b6ebdd1e669287d6ee3b3813eb35127cf1cc7e18bf1f380bae9a7a",
+    "project/organize-all": "edf4e26deebbce21e7e71a45efd2280cccb883e468e7c6eebc2f706b6c30afcc",
+    "work/take": "2fae9c45d6ec5531736a599aa1124f20b822700a49861f2000db30343e09130b",
+    "work/take-task": "d64180805861224168650dde001c696aaa3977a54dbd0824eb57dff59a2e39d1",
+    "work/split": "307b85f993fd3ee1338481c0a04527bb6a0ede67e0251490f0a0fab1477dcc0b",
+    "agent/archive-session": "ca15e86222e2f15254950a71edeb4b8e64be15b5ba1dd9f6da6dd5a082cbc94e",
+    "agent/resume": "648aa688231d5df592c04933e00b09fcf29785acdf8a0b5b0321ca4770ef5677",
+    "agent/organize-sessions": "17e6d17661d733f4d3fce22b0c0b6980b0298fc6f701c587503fd0c9c0e356af",
+    "agent/prepare-scanned-session": "ae603cb5199fcaa87f74120a35f77c1300cb85fa4d99402d28deb684159d1ad2",
+    "agent/archive-selected-sessions": "1885238b9c4c3c2abdb8981842c933c4dbf6c4ab1880816cd18b78af4a5ba5f6",
+    "team/hire": "7cc2e09c912541f12b31874a31ae0ebec88cda907ed65aa9efd4e235ef1491e8",
+    "team/assign": "69ba445942b6a4d020a98c44490429a73fc6b2524a22d70c874fc8699993026d",
+    "team/organize": "a873c7878776248382f91e777e84f217b589f4921a028f60ee085d3ff7e8bdb2",
+    "team/gaps": "1a0494738449fe77f68e4fd4fa3c4dac3e9b6220f514fd86583d152ef29fc2c9",
     "work/task-context": "68abbc96e8009d21fe11047f6d60c601d6bb5363119e92a6944ff134449983ac",
-    "team/capture-member": "283e5ed24700dbd113704b73619d98e9e7c795dd3e432a0e8517854f95c53349",
-    "team/discuss": "88fa90e5a3250d7099931d088a54d84738963ae1eec661ef33d81f59c85d3c56",
-    "project/review-portfolio": "beb606111bee3e9a0c076cbcb6b264821186b7a9f41826d4010052c8a41414aa",
+    "team/capture-member": "4a1521dedbd9b20ae1710c0c0d12ee8ecef106f314d543598d9a633d2b576c0d",
+    "team/discuss": "744de86a37c8f97fa4f56926a08fda7336b3647ab3b875f0e50a1cbdab552997",
+    "project/review-portfolio": "2b471f1cd7b2e8264b9d00af833300911bf55ef9011c8f1b223f569ba729ba1a",
 }
 
 # Exact surrounding spans distinguish navigation from names in comparisons,
 # self-identity, Prompt arguments, document paths, and external Hand methods.
 _NAVIGATION = {
+    "account/sharing": (
+        ("resource through get-draft;", "get-draft", "account/sharing/get-draft"),
+    ),
     "project": (
         ("`types` child Role", "types", "project/types"),
         ("`resource` child Role", "resource", "project/resource"),
@@ -383,6 +388,28 @@ _NAVIGATION = {
     ),
 }
 
+_OPERATION_PROGRAMS = frozenset({
+    "agent", "project", "project/resource",
+    "agent/archive-session", "agent/inventory", "agent/resume",
+    "agent/organize-sessions", "agent/prepare-scanned-session", "agent/archive-selected-sessions",
+    "project/save", "project/organize", "project/merge", "project/distill", "project/create",
+    "project/create-sub", "project/use", "project/plan", "project/organize-all", "project/review-portfolio",
+    "work/plan", "work/take", "work/take-task", "work/split", "work/explain", "work/tidy",
+    "team/consult", "team/discuss", "team/capture", "team/capture-member", "team/hire",
+    "team/assign", "team/organize", "team/gaps", "automation/review",
+})
+_OPERATION_NAVIGATION = (
+    ("open `account` and use", "account", "account"),
+    ("call `account/begin-change-operation` with", "account/begin-change-operation", "account/begin-change-operation"),
+    ("with `account/apply-change-operation`, explicitly",
+     "account/apply-change-operation", "account/apply-change-operation"),
+    ("with `account/finish-change-operation`: completed",
+     "account/finish-change-operation", "account/finish-change-operation"),
+    ("read `account/read-change-operation` and its", "account/read-change-operation", "account/read-change-operation"),
+    ("attach later project/resource/write or", "project/resource/write", "project/resource/write"),
+    ("or project/resource/append calls:", "project/resource/append", "project/resource/append"),
+)
+
 _REVIEWED_USES = {
     "team/architect/write-adr-from-decision": ("team/architect/write-design-doc",),
     "team/architect/threat-modeling": ("team/architect/mcp-builder",),
@@ -433,7 +460,8 @@ def review_inventory(
     }
     if set(nodes) != set(_PINS):
         raise ValueError("Runtime program inventory changed; explicit review is required")
-    if not set(_NAVIGATION) <= set(nodes) or not set(_UNRESOLVED) <= set(nodes):
+    if (not set(_NAVIGATION) <= set(nodes) or not set(_UNRESOLVED) <= set(nodes)
+            or not _OPERATION_PROGRAMS <= set(nodes)):
         raise ValueError("Runtime review record requires a known program")
     for ref, uses in _REVIEWED_USES.items():
         if ref not in nodes or tuple(nodes[ref].uses) != uses:
@@ -452,7 +480,8 @@ def review_inventory(
                 raise ValueError("Runtime unresolved review span changed: " + ref)
             gaps.append(ReviewGap(ref, literal, reason))
         spans = []
-        for context, literal, target in _NAVIGATION.get(ref, ()):
+        navigation = (*_NAVIGATION.get(ref, ()), *(_OPERATION_NAVIGATION if ref in _OPERATION_PROGRAMS else ()))
+        for context, literal, target in navigation:
             if source.count(context) != 1 or context.count(literal) != 1:
                 raise ValueError("Reviewed Runtime navigation span changed: " + ref)
             if target not in identities:

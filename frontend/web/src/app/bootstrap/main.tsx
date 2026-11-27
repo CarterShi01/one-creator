@@ -33,10 +33,7 @@ if (!deviceSetupEntry) {
   await initializeQueryPersistence(queryClient, bridge.queryPersistence, window.location.origin);
   initializeResourceChanges(queryClient, bridge.resourceChanges);
 }
-if (!deviceSetupEntry && !/^\/m(?:\/|$)/.test(window.location.pathname)) {
-  const { initializeCommands } = await import("@/app/workspace/commands");
-  initializeCommands(queryClient, bridge);
-}
+// Private Web uses the light workspace. Native commands remain in the client.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   const register = () => {
     void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {

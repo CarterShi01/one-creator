@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { OcAction } from "@oc/contract/actions";
-import { actionKindOf, actionVariants, actorLabel, availableActions, freshPaths, ribbonGroups, ribbonSentence, useAfterPrimary, whenLabel } from "@/query";
-import type { ActionTarget, ActivityEntry, ResourceModule } from "@/query";
+import { actionKindOf, actionVariants, availableActions, freshPaths, ribbonGroups, ribbonSentence, useAfterPrimary } from "@/query";
+import type { ActionTarget, ResourceModule } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { Dialog, Skeleton } from "@/ui/primitives";
 import { IdentityBand } from "@/ui/patterns";
@@ -14,10 +14,8 @@ import { ReviewCard } from "./review-rail";
 import { CopyFailure, CopyToast, NoticeStrip, Ribbon, type CopyNotice, type RibbonPress } from "./ribbon";
 import { noteVisit } from "./collection-memory";
 import { useWorkspaceUiApi } from "@/state/workspace-ui/WorkspaceUiProvider";
+import { ActivityRows, type LastCopy } from "./activity-rail";
 import "./resource.css";
-
-/** The last copy on this page; a receipt after it is labelled with the action. */
-interface LastCopy { readonly ref: string; readonly title: string; readonly object: string; readonly at: string }
 
 export interface AgentActionInputField {
   readonly name: string;
@@ -36,31 +34,6 @@ export interface AgentActionInput {
 
 function objectKey(target?: ActionTarget): string {
   return target ? `${target.kind}:${target.id}` : "";
-}
-
-function ActivityRows({ entries, self, lastCopy }: {
-  readonly entries: readonly ActivityEntry[]; readonly self: string; readonly lastCopy: LastCopy | null;
-}) {
-  const receipts = entries.filter((entry) => entry.receipt);
-  const rest = entries.filter((entry) => !entry.receipt);
-  const newest = receipts[0];
-  const action = newest && lastCopy && newest.at >= lastCopy.at
-    && newest.objects.some((object) => `${object.kind}:${object.id}` === lastCopy.object) ? lastCopy.title : "";
-  return <>
-    {newest ? <article className="oc-resource-receipt" aria-label="回执">
-      <header><span className="oc-resource-dot" data-tone="positive" aria-hidden />
-        <span>Agent · {whenLabel(newest.at)}{action ? ` · ${action}` : ""}</span></header>
-      <strong>{receipts.length > 1 ? `改了 ${receipts.length} 处` : newest.summary}</strong>
-      {receipts.length > 1 ? <ul>{receipts.slice(0, 8).map((entry) => <li key={entry.key}>{entry.summary}</li>)}</ul> : null}
-    </article> : null}
-    {rest.length ? <ol className="oc-resource-activity">{rest.slice(0, 30).map((entry) => {
-      const who = actorLabel(entry.actor, self);
-      return <li key={entry.key} data-actor={who === "你" ? "self" : "other"}>
-        <span className="oc-resource-activity__what"><strong>{who}</strong> {entry.summary}</span>
-        <time className="oc-resource-activity__when">{whenLabel(entry.at)}</time>
-      </li>;
-    })}</ol> : null}
-  </>;
 }
 
 function AgentActionInputForm({ spec, onSubmit, onCancel }: {
@@ -289,7 +262,7 @@ export function ResourcePage({ module, target, selection, actionInputs, facts, h
             <h2 id="oc-resource-review-title">等你决定 {review.pending && !review.items.length ? null : <span className="oc-resource-page__count" data-zero={!review.items.length || undefined}>{review.items.length}</span>}</h2>
             {review.failed ? <p role="alert" className="oc-resource-muted">待决定的内容暂时读不到。</p>
               : review.items.length ? review.items.map((item) => <ReviewCard key={item.key} item={item} />)
-              : review.pending ? <Skeleton variant="lines" rows={2} label="正在读取待决定的内容" /> : <p className="oc-resource-muted">现在没有等你决定的改动。</p>}
+              : review.pending ? <Skeleton variant="lines" rows={2} label="正在读取尚未执行的提案" /> : <p className="oc-resource-muted">现在没有需要你决定的提案。</p>}
           </section>
         </aside>
       </div>

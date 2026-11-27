@@ -4,7 +4,7 @@ title: "业务模块与事实权威"
 status: current
 summary: "十个业务模块按事实权威分界并与前端一级入口对应；能力树、HTTP、文件视图和 Agent 动作都是公开面的投影，不产生重复业务模型。"
 canon: modules
-last_reconciled: "2026-11-23"
+last_reconciled: "2026-11-26"
 acceptance_questions:
   - "Project、Task、Agent 和 Workspace 分别由谁解释？前端每个一级入口对应哪个后端模块？"
   - "Account 与 Authorization 的职责为何不同？"
@@ -30,7 +30,7 @@ acceptance_questions:
 | Task、依赖、分配、Context、租约与 presence | Work | Task 可以没有 Project |
 | 成员（领域专家）、它们的能力与团队草案 | Team | 成员不是运行中的 Agent；团队管理是普通 Tool 与动作 |
 | 接入的 Agent：名册、会话（上传 → 方案 → 批准 → 应用）、自述、断开协调 | Agent | 登记与在场仍归 Work，身份与凭据仍归 Account；会话只存概括与提炼 |
-| 账号、身份链接、凭据与 Session | Account | 不以账号状态替代资源授权 |
+| 账号、身份链接、凭据、Session与私有分享草稿/意图/本实例回执 | Account | 不以账号状态替代资源授权；不拥有Project/Team源内容 |
 | Tenant、Membership、Scope、Role、capability | Authorization | 是业务实时授权边界 |
 | 收件箱、中控、推送与唤醒、外部事件、Agent 上报的定时 | Automation（inbox / router / delivery / sources / reports） | 不带模型、不跑循环；执行归 Work；别的模块只经 `MessageSink` 写消息 |
 | 业务与安全收据 | Audit | 只由 owner 在用例里写；对外只读 |
@@ -48,22 +48,23 @@ Runtime MCP 有六个根：`agent`、`project`、`work`、`team`、`automation`�
 | 前端入口 | 页面 / 页签 | 拥有数据的后端模块 | 读到的其他模块 |
 |---|---|---|---|
 | **Agent** | 已连接 · 接入新 Agent；对象上的会话、自述、改名、断开 | `agent`（会话、自述、名册） | `account`（OAuth client、凭据、改名与断开的写入）、`work`（在场与租约）、`system/distribution`（接入说明 `/v1/distribution/setup`） |
-| **项目** | 项目列表、一个项目、项目资料 | `project` | `work`（项目的任务）、`agent`（待批准的会话归档方案出现在 Review） |
+| **项目** | 全部项目、类型管理、一个项目与资料 | `project` | `team`（必需类型成员）、`work`（项目任务）、`agent`（会话方案） |
 | **工作** | 看板 · 依赖图、任务、租约 | `work` | `automation`（任务来源 `task-origin`、中控代答） |
-| **团队** | 整个团队、一个成员、草案 | `team` | — |
+| **团队** | 我的团队、专家市场、一个成员、草案 | `team` | `account/sharing`（同一资源包/预览回执） |
 | **自动化** | 中控 · 消息 · 执行 · 定时；通知设置 | `automation`（中控 = `router`，消息 = `inbox`，定时 = `reports`，推送设置 = `delivery`） | `work`（执行页的租约与派发） |
-| **主机 › 概览** | 位置与访问地址、版本、自动更新 | `system/instance` | `system/plan`（套餐状态） |
-| **主机 › 文件** | 空间文件夹、导入导出、历史 | `space` | `project`、`work`、`agent`、`team` 的只读投影 |
-| **主机 › 成员** | 成员、角色、能力、项目访问 | `account` + `authorization` | — |
-| **主机 › 运行状态** | 健康 · 架构 | `system/health`（存储健康）；架构图：`system`（`/v1/system/role-map`，HTTP 层组合） | `audit`（`GET /v1/receipts` 作为记录来源） |
+| **运行中心 › 概览** | 位置与访问地址、版本、自动更新 | `system/instance` | `system/plan`（套餐状态） |
+| **运行中心 › 文件** | 空间文件夹、导入导出、历史 | `space` | `project`、`work`、`agent`、`team` 的只读投影 |
+| **运行中心 › 成员** | 实例成员、角色、能力、项目访问 | `account` + `authorization` | — |
+| **运行中心 › 运行状态** | 健康 · 架构 | `system/health`（存储健康）；架构图：`system`（`/v1/system/role-map`，HTTP 层组合） | `audit`（`GET /v1/receipts` 作为记录来源） |
+| **用户中心** | 平台分享收件箱、发件箱、账号信息与绑定 | `account/sharing` + `account` | `project`/`team`（领域导出/导入）、已启用的官方Sharing |
 | **右上角菜单** | OC 账户 ↗（跳官网）、退出登录（先确认） | 账户本身在官网（不是本实例）；退出登录：`account`（这台设备的会话撤销） | — |
 | **应用设置**（左下）、**连接**（左上） | 通用 · 外观 · 关于与更新 · 诊断；这台电脑 → 连接 → 主机 | 这个应用本身（原生宿主），不是本实例 | `system/instance`（连接页读主机版本） |
 | **登录** | 浏览器登录、设备授权、OAuth 同意页 | `account`（会话、设备、OAuth） | `authorization`（登录后的授权投影） |
 | 页头铃铛与导航红点 | — | `automation/router`（`GET /v1/attention`） | `inbox` |
 
-`space`、`authorization`、`account` 没有自己的一级入口：`space` 显示在 主机 › 文件；`authorization` 显示在
-主机 › 成员（以及登录后的权限判定，没有独立页面）；`account` 显示在 登录、Agent › 接入新 Agent 的「已允许」、
-主机 › 成员，以及右上角菜单的退出登录。
+`space`与`authorization`没有自己的一级入口：前者在运行中心›文件，后者在运行中心›成员与授权判定。
+Account的个人入口是用户中心，实例成员管理仍留运行中心；登录、Agent接入的已允许与退出登录继续使用同一身份权威。
+平台收发件箱不是Automation inbox，不会因为新增导航而迁移或合并Agent工作消息。
 
 ## 3. 模块内部
 

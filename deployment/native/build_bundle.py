@@ -76,7 +76,7 @@ def _run(command: list[str], **kwargs) -> None:
         raise BuildError(f"command failed ({completed.returncode}): {command[0]} {command[1:3]}")
 
 
-def _safe_extract(archive: tarfile.TarFile, destination: Path) -> None:
+def _safe_extract(archive: tarfile.TarFile, destination: Path, *, excluded: tuple[str, ...] = ()) -> None:
     root = destination.resolve()
     for member in archive.getmembers():
         target = (destination / member.name).resolve()
@@ -86,7 +86,10 @@ def _safe_extract(archive: tarfile.TarFile, destination: Path) -> None:
             link = (target.parent / member.linkname).resolve()
             if root not in link.parents and link != root:
                 raise BuildError(f"archive link escapes the destination: {member.name}")
-    archive.extractall(destination, filter="tar")
+    members = [member for member in archive.getmembers() if not any(
+        member.name.rstrip("/") == prefix or member.name.startswith(prefix + "/") for prefix in excluded
+    )]
+    archive.extractall(destination, members=members, filter="tar")
 
 
 def pinned_python(platform: str, cache: Path) -> tuple[Path, str]:
@@ -272,7 +275,9 @@ def install_python(output: Path, archive: Path, expected_sha256: str, platform: 
         raise BuildError("the CPython archive digest does not match --python-sha256")
     with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
         with tarfile.open(archive) as bundle:
-            _safe_extract(bundle, Path(scratch))
+            # Already-pruned share data contains POSIX case-only terminfo aliases.
+            # Validate every member first, but never materialize those aliases on Windows.
+            _safe_extract(bundle, Path(scratch), excluded=("python/share",))
         extracted = Path(scratch) / "python"
         if not extracted.is_dir():
             raise BuildError("the CPython archive must be an install_only build (top-level python/)")

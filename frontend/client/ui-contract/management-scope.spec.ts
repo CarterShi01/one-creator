@@ -131,13 +131,13 @@ test("three corners: host top left, this application bottom left, the person top
   await expect(corner.getByRole("link", { name: /应用设置/ })).toBeVisible();
   await expect(corner).toContainText("有更新");
   // The page has no title row: its name is the breadcrumb, its summary follows it.
-  await expect(page.getByRole("navigation", { name: "工作面路径" })).toContainText("主机/概览");
+  await expect(page.getByRole("navigation", { name: "工作面路径" })).toContainText("运行中心/概览");
   await expect(page.locator("#oc-page-summary")).toContainText("oc.example.cloud");
   await expect(page.locator(".oc-identity-band h1")).toHaveClass(/oc-visually-hidden/);
   await shot(page, "01-host-overview");
   await page.getByRole("button", { name: /builder@example.com|账户菜单/ }).first().click();
   const menu = page.getByRole("menu", { name: "账户菜单" });
-  await expect(menu.getByRole("menuitem")).toHaveText([/OC 账户 ↗/, "退出登录"]);
+  await expect(menu.getByRole("menuitem")).toHaveText([/用户中心/, /OC 账户 ↗/, "退出登录"]);
   await shot(page, "02-account-menu");
   await menu.getByRole("menuitem", { name: "退出登录" }).click();
   const confirm = page.getByRole("alertdialog", { name: "在这台电脑上退出登录？" });

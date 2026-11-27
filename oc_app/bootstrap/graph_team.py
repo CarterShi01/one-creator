@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -57,6 +57,25 @@ _SCHEMA = {
     },
 }
 _VALIDATOR = Draft202012Validator(_SCHEMA)
+
+
+def team_profile_paths(definition, paths: Mapping[str, str]) -> dict[str, str]:
+    """Resolve business Profile keys independently from native display names."""
+    result: dict[str, str] = {}
+    for path, identity in paths.items():
+        if not path.startswith("team/"):
+            continue
+        metadata = definition.nodes[identity].extensions.get(PROFILE_EXTENSION)
+        if metadata is None:
+            continue
+        if not isinstance(metadata, Mapping) or not isinstance(metadata.get("profile_id"), str):
+            raise ValueError("team_profile_metadata_invalid")
+        name = metadata["profile_id"]
+        if not name or name in result:
+            raise ValueError("team_profile_identity_invalid_or_duplicated")
+        result[name] = path
+    return result
+
 
 class _BindingMetadata(TypedDict):
     binding_id: str

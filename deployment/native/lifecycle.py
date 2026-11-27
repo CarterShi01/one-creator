@@ -6,9 +6,12 @@ online backup API, so the center may keep running), local content, the
 Instance identity, placement, machine secrets and first-boot receipts.  Logs,
 supervisor state and locks are excluded.  The archive contains machine
 secrets and private business data; it is written owner-only and must be kept
-like the data itself.
+like the data itself. Explicit ``key_file`` wraps this ZIP in a versioned,
+streamed AES-GCM container; omitted keys keep legacy and pre-update ZIPs plain.
 
-Restore requires a stopped center, keeps the replaced state aside under
+Encrypted input is fully authenticated into a private work file before ZIP
+validation or any Instance mutation. Restore requires a stopped center, keeps
+the replaced state aside under
 ``backups/pre-restore-<time>/`` and verifies every file digest before the
 swap.  Uninstall removes only product-owned runtime state unless the person
 explicitly asks to delete their data too.
@@ -23,12 +26,13 @@ import shutil
 import sqlite3
 import tempfile
 import zipfile
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from deployment import portable
+from deployment.native import backup_crypto
 from deployment.native import state as native_state
 from deployment.native.control import NativeError, stop
 from deployment.native.supervisor import is_running
@@ -103,7 +107,7 @@ def _sqlite_copy(source: Path, target: Path) -> None:
         writer.execute("PRAGMA journal_mode=DELETE")
 
 
-def backup(root: Path | None = None, *, archive: Path | None = None) -> dict[str, Any]:
+def _plain_backup(root: Path | None = None, *, archive: Path | None = None) -> dict[str, Any]:
     root = root or native_state.default_root()
     if not native_state.is_initialized(root):
         raise NativeError("not_installed", "这台电脑上还没有建立 OC。")
@@ -139,6 +143,72 @@ def backup(root: Path | None = None, *, archive: Path | None = None) -> dict[str
             "files": len(files), "bytes": destination.stat().st_size}
 
 
+def _backup_key(root: Path, key_file: Path | None, key: bytes | None, *,
+                destination: Path | None = None) -> bytes | None:
+    if key_file is not None and key is not None:
+        raise NativeError("invalid_request", "备份密钥文件与内部密钥输入不能同时指定。")
+    if key_file is not None:
+        return backup_crypto.read_key(root, key_file, destination=destination)
+    return backup_crypto.checked_key(key) if key is not None else None
+
+
+def generate_backup_key(root: Path | None = None, *, key_file: Path) -> dict[str, Any]:
+    try:
+        return backup_crypto.generate_key(root or native_state.default_root(), key_file)
+    except backup_crypto.BackupCryptoError as error:
+        raise NativeError(error.code, error.message) from error
+
+
+def backup(root: Path | None = None, *, archive: Path | None = None,
+           key_file: Path | None = None, _encryption_key: bytes | None = None) -> dict[str, Any]:
+    root = root or native_state.default_root()
+    if key_file is None and _encryption_key is None:
+        return _plain_backup(root, archive=archive)
+    try:
+        destination = (archive or root / "backups" / f"oc-backup-{_stamp(_now())}.ocbackup").resolve()
+        key = _backup_key(root, key_file, _encryption_key, destination=destination)
+        if not native_state.is_initialized(root):
+            raise NativeError("not_installed", "这台电脑上还没有建立 OC。")
+        if any(destination.is_relative_to((root / top).resolve()) for top in _INCLUDED):
+            raise NativeError("backup_invalid", "加密归档不能放在被备份的 config/data/state 目录中。")
+        work_parent = backup_crypto.work_parent(root / "backups")
+        with tempfile.TemporaryDirectory(prefix=".oc-plain-backup-", dir=work_parent) as scratch:
+            private = Path(scratch)
+            portable.restrict(private, 0o700)
+            plaintext = private / "payload.zip"
+            descriptor = os.open(plaintext.with_suffix(".zip.partial"),
+                                 portable.no_follow(os.O_WRONLY | os.O_CREAT | os.O_EXCL), 0o600)
+            os.close(descriptor)
+            result = _plain_backup(root, archive=plaintext)
+            backup_crypto.encrypt_archive(plaintext, destination, key)
+        return {**result, "archive": str(destination), "bytes": destination.stat().st_size,
+                "encryption": backup_crypto.SCHEMA}
+    except backup_crypto.BackupCryptoError as error:
+        raise NativeError(error.code, error.message) from error
+    except OSError as error:
+        raise NativeError("backup_failed", "加密备份未完成，请检查路径、权限与磁盘空间，并保留已有成功归档。") from error
+
+
+@contextmanager
+def _backup_archive(root: Path, archive: Path, key_file: Path | None,
+                    key: bytes | None) -> Iterator[tuple[Path, bool]]:
+    try:
+        archive = archive.resolve()
+        material = _backup_key(root, key_file, key)
+        if material is not None:
+            with backup_crypto.decrypted_archive(archive, material, work_parent=root.parent) as plaintext:
+                yield plaintext, True
+        else:
+            if backup_crypto.is_encrypted(archive):
+                raise NativeError("backup_key_required", "这是加密备份；请用同一32字节密钥文件及 --key-file 恢复。")
+            yield archive, False
+    except backup_crypto.BackupCryptoError as error:
+        raise NativeError(error.code, error.message) from error
+    except (OSError, zipfile.BadZipFile, KeyError, ValueError, TypeError) as error:
+        raise NativeError(
+            "backup_invalid", "备份不可读、已损坏或恢复步骤未完成；请保留归档与恢复前状态并核验数据。") from error
+
+
 def _read_manifest(bundle: zipfile.ZipFile) -> dict[str, Any]:
     try:
         manifest = json.loads(bundle.read(MANIFEST))
@@ -155,7 +225,32 @@ def _read_manifest(bundle: zipfile.ZipFile) -> dict[str, Any]:
     return manifest
 
 
-def restore(root: Path | None = None, *, archive: Path) -> dict[str, Any]:
+def verify_backup(root: Path | None = None, *, archive: Path,
+                  key_file: Path | None = None, _encryption_key: bytes | None = None) -> dict[str, Any]:
+    root = root or native_state.default_root()
+    with _backup_archive(root, archive, key_file, _encryption_key) as (plaintext, encrypted):
+        with zipfile.ZipFile(plaintext) as bundle:
+            manifest = _read_manifest(bundle)
+            for row in manifest["files"]:
+                digest = hashlib.sha256()
+                with bundle.open(row["path"]) as source:
+                    for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                if digest.hexdigest() != row["sha256"]:
+                    raise NativeError("backup_invalid", "备份文件摘要校验失败；未执行恢复。")
+    return {"verified": True, "instance_id": manifest["instance_id"],
+            "files": len(manifest["files"]), "encrypted": encrypted}
+
+
+def restore(root: Path | None = None, *, archive: Path, key_file: Path | None = None,
+            _encryption_key: bytes | None = None) -> dict[str, Any]:
+    root = root or native_state.default_root()
+    with _backup_archive(root, archive, key_file, _encryption_key) as (plaintext, encrypted):
+        result = _restore_plain(root, archive=plaintext)
+    return {**result, "encryption": backup_crypto.SCHEMA} if encrypted else result
+
+
+def _restore_plain(root: Path | None = None, *, archive: Path) -> dict[str, Any]:
     root = root or native_state.default_root()
     if root.exists() and is_running(root / "state" / "native"):
         raise NativeError("running", "请先停止 OC，再恢复备份。")
@@ -224,4 +319,4 @@ def uninstall(root: Path | None = None, *, delete_data: bool = False) -> dict[st
     return {"removed": True, "data_deleted": False, "data_root": str(root)}
 
 
-__all__ = ["backup", "restore", "uninstall"]
+__all__ = ["backup", "generate_backup_key", "restore", "uninstall", "verify_backup"]

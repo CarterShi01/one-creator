@@ -20,6 +20,7 @@ from .graph_authoring import ManagedTeamAuthoring, require_managed
 from .ports import DraftRepository, ProfileCatalog
 from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
+from oc_app.platform.owner_change_projection import ChangeRecorder
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +41,7 @@ class TeamApplication:
     draft_id: Callable[[], str] = lambda: "trd_" + secrets.token_hex(10)
     managed_authoring: ManagedTeamAuthoring | None = None
     changes: ChangePublisher | None = None
+    record_change: ChangeRecorder | None = None
 
     def _save_drafts(self, rows: list[dict], draft_id: str, *, decided: bool = False) -> None:
         self.drafts.save(rows)
@@ -415,7 +417,20 @@ class TeamApplication:
         if graph["approved_digest"] != review["review_digest"]:
             raise ValueError("approved_graph_digest_mismatch")
         if graph["outbox"] == "pending":
-            receipt = port.commit(row, review, approval_ref=graph["approval_ref"])
+            recorder = getattr(port, "set_change_recorder", None)
+            if callable(recorder):
+                recorder(self.record_change)
+            elif self.record_change is not None:
+                raise ValueError("Team change recording requires exact native commit/version evidence")
+            try:
+                receipt = port.commit(row, review, approval_ref=graph["approval_ref"])
+            except Exception as error:
+                if getattr(error, "committed", False):
+                    emit_change(self.changes, "team", draft_id, scope={
+                        "read_path": "/v1/team/draft", "query": {"draft_id": draft_id},
+                        "profile": _draft_profile(row),
+                    })
+                raise
             graph.update(commit_receipt=receipt, outbox="committed")
             self._save_drafts(rows, draft_id)
             # Reload the SQL baseline; never reuse the pre-commit list snapshot.

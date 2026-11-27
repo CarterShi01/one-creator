@@ -1,5 +1,13 @@
 /* Phone surface (/m): the same product language as the Workspace, laid out for one hand. */
 .oc-mobile-next { display: grid; height: 100dvh; min-height: 100dvh; overflow: hidden; grid-template-rows: calc(52px + var(--oc-safe-top)) minmax(0, 1fr) calc(58px + var(--oc-safe-bottom)); color: var(--oc-color-graphite); background: var(--oc-color-canvas); font-family: var(--oc-font-body); }
+.oc-mobile-next__surface form, .oc-mobile-next__surface form label { display: grid; gap: var(--oc-space-2); }
+.oc-mobile-next__surface textarea, .oc-mobile-next__surface input:not([type="checkbox"]) { width: 100%; min-width: 0; box-sizing: border-box; }
+.oc-mobile-next__surface code, .oc-mobile-next__surface small { overflow-wrap: anywhere; }
+.oc-mobile-next__surface pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.oc-mobile-next__privacy { padding: var(--oc-space-3); border: 1px solid var(--oc-color-line); background: var(--oc-color-instrument); font-size: .8125rem; }
+@media (min-width: 1000px) {
+  .oc-mobile-next__content > .oc-mobile-next__surface { max-width: 64rem; margin-inline: auto; box-sizing: border-box; }
+}
 .oc-mobile-next__topbar { display: flex; align-items: center; justify-content: space-between; padding: var(--oc-safe-top) var(--oc-space-2) 0 var(--oc-space-3); border-bottom: 1px solid var(--oc-color-line); background: var(--oc-color-instrument); }
 .oc-mobile-next__topbar > a { display: inline-flex; min-height: 44px; align-items: center; gap: var(--oc-space-2); padding-right: var(--oc-space-2); color: inherit; text-decoration: none; }
 .oc-mobile-next__topbar > a > .oc-brand-mark { width: 28px; height: 28px; color: var(--oc-color-trace); }
@@ -81,7 +89,7 @@
 
 /* Shown above a Workspace page that was opened from the phone surface. */
 
-@media (min-width: 768px) { .oc-mobile-next { width: min(430px, 100vw); margin: 0 auto; border-inline: 1px solid var(--oc-color-line); } }
+@media (min-width: 768px) { .oc-mobile-next { width: 100%; margin: 0 auto; } }
 @media (prefers-reduced-motion: reduce) { .oc-mobile-next * { scroll-behavior: auto !important; } }
 #root:has(.oc-mobile-next) { display: flex; height: 100dvh; flex-direction: column; overflow: hidden; }
 #root:has(.oc-mobile-next) > .oc-cache-status { flex: none; }

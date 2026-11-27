@@ -53,7 +53,7 @@ test("official Home backup revokes sessions and restores only into new state", (
     mkdirSync(backupDirectory, { mode: 0o700 });
     const backupPath = join(backupDirectory, "home-backup.json");
     writeHomeBackup(backupPath, backup);
-    assert.equal(statSync(backupPath).mode & 0o777, 0o600);
+    if (process.platform !== "win32") assert.equal(statSync(backupPath).mode & 0o777, 0o600);
     assert.deepEqual(readHomeBackup(backupPath), backup);
     assert.throws(() => writeHomeBackup(backupPath, backup), /new absolute path/);
 
@@ -72,8 +72,10 @@ test("official Home backup revokes sessions and restores only into new state", (
     tampered.created_at = "2026-10-31T03:00:00.000Z";
     assert.throws(() => verifyHomeBackup(tampered), /checksum mismatch/);
     writeFileSync(backupPath, JSON.stringify(backup), { mode: 0o600 });
-    chmodSync(backupPath, 0o644);
-    assert.throws(() => readHomeBackup(backupPath), /mode-0600/);
+    if (process.platform !== "win32") {
+      chmodSync(backupPath, 0o644);
+      assert.throws(() => readHomeBackup(backupPath), /mode-0600/);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

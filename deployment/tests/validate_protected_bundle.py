@@ -69,8 +69,10 @@ def _build(output: Path, target: str, release_id: str, *, source: bool) -> tuple
     return _run(command + (["--source-product"] if source else []))
 
 
-def _live(bundle: Path, work: Path) -> tuple[bool, str]:
+def _live(bundle: Path, work: Path, *, observation_seconds: int = 90) -> tuple[bool, str]:
     """Create, start, observe and stop a local Instance from the protected bundle."""
+    if type(observation_seconds) is not int or not 90 <= observation_seconds <= 12 * 3600:
+        raise ValueError("live observation must be between 90 seconds and 12 hours")
     python = str(_interpreter(bundle))
     environment = _bundle_environment(bundle)
     home = work / "live"
@@ -109,7 +111,7 @@ def _live(bundle: Path, work: Path) -> tuple[bool, str]:
         # dispatch sweeper) to run, while answering the live probe.
         import urllib.request
         probes = 0
-        deadline = time.monotonic() + 90
+        deadline = time.monotonic() + observation_seconds
         while time.monotonic() < deadline:
             time.sleep(10)
             try:
@@ -121,7 +123,8 @@ def _live(bundle: Path, work: Path) -> tuple[bool, str]:
                          for path in (instance / "state" / "logs").glob("*.log"))
         if probes < 3 or tracebacks:
             return False, f"live probes answered: {probes}; tracebacks in logs: {tracebacks}"
-        return True, f"services {sorted(services)} healthy; {probes} live probes; no tracebacks"
+        return True, (f"services {sorted(services)} healthy for {observation_seconds}s; "
+                      f"{probes} live probes; no tracebacks")
     finally:
         _run([*control, "stop", "--root", str(instance)], cwd=home, env=environment, timeout=300)
 
@@ -131,7 +134,11 @@ def main() -> int:
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--skip", action="append", default=[], choices=STEPS)
+    parser.add_argument("--observe-seconds", type=int, default=90,
+                        help="live health/background-work observation, 90 seconds to 12 hours")
     arguments = parser.parse_args()
+    if not 90 <= arguments.observe_seconds <= 12 * 3600:
+        parser.error("--observe-seconds must be between 90 and 43200")
     target = build_bundle.host_platform_name()
     work = arguments.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
@@ -177,7 +184,7 @@ def main() -> int:
             step("equivalence", lambda: _run(
                 [sys.executable, str(ROOT / "deployment/tests/check_protected_equivalence.py"),
                  "--protected", str(protected), "--source", str(source)], timeout=5400))
-        step("live", lambda: _live(protected, work))
+        step("live", lambda: _live(protected, work, observation_seconds=arguments.observe_seconds))
     report["ok"] = all(value["ok"] is not False for value in report["steps"].values()) \
         and bool(report["steps"])
     arguments.report.parent.mkdir(parents=True, exist_ok=True)

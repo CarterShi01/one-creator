@@ -17,6 +17,15 @@ def prepare_project(
     expected_revision: int | None = None,
     **changes: Any,
 ) -> Project:
+    return prepare_project_change(
+        repository, slug=slug, now=now, expected_revision=expected_revision, **changes,
+    )[1]
+
+
+def prepare_project_change(
+    repository: ProjectRepository, *, slug: str, now: str,
+    expected_revision: int | None = None, **changes: Any,
+) -> tuple[Project | None, Project]:
     try:
         current = repository.project(slug)
     except KeyError:
@@ -29,7 +38,7 @@ def prepare_project(
         changes=changes,
     )
     _validate_parent(repository, candidate)
-    return candidate
+    return current, candidate
 
 
 def _validate_parent(repository: ProjectRepository, candidate: Project) -> None:
@@ -91,19 +100,31 @@ def transition_project(
     to: str,
     now: str,
 ) -> dict:
-    candidate = decide_transition(repository.project(slug), to=to, now=now)
+    return transition_project_change(
+        repository, slug=slug, expected_revision=expected_revision, to=to, now=now,
+    )[0]
+
+
+def transition_project_change(
+    repository: ProjectRepository, *, slug: str, expected_revision: int, to: str, now: str,
+) -> tuple[dict, Project, Project]:
+    current = repository.project(slug)
+    candidate = decide_transition(current, to=to, now=now)
     repository.put(candidate, expected_revision=expected_revision)
-    return {
+    result = {
         "ok": True,
         "slug": slug,
         "status": candidate.status,
         "revision": candidate.revision,
     }
+    return result, current, candidate
 
 
 __all__ = [
     "persist_project",
     "prepare_project",
+    "prepare_project_change",
     "transition_project",
+    "transition_project_change",
     "upsert_project",
 ]

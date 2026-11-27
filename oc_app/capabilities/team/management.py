@@ -8,6 +8,7 @@ node ids when they moved, so bindings copied from them still resolve.
 from contexture import Skill, Tool
 
 from oc_app.capabilities.access import services
+from oc_app.capabilities.change_operation_results import committed_owner_result
 from contexture.usage import Subjects
 
 
@@ -91,6 +92,7 @@ class DecideDraft(Tool):
         "Record the person's decision on one draft: approve, dismiss or revise. Approving reviews the "
         "draft's exact change first when needed, then commits and publishes it; pass reviewed_digest "
         "to approve exactly the review you showed the person."))
+    @committed_owner_result
     async def invoke(self, draft_id: str, decision: str,
                      note: str | None = None, reviewed_digest: str = "",
                      approval_ref: str = "", release_approval_ref: str = "") -> dict:
@@ -117,6 +119,7 @@ class DispatchDraftGraph(Tool):
     def __init__(self):
         super().__init__(name="dispatch-draft-graph", description="Explicitly dispatch or recover an approved exact Graph outbox under current policy. Commit/requested/observed remain separate; this never prepares a deployment or claims worker adoption.")
 
+    @committed_owner_result
     async def invoke(self, draft_id: str) -> dict:
         return services(self).team_api.dispatch_draft_graph(draft_id=draft_id)
 

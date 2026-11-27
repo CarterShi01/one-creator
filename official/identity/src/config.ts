@@ -8,6 +8,7 @@
  */
 
 import type { WorkosIdentityConfig } from "./identity-client.js";
+import { sharingConfig } from "./sharing/config.js";
 
 export function envStr(name: string, dflt: string): string {
   const value = process.env[name];
@@ -140,4 +141,5 @@ export const config = {
   previewAccess,
   identity,
   home,
+  sharing: sharingConfig(process.env, homeEnabled),
 };

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { canonicalizeRoute, resolveSurface, SURFACE_MANIFEST } from "@frontend/frontend-core";
+import { canonicalizeRoute, privateWebHref, resolveSurface, SURFACE_MANIFEST, surfaceSupportsPlatform } from "@frontend/frontend-core";
 import {
   activeDomain, activeNavigationLeaf, activeNavigationPath, breadcrumbFor, navigationBranches, navigationBranchesFor, navigationNodeIsCurrent,
 } from "../../src/app/navigation/navigation.model.ts";
@@ -89,13 +89,12 @@ test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () 
   assert.equal(resolveSurface("/cockpit?v=connection").surfaceId, "app.connection");
 });
 
-test("navigation reads Agent · 项目 · 团队 · 工作 · 自动化 · 主机 with the agreed sub-items", () => {
-  // Agent and 工作 list only their top level: their views are tabs on the page.
-  assert.deepEqual(navigationBranches.map((branch) => branch.label), ["Agent", "项目", "团队", "工作", "自动化", "主机"]);
+test("navigation distinguishes running center, Project Types, expert market and personal sharing", () => {
+  assert.deepEqual(navigationBranches.map((branch) => branch.label), ["Agent", "项目", "团队", "工作", "自动化", "运行中心", "用户中心"]);
   const children = Object.fromEntries(navigationBranches.map((branch) => [branch.id, branch.children.map((node) => node.label)]));
   assert.deepEqual(children.agent, []);
-  assert.deepEqual(children.projects, []);
-  assert.deepEqual(children.team, []);
+  assert.deepEqual(children.projects, ["全部项目", "类型管理"]);
+  assert.deepEqual(children.team, ["我的团队", "专家市场"]);
   assert.deepEqual(children.work, []);
   assert.deepEqual(children.automation, ["中控", "消息", "执行", "定时"]);
   // The modules whose waiting items and unseen changes show beside their entry.
@@ -103,6 +102,8 @@ test("navigation reads Agent · 项目 · 团队 · 工作 · 自动化 · 主�
     [["projects", "project"], ["team", "team"], ["work", "work"], ["automation", "automation"], ["system", "system"]]);
   // 主机 has no 设置 layer: the one 设置 in the window is this application's (bottom left).
   assert.deepEqual(children.system, ["概览", "文件", "成员", "运行状态"]);
+  assert.deepEqual(children.user, ["收件箱", "发件箱", "账号信息", "账号绑定"]);
+  assert.equal(navigationBranches.find((branch) => branch.id === "user").attention, undefined);
   assert.equal(navigationBranches.flatMap((branch) => [branch, ...branch.children]).some((node) => node.label.includes("设置")), false);
   for (const node of navigationBranches) assert.equal("component" in node, false, node.id);
   for (const branch of navigationBranches) {
@@ -130,7 +131,7 @@ test("active domain, current leaf and component follow the new surfaces", () => 
   assert.equal(domain("/cockpit?v=connection"), null);
   assert.deepEqual(breadcrumbFor(navigationBranches, null, "app.settings").map((node) => node.label), ["应用设置"]);
   assert.deepEqual(breadcrumbFor(navigationBranches, null, "app.connection").map((node) => node.label), ["连接"]);
-  assert.deepEqual(breadcrumbFor(navigationBranches, "system", "system.architecture").map((node) => node.label), ["主机", "运行状态"]);
+  assert.deepEqual(breadcrumbFor(navigationBranches, "system", "system.architecture").map((node) => node.label), ["运行中心", "运行状态"]);
   assert.equal(domain("/cockpit?v=map&kind=architecture"), "system");
   const work = navigationBranches.find((branch) => branch.id === "work");
   assert.equal(navigationNodeIsCurrent(work, "work.dag"), true);
@@ -150,13 +151,45 @@ test("active domain, current leaf and component follow the new surfaces", () => 
 });
 
 test("platforms narrow the branches without losing a landing page", () => {
-  assert.deepEqual(navigationBranchesFor().map((branch) => branch.id), ["agent", "projects", "team", "work", "automation", "system"]);
+  assert.deepEqual(navigationBranchesFor().map((branch) => branch.id), ["agent", "projects", "team", "work", "automation", "system", "user"]);
   const mobile = navigationBranchesFor("mobile");
-  assert.deepEqual(mobile.map((branch) => branch.id), ["work", "automation", "system"]);
+  assert.deepEqual(mobile.map((branch) => branch.id), ["projects", "work", "automation", "user"]);
   assert.deepEqual(mobile.find((branch) => branch.id === "automation").children.map((node) => node.id), ["automation-messages", "automation-running"]);
   assert.equal(mobile.find((branch) => branch.id === "automation").href, "/cockpit?v=automation&automation_view=messages");
-  assert.deepEqual(mobile.find((branch) => branch.id === "system").children.map((node) => node.id), ["system-files"]);
-  assert.equal(mobile.find((branch) => branch.id === "system").href, "/cockpit?v=system&system=files");
+  assert.deepEqual(mobile.find((branch) => branch.id === "projects").children.map((node) => node.id), ["projects-all"]);
+  assert.deepEqual(navigationBranchesFor("web").map((branch) => branch.id), mobile.map((branch) => branch.id));
+  for (const id of ["projects.types", "team.roles", "team.market", "work.dag", "system.members", "agent.connect"]) {
+    assert.equal(surfaceSupportsPlatform(id, "desktop"), true, id);
+    assert.equal(surfaceSupportsPlatform(id, "web"), false, id);
+    assert.equal(surfaceSupportsPlatform(id, "mobile"), false, id);
+  }
+});
+
+test("each branch has exactly one current leaf, including object detail and new catalogues", () => {
+  for (const surface of SURFACE_MANIFEST) {
+    const branch = navigationBranches.find((item) => item.children.length && navigationNodeIsCurrent(item, surface.id));
+    if (!branch) continue;
+    const current = branch.children.filter((node) => navigationNodeIsCurrent(node, surface.id));
+    assert.equal(current.length, 1, `${surface.id}: ${current.map((node) => node.id)}`);
+    assert.deepEqual(activeNavigationPath(branch, surface.id).map((node) => node.id), [current[0].id]);
+  }
+  assert.deepEqual(breadcrumbFor(navigationBranches, "user", "user.sent").map((node) => node.label), ["用户中心", "发件箱"]);
+  assert.equal(activeDomain(canonicalizeRoute("/cockpit?v=user&user_view=bindings").snapshot), "user");
+});
+
+test("private Web preserves light deep links but hands heavy surfaces to desktop without official proxying", () => {
+  assert.equal(privateWebHref("/cockpit"), "/m");
+  assert.equal(privateWebHref("/cockpit?v=work&work_view=dag&task=305"), "/m/work?task=305");
+  assert.equal(privateWebHref("/cockpit?v=user&user_view=sent&draft=abc"), "/m/user?view=sent&draft=abc");
+  assert.equal(privateWebHref(privateWebHref("/cockpit?v=user&user_view=sent&draft=abc")), "/m/user?view=sent&draft=abc");
+  assert.equal(privateWebHref("/cockpit?v=user&user_view=sent&draft=abc&draft_path=notes%2Fmethod.md"), "/m/user?view=sent&draft=abc&draft_path=notes%2Fmethod.md");
+  assert.equal(resolveSurface("/cockpit?v=user&user_view=sent&draft=abc&draft_path=notes%2Fmethod.md").detail.kind, "draft_path");
+  assert.equal(canonicalizeRoute("/cockpit?v=user&user_view=sent&draft=abc&draft_path=..%2Fsecret").href, "/cockpit?v=user&user_view=sent&draft=abc");
+  assert.equal(privateWebHref("/cockpit?v=projects&obj=project%3Ademo"), "/m/library?project=demo");
+  const heavy = new URL(privateWebHref("/cockpit?v=team&team_view=market"), "https://private.example");
+  assert.equal(heavy.pathname, "/m/desktop");
+  assert.equal(heavy.searchParams.get("surface"), "team.market");
+  assert.equal(heavy.searchParams.get("from"), "/cockpit?v=team&team_view=market");
 });
 
 test("every surface has a same-origin handbook chapter", () => {
