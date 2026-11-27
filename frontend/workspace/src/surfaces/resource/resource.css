@@ -18,6 +18,50 @@
   border-bottom: 1px solid var(--oc-color-line-strong); background: var(--oc-color-canvas);
 }
 
+/*
+ * A collection is for choosing an object, so its controls form one quiet tool
+ * belt instead of borrowing the object's full three-row ribbon. The same
+ * density applies to all four resource collections; opening any object restores
+ * the full ribbon above.
+ */
+.oc-ribbon[data-compact] { height: 58px; }
+.oc-ribbon[data-compact] .oc-ribbon__group { justify-content: center; padding: 4px 8px 3px; }
+.oc-ribbon[data-compact] .oc-ribbon__body { height: 32px; gap: 3px; }
+.oc-ribbon[data-compact] .oc-ribbon__column,
+.oc-ribbon[data-compact] .oc-ribbon__column[data-column="small"] { display: flex; height: 32px; flex-direction: row; gap: 2px; }
+.oc-ribbon[data-compact] .oc-ribbon__caption { height: 15px; font-size: 10px; line-height: 14px; }
+.oc-ribbon[data-compact] .oc-ribbon__item[data-size="big"],
+.oc-ribbon[data-compact] .oc-ribbon__item[data-size="small"] {
+  width: auto; min-width: 0; max-width: none; height: 32px; flex-direction: row; gap: 7px; padding: 0 9px 0 7px; white-space: nowrap;
+}
+.oc-ribbon[data-compact] .oc-ribbon__item[data-size="big"] .oc-ribbon__icon {
+  width: 24px; height: 24px; margin: 0; border-radius: 7px; box-shadow: none;
+}
+.oc-ribbon[data-compact] .oc-ribbon__item[data-size="big"] .oc-ribbon__name {
+  display: block; max-width: none; font-size: var(--oc-font-size-body); line-height: 1;
+}
+.oc-ribbon[data-compact] .oc-ribbon__split[data-size="big"] { min-width: 0; max-width: none; height: 32px; flex-direction: row; }
+.oc-ribbon[data-compact] .oc-ribbon__split[data-size="big"] > .oc-ribbon__item {
+  height: 32px; padding: 0 5px 0 7px; border-radius: var(--oc-radius-medium) 0 0 var(--oc-radius-medium);
+}
+.oc-ribbon[data-compact] .oc-ribbon__split[data-size="big"] > .oc-ribbon__caret {
+  width: 18px; height: 32px; flex: none; align-items: center; padding: 0; border-radius: 0 var(--oc-radius-medium) var(--oc-radius-medium) 0;
+}
+.oc-ribbon[data-compact] .oc-ribbon__split[data-size="big"] > .oc-ribbon__caret .oc-ribbon__name { display: none; }
+.oc-ribbon[data-compact] .oc-ribbon__split[data-size="big"] > .oc-ribbon__caret svg { margin: 0; }
+.oc-ribbon[data-compact] .oc-ribbon__split[data-size="big"]:hover > .oc-ribbon__item::after { display: none; }
+.oc-ribbon[data-compact] .oc-ribbon__group[data-collapsed] { padding-bottom: 3px; }
+.oc-ribbon[data-compact] .oc-ribbon__group-button { width: auto; height: 32px; flex-direction: row; gap: 7px; padding: 0 9px; }
+.oc-ribbon[data-compact] .oc-ribbon__stack { gap: 2px; }
+.oc-ribbon[data-compact] .oc-ribbon__more { right: 2px; bottom: 1px; }
+.oc-ribbon[data-compact] .oc-ribbon__view {
+  display: flex; align-items: center; gap: 2px; margin-left: auto; padding: 0 12px 0 18px;
+}
+.oc-ribbon[data-compact] .oc-ribbon__view-spacer { display: none; }
+.oc-ribbon[data-compact] .oc-ribbon__filters { height: 32px; }
+.oc-ribbon[data-compact] .oc-ribbon__rail,
+.oc-ribbon[data-compact] .oc-ribbon__view-button { height: 32px; }
+
 .oc-ribbon__group { position: relative; display: flex; flex: none; flex-direction: column; padding: 7px 8px 0; border-right: 1px solid var(--oc-color-line-strong); }
 .oc-ribbon__body { display: flex; gap: 2px; height: 82px; }
 .oc-ribbon__column { display: flex; flex-direction: column; }
@@ -238,6 +282,8 @@
 }
 .oc-collection__rerank strong { color: var(--oc-color-trace-strong); font-weight: 600; }
 .oc-collection__grid { display: grid; margin: 0; padding: 0; grid-template-columns: repeat(auto-fill, minmax(256px, 1fr)); gap: 12px; list-style: none; }
+/* Agent cards are fleet ledgers: leave room for a human name, state and computer on one scan line. */
+.oc-collection[data-collection="agent:"] .oc-collection__grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
 .oc-collection__grid > li { display: flex; min-width: 0; animation: oc-card-in var(--oc-motion-standard) ease-out; }
 @keyframes oc-card-in { from { opacity: 0; } to { opacity: 1; } }
 .oc-collection__more { display: flex; flex-direction: column; align-items: center; gap: 9px; margin-top: 20px; color: var(--oc-color-muted); font-size: var(--oc-font-size-meta); }

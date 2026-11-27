@@ -391,8 +391,11 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
   test.setTimeout(120_000);
   await page.goto("/cockpit?v=agent&agent_view=connections");
   await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeVisible();
+  const cards = page.getByRole("list", { name: "全部 Agent" });
+  await expect(cards.locator('[data-agent-row="agent-claude-studio"]')).toBeVisible();
+  await expect(cards.locator('[data-agent-row="agent-codex-laptop"]')).toBeVisible();
+  await cards.locator('[data-agent-row="agent-claude-studio"]').click();
   const agents = page.getByRole("navigation", { name: "Agent 资源" });
-  await expect(agents.getByRole("treeitem", { name: /Claude Code · Singapore 2/ })).toBeVisible();
   await expect(agents.getByRole("treeitem", { name: /Codex/ })).toBeVisible();
   await page.getByRole("navigation", { name: "Agent 资源" }).getByRole("link", { name: "接入 Agent", exact: true }).click();
   await expect(page).toHaveURL(/\?v=agent&agent_view=connect$/);
@@ -612,9 +615,12 @@ test("M8 Architecture searches a 1100-Role tree while preserving its root ancest
 test("M9 Agent domain answers only who can reach the space; running work lives under 自动化", async ({ page }) => {
   await page.goto("/cockpit?v=agent");
   await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeVisible();
-  // 接入 Agent is its own action at the head of the tree, not a second view: no Agent tabs.
+  // Collection-wide actions live on the compact first-screen ribbon; there are no Agent tabs.
   await expect(page.getByRole("navigation", { name: "Agent 视图" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Agent 资源" }).getByRole("link", { name: "接入 Agent", exact: true })).toBeVisible();
+  const ribbon = page.getByRole("toolbar", { name: "功能区" });
+  await expect(ribbon.getByRole("button", { name: /接入 Agent/ })).toBeVisible();
+  await expect(ribbon.getByRole("button", { name: /看全部 Agent/ })).toBeVisible();
+  await expect(ribbon.getByRole("button", { name: /Session 待办/ })).toBeVisible();
   const global = page.getByRole("navigation", { name: "业务导航" });
   await expect(global.getByRole("link", { name: "Agent", exact: true })).toBeVisible();
   const primaryLinks = global.locator(".oc-application-navigation__domain-row > a");
@@ -622,9 +628,9 @@ test("M9 Agent domain answers only who can reach the space; running work lives u
   await expect(primaryLinks.filter({ hasText: "自动化" })).toHaveCount(1);
   // One Agent can be renamed or disconnected on its own (round two, 08-C3/C4).
   await page.goto("/cockpit?v=agent&agent=agent-claude-studio");
-  const ribbon = page.getByRole("toolbar", { name: "功能区" });
-  await expect(ribbon.getByRole("button", { name: /盘点自己/ })).toBeVisible();
-  await expect(ribbon.getByRole("button", { name: /^(改名|断开)$/ })).toHaveCount(2);
+  const objectRibbon = page.getByRole("toolbar", { name: "功能区" });
+  await expect(objectRibbon.getByRole("button", { name: /盘点自己/ })).toBeVisible();
+  await expect(objectRibbon.getByRole("button", { name: /^(改名|断开)$/ })).toHaveCount(2);
 });
 
 test("M9 an Agent shows its sessions and self-description, and its 归档方案 is decided in Review", async ({ page }) => {
@@ -633,8 +639,12 @@ test("M9 an Agent shows its sessions and self-description, and its 归档方案 
     if (new URL(request.url()).pathname === "/v1/reconciliation/decision") decisions.push(request.postDataJSON());
   });
   await page.goto("/cockpit?v=agent");
-  // A filing plan waits for the person: that Agent is the one the page opens on, with no wall in between.
-  await expect(page.locator(".oc-collection")).toHaveCount(0);
+  // A filing plan waits for the person, so that Agent leads the restored card wall.
+  const agentCards = page.locator(".oc-collection [data-agent-row]");
+  await expect(agentCards).toHaveCount(2);
+  await expect(agentCards.first()).toContainText("Claude Code · Singapore 2");
+  await expect(agentCards.first()).toContainText("待归档");
+  await agentCards.first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Claude Code · Singapore 2" })).toBeVisible();
   const sessions = page.locator(".oc-agent-sessions");
   await expect(sessions.locator("li")).toHaveCount(2);
@@ -669,9 +679,9 @@ test("M9 Agent connections show how each Agent takes work and offer no way to wa
   });
   await page.goto("/cockpit?v=agent&agent_view=connections");
   await expect(page.getByRole("heading", { level: 1, name: "Agent", exact: true })).toBeVisible();
-  const tree = page.getByRole("navigation", { name: "Agent 资源" });
   // Only an online hosting computer takes work by itself; every other Agent is told by its person.
-  // The page opens on the first Agent; there is no wall of cards in between.
+  await page.locator('[data-agent-row="agent-claude-studio"]').click();
+  const tree = page.getByRole("navigation", { name: "Agent 资源" });
   const claude = page.getByRole("article", { name: "Claude Code · Singapore 2" });
   await expect(claude.locator(".oc-object__title .oc-status")).toHaveText("托管中");
   await expect(claude).toContainText("它自己来领");

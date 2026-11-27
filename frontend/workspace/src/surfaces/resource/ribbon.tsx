@@ -256,7 +256,7 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
 
 // ---- the ribbon --------------------------------------------------------------------------------
 
-export function Ribbon({ groups, availability, target, view, reviewCount, pressed, onRun, onFocusRail }: {
+export function Ribbon({ groups, availability, target, view, reviewCount, pressed, compact = false, onRun, onFocusRail }: {
   readonly groups: readonly RibbonGroup[];
   readonly availability: ReadonlyMap<string, Availability>;
   readonly target?: ActionTarget | undefined;
@@ -264,6 +264,8 @@ export function Ribbon({ groups, availability, target, view, reviewCount, presse
   readonly view?: ReactNode;
   readonly reviewCount: number | null;
   readonly pressed: RibbonPress | null;
+  /** Collection first screens use a single compact tool band; object pages keep the full ribbon. */
+  readonly compact?: boolean;
   readonly onRun: (action: OcAction, variant?: string) => void;
   readonly onFocusRail: (section: "review" | "activity") => void;
 }) {
@@ -328,7 +330,7 @@ export function Ribbon({ groups, availability, target, view, reviewCount, presse
 
   const pressedState = pressed;
   const shared = { availability, target, pressed: pressedState, onRun };
-  return <div ref={bar} className="oc-ribbon" role="toolbar" aria-label="功能区"
+  return <div ref={bar} className="oc-ribbon" data-compact={compact || undefined} role="toolbar" aria-label="功能区"
     onKeyDown={(event) => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) moveFocus(event); }}
     onFocus={(event) => {
       const item = (event.target as HTMLElement).closest<HTMLElement>("[data-ribbon-nav]");

@@ -131,6 +131,42 @@
    "danger": false
   },
   {
+   "ref": "agent/overview",
+   "module": "agent",
+   "name": "overview",
+   "title": "看全部 Agent",
+   "sentence": "请用 OC 的 agent/overview，检查所有 Agent 的连接、托管和自述，只读汇总异常。",
+   "target": "",
+   "kind": "agent",
+   "group": "use",
+   "hint": "让当前 Agent 只读检查全部 Agent 的连接、托管和自述，汇总需要留意的异常。",
+   "command": "",
+   "order": 10,
+   "icon": "briefcase",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
+  },
+  {
+   "ref": "agent/review-sessions",
+   "module": "agent",
+   "name": "review-sessions",
+   "title": "Session 待办",
+   "sentence": "请用 OC 的 agent/review-sessions 看全部 Session 待办，只读。",
+   "target": "",
+   "kind": "agent",
+   "group": "review",
+   "hint": "让当前 Agent 只读汇总各 Agent 已报给 OC 的 Session 待办，不扫描或归档内容。",
+   "command": "",
+   "order": 10,
+   "icon": "clipboard",
+   "prominent": true,
+   "variants": [],
+   "requires": [],
+   "danger": false
+  },
+  {
    "ref": "agent/rename",
    "module": "agent",
    "name": "rename",
@@ -994,5 +1030,5 @@
    "danger": false
   }
  ],
- "count": 52
+ "count": 54
 }

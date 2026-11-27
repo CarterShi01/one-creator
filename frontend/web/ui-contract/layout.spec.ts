@@ -158,6 +158,9 @@ test("Project page: the collection fills the middle, an object narrows it and th
   await expect(page.getByRole("heading", { level: 1, name: "项目", exact: true })).toBeVisible();
   const region = page.locator(".oc-resource-page[data-module=\"project\"]");
   await expect(region).toHaveAttribute("data-detail", "false");
+  const collectionRibbon = page.getByRole("toolbar", { name: "功能区" });
+  await expect(collectionRibbon).toHaveAttribute("data-compact", "true");
+  await expect.poll(async () => Math.round((await collectionRibbon.boundingBox())?.height ?? 0)).toBe(58);
   // The first screen is a card wall without a search box (spec 6.3).
   await expect(page.getByRole("list", { name: "全部项目" })).toBeVisible();
   await expect(page.locator('.oc-resource-page input[type="search"]')).toHaveCount(0);
@@ -170,6 +173,8 @@ test("Project page: the collection fills the middle, an object narrows it and th
   await expect(region).toHaveAttribute("data-detail", "true");
   // The ribbon now holds the object's actions; the collection's 新建项目 is gone, not greyed.
   const ribbon = page.getByRole("toolbar", { name: "功能区" });
+  await expect(ribbon).not.toHaveAttribute("data-compact");
+  await expect.poll(async () => Math.round((await ribbon.boundingBox())?.height ?? 0)).toBe(108);
   await expect(ribbon.getByRole("button", { name: /新建项目/ })).toHaveCount(0);
   await expect(ribbon.getByRole("button", { name: /新建一页/ })).toBeVisible();
   await expect(page.getByRole("tree", { name: "项目目录" })).toBeVisible();
@@ -282,9 +287,10 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=agent");
-  // No wall of Agents: the page opens on one of them, beside the tree.
-  await expect(page.locator(".oc-collection")).toHaveCount(0);
-  await expect(page.locator("article.oc-object")).toBeVisible();
+  // Agent now keeps the same collection → object information architecture as the other resources.
+  await expect(page.getByRole("list", { name: "全部 Agent" })).toBeVisible();
+  await expect(page.locator('[data-agent-row="agent-claude-studio"]')).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "功能区" })).toHaveAttribute("data-compact", "true");
   // 接入 Agent is its own action, a dialog over the page, not a second view of it.
   await expect(page.getByRole("navigation", { name: "Agent 视图" })).toHaveCount(0);
   await page.goto("/cockpit?v=agent&agent_view=connect");

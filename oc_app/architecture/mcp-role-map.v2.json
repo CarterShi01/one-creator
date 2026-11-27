@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:4d8b4b1a27a275555a42ff7855432c1a06d69bdd0da530dd1fcaff06236ecdb4",
+  "content_digest": "sha256:897da5d41a4c90cea8eaae3aaeb886b478ca4196824f63cc4fa792db548bc114",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,10 +12,10 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:d2f748b73155967c1b77eac74288a36fa8aff52258c3a1892ccea7539de34a7d",
+        "content_digest": "sha256:e3ff2e9e4409d91a3b28bfa243062e79dddbf8427e542d53b8f51df3a0b3ec7e",
         "counts": {
           "role": 58,
-          "skill": 81,
+          "skill": 83,
           "tool": 118
         },
         "nodes": [
@@ -53,6 +53,16 @@
               {
                 "kind": "skill",
                 "ref": "agent/archive-selected-sessions",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "agent/overview",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "agent/review-sessions",
                 "slot": "skill"
               },
               {
@@ -269,15 +279,60 @@
             ]
           },
           {
+            "dependents": [],
+            "description": "Read the connected Agent registry, hosting presence and self-descriptions, then give the person a concise fleet overview and identify incomplete or inconsistent records; change nothing.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "overview",
+            "ordinal": 6,
+            "parent_ref": "agent",
+            "plane": "model",
+            "presentation": null,
+            "ref": "agent/overview",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> You are carrying out the OC action `agent/overview`. The person said one sentence and does not need to know how OC works inside: talk to them in their own language about what they can see (projects, pages, tasks, team members), and keep tool names, refs and ids to your tool calls. Write content into OC in the language the person and the existing material use; never translate their material.\n> Before any write, show the person every item you will write: where it lands, whether it is new or a change, and its full text. Write only what they explicitly agreed to.\n> State only what the Tools returned, and say so when you could not read something. Secrets and transcripts never go into OC. OC's Tools cannot delete: list what should go as a suggestion for the person.\n> When OC refuses, tell the person why in plain words. If the content changed underneath you, read it again and show the person again; if a format was rejected, correct it as OC says and resubmit; otherwise stop. Never reach the same effect another way.\n> End with a few plain sentences: what you did, where each thing landed in OC, and what is left for the person.\n\n# See every connected Agent as one fleet\n\nThis action is a read-only operational overview. It never changes an Agent, a Task, access, hosting, or a self-description.\n\n1. Open `work` and use `work/dispatch-status` to read the connected Agents and hosting computers. Keep exactly the returned distinctions between online, hosted, waiting for a reminder, and not yet registered. Do not infer reachability from a timestamp alone.\n2. For each returned Agent that has a client id, call `agent/read-self-description` with that id. Record whether the self-description exists and whether its skills and connections are empty. If an Agent has no client id, report that its self-description cannot be read; do not guess.\n3. Summarize the fleet in a compact table: Agent, kind, computer, present operating state, how it takes work, and self-description state. Then list only actionable exceptions such as an unfinished registration, missing self-description, or hosted computer that is not taking work.\n4. Do not disconnect, rename, wake, assign, inventory, or edit anything. Point the person to the relevant Agent when an object-level action is needed.",
+              "effective_instructions": "> You are carrying out the OC action `agent/overview`. The person said one sentence and does not need to know how OC works inside: talk to them in their own language about what they can see (projects, pages, tasks, team members), and keep tool names, refs and ids to your tool calls. Write content into OC in the language the person and the existing material use; never translate their material.\n> Before any write, show the person every item you will write: where it lands, whether it is new or a change, and its full text. Write only what they explicitly agreed to.\n> State only what the Tools returned, and say so when you could not read something. Secrets and transcripts never go into OC. OC's Tools cannot delete: list what should go as a suggestion for the person.\n> When OC refuses, tell the person why in plain words. If the content changed underneath you, read it again and show the person again; if a format was rejected, correct it as OC says and resubmit; otherwise stop. Never reach the same effect another way.\n> End with a few plain sentences: what you did, where each thing landed in OC, and what is left for the person.\n\n# See every connected Agent as one fleet\n\nThis action is a read-only operational overview. It never changes an Agent, a Task, access, hosting, or a self-description.\n\n1. Open `work` and use `work/dispatch-status` to read the connected Agents and hosting computers. Keep exactly the returned distinctions between online, hosted, waiting for a reminder, and not yet registered. Do not infer reachability from a timestamp alone.\n2. For each returned Agent that has a client id, call `agent/read-self-description` with that id. Record whether the self-description exists and whether its skills and connections are empty. If an Agent has no client id, report that its self-description cannot be read; do not guess.\n3. Summarize the fleet in a compact table: Agent, kind, computer, present operating state, how it takes work, and self-description state. Then list only actionable exceptions such as an unfinished registration, missing self-description, or hosted computer that is not taking work.\n4. Do not disconnect, rename, wake, assign, inventory, or edit anything. Point the person to the relevant Agent when an object-level action is needed."
+            },
+            "tool": null,
+            "uses": [
+              "agent/read-self-description"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Read the session records already reported by every connected Agent, group the items that await scanning, preparation or approval, and give the person a bounded next-step list; change nothing.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "review-sessions",
+            "ordinal": 7,
+            "parent_ref": "agent",
+            "plane": "model",
+            "presentation": null,
+            "ref": "agent/review-sessions",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> You are carrying out the OC action `agent/review-sessions`. The person said one sentence and does not need to know how OC works inside: talk to them in their own language about what they can see (projects, pages, tasks, team members), and keep tool names, refs and ids to your tool calls. Write content into OC in the language the person and the existing material use; never translate their material.\n> Before any write, show the person every item you will write: where it lands, whether it is new or a change, and its full text. Write only what they explicitly agreed to.\n> State only what the Tools returned, and say so when you could not read something. Secrets and transcripts never go into OC. OC's Tools cannot delete: list what should go as a suggestion for the person.\n> When OC refuses, tell the person why in plain words. If the content changed underneath you, read it again and show the person again; if a format was rejected, correct it as OC says and resubmit; otherwise stop. Never reach the same effect another way.\n> End with a few plain sentences: what you did, where each thing landed in OC, and what is left for the person.\n\n# Review Session work across connected Agents\n\nThis action reads only Session records already reported to OC. It does not inspect local Agent history, scan for new Sessions, upload content, prepare an archive, approve a plan, or write another resource.\n\n1. Open `work` and use `work/dispatch-status` to enumerate the connected Agents. Use only the client ids it returns; if an Agent has none, say that its Session records cannot be read.\n2. For each client id, call `agent/list-sessions` with a limit of 50. Do not call a content-reading or writing Tool. Deduplicate by the returned Session reference if the same row appears more than once.\n3. Group the results by what the person needs to do next: scanned candidates not yet prepared, plans awaiting a decision, recently archived records, and records explicitly left unarchived. Give counts per Agent and list at most 20 open items, newest first.\n4. For every open item, state the one next page action that applies. Do not perform it. If more than 20 items are open, give the counts and ask the person which Agent to review first.",
+              "effective_instructions": "> You are carrying out the OC action `agent/review-sessions`. The person said one sentence and does not need to know how OC works inside: talk to them in their own language about what they can see (projects, pages, tasks, team members), and keep tool names, refs and ids to your tool calls. Write content into OC in the language the person and the existing material use; never translate their material.\n> Before any write, show the person every item you will write: where it lands, whether it is new or a change, and its full text. Write only what they explicitly agreed to.\n> State only what the Tools returned, and say so when you could not read something. Secrets and transcripts never go into OC. OC's Tools cannot delete: list what should go as a suggestion for the person.\n> When OC refuses, tell the person why in plain words. If the content changed underneath you, read it again and show the person again; if a format was rejected, correct it as OC says and resubmit; otherwise stop. Never reach the same effect another way.\n> End with a few plain sentences: what you did, where each thing landed in OC, and what is left for the person.\n\n# Review Session work across connected Agents\n\nThis action reads only Session records already reported to OC. It does not inspect local Agent history, scan for new Sessions, upload content, prepare an archive, approve a plan, or write another resource.\n\n1. Open `work` and use `work/dispatch-status` to enumerate the connected Agents. Use only the client ids it returns; if an Agent has none, say that its Session records cannot be read.\n2. For each client id, call `agent/list-sessions` with a limit of 50. Do not call a content-reading or writing Tool. Deduplicate by the returned Session reference if the same row appears more than once.\n3. Group the results by what the person needs to do next: scanned candidates not yet prepared, plans awaiting a decision, recently archived records, and records explicitly left unarchived. Give counts per Agent and list at most 20 open items, newest first.\n4. For every open item, state the one next page action that applies. Do not perform it. If more than 20 items are open, give the counts and ask the person which Agent to review first."
+            },
+            "tool": null,
+            "uses": [
+              "agent/list-sessions"
+            ]
+          },
+          {
             "dependents": [
-              "agent/inventory"
+              "agent/inventory",
+              "agent/overview"
             ],
             "description": "Read your own self-description page (what you can do, what you are connected to) and its etag; another Agent's with its client_id.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "read-self-description",
-            "ordinal": 6,
+            "ordinal": 8,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -308,7 +363,7 @@
             "kind": "tool",
             "members": [],
             "name": "write-self-description",
-            "ordinal": 7,
+            "ordinal": 9,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -350,7 +405,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-session-targets",
-            "ordinal": 8,
+            "ordinal": 10,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -370,14 +425,15 @@
           {
             "dependents": [
               "agent/resume",
-              "agent/organize-sessions"
+              "agent/organize-sessions",
+              "agent/review-sessions"
             ],
             "description": "List session records, newest first: title, time, Agent, Project, one-line summary, outputs and status (pending approval, archived, not archived). Without client_id an Agent lists its own sessions.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "list-sessions",
-            "ordinal": 9,
+            "ordinal": 11,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -413,7 +469,7 @@
             "kind": "tool",
             "members": [],
             "name": "get-session",
-            "ordinal": 10,
+            "ordinal": 12,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -446,7 +502,7 @@
             "kind": "tool",
             "members": [],
             "name": "report-session-scan",
-            "ordinal": 11,
+            "ordinal": 13,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -497,7 +553,7 @@
             "kind": "tool",
             "members": [],
             "name": "prepare-session-archive",
-            "ordinal": 12,
+            "ordinal": 14,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -552,7 +608,7 @@
             "kind": "tool",
             "members": [],
             "name": "submit-session",
-            "ordinal": 13,
+            "ordinal": 15,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -633,7 +689,7 @@
             "kind": "tool",
             "members": [],
             "name": "record-session",
-            "ordinal": 14,
+            "ordinal": 16,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -695,7 +751,7 @@
             "kind": "tool",
             "members": [],
             "name": "decide-session",
-            "ordinal": 15,
+            "ordinal": 17,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -750,7 +806,7 @@
             "kind": "tool",
             "members": [],
             "name": "resume-session",
-            "ordinal": 16,
+            "ordinal": 18,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,

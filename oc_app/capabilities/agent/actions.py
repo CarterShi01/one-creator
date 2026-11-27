@@ -87,6 +87,28 @@ ACTIONS = (
         command="agent.connect", group="new", order=10,
         hint="打开「接入新 Agent」，按步骤把你的 Agent 连到 OC。",
     ),
+    Action(
+        module="agent", name="overview", title="看全部 Agent",
+        icon="briefcase", prominent=True, group="use", order=10,
+        hint="让当前 Agent 只读检查全部 Agent 的连接、托管和自述，汇总需要留意的异常。",
+        description=(
+            "Read the connected Agent registry, hosting presence and self-descriptions, then give the "
+            "person a concise fleet overview and identify incomplete or inconsistent records; change nothing."
+        ),
+        uses=("agent/read-self-description",),
+        sentence="请用 OC 的 agent/overview，检查所有 Agent 的连接、托管和自述，只读汇总异常。",
+    ),
+    Action(
+        module="agent", name="review-sessions", title="Session 待办",
+        icon="clipboard", prominent=True, group="review", order=10,
+        hint="让当前 Agent 只读汇总各 Agent 已报给 OC 的 Session 待办，不扫描或归档内容。",
+        description=(
+            "Read the session records already reported by every connected Agent, group the items that await "
+            "scanning, preparation or approval, and give the person a bounded next-step list; change nothing."
+        ),
+        uses=("agent/list-sessions",),
+        sentence="请用 OC 的 agent/review-sessions 看全部 Session 待办，只读。",
+    ),
     # One OAuth-connected Agent, by its client: Account renames it or revokes
     # its access and refresh tokens (POST /v1/account/agents/{rename,disconnect}).
     Action(

@@ -102,10 +102,14 @@ test("an action with several ways offers them in a menu that shows each way's se
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("请用 OC 的 team/organize 整理我的团队。");
 });
 
-test("the Agent page opens on one Agent with its own actions; 接入 Agent is a dialog over it", async ({ page }) => {
+test("the Agent page starts with its card wall and global actions; one Agent keeps object actions", async ({ page }) => {
   const own = ["agent/inventory", "agent/resume", "agent/archive-session", "agent/organize-sessions", "agent/archive-selected-sessions", "agent/rename", "agent/disconnect"];
-  // No wall in between: the first Agent is open, and the ribbon is already its own.
+  // Agent now has the same first-screen information architecture as the other resources.
   await page.goto("/cockpit?v=agent");
+  await expect(page.getByRole("list", { name: "全部 Agent" })).toBeVisible();
+  await expect.poll(() => ribbonRefs(page)).toEqual(["agent/connect", "agent/overview", "agent/review-sessions"]);
+  await expect(page.locator('[data-agent-row="agent-claude-studio"]')).toContainText("Claude Code · Singapore 2");
+  await page.locator('[data-agent-row="agent-claude-studio"]').click();
   await expect(page.getByRole("article", { name: "Claude Code · Singapore 2" })).toBeVisible();
   await expect.poll(() => ribbonRefs(page)).toEqual(own);
   // 接入 Agent keeps what was open underneath and gives it back on close.

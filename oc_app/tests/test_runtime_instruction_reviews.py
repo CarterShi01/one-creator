@@ -81,6 +81,8 @@ NEW_FIXTURE_IDS = {
     "agent/organize-sessions": "review-fixture-action-agent-organize-sessions",
     "agent/prepare-scanned-session": "review-fixture-action-agent-prepare-scanned-session",
     "agent/archive-selected-sessions": "review-fixture-action-agent-archive-selected-sessions",
+    "agent/overview": "review-fixture-action-agent-overview",
+    "agent/review-sessions": "review-fixture-action-agent-review-sessions",
     "team/hire": "review-fixture-action-team-hire",
     "team/assign": "review-fixture-action-team-assign",
     "team/organize": "review-fixture-action-team-organize",
@@ -241,14 +243,14 @@ def cold_shadow(compiled, manifest, catalog, reviews, *, observed_effects=None):
 
 
 class RuntimeInstructionReviewTests(unittest.TestCase):
-    def test_all_144_programs_pinned_and_original_140_bodies_and_ids_unchanged(self):
+    def test_all_programs_pinned_and_original_bodies_and_ids_unchanged(self):
         compiled, manifest, _ = cold_runtime()
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 139)
-        self.assertEqual(len(inventory.source_digests), 139)
-        self.assertEqual(len(inventory.reviews), 139)
+        self.assertEqual(len(nodes), 141)
+        self.assertEqual(len(inventory.source_digests), 141)
+        self.assertEqual(len(inventory.reviews), 141)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -282,9 +284,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 139)
+        self.assertEqual(len(result.lowered.literal_inventory), 141)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 257)
+        self.assertEqual(len(result.plan.definition.nodes), 259)
         self.assertEqual(len(bridge.execution), 118)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")

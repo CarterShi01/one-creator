@@ -255,7 +255,7 @@ export function ResourcePage({ module, target, selection, actionInputs, facts, h
     <div className="oc-resource-page" data-module={module} data-detail={detail} aria-label={label} role="region">
       {heading ? <IdentityBand title={heading.title} meta={heading.summary} /> : null}
       <div className="oc-resource-page__ribbon">
-        <Ribbon groups={groups} availability={availability} target={target}
+        <Ribbon groups={groups} availability={availability} target={target} compact={!detail}
           reviewCount={review.pending && !review.items.length ? null : review.items.length}
           pressed={pressed} onRun={run} onFocusRail={focusRail} />
         {/* Notes float over the page under the ribbon; they never push the content down. */}

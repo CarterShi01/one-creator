@@ -77,7 +77,9 @@ add_skill / update_skill 草稿），
 
 ## 4. Agent 不是 Team Profile
 
-`agent` 入口的动作都作用于一个选中的 Agent（集合上只有直接执行的「接入 Agent」`agent.connect`）：
+`agent` 入口先显示全部 Agent 的卡片墙。集合上有直接执行的「接入 Agent」`agent.connect`，以及两个只读的
+全局动作：「看全部 Agent」`agent/overview` 汇总连接、托管和自述异常；「Session 待办」
+`agent/review-sessions` 汇总 OC 已记录、仍需人处理的 Session。选中一个 Agent 后才出现对象动作：
 「盘点自己」`agent/inventory`、「归档当前对话」`agent/archive-session`、「接着上次干」`agent/resume`、
 「扫描 Session」`agent/organize-sessions`。`agent/inventory` 组合读取
 Work 的注册、机器、可达性与持有任务，Automation reports 组件的常驻能力与日程报告，

@@ -154,6 +154,8 @@ _PINS = {
     "agent/organize-sessions": "80ab07106e52b7982dad35b2bcb604a6e5ecb7f80005a068c204af471b8539ad",
     "agent/prepare-scanned-session": "00e0980a25db0ba786d96176c6f424832f9307d76fcb7715930155c5bb07dcba",
     "agent/archive-selected-sessions": "eed0c0e9ba029172632a599e93fb1da5f61879f03e4000e2faedf142540f1d7c",
+    "agent/overview": "eadbfdbefa7facd817f6a69a0dc467c828a4b2da2a2a1145f11cce6f1615dc3b",
+    "agent/review-sessions": "73d877bf86221e767256fd469cddb19e51d95b41468c39e01a70ce9eea1b0432",
     "team/hire": "28eac43d89fc2a67585418bc7e550d4cd209b14485830246560cb83c87b065da",
     "team/assign": "49c16f1420fc4b3c9cb19d792e3e4070b1f937c78d02aa357c7a16dc0e2f17d7",
     "team/organize": "b61daa41acd747b18a74d7b5bc74f8e7169f7d9f5f89a7f431fc1b465e42420f",

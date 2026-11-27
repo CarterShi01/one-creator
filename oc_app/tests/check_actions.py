@@ -101,7 +101,7 @@ def _declarations() -> None:
         assert [skill.name for skill in built] == [
             action.name for action in AGENT if action.module == module], module
     # Module consolidation: discuss and review-portfolio replaced two Team members.
-    assert (len(ACTIONS), len(AGENT), len(DIRECT)) == (52, 31, 21)
+    assert (len(ACTIONS), len(AGENT), len(DIRECT)) == (54, 33, 21)
     portfolio = next(skill for skill in import_module("oc_app.capabilities.project.actions").action_skills()
                      if skill.name == "review-portfolio")
     # It reads over MCP; it never asks an Agent to run a local command.
@@ -241,7 +241,7 @@ def _catalog() -> None:
     assert [row["ref"] for row in catalog.list_actions("agent", target="session", kind="all")["actions"]] == [
         "agent/prepare-scanned-session"]
     assert [row["ref"] for row in catalog.list_actions("agent", target="", kind="all")["actions"]] == [
-        "agent/connect"]
+        "agent/connect", "agent/overview", "agent/review-sessions"]
     assert [row["ref"] for row in catalog.list_actions("work", target="task")["actions"]] == [
         "work/take-task", "work/split", "work/explain"]
     assert [row["ref"] for row in catalog.list_actions("work", target="")["actions"]] == [
