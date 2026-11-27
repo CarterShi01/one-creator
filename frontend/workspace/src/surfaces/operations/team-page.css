@@ -19,3 +19,12 @@
 .oc-team-form label { display: grid; gap: var(--oc-space-1); }
 .oc-team-form textarea { font-family: var(--oc-font-code); font-size: var(--oc-font-size-body); }
 .oc-team-form p { margin: 0; color: var(--oc-color-steel); font-size: var(--oc-font-size-body); }
+.oc-team-method-library { display: grid; gap: var(--oc-space-3); padding: var(--oc-space-4); }
+.oc-team-method-library h2, .oc-team-method-library p { margin: 0; }
+.oc-team-method-library > label { display: grid; gap: var(--oc-space-1); max-width: 32rem; }
+.oc-team-method-library p, .oc-team-method-body > small { color: var(--oc-color-steel); }
+.oc-team-method-link { display: grid; gap: var(--oc-space-1); width: 100%; text-align: left; }
+.oc-team-method-link span, .oc-team-method-link small { color: var(--oc-color-steel); }
+.oc-team-method-body { display: grid; gap: var(--oc-space-3); }
+.oc-team-method-reference { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--oc-space-2); }
+.oc-team-method-reference code { display: block; overflow-wrap: anywhere; max-width: 100%; }

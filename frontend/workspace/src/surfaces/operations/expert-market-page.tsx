@@ -35,6 +35,7 @@ export function ExpertMarketPage({ route, onNavigate }: { readonly route: RouteS
     <header><h1 tabIndex={-1} data-restoration-key="surface-title">专家市场</h1>
       <p>精选可采用的真实 Team 资源包，不是当前团队能力的镜像。搜索、预览并明确加入后才改变本实例；不会自动执行技能、安装插件或授予外部工具权限。</p>
       <p>兼容性来自包的声明，不代表已逐一实测各模型 / Agent；最终依赖与冲突以当前实例的预览为准。</p>
+      <p>通用包只增加职责与方法，不绑定执行 Agent，也不能作为工作分配的 Profile。执行专用包仍保留自己的 Hand 声明；采纳不会自动执行。</p>
       <p>目录来源：{catalog.data?.source || "等待服务端提供"}。未配置官方分享仍可读取实例内精选目录；离线缓存不是最新安装状态的证明。</p></header>
     <div className="oc-region-bar"><form className="oc-catalog-page__filters" onSubmit={(event) => {
       event.preventDefault(); setPreview(null); onNavigate(marketHref(search.trim(), filter.trim()));

@@ -30,6 +30,10 @@ export function relativeRef(project: string, ref: string): string {
   return ref.startsWith(prefix) ? decodeURIComponent(ref.slice(prefix.length)) : "";
 }
 
+export function projectResourceRef(project: string, path: string): string {
+  return `project://${project}/context/${path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 function contains(nodes: readonly ProjectTreeNode<ProjectCard>[], slug: string): boolean {
   return nodes.some((node) => node.project.slug === slug || contains(node.children, slug));
 }
@@ -109,7 +113,9 @@ export function ProjectExplorerTree({ projects, selected, query, path, doc, onOp
         id, depth, label: displayName(entry.name), expandable: isFolder, expanded: open, selected: current,
         current: current ? "page" : undefined,
         icon: <ActionIcon name={isFolder ? open ? "folder-open" : "folder" : "file-text"} size={15} />,
-        metadata: fresh(rel) ? <span className="oc-resource-new">新</span> : undefined,
+        metadata: fresh(rel) ? <span className="oc-resource-new">新</span>
+          : entry.metadata?.curation_state === "modified_after_curation" ? <span className="oc-tree-meta" title="提升后正文已修改">已修改</span>
+          : entry.metadata?.doc_type ? <span className="oc-tree-meta">{entry.metadata.doc_type}</span> : undefined,
         className: "oc-project-tree__row", restorationKey: id,
         dataAttributes: { "data-explorer-row": id, "data-resource-path": rel, "data-kind": isFolder ? "folder" : "page" },
       });
@@ -119,6 +125,9 @@ export function ProjectExplorerTree({ projects, selected, query, path, doc, onOp
       } else actions.set(id, () => onOpenPage(entry));
       if (open) appendContent(rel, depth + 1);
     }
+    if (listing.data?.truncated) rows.push({
+      id: `truncated:${folder}`, depth, label: "仅显示部分内容，请搜索定位", disabled: true, className: "oc-project-tree__note",
+    });
   };
 
   const append = (nodes: readonly ProjectTreeNode<ProjectCard>[]) => {

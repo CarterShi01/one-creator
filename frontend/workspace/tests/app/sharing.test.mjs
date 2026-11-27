@@ -174,12 +174,13 @@ test("recipient and body validation uses stable OC IDs and UTF-8 byte budgets", 
   assert.match(draftValidation(" ", "", [], limits), /主题/);
 });
 
-test("selected curated documents use the owner's portable documents path without changing editable material paths", () => {
-  assert.equal(projectSharePath("design/method.md"), "documents/design/method.md");
-  assert.equal(projectSharePath("adr"), "documents/adr");
+test("selected material paths stay canonical and document classifications do not rewrite them", () => {
+  assert.equal(projectSharePath("design/method.md"), "design/method.md");
+  assert.equal(projectSharePath("adr"), "adr");
   assert.equal(projectSharePath("documents/research/source.md"), "documents/research/source.md");
   assert.equal(projectSharePath("notes/method.md"), "notes/method.md");
   assert.equal(projectSharePath("resources/report.txt"), "resources/report.txt");
+  assert.equal(projectSharePath("interviews/访谈.md"), "interviews/访谈.md");
   assert.equal(projectSharePath(""), "");
 });
 

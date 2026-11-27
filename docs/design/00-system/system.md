@@ -2,9 +2,9 @@
 doc: design
 title: "当前系统结构与责任"
 status: current
-summary: "OC 是 Contexture 模块化业务应用：人和外部 Agent 共用 owner API，Work 管工作与租约，Project 管长期上下文，Architecture MCP 独立披露结构。"
+summary: "OC 是共享上下文空间的 Contexture 模块化应用：Project 管主题材料，Team 管职责方法，Work 管稳定事项与租约，访问面共用 owner API。"
 canon: system
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-27"
 owns: [system-overview]
 acceptance_questions:
   - "OC 与外部 Agent 的状态和执行责任怎样划分？"
@@ -15,6 +15,8 @@ acceptance_questions:
 ---
 
 # 当前系统结构与责任
+
+术语索引：[Project](../glossary.md#project)、[Team](../glossary.md#team)。
 
 术语索引：[Contexture](../glossary.md#contexture)、[Capability](../glossary.md#capability)、
 [Role](../glossary.md#role)、[owner Module](../glossary.md#owner-module)、
@@ -51,9 +53,11 @@ OC 面向超级个体管理跨人、Agent 与机器的上下文和业务事实�
 结构阅读者 ── 独立 Architecture MCP ── 有源码依据、无业务执行绑定的结构模型
 ```
 
-Project 拥有项目结构、长期材料及目录授权关系；Work 拥有 Task、依赖、工作状态、Task Context 和租约。
-一个完整工作的 Root 是依赖图唯一最终汇点，不是另一层容器；完成状态由 Work 规则裁决，不由页面或 Agent
-自己声称。材料及知识的细分责任见[模块总述](../20-modules/modules.md)与[数据权威](../60-data/authorities.md)。
+Project 拥有主题目录、通用材料、分类来源与认可；Team 拥有职责、Role/Skill 方法和执行 Profile 子集；
+Work 拥有稳定事项、Task 成员归属、前置、所选依据、Task Context 和租约。
+一个事项的 Root 身份不因拆分或新增依赖改变，共享前置不改变归属；完成与最终集成由 Work 裁决，不由页面或 Agent
+自己声称。三者可以单用，组合时按授权、版本与预算精选，不建立另一个万能 Context 权威。
+材料及知识的细分责任见[模块总述](../20-modules/modules.md)与[数据权威](../60-data/authorities.md)。
 
 Agent 的注册、观测和回执供 OC 协作判断，但不把供应商运行现场变成 OC 私有状态。Task Context 是工作证据，
 不等于 Agent transcript，也不自动变成可信的长期 Project 知识。

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import yaml
 from storage.model import validate_scope_value
 
 from oc_app.platform.context_storage import ContextTree
+from .domain.resource_paths import resource_path
 
 
 _GENRE_IDS = ("product", "design", "adr", "research", "runbook", "reference")
@@ -35,6 +37,7 @@ def load_genres(path: Path | None = None) -> tuple[dict, ...]:
 
 GENRE_REGISTRY = load_genres()
 GENRES = tuple(row["id"] for row in GENRE_REGISTRY)
+# Compatibility hints for legacy readers, never a path or permission whitelist.
 COLLECTIONS = (*GENRES, "notes", "resources")
 
 
@@ -43,7 +46,6 @@ class ProjectContextStorage:
                  authorize: Callable[[str, bool], str] | None = None,
                  context_factory: Callable[[str, str, str], ContextTree | None] | None = None,
                  require_content_ready: Callable[[], None] | None = None) -> None:
-        self._genres = {row["id"]: row for row in GENRE_REGISTRY}
         self._authorize = authorize
         if context_factory is not None and require_content_ready is None:
             raise ValueError("injected context factory requires a readiness gate")
@@ -66,21 +68,12 @@ class ProjectContextStorage:
         principal = self._access(slug)
         if type(limit) is not int or not 1 <= limit <= 1000:
             raise ValueError("limit must be an integer between 1 and 1000")
-        path = path.strip("/")
-        if not path:
-            return {"ref": f"project://{slug}/context", "kind": "listing",
-                    "entries": [self._collection_entry(slug, name)
-                                for name in COLLECTIONS[:limit]]}
         tree, relative = self._route(slug, path, principal=principal)
         return tree.list(relative, limit=limit)
 
     def read(self, slug: str, path: str, *, byte_budget: int) -> dict:
         tree, relative = self._route(slug, path, principal=self._access(slug))
-        return (
-            tree.read_blob(relative, byte_budget=byte_budget)
-            if path.strip("/").partition("/")[0] == "resources"
-            else tree.read(relative, byte_budget=byte_budget)
-        )
+        return tree.read(relative, byte_budget=byte_budget)
 
     def write(self, slug: str, path: str, body: str, *, expected_etag: str | None) -> dict:
         tree, relative = self._route(slug, path, principal=self._access(slug, True))
@@ -90,8 +83,6 @@ class ProjectContextStorage:
 
     def upload(self, slug: str, path: str, content: str, *, encoding: str,
                expected_etag: str | None) -> dict:
-        if path.strip("/").partition("/")[0] != "resources":
-            raise ValueError("binary upload is limited to the resources collection")
         tree, relative = self._route(slug, path, principal=self._access(slug, True))
         return tree.write_blob(
             relative, content, encoding=encoding, expected_etag=expected_etag,
@@ -107,10 +98,6 @@ class ProjectContextStorage:
         return tree.mkdir(relative)
 
     def move(self, slug: str, source: str, target: str, *, expected_etag: str) -> dict:
-        source_collection = source.strip("/").partition("/")[0]
-        target_collection = target.strip("/").partition("/")[0]
-        if not source_collection or source_collection != target_collection:
-            raise ValueError("Project Resource move must stay inside one collection")
         tree, relative_source = self._route(
             slug, source, principal=self._access(slug, True),
         )
@@ -119,25 +106,79 @@ class ProjectContextStorage:
         )
         return tree.move(relative_source, relative_target, expected_etag=expected_etag)
 
-    def _route(self, slug: str, path: str, *, principal: str) -> tuple[ContextTree, str]:
-        collection, separator, tail = path.strip("/").partition("/")
-        if collection not in COLLECTIONS:
-            raise ValueError(f"unknown ProjectContext collection: {collection}")
+    def _route(self, slug: str, path: str, *, principal: str) -> tuple[Any, str]:
+        relative = resource_path(path, allow_root=True)
         if self._context_factory is None:
             raise RuntimeError("Project content storage is not ready")
-        tree = self._context_factory(principal, slug, collection)
+        tree = self._context_factory(principal, slug, "")
         if tree is None:
             raise RuntimeError("Project content route is unavailable")
-        return tree, tail if separator else ""
+        return tree, relative
+
+    def read_version(self, slug: str, path: str, *, expected_etag: str | None,
+                     byte_budget: int) -> dict:
+        tree, relative = self._route(slug, path, principal=self._access(slug))
+        return tree.read_version(relative, expected_etag=expected_etag, byte_budget=byte_budget)
+
+    def metadata(self, slug: str, path: str) -> dict:
+        tree, relative = self._route(slug, path, principal=self._access(slug))
+        return tree.metadata(relative)
+
+    def read_bytes(self, slug: str, path: str, *, byte_budget: int) -> dict:
+        tree, relative = self._route(slug, path, principal=self._access(slug))
+        return tree.read_bytes(relative, byte_budget=byte_budget)
+
+    def export_tree(self, slug: str, *, max_file_bytes: int, max_entries: int,
+                    max_total_bytes: int = 1_073_741_824) -> dict:
+        tree, _ = self._route(slug, "", principal=self._access(slug))
+        return tree.export_tree(max_file_bytes=max_file_bytes, max_entries=max_entries,
+                                max_total_bytes=max_total_bytes)
+
+    def import_metadata(self, slug: str, *, resources: dict, source: dict,
+                        expected_revisions: dict[str, int] | None = None) -> dict:
+        tree, _ = self._route(slug, "", principal=self._access(slug, True))
+        return tree.import_metadata(resources=resources, source=source, expected_revisions=expected_revisions)
+
+    def restore_history(self, slug: str, entry_id: str) -> dict:
+        self._access(slug)
+        tree, _ = self._route(slug, "", principal=self._access(slug, True))
+        return tree.restore_history(entry_id)
+
+    def update_metadata(self, slug: str, path: str, *, expected_revision: int, changes: dict) -> dict:
+        tree, relative = self._route(slug, path, principal=self._access(slug, True))
+        return tree.update_metadata(relative, expected_revision=expected_revision, changes=changes)
+
+    def record_curation(self, slug: str, path: str, *, receipt_ref: str, etag: str,
+                        expected_revision: int, provenance: dict | None = None,
+                        doc_type: str | None = None) -> dict:
+        """Trusted promotion-owner hook; not an ordinary metadata-edit field."""
+        tree, relative = self._route(slug, path, principal=self._access(slug, True))
+        return tree.record_curation(relative, receipt_ref=receipt_ref, etag=etag,
+                                    expected_revision=expected_revision,
+                                    provenance=provenance, doc_type=doc_type)
+
+    def candidates(self, slug: str, *, query: str = "", limit: int = 32) -> dict:
+        tree, _ = self._route(slug, "", principal=self._access(slug))
+        return tree.candidates(query=query, limit=limit)
+
+    def recovery_status(self, slug: str) -> dict:
+        tree, _ = self._route(slug, "", principal=self._access(slug))
+        return tree.recovery_status()
+
+    def repair_metadata(self, slug: str, recovery_id: str) -> dict:
+        tree, _ = self._route(slug, "", principal=self._access(slug, True))
+        return tree.repair_metadata(recovery_id)
+
+    def preview_layout_migration(self, slug: str) -> dict:
+        tree, _ = self._route(slug, "", principal=self._access(slug))
+        return tree.preview_layout_migration()
+
+    def apply_layout_migration(self, slug: str, plan: dict) -> dict:
+        tree, _ = self._route(slug, "", principal=self._access(slug, True))
+        return tree.apply_layout_migration(plan)
 
     def trash(self, slug: str, path: str, *, expected_etag: str) -> dict:
         tree, relative = self._route(slug, path, principal=self._access(slug, True))
         return tree.trash(relative, expected_etag=expected_etag)
-
-    def _collection_entry(self, slug: str, name: str) -> dict:
-        return {"ref": f"project://{slug}/context/{name}",
-                "name": name, "kind": "collection",
-                "genre": self._genres.get(name)}
-
 
 __all__ = ["COLLECTIONS", "GENRES", "GENRE_REGISTRY", "ProjectContextStorage", "load_genres"]

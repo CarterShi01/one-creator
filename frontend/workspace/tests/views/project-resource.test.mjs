@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { projectResourceReadRequest } from "../../src/query/views/authority.ts";
 
 test("Project Resource reads preserve nested and encoded refs without accepting hidden or traversal", () => {
-  for (const tail of ["promotions/candidate.md", "notes/%E4%B8%AD%E6%96%87.md", "nested/result.json"]) {
+  for (const tail of ["promotions/candidate.md", "notes/%E4%B8%AD%E6%96%87.md", "nested/result.json",
+    "interviews/2026/summary.csv", "design/raw.bin", "%E8%AE%BF%E8%B0%88/%E7%BB%93%E8%AE%BA.md"]) {
     const ref = `project://demo/context/${tail}`;
     const checked = projectResourceReadRequest(new URL(`https://oc.test/?ref=${encodeURIComponent(ref)}`), "demo");
     assert.equal(checked.ref, ref);

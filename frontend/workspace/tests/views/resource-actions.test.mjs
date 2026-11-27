@@ -126,7 +126,7 @@ test("availability: what does not apply is hidden, what cannot run yet is disabl
   assert.deepEqual(actionAvailability({ ...plain, requires: ["project.newer-fact"] }, new Set()), { state: "enabled" });
   // Agent procedures use the same prerequisite language and disabled state as direct operations.
   assert.deepEqual(actionAvailability({ ...plain, requires: ["project.page-selected"] }, new Set()),
-    { state: "disabled", reason: "先在左侧打开「笔记」或「资料」下的一页。" });
+    { state: "disabled", reason: "先在左侧目录打开一页材料。" });
   assert.deepEqual(availableActions([pause, resume, edit, plain], active).map(({ action, availability }) => [action.title, availability.state]),
     [["暂停", "enabled"], ["编辑", "disabled"], ["整理", "enabled"]]);
 });

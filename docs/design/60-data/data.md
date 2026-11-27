@@ -15,6 +15,8 @@ acceptance_questions:
 
 # 数据、存储与权威
 
+术语索引：[Project](../glossary.md#project)。
+
 术语：[authority](../glossary.md#authority)、[owner Module](../glossary.md#owner-module)、
 [Object DB](../glossary.md#object-db)、[Storage Catalog](../glossary.md#storage-catalog)、
 [Task Context](../glossary.md#task-context)、[principal](../glossary.md#principal)、

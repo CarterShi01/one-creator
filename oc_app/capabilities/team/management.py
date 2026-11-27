@@ -24,21 +24,23 @@ class GovernTeam(Skill):
         super().__init__(name="govern-team-change",
             description="Create a Team change draft, preview it, and record the person's decision; approval publishes it.",
             instructions=(
-                "A Team change is a draft whose body is one oc.team-graph-draft/1 YAML document "
-                "(op add_skill, update_skill, add_profile, update_profile or bind_tool); other bodies "
-                "are refused. A draft changes nothing until the person approves it. Approval reviews "
+                "A Team change is one oc.team-graph-draft/2 YAML document with base_revision and "
+                "1-10 operations: add_role/update_role/add_skill/update_skill. A business Role does "
+                "not need an execution Hand. Exact existing native node IDs are required for updates. "
+                "Legacy oc.team-graph-draft/1 single-operation documents remain supported. "
+                "A draft changes nothing until the person approves it. Approval reviews "
                 "the exact change, then commits and publishes it; record a decision only when the "
                 "person made it."
             ))
 
 
 class ListRoster(Tool):
-    def __init__(self): super().__init__(name="list-roster", read_only=True, description="Return all typed Team Profile projections.")
+    def __init__(self): super().__init__(name="list-roster", read_only=True, description="Return accepted business Roles; assignable Profiles are a subset, never infer a Hand for generic methods.")
     async def invoke(self) -> dict: return services(self).team_api.list_roster()
 
 
 class GetRole(Tool):
-    def __init__(self): super().__init__(name="get-role", read_only=True, description="Read one typed Team Profile projection.")
+    def __init__(self): super().__init__(name="get-role", read_only=True, description="Read one accepted business Role and its native graph_version.reference; use that exact capability ref to open methods.")
     async def invoke(self, name: str) -> dict: return services(self).team_api.get_role(name)
 
 
@@ -48,7 +50,7 @@ class ListResources(Tool):
 
 
 class ScopeRoster(Tool):
-    def __init__(self): super().__init__(name="scope-roster", read_only=True, description="Filter Profiles by a Team selector.")
+    def __init__(self): super().__init__(name="scope-roster", read_only=True, description="Filter accepted business Roles by a Team selector; execution Profiles remain an assignable subset.")
     async def invoke(self, selector: str) -> dict: return services(self).team_api.scope_roster(selector)
 
 
@@ -60,7 +62,14 @@ class ListHands(Tool):
 class CreateDraft(Tool):
     def __init__(self): super().__init__(name="create-draft", description=(
         "Propose a Team change for the person to decide; nothing changes until they accept it. body is "
-        "one YAML document with these keys and no others: schema (oc.team-graph-draft/1), op, profile "
+        "one oc.team-graph-draft/2 YAML document: schema, base_revision (native revision string), "
+        "operations (1-10 closed objects). Operations: add_role requires role (stable key), description, "
+        "instructions; optional title/project/tags/compatible_harnesses, never hand. update_role requires "
+        "role, node_id, description; optional instructions/title. add_skill requires role, skill, description, "
+        "instructions, and role_node_id unless the Role was added earlier in this same draft. update_skill "
+        "requires role, node_id, description; optional instructions/title/skill. One draft becomes one "
+        "exact reviewed native transaction. The old /1 format remains supported: schema "
+        "(oc.team-graph-draft/1), op, profile "
         "(the member's name), description (one line), instructions (the full text after the change; "
         "required for add_skill and add_profile). add_skill and update_skill also take skill (the "
         "ability's name); add_profile also takes hand (a name from list-hands) and may take project (a "

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  bytesToBase64, commitSpaceImport, localSpacePath, normalizeImportPreview, normalizeSpaceHistory, normalizeSpaceTree,
+  bytesToBase64, commitSpaceImport, localSpacePath, normalizeImportPreview, normalizeImportReceipt, normalizeSpaceHistory, normalizeSpaceTree,
   previewSpaceImport, readSpaceFile, readSpaceHistory, readSpaceTree, readSpaceVersion,
   restoreSpaceVersion, sizeLabel, spaceArea, spaceExportPath, spaceFileEditable, spacePath, spaceProject,
 } from "../../src/query/views/space-files.ts";
@@ -91,7 +91,11 @@ test("responses are normalized defensively", () => {
   assert.deepEqual(history.entries.map((entry) => [entry.id, entry.source, entry.revision]), [["1", "team", 7], ["2", "files", undefined]]);
   assert.equal(history.next_cursor, null);
   const preview = normalizeImportPreview({ import_id: "i", projects: { create: ["a"], update: 2, refused: [{ path: "x", reason: "bad" }, {}] }, team: { changes: 1 } });
-  assert.deepEqual(preview.projects, { create: ["a"], update: 2, unchanged: 0, refused: [{ path: "x", reason: "bad" }, { path: "", reason: "未说明原因" }] });
+  assert.deepEqual(preview.projects, {
+    create: ["a"], update: 2, unchanged: 0, directories: 0, metadata: 0,
+    metadata_preview: [], metadata_preview_truncated: false,
+    refused: [{ path: "x", reason: "bad" }, { path: "", reason: "未说明原因" }],
+  });
   assert.deepEqual(preview.work, { skipped: 0 });
   assert.throws(() => normalizeImportPreview({}));
 });
@@ -112,4 +116,41 @@ test("a space file carries its bare etag and truncation flag", async () => {
   assert.equal(file.etag, "a".repeat(64));
   assert.equal(file.truncated, true);
   assert.equal(normalizeSpaceFile({ path: "x" }, "x").truncated, false);
+  assert.equal(normalizeSpaceFile({ path: "x", etag: null, truncated: true }, "x").etag, null);
+});
+
+test("partial committed imports retain failures and never look fully successful", () => {
+  const result = normalizeImportReceipt({
+    projects: { created: 1, files_written: 2 }, team: { revision: "native-revision-3" }, complete: true,
+    failed: [{ path: "projects/demo/", reason: "Metadata recovery required", code: "mutation_incomplete", committed: true }],
+  });
+  assert.equal(result.complete, false);
+  assert.equal(result.projects.files_written, 2);
+  assert.equal(result.team.revision, "native-revision-3");
+  assert.deepEqual(result.failed, [{
+    path: "projects/demo/", reason: "Metadata recovery required", code: "mutation_incomplete", committed: true,
+  }]);
+  assert.equal(normalizeImportReceipt({ projects: { created: 1, files_written: 2 } }).complete, null);
+  assert.equal(normalizeImportReceipt({ failed: [], team: { revision: 3 } }).complete, true);
+});
+
+test("metadata previews preserve exact approved before and after without inherited trust", () => {
+  const row = {
+    path: "projects/demo/interviews/访谈.md",
+    before: { doc_type: "notes", tags: ["local"], curated: true },
+    after: { doc_type: "interview", tags: ["source"], curated: false },
+  };
+  const answer = { import_id: "one", projects: { metadata: 1, metadata_preview: [row] } };
+  const preview = normalizeImportPreview(answer);
+  assert.deepEqual(preview.projects.metadata_preview, [row]);
+  assert.equal(preview.projects.metadata, 1);
+  for (const invalid of [
+    { ...row, path: "../outside" },
+    { ...row, before: { ...row.before, tags: [false] } },
+    { ...row, after: { ...row.after, curated: "true" } },
+  ]) {
+    assert.throws(() => normalizeImportPreview({
+      ...answer, projects: { metadata: 1, metadata_preview: [invalid] },
+    }));
+  }
 });

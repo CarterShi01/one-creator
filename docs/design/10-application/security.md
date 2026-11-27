@@ -10,6 +10,8 @@ owns: [security-boundary]
 
 # 身份、授权与写入边界
 
+术语索引：[Team](../glossary.md#team)。
+
 [Host](../glossary.md#host) 处理入站准入，
 [principal](../glossary.md#principal) 是请求身份，
 [owner Module](../glossary.md#owner-module) 在用例中执行资源规则。

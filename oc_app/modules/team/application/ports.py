@@ -2,11 +2,15 @@
 
 from typing import Protocol
 
-from ..api.types import HandDescriptor, ProfileDescriptor
+from ..api.types import HandDescriptor, MethodDescriptor, ProfileDescriptor, TeamRoleDescriptor
 
 
 class ProfileCatalog(Protocol):
     def profiles(self) -> tuple[ProfileDescriptor, ...]: ...
+    def business_roles(self) -> tuple[TeamRoleDescriptor, ...]: ...
+    def methods(self) -> tuple[MethodDescriptor, ...]: ...
+    def read_method(self, ref: str, *, graph_version: dict | None = None,
+                    byte_budget: int = 262144) -> dict: ...
     def hands(self) -> tuple[HandDescriptor, ...]: ...
     def profile_body(self, name: str) -> bytes | None: ...
     def skill_body(self, name: str) -> bytes | None: ...
@@ -17,4 +21,11 @@ class DraftRepository(Protocol):
     def save(self, rows: list[dict]) -> None: ...
 
 
-__all__ = ["DraftRepository", "ProfileCatalog"]
+class TeamRoleImpactReader(Protocol):
+    """Authorized, bounded metadata only; no cross-owner transaction or writes."""
+
+    def __call__(self, *, role_keys: tuple[str, ...],
+                 profile_keys: tuple[str, ...]) -> dict: ...
+
+
+__all__ = ["DraftRepository", "ProfileCatalog", "TeamRoleImpactReader"]

@@ -1,12 +1,10 @@
 import type { DraftFile, DraftRecord, EditDraftFile, ImportPreview, ImportResult, SendShareDraft, ShareLocalRecord, SharingCommittedFailure, SharingCommittedResult, SharingStatus } from "@oc/contract/sharing";
-import { PROJECT_DOCUMENT_GENRES } from "@oc/contract/project-documents";
 import { CockpitApiError } from "@frontend/frontend-core";
 
 export const DRAFT_STATUS_LABEL = { draft: "草稿", sending: "发送中", sent: "已发送", failed: "失败", unknown: "结果待核对" } as const;
 
 export function projectSharePath(path: string): string {
-  const head = path.split("/", 1)[0] || "";
-  return (PROJECT_DOCUMENT_GENRES as readonly string[]).includes(head) ? `documents/${path}` : path;
+  return path;
 }
 
 export function shareDraftHref(id: string, path = ""): string {

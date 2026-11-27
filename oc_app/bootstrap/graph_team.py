@@ -13,10 +13,13 @@ from typing import TYPE_CHECKING, TypedDict, cast
 from jsonschema import Draft202012Validator
 
 from oc_app.modules.team.api.types import (
+    BusinessRoleDescriptor,
     HandDescriptor,
     McpBindingDescriptor,
+    MethodDescriptor,
     ProfileDescriptor,
     ProfileGraphVersion,
+    TeamRoleDescriptor,
 )
 
 if TYPE_CHECKING:
@@ -27,6 +30,8 @@ if TYPE_CHECKING:
 
 
 PROFILE_EXTENSION = "one-creator:profile"
+BUSINESS_ROLE_EXTENSION = "one-creator:business-role"
+DRAFT_ROLE_PREFIX = "oc.rt.role."
 #: Node ids an approved add_profile draft mints (graph_team_drafts); seeded and
 #: core-upgraded members keep the seed's ``oc.rt.node.`` ids.
 DRAFT_PROFILE_PREFIX = "oc.rt.profile."
@@ -57,13 +62,35 @@ _SCHEMA = {
     },
 }
 _VALIDATOR = Draft202012Validator(_SCHEMA)
+_ROLE_VALIDATOR = Draft202012Validator({
+    "type": "object", "additionalProperties": False,
+    "required": ["schema", "role_id", "project", "tags", "compatible_harnesses", "origin"],
+    "properties": {
+        "schema": {"const": "oc.business-role-metadata/v1"},
+        "role_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"},
+        "project": {"type": "string", "minLength": 1},
+        "tags": _STRINGS, "compatible_harnesses": _STRINGS,
+        "origin": {"enum": ["captured", "market", "shared"]},
+    },
+})
+
+
+def team_root_path(definition, paths: Mapping[str, str]) -> str:
+    roots = [path for path, identity in paths.items()
+             if TEAM_EXTENSION in definition.nodes[identity].extensions]
+    if len(roots) == 1:
+        return roots[0]
+    if not roots and "team" in paths:
+        return "team"
+    raise ValueError("team_root_identity_invalid")
 
 
 def team_profile_paths(definition, paths: Mapping[str, str]) -> dict[str, str]:
     """Resolve business Profile keys independently from native display names."""
     result: dict[str, str] = {}
+    prefix = team_root_path(definition, paths) + "/"
     for path, identity in paths.items():
-        if not path.startswith("team/"):
+        if not path.startswith(prefix):
             continue
         metadata = definition.nodes[identity].extensions.get(PROFILE_EXTENSION)
         if metadata is None:
@@ -74,6 +101,27 @@ def team_profile_paths(definition, paths: Mapping[str, str]) -> dict[str, str]:
         if not name or name in result:
             raise ValueError("team_profile_identity_invalid_or_duplicated")
         result[name] = path
+    return result
+
+
+def team_business_role_paths(definition, paths: Mapping[str, str]) -> dict[str, str]:
+    """Stable business keys, including the legacy assignable Profile subset."""
+    result = team_profile_paths(definition, paths)
+    prefix = team_root_path(definition, paths) + "/"
+    for path, identity in paths.items():
+        if not path.startswith(prefix):
+            continue
+        node = definition.nodes[identity]
+        metadata = node.extensions.get(BUSINESS_ROLE_EXTENSION)
+        if metadata is None:
+            continue
+        if (PROFILE_EXTENSION in node.extensions or not isinstance(metadata, Mapping)
+                or not isinstance(metadata.get("role_id"), str)):
+            raise ValueError("team_role_metadata_invalid")
+        key = metadata["role_id"]
+        if not key or key in result:
+            raise ValueError("team_role_identity_invalid_or_duplicated")
+        result[key] = path
     return result
 
 
@@ -154,6 +202,11 @@ class TeamGraphProjection:
     generation_uuid: str
     profiles: tuple[ProfileDescriptor, ...]
     hands: tuple[HandDescriptor, ...]
+    roles: tuple[BusinessRoleDescriptor, ...] = ()
+
+    @property
+    def business_roles(self) -> tuple[TeamRoleDescriptor, ...]:
+        return (*self.profiles, *self.roles)
 
     @classmethod
     def build(cls, plan: StructuralPlan, *, revision: str, generation_uuid: str,
@@ -177,6 +230,8 @@ class TeamGraphProjection:
         profiles = []
         for identity in plan.index.preorder:
             node = plan.definition.nodes[identity]
+            if PROFILE_EXTENSION in node.extensions and BUSINESS_ROLE_EXTENSION in node.extensions:
+                raise GraphError("business_role_contract_invalid", "A node must have one business identity")
             if PROFILE_EXTENSION not in node.extensions:
                 continue
             raw = node.extensions[PROFILE_EXTENSION]
@@ -212,7 +267,44 @@ class TeamGraphProjection:
                     profile_digest=_profile_digest(plan, identity),
                 ),
             ))
-        return cls(plan, revision, generation_uuid, tuple(profiles), tuple(hands))
+        roles = []
+        team_roots = {identity for identity in plan.index.preorder
+                      if TEAM_EXTENSION in plan.definition.nodes[identity].extensions}
+        for identity in plan.index.preorder:
+            node = plan.definition.nodes[identity]
+            if BUSINESS_ROLE_EXTENSION not in node.extensions:
+                continue
+            metadata = thaw_json(node.extensions[BUSINESS_ROLE_EXTENSION])
+            parent = plan.index.locations[identity].parent_id
+            belongs_to_team = False
+            while parent is not None:
+                if parent in team_roots:
+                    belongs_to_team = True
+                    break
+                parent = plan.index.locations[parent].parent_id
+            if (node.kind != "role" or node.members is None or node.role_variant != "ordinary"
+                    or not belongs_to_team or TEAM_EXTENSION in node.extensions
+                    or not _ROLE_VALIDATOR.is_valid(metadata)):
+                raise GraphError("business_role_contract_invalid", "Accepted business Role metadata is invalid")
+            if metadata["role_id"] in identities:
+                raise GraphError("business_role_contract_invalid", "Business Role identity is duplicated")
+            identities.add(metadata["role_id"])
+            skills = tuple(sorted(node.members.skills,
+                                  key=lambda child: (plan.definition.nodes[child].name, child)))
+            roles.append(BusinessRoleDescriptor(
+                name=metadata["role_id"], description=node.description, title=node.name,
+                project=metadata["project"], tags=tuple(metadata["tags"]),
+                compatible_harnesses=tuple(metadata["compatible_harnesses"]),
+                skills=tuple(plan.definition.nodes[child].name for child in skills),
+                origin=metadata["origin"],
+                graph_version=ProfileGraphVersion(
+                    plan.definition.graph_id, identity, revision, definition_digest,
+                    manifest_digest, generation_uuid, skills,
+                    format_reference(plan.definition.graph_id, generation_uuid, identity),
+                    profile_digest=_profile_digest(plan, identity),
+                ),
+            ))
+        return cls(plan, revision, generation_uuid, tuple(profiles), tuple(hands), tuple(roles))
 
     def program(self, identity: str, evidence: CatalogEvidence) -> bytes:
         from contexture.core.graph.disclosure import ManagedDisclosure
@@ -221,7 +313,7 @@ class TeamGraphProjection:
 
         node = self.plan.definition.nodes[identity]
         if node.instruction_template is None:
-            raise GraphError("instruction_review_required", "Profile material requires reviewed typed instructions")
+            raise GraphError("instruction_review_required", "Method material requires reviewed typed instructions")
         disclosure = ManagedDisclosure(
             plan=self.plan, generation_uuid=self.generation_uuid,
             authorized_ids=evidence.selection, current_view_evidence=evidence.context.authority_revision,
@@ -387,6 +479,82 @@ class AcceptedTeamCatalog:
                 result.append(profile)
         return tuple(result)
 
+    def business_roles(self) -> tuple[TeamRoleDescriptor, ...]:
+        projection, evidence = self._current()
+        scope = self._scope.get()
+        assert scope is not None
+        result: list[TeamRoleDescriptor] = list(self.profiles())
+        for role in projection.roles:
+            assert role.graph_version is not None
+            identities = frozenset(node.node_id for node in
+                                   projection.plan.index.subtree(role.graph_version.node_id))
+            if identities <= evidence.selection:
+                scope.disclosed_ids.update(identities)
+                result.append(role)
+        return tuple(result)
+
+    def methods(self) -> tuple[MethodDescriptor, ...]:
+        projection, _ = self._current()
+        from contexture.core.graph.references import format_reference
+        methods = []
+        for role in self.business_roles():
+            version = role.graph_version
+            assert version is not None
+            for identity in (version.node_id, *version.skill_node_ids):
+                node = projection.plan.definition.nodes[identity]
+                reference = format_reference(version.graph_id, version.generation_uuid, identity)
+                method_version = version if identity == version.node_id else ProfileGraphVersion(
+                    version.graph_id, identity, version.revision, version.definition_digest,
+                    version.manifest_digest, version.generation_uuid, (), reference,
+                    profile_digest=_profile_digest(projection.plan, identity),
+                )
+                origin = ("captured" if identity.startswith("oc.rt.skill.")
+                          and not identity.startswith("oc.rt.skill.market.") else role.origin)
+                methods.append(MethodDescriptor(
+                    reference, node.name, node.kind, node.description,
+                    role.name, version.reference, method_version, origin,
+                ))
+        return tuple(methods)
+
+    def read_method(self, ref: str, *, graph_version: dict | None = None,
+                    byte_budget: int = 262144) -> dict:
+        from contexture.core.graph.errors import GraphError
+        from contexture.core.graph.model import TextPart
+        from contexture.core.graph.references import parse_reference
+
+        if type(byte_budget) is not int or not 0 <= byte_budget <= 1048576:
+            raise ValueError("method byte_budget must be between 0 and 1048576")
+        projection, evidence = self._current()
+        target = parse_reference(ref)
+        method = next((row for row in self.methods()
+                       if row.graph_version.node_id == target.node_id), None)
+        if method is None or target.graph_id != projection.plan.definition.graph_id:
+            raise GraphError("permission_denied", "Method is unavailable in this Team view")
+        if target.generation_uuid != projection.generation_uuid:
+            raise GraphError("source_version_unavailable",
+                             "Historical Team method generations cannot be opened by this request")
+        if graph_version is not None:
+            expected = ProfileGraphVersion.from_dict(graph_version)
+            if expected.reference != ref:
+                raise ValueError("method_version_reference_mismatch")
+            if expected != method.graph_version:
+                raise GraphError("source_changed", "Team method version does not match the accepted method")
+        content = projection.program(target.node_id, evidence)
+        node = projection.plan.definition.nodes[target.node_id]
+        assert node.instruction_template is not None
+        process = projection.plan.processes.get(target.node_id)
+        text_only = all(isinstance(part, TextPart) for part in node.instruction_template.parts) and (
+            process is None or (process.pre_process is None and process.post_process is None))
+        bounded = content[:byte_budget].decode("utf-8", errors="ignore")
+        count = len(bounded.encode("utf-8"))
+        _, refreshed = self._current()
+        if target.node_id not in refreshed.selection:
+            raise GraphError("permission_denied", "Current Team method scope was revoked")
+        return {
+            **method.to_dict(), "content": bounded, "bytes": count,
+            "total_bytes": len(content), "truncated": count != len(content), "text_only": text_only,
+        }
+
     def tree(self) -> dict[str, object]:
         """One filtered metadata view of this accepted plan, never source Index.
 
@@ -423,11 +591,12 @@ class AcceptedTeamCatalog:
             parent = plan.index.locations[identity].parent_id
             if identity != root and parent not in visible:
                 raise GraphError("team_tree_partial", "An authorized Team ancestor is missing")
-        profiles = self.profiles()
+        profiles = self.business_roles()
         profile_ids = {profile.graph_version.node_id for profile in profiles
                        if profile.graph_version is not None}
         for identity in visible:
-            if PROFILE_EXTENSION in plan.definition.nodes[identity].extensions and identity not in profile_ids:
+            if ({PROFILE_EXTENSION, BUSINESS_ROLE_EXTENSION}
+                    & plan.definition.nodes[identity].extensions.keys() and identity not in profile_ids):
                 raise GraphError("team_tree_partial", "Accepted Profile subtree is incomplete")
         scope = self._scope.get()
         assert scope is not None
@@ -477,8 +646,9 @@ class AcceptedTeamCatalog:
             })
             profile = next((profile for profile in profiles if profile.graph_version is not None
                             and profile.graph_version.node_id == identity), None)
+            business_key = ("profile_id" if isinstance(profile, ProfileDescriptor) else "role_id")
             identities.append({"ref": ref(identity), "node_id": identity,
-                               **({"profile_id": profile.name} if profile is not None else {})})
+                               **({business_key: profile.name} if profile is not None else {})})
         catalog: dict[str, object] = {
             "schema": "contexture.node-catalog/v1",
             "application": {"name": "Team", "mode": "disclosure-only", "view": "model",
@@ -491,10 +661,13 @@ class AcceptedTeamCatalog:
             version = profile.graph_version
             if version is None or version.node_id not in visible:
                 continue
+            row = profile.to_dict()
             roster.append({
-                "name": profile.name, "division": profile.division, "hand": profile.hand,
+                "name": profile.name, "title": profile.title or profile.name, "origin": profile.origin,
+                "division": row["division"], "hand": row["hand"],
                 **({"project": profile.project} if profile.project else {}),
-                "description": profile.description, "is_orchestrator": profile.is_orchestrator,
+                "description": profile.description, "is_orchestrator": row["is_orchestrator"],
+                "execution_profile": isinstance(profile, ProfileDescriptor),
                 # This is metadata, not proof of installed worker capabilities.
                 "assignable": False,
                 "graph_version": {key: value for key, value in version.to_dict().items()
@@ -520,7 +693,7 @@ class AcceptedTeamCatalog:
 
     def profile_body(self, name: str) -> bytes | None:
         projection, evidence = self._current()
-        profile = next((profile for profile in self.profiles() if profile.name == name), None)
+        profile = next((profile for profile in self.business_roles() if profile.name == name), None)
         if profile is None or profile.graph_version is None:
             return None
         return projection.program(profile.graph_version.node_id, evidence)
@@ -529,7 +702,7 @@ class AcceptedTeamCatalog:
         from contexture.core.graph.errors import GraphError
         projection, evidence = self._current()
         identities = {
-            identity for profile in self.profiles() if profile.graph_version is not None
+            identity for profile in self.business_roles() if profile.graph_version is not None
             for identity in profile.graph_version.skill_node_ids if identity in evidence.selection
             and (identity == name or projection.plan.definition.nodes[identity].name == name)
         }

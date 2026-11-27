@@ -5,7 +5,7 @@
 export const ROUTE_PARAM_ORDER = [
   "v", "project_view", "user_view", "type_key", "entry_id", "harness", "draft", "draft_path", "share", "share_intent", "share_instance", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "machine", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
-  "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "system", "source",
+  "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "method_ref", "axis", "bucket", "knowledge", "system", "source",
   "desk_path", "health_view", "connection_view", "settings_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel", "surface",
 ] as const;
 
@@ -19,7 +19,7 @@ export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPo
   project: "push", task: "push", task_project: "replace", task_scope: "replace", origin: "replace", lane: "replace", entry: "replace", kind: "replace", tag: "replace", obj: "push",
   dim: "replace", group: "replace", q: "replace", ptab: "replace", content_view: "replace", work_view: "replace", extension: "replace", task_view: "replace", intent: "push", doc: "push", promotion: "push", root: "push", path: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", team_area: "replace", division: "replace",
-  team_node: "replace", team_view: "replace", team_item: "push", team_task: "push", axis: "replace", bucket: "replace", knowledge: "replace", system: "replace",
+  team_node: "replace", team_view: "replace", team_item: "push", team_task: "push", method_ref: "push", axis: "replace", bucket: "replace", knowledge: "replace", system: "replace",
   source: "push", desk_path: "push", health_view: "replace", connection_view: "push", settings_view: "push", role_surface: "replace", role_ref: "push", runtime_view: "replace", runtime_resource: "push",
   seed: "replace", sel: "replace", surface: "replace",
 };
@@ -70,7 +70,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     : ["v", "tag", "obj", "dim", "group", "q", "path", "doc"];
   // `group` narrows the member wall to one origin (resource-experience spec 7.2); `q` searches the explorer's tree.
   if (v === "team") return params.team_view === "market"
-    ? ["v", "team_view", "entry_id", "harness", "q"] : ["v", "q", "obj", "group"];
+    ? ["v", "team_view", "entry_id", "harness", "q"] : ["v", "q", "obj", "group", "method_ref"];
   if (v === "user") return params.user_view === "sent"
     ? ["v", "user_view", "draft", "draft_path", "share", "share_intent", "share_instance"]
     : !params.user_view || params.user_view === "inbox" ? ["v", "user_view", "share", "share_intent", "share_instance"]

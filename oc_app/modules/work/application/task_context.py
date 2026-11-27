@@ -85,7 +85,8 @@ class TaskContextApplication:
         self.require_task(task_id, action="update")
         task = self.get_task(task_id)
         findings: dict[str, dict] = {}
-        for dependency in task.get("dependencies") or ():
+        dependencies = task.get("effective_dependencies", task.get("dependencies")) or ()
+        for dependency in dependencies:
             upstream_id = self.normalize_task_id(dependency)
             try:
                 findings[upstream_id] = self.read(task_ref(upstream_id), ref="findings.md")
@@ -93,14 +94,14 @@ class TaskContextApplication:
                 continue
         sources = [
             {**row, "task_ref": task_ref(row["task_id"])}
-            for row in direct_handoff_sources(task.get("dependencies") or (), findings)
+            for row in direct_handoff_sources(dependencies, findings)
         ]
         lines = [
             "# Inherited context",
             "",
             "> Derived by OC from the findings of direct dependency Tasks. Do not edit.",
         ]
-        if not task.get("dependencies"):
+        if not dependencies:
             lines.extend(("", "This Task has no dependencies."))
         elif not sources:
             lines.extend(("", "No direct dependency has published findings yet."))
@@ -116,7 +117,7 @@ class TaskContextApplication:
             "task_ref": task["ref"],
             "context_ref": task["context_ref"],
             "inherited_ref": written["ref"],
-            "dependencies": len(task.get("dependencies") or ()),
+            "dependencies": len(dependencies),
             "sources": [
                 {key: value for key, value in source.items() if key != "content"}
                 for source in sources

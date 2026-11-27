@@ -3,8 +3,8 @@ id: P-0001
 title: "One Creator 当前系统：定位、能力与边界"
 status: accepted
 date: "2026-11-12"
-need: "超级个体需要在人、Agent 和机器之间保有连续、可授权、不过载的项目与工作上下文。"
-outcome: "用户可以从项目目标到工作证据形成可追踪闭环，更换 Agent 不丢失业务事实。"
+need: "超级个体需要一个共享上下文空间，在人、Agent 和机器之间连续组织主题材料、可复用方法与行动，不过载也不混淆权限。"
+outcome: "Project、Team、Work 独立可用并按需组合，更换 Agent 或拆分工作不丢失业务身份与完成证据。"
 owner: founder
 personas: [超级个体, 被授权协作者, 私有实例所有者]
 success_metrics:
@@ -12,7 +12,7 @@ success_metrics:
   - "自动 Task 有明确持有者、有效租约、人的控制与完成证据。"
   - "未接入、未授权、未送达与未完成不会被呈现为成功。"
   - "更换执行 Agent 不要求迁走 OC Project、Task DAG 和长期材料。"
-tags: [current-system, context, project, work, agent]
+tags: [current-system, context, project, team, work, agent]
 ---
 
 # One Creator 当前系统
@@ -22,9 +22,10 @@ tags: [current-system, context, project, work, agent]
 超级个体同时管理个人成长、日常事务、知识和业务项目，工作发生在多个 Agent、机器与会话里。难点不是
 缺少一个会执行工具的 Agent，而是意图、材料、权限、工作状态和交付证据分散，切换接收者时不断丢失上下文。
 
-OC 是**超级个体的上下文操作系统**：以 Project 组织目标、决策与长期材料，以 Work 追踪工作与完成证据，在人、
-Agent 与机器的边界上维护可授权、可携带、可复用的业务事实。面向人减少需要判断的信息；面向 Agent 按需
-给出足够保真的工作上下文。创业和一人公司只是输入场景，不是系统的唯一服务对象。
+OC 是**超级个体的共享上下文空间**：Project 组织主题与材料，Team 积累职责与方法，Work 推进可接力的具体事项。
+三者可以单用，不是必须先配齐的三张配置表；需要联合使用时，以稳定引用、精确版本和当前授权按需组合。
+面向人减少需要判断的信息；面向 Agent 只给出当前意图真正需要、预算内且足够保真的上下文。
+共享不等于默认公开，不意味着接管完整聊天或本机现场。创业和一人公司只是输入场景，不是唯一服务对象。
 
 ## 2. 当前读者与场景
 
@@ -42,12 +43,12 @@ Agent 与机器的边界上维护可授权、可携带、可复用的业务事�
 |---|---|
 | OC 实例 | 用户自己的业务事实与数据运行边界；本机或私有服务器均是实例，不是两个产品 |
 | Account | 访问身份与凭据；官方账户和私有实例的授权不是同一个数据保管边界 |
-| Project | 组织结构、材料与决策的上下文边界；目标和日常也用 Project 表达 |
-| Work / Task | Work 是工作模块；Task 是工作节点，依赖组成 DAG；Root 是最后的集成验收节点，不是另一种事项容器 |
+| Project | 组织主题、材料与决策的上下文目录；子主题仍是递归 Project，普通材料子目录不自动升级；不强制先有目标、仓库或固定文种 |
+| Work / Task | Work 组织可接力事项；只有一种 Task，Root 是稳定事项身份与最终集成责任，成员归属和前置依赖分开 |
 | Task Lease | Agent 领取 Task 后的有期限执行权；不是 OC 托管的进程 |
 | Agent / Hand | 用户实际使用的外部执行者；Hand 强调执行角色，不代表另一类 OC 内置运行时 |
 | Workspace | Agent 侧执行目录与现场；由 Agent 自己决定和管理，OC 不登记目录，也不接管现场 |
-| Team / Profile / Role | 工作能力、协作职责和上下文选择，不是 OC 供应商账号池 |
+| Team / Profile / Role | Team 积累可复用职责与方法；通用 Role/Skill 不必绑定执行器，Profile 只是其中可分配的子集，不是在线 Agent 或账号池 |
 | Task Context / 长期材料 | 前者是工作的上下文与证据，后者是 Project 内受治理的可复用材料；完成 Task 不等于自动取得长期信任 |
 | Storage | OC 数据的物理保管、备份与恢复边界，不包含所有外部 Agent 私有状态 |
 
@@ -63,14 +64,15 @@ Agent 与机器的边界上维护可授权、可携带、可复用的业务事�
 |---|---|---|---|
 | 获得自己的 OC 实例 | 安装形态、平台与通道决定能否取得可运行产物；连接服务器不等于获得一台执行 Agent | [开始使用](../handbook/00-start-here.md)、[连接与机器](../handbook/02-connect-machine.md) | [实例部署](../design/50-delivery/instance-deployment.md)、[交付门](../design/50-delivery/delivery.md) |
 | 受授权地访问与协作 | 登录、成员/资源授权、Agent 授权分别生效；Agent 只经 OAuth 接入，可单独断开或改名；退出登录让这次会话令牌立即失效；知道地址不等于有权限 | [账号](../handbook/01-account.md)、[所有者管理](../handbook/14-owner-administration.md) | [身份与协作模块](../design/20-modules/collaboration.md)、[授权边界](../design/10-application/security.md) |
-| 组织 Project 与可复用上下文 | 项目与类型管理分开；Type对应必需Team成员，Tag仍是筛选。新建、整理、合并、提炼交给Agent；页面读写、移动、可恢复回收、暂停与继续；决策留项目内容 | [方向](../handbook/03-direction.md)、[Project](../handbook/04-project.md) | [项目模型](../design/20-modules/portfolio.md) |
-| 规划和跟踪工作 | 页面有「我来推进」「交给 Agent」「托管」选项，状态词一套（待办、可以开始、进行中、卡住、完成、已归档）；创建等待不代表已执行，自动 Task 的完成受租约和证据约束 | [计划与跟踪](../handbook/07-plan-and-track-work.md)、[选择工作方式](../handbook/05-choose-a-work-mode.md) | [Work](../design/20-modules/work.md) |
+| 组织 Project 与可复用上下文 | 项目与类型管理分开；Type 保留其业务职责规则，资料 doc_type/tags 不强制六文种或目录。单一目录树读写普通材料、空目录与附件，经 owner 移动、回收、恢复，来源与本地认可分开 | [方向](../handbook/03-direction.md)、[Project](../handbook/04-project.md) | [项目模型](../design/20-modules/portfolio.md)、[资料合同](../design/20-modules/knowledge.md) |
+| 规划和跟踪工作 | 可先只记标题再准备开工，Project/Team 可选；稳定事项拆分不换 ID，共享前置不吞并归属。状态词一套，整体进展为只读投影；自动完成仍受租约和证据约束 | [计划与跟踪](../handbook/07-plan-and-track-work.md)、[选择工作方式](../handbook/05-choose-a-work-mode.md) | [Work](../design/20-modules/work.md) |
+| 精选共享依据并接力 | 先候选后精选，最多固定 32 个资料/方法引用与版本，按字节预算读取；必需缺口显式阻断，不全量拼接或静默拿最新版。完成、留下成果、本地认可、分享分别确认 | [交互工作](../handbook/08-interactive-work.md)、[资料](../handbook/11-information-and-knowledge.md) | [共享上下文](../design/10-application/context.md)、[两阶段规划](../design/20-modules/work-planning-two-stage-disclosure.md) |
 | 在自己的 Agent 中使用 OC | 外部 Agent 接入 Runtime MCP，按身份获得能力；会话、模型和工具由 Agent 自管 | [交互工作](../handbook/08-interactive-work.md) | [MCP](../design/30-interfaces/mcp.md)、[Agent 接入边界](../design/40-runtime/agent-adapters.md) |
 | 从页面把一件事交给 Agent | Agent按钮复制一句话，由你交给自己的Agent；已授权目标内的可恢复修改不逐文件逐版本索批，事后查实际报告。扩大范围、不可逆影响及owner明确门另确认；页面直做动作同表登记 | [交互工作](../handbook/08-interactive-work.md) | [能力声明](../design/10-application/capabilities.md)、[HTTP](../design/30-interfaces/http.md)、[Cockpit](../design/30-interfaces/cockpit.md) |
 | 让 Agent 领取并交付 Task | 必须有符合资格、主动连接的 Agent；OC App 不代为启动；停止意图不等于强杀 | [自动工作](../handbook/09-automatic-work.md) | [租约与控制 API](../design/30-interfaces/task-automation-api.md)、[租约运行机制](../design/40-runtime/task-automation-runtime.md) |
 | 查看 Agent 与自动化事实 | 注册、观测和外部自动化记录可供判断；声明不是实时验证，记录不是 OC App 运行的 cron | [Agent 与自动化](../handbook/10-agent-and-automation.md) | [运行时边界](../design/40-runtime/runtime.md)、[集成边界](../design/40-runtime/integrations.md) |
 | 处理信息并保留知识 | 信息入口与外部处理器需接入和授权，OC 自己不调用模型做抽取；工作证据需显式治理才成为长期材料；Agent 会话只保存概括与提炼结果，归档方案经你批准才写入 | [信息与知识](../handbook/11-information-and-knowledge.md) | [Information](../design/20-modules/information.md)、[知识与材料](../design/20-modules/knowledge.md) |
-| 组织可复用 Team 能力 | 我的团队与专家市场分开；首期精选方法包按场景/声明兼容Agent检索，经精确预览接受加入。常规能力变更保留typed draft治理；不导入凭据或自动执行方法 | [Team](../handbook/12-team.md) | [协作模块](../design/20-modules/collaboration.md)、[规划披露](../design/20-modules/work-planning-two-stage-disclosure.md) |
+| 组织可复用 Team 能力 | 我的团队与专家市场分开；通用职责可无 Hand，方法可直接借用或固定为工作依据，只有 Profile 可分配执行。能力变更保留 typed draft 与精确原生事务；新包版本明确，不导入凭据、不自动执行方法 | [Team](../handbook/12-team.md) | [协作模块](../design/20-modules/collaboration.md)、[规划披露](../design/20-modules/work-planning-two-stage-disclosure.md) |
 | 在用户间分享Project和Team | 用户中心的收发件箱独立于Agent工作消息；私有草稿/附件副本用CAS编辑，人类复核后Send。需已认领实例及已启用的官方分享服务；当前仅安全匹配绑定账号，不冒充其他实例成员 | [账号](../handbook/01-account.md)、[Project](../handbook/04-project.md)、[Team](../handbook/12-team.md) | [身份与分享](../design/20-modules/collaboration.md) |
 | 查看一次目标的实际改动 | 持久Operation默认聚合报告，可展开文件/资源及有界diff；底层版本与实时刷新保留，无额外改动审批；跨Agent调用显式携带Operation，不按会话或时间猜测 | [交互工作](../handbook/08-interactive-work.md) | [Cockpit](../design/30-interfaces/cockpit.md)、[Storage](../design/60-data/storage.md) |
 | 部署到自己的云机器 | 官网向导明确host、安全安装、可达、claim及客户端连接；仍用签名native运行时。准备状态是用户自查，不伪装官网已实测目标机；云商网络/TLS另验 | [私有云](../handbook/16-private-cloud.md) | [实例部署](../design/50-delivery/instance-deployment.md) |

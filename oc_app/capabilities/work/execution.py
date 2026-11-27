@@ -39,10 +39,13 @@ class TaskExecutionRole(Role):
             name=name,
             description=description,
             instructions=instructions or (
-                "Execute only the Task and workspace named by the current Session. Use the "
+                "Execute only the Task named by the current lease. Use the "
                 "Tools of work/task-context. List the "
                 "Task Context first, read brief.md, then inherited.md when present, and load "
-                "only other documents needed for this turn. spec.md belongs only to a Root "
+                "only other documents needed for this turn. Read selected Project and Team inputs "
+                "through work/read-inputs at their "
+                "pinned versions. Resolve required omissions before proceeding; do not load an "
+                "entire Project by default. spec.md belongs only to a Root "
                 "Task. brief.md and inherited.md are system-managed and must not be edited. "
                 "Use notes.md for concise resumable state when another turn may need to "
                 "continue. Keep Task lifecycle, dependency edits, assignment, and execution "
@@ -62,10 +65,12 @@ class RootTaskExecutionRole(TaskExecutionRole):
                 "Tools of work/task-context. Start by "
                 "listing its Context and reading spec.md for the whole-affair objective, then "
                 "read brief.md, inherited.md, and only the additional documents needed now. "
-                "The Root is the final sink, so verify the complete affair against spec and "
+                "Read the selected sources through work/read-inputs; required omissions need "
+                "explicit resolution. The Root has stable execution members independently of "
+                "external prerequisites. Verify the complete affair against spec and "
                 "inspect constituent Task findings by stable refs when aggregation requires "
                 "more than the direct inherited handoff. Do not create another plan, Root "
-                "record, membership table, or lifecycle. Maintain notes.md only for resumable "
+                "record or lifecycle. Use Work's existing explicit membership. Maintain notes.md only for resumable "
                 "execution state; the declared Root Publication owns final consolidation."
             ),
             post_process=RootTaskPublication(),

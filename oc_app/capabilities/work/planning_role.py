@@ -39,10 +39,16 @@ class ValidatePlan(Tool):
         advisors: list[str] | None = None,
         spec: dict | None = None,
         inspection: dict | None = None,
+        target_task_id: str | None = None, expected_revision: str | None = None,
+        prerequisites: list[str] | None = None,
+        member_revisions: dict[str, str] | None = None,
     ) -> dict:
         return services(self).work_api.validate_plan(
             tasks, root_key=root_key, project=project, advisors=advisors, spec=spec,
             inspection=inspection,
+            target_task_id=target_task_id, expected_revision=expected_revision,
+            prerequisites=prerequisites,
+            member_revisions=member_revisions,
         )
 
 
@@ -60,10 +66,16 @@ class CommitPlan(Tool):
         advisors: list[str] | None = None,
         spec: dict | None = None,
         inspection: dict | None = None,
+        target_task_id: str | None = None, expected_revision: str | None = None,
+        prerequisites: list[str] | None = None,
+        member_revisions: dict[str, str] | None = None,
     ) -> dict:
         return services(self).work_api.commit_plan(
             tasks, root_key=root_key, plan_digest=plan_digest, project=project,
             advisors=advisors, spec=spec, inspection=inspection,
+            target_task_id=target_task_id, expected_revision=expected_revision,
+            prerequisites=prerequisites,
+            member_revisions=member_revisions,
         )
 
 

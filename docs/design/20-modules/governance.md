@@ -10,6 +10,8 @@ owns: [infra, distribution-module]
 
 # 实例运营、常驻观测与交付治理
 
+术语索引：[Project](../glossary.md#project)。
+
 运行目录与业务权威分开。[Substrate](../glossary.md#substrate) 表达物理底座，
 [Host](../glossary.md#host) 承载入站协议，
 [Adapter](../glossary.md#adapter) 对接外部系统；

@@ -10,6 +10,8 @@ owns: [storage]
 
 # Storage Catalog 与物理 custody
 
+术语索引：[Project](../glossary.md#project)。
+
 术语：[Storage Catalog](../glossary.md#storage-catalog)、
 [authority](../glossary.md#authority)、[Object DB](../glossary.md#object-db)、
 [principal](../glossary.md#principal)、[Task Context](../glossary.md#task-context)、

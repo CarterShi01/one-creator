@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from typing import Protocol
+from urllib.parse import unquote
 
 from contexture.core.graph.canonical import canonical_json
 
@@ -39,14 +40,15 @@ def navigation_snapshot(api: ProjectNavigationReader) -> dict:
             path = pending.pop()
             listing = api.list_resources(f"project://{slug}", path=path, limit=1000)
             rows = listing["entries"]
-            if not isinstance(rows, list) or len(rows) >= 1000 or listing.get("next_cursor"):
+            if (not isinstance(rows, list) or len(rows) >= 1000
+                    or listing.get("next_cursor") or listing.get("truncated")):
                 raise ValueError("project_navigation_limit: incomplete Resource listing")
             for row in rows:
                 ref, kind = row["ref"], row["kind"]
                 if (not isinstance(ref, str) or not ref.startswith(prefix)
                         or ref in seen or kind not in {"collection", "directory", "file"}):
                     raise ValueError("project_navigation_invalid: Resource identity or kind")
-                relative = ref[len(prefix):]
+                relative = unquote(ref[len(prefix):], errors="strict")
                 if (not relative or any(part in {"", ".", ".."} or part.startswith(".")
                                         for part in relative.split("/"))):
                     raise ValueError("project_navigation_invalid: Resource path")

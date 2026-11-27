@@ -2,23 +2,23 @@
 
 from __future__ import annotations
 
-import re
+from storage import normalize_relative_path
 
 from oc_app.kernel.references import task_context_ref
 
 
 KNOWLEDGE_PROMOTION_POLICY = {
     "policy_id": "oc.project.knowledge-promotion",
-    "version": 1,
+    "version": 2,
     "approval": "owner-required",
 }
 
 DOCUMENT_GENRES = ("product", "design", "adr", "research", "runbook", "reference")
 
-_SAFE_PATH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*\.md$")
-
-
 def validate_source_refs(task_id: str, source_refs: list[str]) -> tuple[str, ...]:
+    if not isinstance(source_refs, list) or not 1 <= len(source_refs) <= 20 or any(
+            not isinstance(ref, str) for ref in source_refs):
+        raise ValueError("knowledge promotion requires 1-20 explicit source references")
     prefix = task_context_ref(task_id) + "/"
     normalized = tuple(dict.fromkeys(str(item or "").strip() for item in source_refs))
     if not normalized or any(not value.startswith(prefix) for value in normalized):
@@ -35,20 +35,24 @@ def promotion_target(*, project: str, genre: str, path: str) -> dict:
     ``projects/<slug>/documents/<genre>/<path>`` in the Project Resource tree.
     """
 
-    if genre not in DOCUMENT_GENRES:
-        raise ValueError(f"unknown Project document genre: {genre}")
-    selected_path = str(path or "").strip("/")
+    if not isinstance(genre, str) or len(genre) > 100 or (
+            genre and ("/" in genre or "\\" in genre or genre.startswith("."))):
+        raise ValueError("document category must be a single safe name")
+    selected_path = normalize_relative_path(path)
+    relative = f"{genre}/{selected_path}" if genre else selected_path
     return {
-        "ref": f"project://{project}/context/{genre}/{selected_path}",
+        "ref": f"project://{project}/context/{relative}",
         "genre": genre, "location": "project-resource",
-        "relative_path": f"documents/{genre}/{selected_path}",
+        "relative_path": relative,
     }
 
 
 def promotion_decision(*, task_id: str, genre: str, path: str,
                        source_refs: list[str]) -> dict:
     selected_path = str(path or "").strip("/")
-    if not _SAFE_PATH.fullmatch(selected_path) or ".." in selected_path.split("/"):
+    selected_path = normalize_relative_path(selected_path)
+    if not selected_path.lower().endswith(".md") or any(
+            part.startswith(".") for part in selected_path.split("/")):
         raise ValueError("knowledge promotion path must be a safe relative Markdown path")
     sources = validate_source_refs(task_id, source_refs)
     return {

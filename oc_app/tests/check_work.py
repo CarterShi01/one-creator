@@ -30,7 +30,7 @@ class MemoryStore:
     def _public(row):
         return {key: value for key, value in row.items() if not key.startswith("_")}
 
-    def create_task(self, *, project, title, description, dependencies, metadata):
+    def create_task(self, *, project, title, description, dependencies, metadata, affair_root_id=None):
         task_id = str(self.next_id)
         self.next_id += 1
         allocation = json.loads(metadata["oc_allocation_json"])
@@ -38,6 +38,11 @@ class MemoryStore:
             "id": task_id, "ref": task_ref(task_id), "context_ref": task_context_ref(task_id),
             "project": project, "title": title, "description": description,
             "status": "todo", "dependencies": list(dependencies),
+            "dependency_edges": [{"depends_on": str(value), "scope": "task"} for value in dependencies],
+            "affair_root_id": affair_root_id or task_id,
+            "context_bindings": json.loads(metadata.get("oc_context_bindings_json") or "[]"),
+            "plan_pending": metadata.get("oc_plan_pending") or None,
+            "affair_control": metadata.get("oc_affair_control") or None,
             "assignee": metadata.get("oc_assignee") or None,
             "allocation": allocation,
             "allocation_digest": metadata.get("oc_allocation_digest") or None,
@@ -69,6 +74,13 @@ class MemoryStore:
         if description is not None:
             row["description"] = description
         if metadata:
+            if "oc_plan_pending" in metadata:
+                row["plan_pending"] = metadata["oc_plan_pending"] or None
+            if "oc_affair_control" in metadata:
+                row["affair_control"] = metadata["oc_affair_control"] or None
+            if "oc_context_bindings_json" in metadata:
+                row["context_bindings"] = json.loads(metadata["oc_context_bindings_json"])
+        if metadata and "oc_allocation_json" in metadata:
             allocation = json.loads(metadata["oc_allocation_json"])
             row["assignee"] = metadata.get("oc_assignee") or None
             row["allocation"] = allocation
@@ -96,13 +108,29 @@ class MemoryStore:
         row["revision"] = str(int(row["revision"]) + 1)
         return {"ok": True, "task": deepcopy(self._public(row))}
 
-    def replace_dependencies(self, task_id, dependencies):
+    def replace_dependencies(self, task_id, dependencies, *, dependency_edges=None, expected_revision=None):
+        if expected_revision is not None and str(expected_revision) != str(self.rows[task_id]["revision"]):
+            raise RuntimeError("revision conflict")
         self.rows[task_id]["dependencies"] = list(dependencies)
+        self.rows[task_id]["dependency_edges"] = deepcopy(dependency_edges) if dependency_edges is not None else [
+            {"depends_on": str(value), "scope": "task"} for value in dependencies]
+        self.rows[task_id]["revision"] = str(int(self.rows[task_id]["revision"]) + 1)
         return {"ok": True, "task": deepcopy(self._public(self.rows[task_id]))}
 
     def archive_task(self, task_id):
         self.rows[task_id]["status"] = "archived"
         return {"ok": True, "task_id": task_id, "status": "archived"}
+
+    def archive_affair(self, task_id, *, expected_revision):
+        if self.rows[task_id]["revision"] != expected_revision:
+            raise RuntimeError("revision conflict")
+        identifiers = {row["id"] for row in self.rows.values() if row["affair_root_id"] == task_id}
+        if any(set(row["dependencies"]) & identifiers for row in self.rows.values()
+               if row["id"] not in identifiers and row["status"] != "archived"):
+            raise ValueError("affair is still required by another active Task")
+        for identity in identifiers:
+            self.rows[identity]["status"] = "archived"
+        return {"ok": True, "task_id": task_id, "status": "archived", "archived_tasks": sorted(identifiers)}
 
     def add_comment(self, task_id, body, author):
         comments = self.rows[task_id].setdefault("_comments", [])
@@ -196,14 +224,15 @@ def check(store=None) -> None:
     dag = app.task_dag(second_id)
     assert dag["root_id"] == second_id and dag["selected_id"] == second_id
     assert dag["project"] == "demo"
-    assert {row["id"] for row in dag["cards"]} == {first_id, second_id}
+    assert {row["id"] for row in dag["cards"]} == {second_id}
+    assert dag["external_prerequisites"][0]["id"] == first_id
     assert dag["truncated"] is False
     projected = {row["id"]: row["dag"] for row in app.list_tasks(project="demo")["tasks"]}
     assert projected[first_id] == {
-        "root_id": second_id, "root_ids": [second_id], "role": "task", "size": 2,
+        "root_id": first_id, "root_ids": [first_id], "role": "root", "size": 1,
     }
     assert projected[second_id] == {
-        "root_id": second_id, "root_ids": [second_id], "role": "root", "size": 2,
+        "root_id": second_id, "root_ids": [second_id], "role": "root", "size": 1,
     }
 
     try:
@@ -228,18 +257,18 @@ def check(store=None) -> None:
     store.move_task(second_id, status="done", expected_revision=None)
 
     graph = app.task_graph(project="demo")
-    assert graph["links"] == [{"parent": first_id, "child": second_id}]
+    assert graph["links"] == [{"parent": first_id, "child": second_id, "scope": "task", "derived": False}]
     assert {row["id"]: row["depth"] for row in graph["cards"]} == {
         first_id: 0, second_id: 1,
     }
 
     third_id = app.create_task("Publish", project="demo")["task"]["id"]
     app.add_dependency(third_id, second_id)
-    assert app.task_dag(first_id)["root_id"] == third_id
+    assert app.task_dag(first_id)["root_id"] == first_id
     try:
         app.add_dependency(first_id, third_id)
     except ValueError as error:
-        assert "cycle" in str(error)
+        assert "unfinished" in str(error)
     else:
         raise AssertionError("a cyclic dependency was accepted")
 
@@ -250,15 +279,11 @@ def check(store=None) -> None:
     else:
         raise AssertionError("a referenced Task was archived")
 
-    # 02-19: an edge that would make a Task feed two final Tasks is refused.
+    # Separate affairs may now share a prerequisite without changing identity.
     other_id = app.create_task("Another affair", project="demo")["task"]["id"]
-    try:
-        app.add_dependency(other_id, second_id)
-    except ValueError as error:
-        assert "more than one final Task" in str(error) and second_id in str(error)
-    else:
-        raise AssertionError("an edge that leaves a Task without a unique Root was accepted")
-    assert app.get_task(other_id)["dependencies"] == []
+    app.add_dependency(other_id, second_id)
+    assert app.get_task(other_id)["dag"]["root_id"] == other_id
+    assert app.get_task(second_id)["dag"]["root_id"] == second_id
     app.add_dependency(other_id, third_id)  # depending on the affair's final Task is fine
     app.remove_dependency(other_id, third_id)
     app.archive_task(other_id)
@@ -289,7 +314,7 @@ def check(store=None) -> None:
     # Dependencies may join a Project Task and a Task without a Project.
     app.add_dependency(loose_id, third_id)
     assert app.get_task(loose_id)["dependencies"] == [third_id]
-    assert app.task_dag(third_id)["root_id"] == loose_id
+    assert app.task_dag(third_id)["root_id"] == third_id
     updated = app.update_task(loose_id, title="Write and send the launch note")["task"]
     assert updated["title"] == "Write and send the launch note" and updated["project"] is None
     unscoped_board = app.task_board(project="none", status="todo")
@@ -307,14 +332,9 @@ def check(store=None) -> None:
     left = app.create_task("Left outcome", project="fanout", dependencies=[common])["task"]["id"]
     right = app.create_task("Right outcome", project="fanout", dependencies=[common])["task"]["id"]
     membership = {row["id"]: row["dag"] for row in app.list_tasks(project="fanout")["tasks"]}
-    assert membership[common]["role"] == "shared"
-    assert membership[common]["root_ids"] == [left, right]
-    try:
-        app.task_dag(common)
-    except RuntimeError as error:
-        assert "multiple Root Tasks" in str(error)
-    else:
-        raise AssertionError("an ambiguous fan-out Task silently selected one Root")
+    assert membership[common]["role"] == "root"
+    assert membership[common]["root_ids"] == [common]
+    assert app.task_dag(common)["root_id"] == common
     assert app.task_dag(left)["root_id"] == left
     assert common not in {row["id"] for row in app.list_tasks()["tasks"]}, (
         "an unfiltered listing covers only the caller's visible Projects"
@@ -333,7 +353,7 @@ def check(store=None) -> None:
     assert archived_dag["root_id"] == archived_downstream
     assert archived_dag["selected_id"] == archived_downstream
     assert {row["id"] for row in archived_dag["cards"]} == {
-        live, archived_downstream,
+        archived_downstream,
     }, "a direct archived Root link must reopen its complete historical DAG"
 
     assert app.list_tasks(project="secret")["tasks"] == [], (

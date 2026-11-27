@@ -19,7 +19,7 @@ from functools import wraps
 from oc_app.bootstrap.storage import repository_factory
 from storage.relational import SQLiteFactory, SQLiteRepository
 
-from ..domain import WorkConflictError
+from ..domain import WorkConflictError, WorkBoundaryMigrationRequired
 from .projection import STATUSES, owned_metadata, task_document
 
 WORK_TASKS_SCHEMA_SQL = """
@@ -173,6 +173,21 @@ CREATE INDEX ix_work_task_lease_unsettled ON work_task_lease(unsettled, updated_
 CREATE INDEX ix_work_task_lease_event_task ON work_task_lease_event(task_id, event_id);
 """
 
+WORK_AFFAIRS_V1_SQL = """
+ALTER TABLE work_task ADD COLUMN affair_root_id INTEGER REFERENCES work_task(task_id);
+CREATE TABLE work_task_dependency_next (
+  task_id INTEGER NOT NULL REFERENCES work_task(task_id),
+  depends_on INTEGER NOT NULL REFERENCES work_task(task_id),
+  dependency_scope TEXT NOT NULL DEFAULT 'task' CHECK (dependency_scope IN ('task', 'affair')),
+  PRIMARY KEY (task_id, depends_on)
+);
+INSERT INTO work_task_dependency_next(task_id, depends_on, dependency_scope)
+  SELECT task_id, depends_on, 'task' FROM work_task_dependency;
+DROP TABLE work_task_dependency;
+ALTER TABLE work_task_dependency_next RENAME TO work_task_dependency;
+CREATE INDEX ix_work_task_affair ON work_task(affair_root_id, active, task_id);
+"""
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -227,8 +242,9 @@ class ObjectDbWorkStore(SQLiteRepository):
 
     @staticmethod
     def _assert_task_identity(before: dict, after: dict) -> None:
-        if (str(before["id"]), before.get("project")) != (str(after["id"]), after.get("project")):
-            raise WorkConflictError("Task identity and Project association are immutable in this owner")
+        if (str(before["id"]), before.get("project"), before.get("affair_root_id")) != (
+                str(after["id"]), after.get("project"), after.get("affair_root_id")):
+            raise WorkConflictError("Task identity, Project and affair association are immutable")
 
     # ------------------------------------------------------------- helpers
     @staticmethod
@@ -244,7 +260,15 @@ class ObjectDbWorkStore(SQLiteRepository):
         )]
 
     @staticmethod
-    def _document(row, dependencies: list[str]) -> dict:
+    def _edges(connection, task_id: int) -> list[dict]:
+        return [{"depends_on": str(row["depends_on"]), "scope": row["dependency_scope"]}
+                for row in connection.execute(
+                    "SELECT depends_on, dependency_scope FROM work_task_dependency "
+                    "WHERE task_id=? ORDER BY depends_on", (task_id,),
+                )]
+
+    @staticmethod
+    def _document(row, dependencies: list[str], edges: list[dict] | None = None) -> dict:
         return task_document(
             project=row["project"],
             task_id=str(row["task_id"]),
@@ -254,10 +278,22 @@ class ObjectDbWorkStore(SQLiteRepository):
             metadata=json.loads(row["metadata"]),
             dependencies=dependencies,
             revision=str(row["revision"]),
+            affair_root_id=str(row["affair_root_id"]) if row["affair_root_id"] is not None else None,
+            dependency_edges=edges,
         )
 
     def _task(self, connection, row) -> dict:
-        return self._document(row, self._dependencies(connection, int(row["task_id"])))
+        return self._document(row, self._dependencies(connection, int(row["task_id"])),
+                              self._edges(connection, int(row["task_id"])))
+
+    def _validate_graph(self, connection) -> None:
+        from ..domain import cycle_problem, membership_problem
+        rows = [self._task(connection, row) for row in connection.execute("SELECT * FROM work_task")]
+        problem = membership_problem(rows) or cycle_problem(rows)
+        if problem:
+            if problem.startswith("work_boundary_migration_required"):
+                raise WorkBoundaryMigrationRequired()
+            raise ValueError(problem)
 
     @staticmethod
     def _row(connection, task_id: int):
@@ -301,12 +337,14 @@ class ObjectDbWorkStore(SQLiteRepository):
             query += " WHERE active=1"
         with self._read() as connection:
             rows = connection.execute(query + " ORDER BY active DESC, task_id").fetchall()
-            edges: dict[int, list[str]] = {}
+            edges: dict[int, list[dict]] = {}
             for edge in connection.execute(
-                "SELECT task_id, depends_on FROM work_task_dependency ORDER BY task_id, depends_on"
+                "SELECT task_id, depends_on, dependency_scope FROM work_task_dependency ORDER BY task_id, depends_on"
             ):
-                edges.setdefault(int(edge["task_id"]), []).append(str(edge["depends_on"]))
-        return [self._document(row, edges.get(int(row["task_id"]), [])) for row in rows]
+                edges.setdefault(int(edge["task_id"]), []).append(
+                    {"depends_on": str(edge["depends_on"]), "scope": edge["dependency_scope"]})
+        return [self._document(row, [edge["depends_on"] for edge in edges.get(int(row["task_id"]), [])],
+                               edges.get(int(row["task_id"]), [])) for row in rows]
 
     def get_task(self, task_id: str) -> dict | None:
         try:
@@ -319,7 +357,8 @@ class ObjectDbWorkStore(SQLiteRepository):
 
     @_task_change_boundary
     def create_task(self, *, project: str | None, title: str, description: str,
-                    dependencies: list[str], metadata: dict) -> dict:
+                    dependencies: list[str], metadata: dict,
+                    affair_root_id: str | None = None) -> dict:
         self._require_change_boundary()
         values = owned_metadata(metadata)
         key = values.get("oc_idempotency_key") or None
@@ -335,8 +374,17 @@ class ObjectDbWorkStore(SQLiteRepository):
                     "ORDER BY task_id LIMIT 1", (project, key),
                 ).fetchone()
                 if existing is not None:
+                    if affair_root_id is not None and str(existing["affair_root_id"]) != str(affair_root_id):
+                        raise WorkConflictError("idempotency key belongs to another affair")
                     return {"ok": True, "deduped": True,
                             "task": self._task(connection, existing)}
+            if affair_root_id is not None:
+                root = self._existing(connection, affair_root_id)
+                if (str(root["affair_root_id"]) != str(root["task_id"])
+                        or root["project"] != project or not root["active"]):
+                    raise ValueError("member must belong to an active affair in the same Project")
+                if root["status"] in {"running", "done"}:
+                    raise ValueError("cannot add a member to a running or completed affair")
             selected = self._require_dependencies(connection, list(dependencies), task_id=None)
             now = _now()
             cursor = connection.execute(
@@ -347,10 +395,20 @@ class ObjectDbWorkStore(SQLiteRepository):
                  key, json.dumps(values, sort_keys=True), now, now),
             )
             task_id = int(cursor.lastrowid)
+            connection.execute("UPDATE work_task SET affair_root_id=? WHERE task_id=?",
+                               (int(affair_root_id) if affair_root_id is not None else task_id, task_id))
+            if affair_root_id is not None:
+                # The Root revision fences a concurrent final integration from
+                # a member added after its completion checks.
+                connection.execute(
+                    "UPDATE work_task SET revision=?,updated_at=? WHERE task_id=?",
+                    (self._next_revision(connection), now, int(affair_root_id)),
+                )
             connection.executemany(
                 "INSERT INTO work_task_dependency(task_id, depends_on) VALUES(?, ?)",
                 [(task_id, dependency) for dependency in selected],
             )
+            self._validate_graph(connection)
             row = self._row(connection, task_id)
             task = self._task(connection, row)
         self._record_committed_task(None, task, changed=True)
@@ -396,6 +454,8 @@ class ObjectDbWorkStore(SQLiteRepository):
             identifier = int(row["task_id"])
             self._verify(row, expected_revision)
             before = self._task(connection, row)
+            if row["affair_root_id"] is None:
+                raise WorkBoundaryMigrationRequired()
             changed = row["status"] != status
             if changed:
                 connection.execute(
@@ -409,22 +469,32 @@ class ObjectDbWorkStore(SQLiteRepository):
         return {"ok": True, "task": task}
 
     @_task_change_boundary
-    def replace_dependencies(self, task_id: str, dependencies: list[str]) -> dict:
+    def replace_dependencies(self, task_id: str, dependencies: list[str], *,
+                             dependency_edges: list[dict] | None = None,
+                             expected_revision: str | None = None) -> dict:
         self._require_change_boundary()
         with self._write() as connection:
             row = self._existing(connection, task_id)
+            self._verify(row, expected_revision)
             before = self._task(connection, row)
             identifier = int(row["task_id"])
             selected = self._require_dependencies(connection, list(dependencies),
                                                   task_id=identifier)
-            current = {int(value) for value in self._dependencies(connection, identifier)}
-            changed = current != set(selected)
+            edges = dependency_edges if dependency_edges is not None else [
+                {"depends_on": str(value), "scope": "task"} for value in selected]
+            if ({str(edge["depends_on"]) for edge in edges} != {str(value) for value in selected}
+                    or len(edges) != len(selected)
+                    or any(edge.get("scope") not in {"task", "affair"} for edge in edges)):
+                raise ValueError("dependency edges must match the selected prerequisites")
+            current = {(edge["depends_on"], edge["scope"]) for edge in self._edges(connection, identifier)}
+            changed = current != {(str(edge["depends_on"]), edge["scope"]) for edge in edges}
             if changed:
                 connection.execute("DELETE FROM work_task_dependency WHERE task_id=?", (identifier,))
                 connection.executemany(
-                    "INSERT INTO work_task_dependency(task_id, depends_on) VALUES(?, ?)",
-                    [(identifier, dependency) for dependency in selected],
+                    "INSERT INTO work_task_dependency(task_id, depends_on, dependency_scope) VALUES(?, ?, ?)",
+                    [(identifier, int(edge["depends_on"]), edge["scope"]) for edge in edges],
                 )
+                self._validate_graph(connection)
                 connection.execute(
                     "UPDATE work_task SET revision=?, updated_at=? WHERE task_id=?",
                     (self._next_revision(connection), _now(), identifier),
@@ -452,6 +522,37 @@ class ObjectDbWorkStore(SQLiteRepository):
         self._record_committed_task(before, after, changed=changed)
         return {"ok": True, "task_id": str(task_id), "status": "archived"}
 
+    @_task_change_boundary
+    def archive_affair(self, task_id: str, *, expected_revision: str) -> dict:
+        self._require_change_boundary()
+        evidence = []
+        with self._write() as connection:
+            root = self._existing(connection, task_id)
+            self._verify(root, expected_revision)
+            if str(root["affair_root_id"]) != str(root["task_id"]):
+                raise ValueError("archive must name an affair Root")
+            rows = connection.execute(
+                "SELECT * FROM work_task WHERE affair_root_id=? AND active=1 ORDER BY task_id",
+                (int(task_id),),
+            ).fetchall()
+            identifiers = {int(row["task_id"]) for row in rows}
+            for edge in connection.execute(
+                    "SELECT d.task_id,d.depends_on FROM work_task_dependency d "
+                    "JOIN work_task t ON t.task_id=d.task_id WHERE t.active=1"):
+                if int(edge["depends_on"]) in identifiers and int(edge["task_id"]) not in identifiers:
+                    raise ValueError("affair is still required by another active Task")
+            for row in rows:
+                before = self._task(connection, row)
+                connection.execute(
+                    "UPDATE work_task SET active=0,revision=?,updated_at=? WHERE task_id=?",
+                    (self._next_revision(connection), _now(), int(row["task_id"])),
+                )
+                evidence.append((before, self._task(connection, self._row(connection, int(row["task_id"])))))
+        for before, after in evidence:
+            self._record_committed_task(before, after, changed=True)
+        return {"ok": True, "task_id": task_id, "status": "archived",
+                "archived_tasks": [str(before["id"]) for before, _ in evidence]}
+
     def add_comment(self, task_id: str, body: str, author: str) -> dict:
         with self._write() as connection:
             row = self._existing(connection, task_id)
@@ -476,4 +577,4 @@ class ObjectDbWorkStore(SQLiteRepository):
         } for row in rows]
 
 
-__all__ = ["ObjectDbWorkStore", "WORK_TASKS_SCHEMA_SQL", "WORK_TASKS_V2_SQL"]
+__all__ = ["ObjectDbWorkStore", "WORK_TASKS_SCHEMA_SQL", "WORK_TASKS_V2_SQL", "WORK_AFFAIRS_V1_SQL"]

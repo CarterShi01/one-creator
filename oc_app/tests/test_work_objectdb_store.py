@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
 
 from oc_app.bootstrap.storage import registered_schemas, storage_runtime
@@ -20,9 +21,11 @@ class ObjectDbWorkStoreTest(unittest.TestCase):
         path = Path(self._directory.name) / "oc.db"
         runtime = storage_runtime(path)
         runtime.initialize()
+        self.runtime = runtime
         self.store = ObjectDbWorkStore(factory=runtime.relational)
 
     def tearDown(self) -> None:
+        self.runtime.relational.close_pooled()
         self._directory.cleanup()
 
     def test_work_application_contract(self) -> None:
@@ -117,10 +120,11 @@ class WorkFirstClassMigrationTest(unittest.TestCase):
                           "retired.drop.v1", "retired.drop.v2", "retired.drop.v3",
                           "retired.drop.v4", "retired.drop.v5", "retired.drop.v6",
                           "account.v6", "retired.drop.v7", "retired.drop.v8", "project.v3", "retired.drop.v9",
-                          "automation.v2"])
-        with tempfile.TemporaryDirectory() as directory:
+                          "automation.v2", "account.sharing.v1", "work.affairs.v1"])
+        with tempfile.TemporaryDirectory() as directory, ExitStack() as cleanup:
             path = Path(directory) / "oc.db"
             old = StorageRuntime(path=path, migrations=migrations[:boundary])
+            cleanup.callback(old.relational.close_pooled)
             old.initialize()
             with old.relational.connect() as handle:
                 with immediate_transaction(handle) as connection:
@@ -152,14 +156,15 @@ class WorkFirstClassMigrationTest(unittest.TestCase):
                         "INSERT INTO work_plan_change_evidence(event_id, project, task_id, kind, "
                         "occurred_at, doc) VALUES('e1', 'demo', '1', 'task_archived', 't', '{}')")
             new = StorageRuntime(path=path, migrations=migrations)
-            self.assertEqual(new.upgrade()["registered"], 15)
+            cleanup.callback(new.relational.close_pooled)
+            self.assertEqual(new.upgrade()["registered"], len(migrations) - boundary)
             self.assertEqual(new.check()["status"], "ready")
             with new.relational.connect() as connection:
                 def rows(sql):
                     return [tuple(row) for row in connection.execute(sql)]
                 self.assertEqual(rows("SELECT task_id, project, title FROM work_task"),
                                  [(1, "demo", "A"), (2, "demo", "B"), (3, "demo", "C")])
-                self.assertEqual(rows("SELECT * FROM work_task_dependency"), [(2, 1)])
+                self.assertEqual(rows("SELECT * FROM work_task_dependency"), [(2, 1, "task")])
                 self.assertEqual(rows("SELECT task_id, body FROM work_task_comment"), [(1, "hi")])
                 self.assertEqual(rows("SELECT lease_id, project, task_id FROM work_task_lease"),
                                  [("wl_1", "demo", 1)])
@@ -171,10 +176,21 @@ class WorkFirstClassMigrationTest(unittest.TestCase):
                 self.assertEqual(rows("SELECT name FROM sqlite_schema WHERE name IN "
                                       "('work_plan_commit_receipt', 'work_plan_change_evidence')"), [])
             store = ObjectDbWorkStore(factory=new.relational)
+            from oc_app.modules.work.application.boundary_migration import preview_boundaries
+            from oc_app.modules.work.adapters.boundary_admin import apply_boundaries
+            preview = preview_boundaries(store.list_tasks(include_archived=True))
+            with new.relational.transaction() as connection:
+                connection.execute("UPDATE work_task_lease SET is_open=1, state='active'")
+            with self.assertRaisesRegex(ValueError, "open leases"):
+                apply_boundaries(store, preview, expected_digest=preview["digest"])
+            with new.relational.transaction() as connection:
+                connection.execute("UPDATE work_task_lease SET is_open=NULL, state='released'")
+            apply_boundaries(store, preview, expected_digest=preview["digest"])
             created = store.create_task(project=None, title="D", description="",
                                         dependencies=["1"], metadata={})["task"]
             self.assertEqual((created["id"], created["project"]), ("11", None))
             self.assertEqual(store.get_task("2")["dependencies"], ["1"])
+            new.relational.close_pooled()
 
 
 if __name__ == "__main__":

@@ -33,6 +33,7 @@ from contexture.server.managed_journal import FileJournal, managed_schema
 
 from oc_app.bootstrap.graph_http import ManagedHttpApiApplication, TrustedHttpContexts
 from oc_app.bootstrap.graph_native import NativeGraphProvider, NativeTransportEvidence
+from oc_app.bootstrap.owner_import import initialize_empty
 from oc_app.bootstrap.services import ApplicationServices
 from oc_app.http_api.application import build_http_api
 from oc_app.http_api.routes import ApiRoute
@@ -89,6 +90,7 @@ async def journey(*, team_root=False):
             goal_db_path=Path(directory) / "oc.db", storage_root=directory,
             tenant_id="tenant", authorization_enforced=True, team_catalog=catalog,
         )
+        initialize_empty(dataset="team", factory=services.relational)
         token = issue(account, secret=SECRET, ttl_seconds=300)
         authenticator = BearerAuthenticator(Auth(
             issuer="fixture", resource="http-fixture",
@@ -210,6 +212,8 @@ async def journey(*, team_root=False):
             finally:
                 await coordinator.shutdown()
                 owner.close()
+                services.relational.close_pooled()
+                store.factory.close_pooled()
 
 
 async def request(app, *, path="/v1/team/roster", method="GET", token="", body=None,

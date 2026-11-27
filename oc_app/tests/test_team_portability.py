@@ -9,7 +9,7 @@ from contexture.core.principal import bound
 
 from oc_app.bootstrap.graph_managed import ManagedGraphSettings, ManagedOCGraph
 from oc_app.bootstrap.graph_policy import OCHostPolicy, later, utc_now
-from oc_app.bootstrap.graph_team import PROFILE_EXTENSION
+from oc_app.bootstrap.graph_team import BUSINESS_ROLE_EXTENSION, PROFILE_EXTENSION, team_business_role_paths
 from oc_app.bootstrap.graph_team_drafts import _paths, draft_commands, parse_graph_draft
 from oc_app.bootstrap.space import ManagedTeamSpace
 from oc_app.modules.team.application.expert_catalog import ExpertCatalog
@@ -39,19 +39,17 @@ class HeadTeam:
     def get_role(self, name):
         with self.graph.policy.deployment("read test Team descriptor"):
             head = self.graph.owner.read(self.graph.graph_id)
-        node_id = _paths(head.definition).get("team/" + name)
-        if node_id is None:
-            node_id = next((
-                identity for identity, node in head.definition.nodes.items()
-                if node.extensions.get(PROFILE_EXTENSION, {}).get("profile_id") == name
-            ), None)
+        paths = _paths(head.definition)
+        member_path = team_business_role_paths(head.definition, paths).get(name)
+        node_id = paths.get(member_path) if member_path is not None else None
         if node_id is None:
             raise KeyError(name)
         node = head.definition.nodes[node_id]
-        metadata = node.extensions[PROFILE_EXTENSION]
+        metadata = node.extensions.get(PROFILE_EXTENSION)
         return {
             "name": name, "title": node.name, "description": node.description,
-            "hand": metadata["hand"],
+            "hand": metadata["hand"] if metadata is not None else "",
+            "assignable": metadata is not None,
         }
 
 
@@ -118,6 +116,16 @@ class TeamPortabilityTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.revision(), "2")
             self.assertTrue(self.installed(self.port, "oc-project-coach"))
             self.assertEqual(self.port.team.get_role("oc-project-coach")["title"], "项目推进顾问")
+            self.assertFalse(self.port.team.get_role("oc-project-coach")["assignable"])
+            self.assertEqual(package.manifest["metadata"]["representation"], "oc.team-package/2")
+            self.assertEqual(package.manifest["metadata"]["directory_format"], "contexture.directory/v1")
+            with self.graph.policy.deployment("verify handless market native extension"):
+                accepted = self.graph.owner.read(self.graph.graph_id)
+            generic = next(node for node in accepted.definition.nodes.values()
+                           if node.extensions.get(BUSINESS_ROLE_EXTENSION, {}).get("role_id") == "oc-project-coach")
+            self.assertNotIn(PROFILE_EXTENSION, generic.extensions)
+            self.assertNotIn("hand", generic.extensions[BUSINESS_ROLE_EXTENSION])
+            self.assertIsNotNone(generic.instruction_template)
 
     async def test_harness_and_scenario_search_selects_actual_specialized_methods(self):
         with bound(FOUNDER):
@@ -128,6 +136,8 @@ class TeamPortabilityTests(unittest.IsolatedAsyncioTestCase):
             ])
             package = self.catalog.package("oc-codex-execution")
             self.assertEqual(package.manifest["metadata"]["profile"]["compatible_harnesses"], ["codex"])
+            self.assertEqual(package.manifest["metadata"]["profile"]["hand"], "codex")
+            self.assertEqual(package.manifest["metadata"]["representation"], "contexture.directory/v1")
 
     async def test_readable_imported_member_accepts_a_typed_skill_update(self):
         import yaml
@@ -165,6 +175,7 @@ class TeamPortabilityTests(unittest.IsolatedAsyncioTestCase):
             self.port.commit(package, self.port.preview(package))
             exported = self.port.snapshot("oc-evidence-reviewer")
             self.assertTrue(exported.files)
+            self.assertEqual(exported.manifest["metadata"]["representation"], "oc.team-package/2")
             other = await self.open_graph("second")
             destination = self.port_for(other)
             preview = destination.preview(exported)

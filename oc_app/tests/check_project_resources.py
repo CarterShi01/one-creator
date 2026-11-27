@@ -116,7 +116,7 @@ def main() -> int:
         )
         assert appended["ref"] == "project://demo/context/resources/memory/memory.md"
         listing = app.list_resources("project://demo", path="")
-        assert {row["name"] for row in listing["entries"]} >= {"resources", "design"}
+        assert {row["name"] for row in listing["entries"]} == {"resources"}
         body = app.read_resource("project://demo", ref=written["ref"])
         assert "Durable project resource" in body["content"]
         resource_tail = app.read_resource(
@@ -175,19 +175,20 @@ def main() -> int:
             pass
         else:
             raise AssertionError("a recycled page is still readable")
-        for path in ("resources", "product/plan.md", "projects/other/notes/a.md"):
-            try:
-                app.mkdir_resource("project://demo", path=path)
-            except (ValueError, PermissionError):
-                pass
-            else:
-                raise AssertionError(f"mkdir outside the editable folders was accepted: {path}")
+        app.mkdir_resource("project://demo", path="interviews")
+        app.mkdir_resource("project://demo", path="product/plans")
+        try:
+            app.mkdir_resource("project://demo", path="projects/other/notes/a.md")
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError("a directory write escaped the selected Project")
         # The space path names the same file as the Project path.
         spaced = app.write_resource("project://demo", ref="projects/demo/notes/space.md", body="Same file.")
         assert spaced["ref"] == "project://demo/context/notes/space.md"
         roots = {entry["name"]: entry["editable"]
                  for entry in app.list_resources("project://demo")["entries"]}
-        assert roots["notes"] and roots["resources"] and not roots["product"]
+        assert roots["notes"] and roots["resources"] and roots["product"] and roots["interviews"]
         binary = b"\x00\xffProject Resource"
         uploaded = app.upload_resource(
             "project://demo", ref="resources/archive.bin",

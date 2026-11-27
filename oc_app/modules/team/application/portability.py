@@ -9,6 +9,9 @@ from oc_app.platform.resource_package import ResourcePackage, build_resource_pac
 
 from ..api import TeamAPI
 
+LEGACY_REPRESENTATION = "contexture.directory/v1"
+BUSINESS_REPRESENTATION = "oc.team-package/2"
+
 
 class TeamPortability:
     def __init__(self, *, team: TeamAPI, directory: Callable[[], Any],
@@ -28,18 +31,22 @@ class TeamPortability:
 
     def snapshot(self, name: str) -> ResourcePackage:
         profile = self.team.get_role(name)
-        snapshot = self._directory().export_member(name)
+        snapshot = self._directory().export_member(name, graph_version=profile.get("graph_version"))
         return build_resource_package(
             kind="team",
             source={"ref": f"team/{name}", "title": profile.get("title") or name,
                     "revision": str(snapshot["revision"])},
             files={f"team/{path}": data for path, data in snapshot["files"].items()},
-            metadata={"profile": profile, "representation": "contexture.directory/v1"},
+            metadata={"profile": profile,
+                      "representation": BUSINESS_REPRESENTATION if snapshot.get("business_roles") else LEGACY_REPRESENTATION,
+                      **({"directory_format": LEGACY_REPRESENTATION} if snapshot.get("business_roles") else {})},
             dependencies=snapshot["dependencies"], created_at=self.clock(),
         )
 
     def starter(self, entry: dict) -> ResourcePackage:
-        hand = self.team.get_role("goal")["hand"]
+        hand = entry.get("execution_hand")
+        if hand is not None and (not isinstance(hand, str) or not hand):
+            raise ValueError("expert_execution_hand_invalid")
         directory = self._directory().template_member(entry, hand)
         return build_resource_package(
             kind="team",
@@ -47,17 +54,25 @@ class TeamPortability:
                     "revision": entry["version"]},
             files={f"team/{path}": data for path, data in directory.items()},
             metadata={"profile": {
-                "name": entry["id"], "title": entry["name"], "hand": hand,
+                "name": entry["id"], "title": entry["name"], "hand": hand or "",
+                "description": entry["description"], "assignable": hand is not None,
                 "compatible_harnesses": list(entry["harnesses"]),
             },
-                      "representation": "contexture.directory/v1", "license": "OC bundled"},
+                      "representation": LEGACY_REPRESENTATION if hand else BUSINESS_REPRESENTATION,
+                      **({} if hand else {"directory_format": LEGACY_REPRESENTATION}),
+                      "license": "OC bundled"},
             created_at="2026-11-26T00:00:00Z",
         )
 
     @staticmethod
     def _files(package: ResourcePackage) -> dict[str, bytes]:
+        metadata = package.manifest["metadata"]
+        representation = metadata.get("representation")
         if (package.manifest["kind"] != "team"
-                or package.manifest["metadata"].get("representation") != "contexture.directory/v1"):
+                or not isinstance(representation, str)
+                or representation not in {LEGACY_REPRESENTATION, BUSINESS_REPRESENTATION}
+                or (representation == BUSINESS_REPRESENTATION
+                    and metadata.get("directory_format") != LEGACY_REPRESENTATION)):
             raise ValueError("share_native_team_package_required")
         if any(not path.startswith("team/") for path in package.files):
             raise ValueError("share_team_file_outside_directory")
@@ -76,7 +91,10 @@ class TeamPortability:
             pass
         else:
             conflicts.append("team_member_already_exists_no_implicit_overwrite")
-        value = self._directory().preview_member(self._files(package), profile["name"])
+        value = self._directory().preview_member(
+            self._files(package), profile["name"],
+            allow_business_roles=package.manifest["metadata"]["representation"] == BUSINESS_REPRESENTATION,
+        )
         conflicts.extend(str(item.get("reason") or "team_directory_refused")
                          for item in value.get("refused", ()))
         return {
@@ -97,6 +115,7 @@ class TeamPortability:
             raise RuntimeError("share_team_import_conflict")
         result = self._directory().commit_member(
             self._files(package), package.manifest["metadata"]["profile"]["name"],
+            allow_business_roles=package.manifest["metadata"]["representation"] == BUSINESS_REPRESENTATION,
         )
         return {
             "kind": "team", "status": "imported", "revision": result.get("revision"),
@@ -104,4 +123,4 @@ class TeamPortability:
         }
 
 
-__all__ = ["TeamPortability"]
+__all__ = ["BUSINESS_REPRESENTATION", "LEGACY_REPRESENTATION", "TeamPortability"]

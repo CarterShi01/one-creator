@@ -36,7 +36,7 @@ export interface SpaceFile {
   readonly editable: boolean;
   readonly media_type: string;
   /** Bare SHA-256 hex, the same form `/v1/project-resources/write` expects as `expected_etag`. */
-  readonly etag: string;
+  readonly etag: string | null;
   readonly size: number;
   /** The body was cut to the read budget; a truncated text is never offered for editing. */
   readonly truncated: boolean;
@@ -54,7 +54,7 @@ export interface SpaceHistoryEntry {
   readonly size: number | null;
   readonly before: string | null;
   readonly after: string | null;
-  readonly revision?: number;
+  readonly revision?: string | number;
   /** Team rows: the commit reason (an approved draft's title). */
   readonly reason?: string | null;
   /** Team rows of an approved draft: the member it changed. */
@@ -77,7 +77,18 @@ export interface SpaceVersion {
 
 export interface SpaceRestoreReceipt { readonly path: string; readonly restored_from: string; }
 
-export interface SpaceRefusal { readonly path: string; readonly reason: string; }
+export interface SpaceRefusal {
+  readonly path: string;
+  readonly reason: string;
+  readonly committed?: boolean;
+  readonly code?: string;
+}
+
+export interface SpaceMetadataPreview {
+  readonly path: string;
+  readonly before: { readonly doc_type: string | null; readonly tags: readonly string[]; readonly curated: boolean };
+  readonly after: { readonly doc_type: string | null; readonly tags: readonly string[]; readonly curated: boolean };
+}
 
 export interface SpaceImportPreview {
   readonly import_id: string;
@@ -85,6 +96,10 @@ export interface SpaceImportPreview {
     readonly create: readonly string[];
     readonly update: number;
     readonly unchanged: number;
+    readonly directories: number;
+    readonly metadata: number;
+    readonly metadata_preview: readonly SpaceMetadataPreview[];
+    readonly metadata_preview_truncated: boolean;
     readonly refused: readonly SpaceRefusal[];
   };
   readonly team: { readonly changes: number; readonly refused: readonly SpaceRefusal[] };
@@ -97,7 +112,10 @@ export interface SpaceImportPreview {
 
 export interface SpaceImportReceipt {
   readonly projects: { readonly created: number; readonly files_written: number };
-  readonly team: { readonly revision: number | null };
+  readonly team: { readonly revision: string | number | null };
+  readonly failed: readonly SpaceRefusal[];
+  /** null means the server did not supply an explicit per-item outcome. */
+  readonly complete: boolean | null;
 }
 
 const AREAS = new Set<SpaceArea>(["projects", "team", "work", "agents", "meta"]);
@@ -144,7 +162,7 @@ export function spaceProject(path: string): string | null {
   return area === "projects" && project && PROJECT.test(project) && rest.length ? project : null;
 }
 
-/** Files offers editing where the server marks the file editable (Project notes/ and resources/). */
+/** Editing follows the Project owner's flag, never a document-category allowlist. */
 export function spaceFileEditable(path: string, editable: boolean): boolean {
   return editable && spaceProject(path) !== null;
 }
@@ -168,7 +186,34 @@ function area(value: unknown, path: string): SpaceArea {
 }
 
 function refusals(value: unknown): SpaceRefusal[] {
-  return Array.isArray(value) ? value.map(record).map((row) => ({ path: text(row.path), reason: text(row.reason, "未说明原因") })) : [];
+  return Array.isArray(value) ? value.map(record).map((row) => ({
+    path: text(row.path), reason: text(row.reason, "未说明原因"),
+    ...(row.committed === true ? { committed: true } : {}),
+    ...(typeof row.code === "string" ? { code: row.code } : {}),
+  })) : [];
+}
+
+function revision(value: unknown): string | number | null {
+  return nullableText(value) ?? nullableNumber(value);
+}
+
+function metadataState(value: unknown): SpaceMetadataPreview["before"] {
+  const row = record(value);
+  if ((row.doc_type !== null && typeof row.doc_type !== "string")
+      || !Array.isArray(row.tags) || !row.tags.every((tag) => typeof tag === "string")
+      || typeof row.curated !== "boolean") throw rejected(502, "invalid_space_metadata_preview");
+  return { doc_type: row.doc_type, tags: row.tags, curated: row.curated };
+}
+
+function metadataPreview(value: unknown): SpaceMetadataPreview[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw rejected(502, "invalid_space_metadata_preview");
+  return value.map((item) => {
+    const row = record(item);
+    const path = spacePath(row.path);
+    if (!path || !spaceProject(path)) throw rejected(502, "invalid_space_metadata_preview");
+    return { path, before: metadataState(row.before), after: metadataState(row.after) };
+  });
 }
 
 export function normalizeSpaceEntry(value: unknown): SpaceEntry | null {
@@ -208,7 +253,7 @@ export function normalizeSpaceFile(value: unknown, requested: string): SpaceFile
     area: area(row.area, path),
     editable: row.editable === true,
     media_type: text(row.media_type, "application/octet-stream"),
-    etag: text(row.etag),
+    etag: nullableText(row.etag),
     size: nullableNumber(row.size) ?? 0,
     truncated: row.truncated === true,
     ...(typeof row.text === "string" ? { text: row.text } : {}),
@@ -232,7 +277,7 @@ export function normalizeSpaceHistory(value: unknown): SpaceHistoryPage {
       size: nullableNumber(entry.size),
       before: nullableText(entry.before),
       after: nullableText(entry.after),
-      ...(typeof entry.revision === "number" ? { revision: entry.revision } : {}),
+      ...(revision(entry.revision) !== null ? { revision: revision(entry.revision)! } : {}),
     }];
   }) : [];
   return { entries, next_cursor: nullableText(row.next_cursor) };
@@ -262,6 +307,10 @@ export function normalizeImportPreview(value: unknown): SpaceImportPreview {
       create: Array.isArray(projects.create) ? projects.create.map(String) : [],
       update: nullableNumber(projects.update) ?? 0,
       unchanged: nullableNumber(projects.unchanged) ?? 0,
+      directories: nullableNumber(projects.directories) ?? 0,
+      metadata: nullableNumber(projects.metadata) ?? 0,
+      metadata_preview: metadataPreview(projects.metadata_preview),
+      metadata_preview_truncated: projects.metadata_preview_truncated === true,
       refused: refusals(projects.refused),
     },
     team: { changes: nullableNumber(team.changes) ?? 0, refused: refusals(team.refused) },
@@ -275,9 +324,12 @@ export function normalizeImportReceipt(value: unknown): SpaceImportReceipt {
   const row = record(value);
   const projects = record(row.projects);
   const team = record(row.team);
+  const failed = refusals(row.failed);
   return {
     projects: { created: nullableNumber(projects.created) ?? 0, files_written: nullableNumber(projects.files_written) ?? 0 },
-    team: { revision: typeof team.revision === "number" ? team.revision : null },
+    team: { revision: revision(team.revision) },
+    failed,
+    complete: Array.isArray(row.failed) ? row.complete !== false && failed.length === 0 : null,
   };
 }
 

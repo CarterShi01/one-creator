@@ -32,6 +32,11 @@ def task_projection(task: dict | None) -> dict | None:
                         "bytes": len(description)},
         "status": str(task.get("status") or ""),
         "dependencies": sorted(str(value) for value in task.get("dependencies") or []),
+        "context_bindings": task.get("context_bindings") or [],
+        "affair_root_id": task.get("affair_root_id"),
+        "dependency_edges": task.get("dependency_edges") or [],
+        "plan_pending": task.get("plan_pending"),
+        "affair_control": task.get("affair_control"),
         "execution_mode": str(execution.get("mode") or "manual"),
         "allocation": {
             "state": str(allocation.get("state") or ""),

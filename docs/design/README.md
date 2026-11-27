@@ -64,7 +64,7 @@ Human ── Cockpit/HTTP ─────────────────┴
 
 | 文件 | 摘要 |
 |---|---|
-| [`00-system/system.md`](00-system/system.md) | OC 是 Contexture 模块化业务应用：人和外部 Agent 共用 owner API，Work 管工作与租约，Project 管长期上下文，Architecture MCP 独立披露结构。 |
+| [`00-system/system.md`](00-system/system.md) | OC 是共享上下文空间的 Contexture 模块化应用：Project 管主题材料，Team 管职责方法，Work 管稳定事项与租约，访问面共用 owner API。 |
 | &nbsp;&nbsp;↳ [`00-system/flows.md`](00-system/flows.md) | 项目材料、交互式 Agent 和租约工作都经相同 owner API；Agent 自主执行，OC 负责授权、依赖、问答、控制意图和证据终态。 |
 | &nbsp;&nbsp;↳ [`00-system/topology.md`](00-system/topology.md) | Web 和桌面界面连接同一个 OC App；业务运行时与外部 Agent 分离，私有云增加 HTTPS edge，Architecture 披露服务独立。 |
 
@@ -75,7 +75,7 @@ Human ── Cockpit/HTTP ─────────────────┴
 | [`10-application/application.md`](10-application/application.md) | Contexture 声明能力，owner Module 解释业务事实；Runtime 与独立 Architecture 使用不同的应用和认证入口。 |
 | &nbsp;&nbsp;↳ [`10-application/capabilities.md`](10-application/capabilities.md) | Role、Skill、Tool 和 Resource 形成可编译的能力树；资源动作在 owner module 内声明，不形成第二个执行中枢。 |
 | &nbsp;&nbsp;↳ [`10-application/composition.md`](10-application/composition.md) | ApplicationServices 共享模块用例，OcApplicationRuntime 管连接生命周期；HTTP 和 Runtime MCP 是平级入站适配器。 |
-| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Task Context 归 Work 并独立于 Project；执行 Role 按 DAG 成员关系选择，长期文档通过 Project 知识提升进入受治理目标。 |
+| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | 共享上下文按稳定引用、精确版本和预算组合；Task Context 归 Work，资料归 Project，方法归 Team，长期认可另走各自 owner。 |
 | &nbsp;&nbsp;↳ [`10-application/security.md`](10-application/security.md) | Host 验证凭据并绑定请求身份，Authorization 提供实时资源裁决；披露选择、动作指令与服务端授权相互独立。 |
 
 ### 20-modules/ — owner Module 分别拥有哪类事实，又怎样协作完成业务用例
@@ -84,14 +84,14 @@ Human ── Cockpit/HTTP ─────────────────┴
 |---|---|
 | [`20-modules/modules.md`](20-modules/modules.md) | 十个业务模块按事实权威分界并与前端一级入口对应；能力树、HTTP、文件视图和 Agent 动作都是公开面的投影，不产生重复业务模型。 |
 | &nbsp;&nbsp;↳ [`20-modules/automation.md`](20-modules/automation.md) | Automation 是一个模块六个组件：inbox（消息）、router（中控）、schedules（定时）、delivery（推送与唤醒）、sources（外部事件）、reports（Agent 上报）；别的模块只经 MessageSink 写消息，执行归 Work；OC 不带模型，不为定时设计时器。托管（驾驶本机 Agent）不在本模块，在桌面应用的托管组件里。 |
-| &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | Account 管身份凭据，Authorization 管实时资源裁决，Team 管可复用能力与审核草稿，Audit 管收据。 |
+| &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | Account管身份与私有分享草稿/人工发送，Authorization实时裁决，Team拥有可复用定义及接受治理，Audit保留收据。 |
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | System 模块拥有实例地址与更新、健康、接入交付合同与套餐；Agent 的常驻上报归 Automation 的 reports 组件。 |
 | &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Automation 的 sources 组件拥有外部事件、分流轨迹和投递意图；外部处理器与连接目录的存在不等于现场连接成功。 |
-| &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Project 管笔记、资源及六文种长期文档，Work 管独立 Task Context，Space 提供回 owner 的文件视图而非另一份知识权威。 |
+| &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Project 拥有通用材料树及分类来源，Work 管独立 Task Context，Space 提供回 owner 的文件视图而非另一份知识权威。 |
 | &nbsp;&nbsp;↳ [`20-modules/message.md`](20-modules/message.md) | Automation 的 inbox 组件维护 principal 的持久收件事实；Producer 只经 MessageSink 写入，业务对象和通知通道分别保有自己的权威。 |
 | &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Project 组织长期上下文；Agent 模块的会话把有授权的来源证据转换为可审阅 owner 操作。 |
-| &nbsp;&nbsp;↳ [`20-modules/work-planning-two-stage-disclosure.md`](20-modules/work-planning-two-stage-disclosure.md) | 规划先筛选 Team Profile 描述再检查候选结构，以 digest 校验的预览提交原生 Task DAG，并记录精确分配与版本证据。 |
-| &nbsp;&nbsp;↳ [`20-modules/work.md`](20-modules/work.md) | Work 拥有可无项目的 Task、DAG、分配、独立 Context 和执行租约；Agent 经领取合同执行，Autopilot 是独立会话驱动进程。 |
+| &nbsp;&nbsp;↳ [`20-modules/work-planning-two-stage-disclosure.md`](20-modules/work-planning-two-stage-disclosure.md) | 先发现并精选必要资料与方法，再用精确 digest、Root/成员修订快照提交稳定事项；方法引用与执行 Profile 分配分离。 |
+| &nbsp;&nbsp;↳ [`20-modules/work.md`](20-modules/work.md) | Work 组织可接力推进的稳定事项；同类 Task 显式归属与前置依赖分离，按需引用共享资料和方法，执行仍由独立租约约束。 |
 
 ### 30-interfaces/ — Agent、人、Task Automation 与 Cockpit 分别通过什么稳定合同访问同一应用
 
@@ -123,7 +123,7 @@ Human ── Cockpit/HTTP ─────────────────┴
 | [`50-delivery/delivery.md`](50-delivery/delivery.md) | 原生实例、桌面客户端、Agent MCP 接入和独立 Autopilot 分开交付；Windows-first 发布有签名与原生验收门，源码不等于已发布产品。 |
 | &nbsp;&nbsp;↳ [`50-delivery/external-source-supply.md`](50-delivery/external-source-supply.md) | 依赖、固定上游源码、宿主工具与参考材料有独立来源合同；受保护产品包按显式清单与摘要组装，不把开发仓库整体交付。 |
 | &nbsp;&nbsp;↳ [`50-delivery/hand-installation.md`](50-delivery/hand-installation.md) | Agent MCP 接入、桌面安装与 Autopilot 安装是独立事务；宿主登记、凭据、文件认领和执行就绪分别留证。 |
-| &nbsp;&nbsp;↳ [`50-delivery/instance-deployment.md`](50-delivery/instance-deployment.md) | 原生实例以独立数据根运行 oc-app；Linux 公网放置增加 HTTPS edge 与 systemd；身份认领、更新和备份保持明确边界。 |
+| &nbsp;&nbsp;↳ [`50-delivery/instance-deployment.md`](50-delivery/instance-deployment.md) | 原生实例以独立数据根运行 oc-app 与 Storage 健康收据生产者；Linux 公网放置增加 HTTPS edge 与 systemd；身份认领、更新和备份保持明确边界。 |
 | &nbsp;&nbsp;↳ [`50-delivery/linux-center-acquisition.md`](50-delivery/linux-center-acquisition.md) | Linux 自托管具有签名 runtime、官方安装目录与 systemd 生命周期；下载入口取决于已验证 publication，远程客户端只连接受信 HTTPS origin。 |
 | &nbsp;&nbsp;↳ [`50-delivery/local-first-personal-product.md`](50-delivery/local-first-personal-product.md) | 完整桌面可建立本机实例或连接已有实例；官方身份、实例授权、业务 Project、执行目录和存储根分别持有自己的状态。 |
 

@@ -33,9 +33,9 @@ class SpacePath:
 
     @property
     def editable(self) -> bool:
-        """Project notes and resources are edited through the Project owner."""
+        """A Project file is edited through its owner, not a document-category ACL."""
         return (self.area == "projects" and self.slug is not None
-                and self.rest.split("/", 1)[0] in EDITABLE_COLLECTIONS)
+                and bool(self.rest) and self.rest != PROJECT_CARD)
 
 
 def normalize(path: str) -> str:
@@ -66,13 +66,26 @@ def parse_space_path(path: str) -> SpacePath:
 def context_path(rest: str) -> str:
     """The Project owner's context path for a space path below ``projects/<slug>/``."""
     head, _, tail = rest.partition("/")
-    if head in EDITABLE_COLLECTIONS:
-        return rest
     if head == "documents":
+        if not tail:
+            return ""
         genre, _, inner = tail.partition("/")
-        if genre in _GENRES and inner:
-            return f"{genre}/{inner}"
-    raise ValueError("only notes, resources and documents belong to the Project owner")
+        if genre in _GENRES:
+            return f"{genre}/{inner}".rstrip("/")
+        raise ValueError("unknown legacy document path")
+    if not rest or rest == PROJECT_CARD or any(
+            part.startswith(".") for part in rest.split("/")):
+        raise ValueError("not a public Project material path")
+    return normalize(rest)
+
+def history_prefixes(where: SpacePath) -> tuple[str, ...]:
+    if where.area != "projects" or where.slug is None or not where.rest or where.rest == PROJECT_CARD:
+        return (where.path,)
+    relative = context_path(where.rest)
+    canonical = f"projects/{where.slug}/{relative}".rstrip("/")
+    if relative.split("/", 1)[0] in _GENRES:
+        return canonical, f"projects/{where.slug}/documents/{relative}"
+    return (canonical,)
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,4 +173,4 @@ def parse_project_card(slug: str, data: bytes) -> ProjectCard:
 
 __all__ = ["AREAS", "EDITABLE_COLLECTIONS", "PROJECT_CARD", "ProjectCard", "SpacePath",
            "context_path", "normalize", "parse_project_card", "parse_space_path",
-           "render_project_card"]
+           "render_project_card", "history_prefixes"]

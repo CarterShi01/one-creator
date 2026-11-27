@@ -13,6 +13,12 @@ from .knowledge_tools import (
     ListProjectResources,
     ReadProjectResource,
     WriteProjectResource,
+    ProposeKnowledge,
+    ProjectContextCandidates, ReadProjectResourceVersion,
+    ReadProjectResourceMetadata, UpdateProjectResourceMetadata,
+    MakeProjectResourceDirectory, MoveProjectResource, TrashProjectResource,
+    ProjectResourceRecoveryStatus, RepairProjectResourceMutation,
+    PreviewProjectResourceLayout, ApplyProjectResourceLayout,
 )
 
 
@@ -23,19 +29,24 @@ class ProjectResourceRole(Role):
             description="Read and govern a Project's Resource tree and promotion queue.",
             instructions=(
                 "Use this Role for durable Project Resources: read ordinary pages, memory and curated documents, "
-                "and review pending knowledge candidates. Curated documents live in the six genre "
-                "collections (product, design, adr, research, runbook, reference); an approved candidate "
-                "is written to project://<project>/context/<genre>/<path>. New candidates are "
-                "created by a Root Task's ProjectKnowledgePublication, not by copying arbitrary "
-                "Task Context or transcripts. Archived Projects are read-only."
+                "and review pending knowledge candidates. Document categories are optional metadata, "
+                "not a closed directory or trust model. A candidate identifies its target path and "
+                "exact Work source versions. Default publication comes from the Project's affair Root; "
+                "explicit-task may retain a selected result from another authorized Task without moving it. "
+                "Creating a candidate does not approve it. Archived Projects are read-only."
                 + CHANGE_OPERATION_GUIDANCE
             ),
             tools=[
-                ListKnowledgePromotions(), GetKnowledgePromotion(),
+                ListKnowledgePromotions(), GetKnowledgePromotion(), ProposeKnowledge(),
                 DecideKnowledgePromotion(),
                 SearchProjectResources(),
                 ListProjectResources(), ReadProjectResource(),
                 WriteProjectResource(), AppendProjectResource(),
+                ProjectContextCandidates(), ReadProjectResourceVersion(),
+                ReadProjectResourceMetadata(), UpdateProjectResourceMetadata(),
+                MakeProjectResourceDirectory(), MoveProjectResource(), TrashProjectResource(),
+                ProjectResourceRecoveryStatus(), RepairProjectResourceMutation(),
+                PreviewProjectResourceLayout(), ApplyProjectResourceLayout(),
             ],
         )
 

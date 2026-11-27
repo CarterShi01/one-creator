@@ -2,13 +2,15 @@
 doc: design
 title: "项目内容、知识提升与文件视图"
 status: current
-summary: "Project 管笔记、资源及六文种长期文档，Work 管独立 Task Context，Space 提供回 owner 的文件视图而非另一份知识权威。"
+summary: "Project 拥有通用材料树及分类来源，Work 管独立 Task Context，Space 提供回 owner 的文件视图而非另一份知识权威。"
 canon_ref: modules
-last_reconciled: "2026-11-22"
+last_reconciled: "2026-11-27"
 owns: [project-content, notebook]
 ---
 
 # 项目内容、知识提升与文件视图
+
+术语索引：[Project](../glossary.md#project)、[Team](../glossary.md#team)、[Resource](../glossary.md#resource)。
 
 内容先按业务归属分类，再由 Storage 保管。
 [Task Context](../glossary.md#task-context) 属 Work，项目内容属 Project；
@@ -16,41 +18,76 @@ owns: [project-content, notebook]
 
 ## 1. Project 内容
 
-Project 公开 `notes`、`resources` 和 `product/design/adr/research/runbook/reference` 六文种：
+Project 公开一个通用相对路径命名空间，普通目录不会因此变成子 Project：
 
 ```text
-project://<slug>/context/notes/<path>
-project://<slug>/context/resources/<path>
-project://<slug>/context/<genre>/<path>
+project://<slug>/context/<relative-path>
 ```
 
-`ProjectContextStorage` 统一做授权、readiness gate 和 collection 路由。
-内容适配器使用共享 Content Store，隐藏内部 metadata 路径；
-resources 支持文本、二进制上传、目录、移动、回收（进空间历史，由 Space 恢复）和搜索，
-不只是一组 prompt 字符串。
+`ProjectContextStorage` 统一做授权和 readiness gate。内容适配器复用 ProjectFiles 的
+锁、配额、ETag、Operation 与历史；不按目录名判断文本/二进制，也不靠后缀把附件误作可编辑文本。
+正文必须是完整、无 NUL 的 UTF-8 才能文本编辑；二进制走 upload，在任意合法目录均适用。
+内部 metadata 和保留控制名不可公开写入。
+
+Project 自有元数据是可扩展 `doc_type`、标签、来源、精确正文 curation 收据和独立 revision；
+当前实现在同一 Store 的 `.oc-meta/resources.json` 中，不复制正文，也没有新增通用 Resource 数据库。
+普通分类不改变路径或授权，不能制造提升收据。可信提升只对收据绑定的正文 ETag 成立；
+再次编辑显示「提升后已修改」。移动携带分类和来源，回收保留 tombstone 和逐文件历史，
+`restore_resource_history` 经同一 owner 恢复正文、空目录和相应元数据，不让 Space 成为第二写方。
+目录历史在既有 FileHistory 保存明确的目录清单与文件版本 digest，不把目录清单冒充文本正文；
+缺少完整旧版本时明确不可用。中断需用原恢复键对账，不能盲目重复写入。
+
+Space 等 peer 经 Project 的 `read_resource_bytes` / `export_resource_tree` 取得原始字节、
+规范相对路径与 Project 元数据，不跨读私有文件布局，也不借 Space 管理员权限。
+这些内部接口不是 HTTP/MCP 正文 Tool，不受其 1 MiB 正文预算限制；仍有明确文件/条目及总预算，
+不以截断的正文完成导出。外来元数据经 `import_resource_metadata` 核对目标正文 ETag，
+按预先批准的 `expected_revisions` 执行 metadata CAS；没有显式修订批准时不覆盖已有不同元数据。
+导入保留来源 lineage，不导入本地 curation 权威。
 
 当前 `content_store_from_env` 选择 local provider。
 仓中存在其他 provider 的源码不代表此组合可通过环境配置启用它，更不是当前实例的必需依赖。
 搜索返回命中不转移正文权限，按命中读取时仍进入 Project owner。
 
-## 2. 六文种与知识提升
+## 2. 兼容文种与显式知识提升
 
-六文种都只保存在项目内容里，没有按文种选择保存位置的规则，也没有「项目 Git」目标。
+旧文种只作为兼容分类保留，不限定新目标；所有材料都由项目内容 owner 保管，没有「项目 Git」目标。
 
-**沉淀的固定写入位置。** 一条知识提升（Knowledge Promotion）提议时给出文种 `genre` 和相对路径
-`path`（安全的 `.md` 相对路径）；批准后总是写到
+知识提升仍显式给出目标。兼容入口的 `genre/path` 对应
 
 ```text
 project://<slug>/context/<genre>/<path>
 ```
 
-物理位置是项目内容树里的 `projects/<slug>/documents/<genre>/<path>`。规则由
-`policies/knowledge_promotion.py` 的 `promotion_target` 给出，没有其他配置。目标已存在时，提议须带
-`expected_target_etag`，否则批准会被拒绝。
+该 URI 不因物理整理改变：旧 `documents/<genre>` 布局由唯一 owner 适配，
+新材料用普通内容根；存在两份对应同一 URI 的正文时拒绝读取/覆盖，不选一份冒充权威。
+目标已存在时，提议须带 `expected_target_etag`，否则批准会被拒绝。
+通用材料树不等于任意保存都自动经过或完成知识提升；提升的来源/审核门禁由其独立 owner 用例决定。
+通用目标的 `doc_type` 不参与目录拼接，也不是六值闭集；来源可读性、审核与正文应用状态
+由知识提升用例负责，不从普通内容保存推导。
 
-Knowledge Promotion 保存任务来源、草稿、目标、审核与应用收据。批准即写入并变为 `applied`；
+Knowledge Promotion 保存任务来源、草稿、目标、审核与应用收据。分类可空，也可为其他安全名称，
+普通目标不必按旧 genre 分目录。默认来源仍为同项目事项；
+显式 `source_policy="explicit-task"` 可选无项目、步骤或归档结果，分别检查源读取与目标写权。
+草稿属于目标 owner 的提议 JSON，不要求回写源任务；相同幂等键不能换正文、来源或目标。
+批准前重验来源版本与权限，正文应用后保存精确目标 ETag 和 `applied` 收据；
 拒绝变为 `rejected`。proposal 本身不能替代 applied 状态。目标位置为 `project-git` 的旧候选
-只能读取或拒绝，批准时要求重新提出。
+只能读取或拒绝，批准时要求重新提出。正文或收据已提交而 curation 绑定未完整时显式返回
+`committed`/恢复线索；重试同一批准只核对/补齐绑定，不重写正文或把后续编辑重新认可。
+
+受信的提升用例可调用 `ProjectContextStorage.record_curation(slug, path, *, receipt_ref,
+etag, expected_revision, provenance=None, doc_type=None)`，在一次独立 metadata CAS 中绑定正文版本、
+来源和类别；普通 metadata Tool 没有这个写口。调用方需在真正批准后使用，并绑定已有 Operation
+才能把正文和收据归入同一组。来源包内的旧收据保留为 lineage 证据，导入后本地 `curation` 仍为空。
+
+### 2.1 显式物理转换与历史
+
+`preview_resource_layout_migration` 给出每项源/目标、大小、SHA-256、旧链接映射与阻断项；
+`apply_resource_layout_migration` 只接受该精确预演，并按同一摘要恢复中断。
+旧历史不改写。未知/隐藏布局、大小写冲突、符号链接、目标已有内容、历史容量或 Operation
+变更数超限均阻断，不套用分享包预算来跳过大文件。空的旧 `documents` 容器保留，不递归删除未批准附件。
+
+物理转换是独立管理操作：必须事前备份，在维护窗口逐文件核对并保留回退材料；
+目录 ZIP、完整业务备份和跨账号分享不是同一合同。
 
 ## 3. Task Context 独立于项目
 
@@ -71,8 +108,12 @@ Space 的版本记录不能等同于外部 Notebook Vault 的 Git 同步承诺�
 
 ## 代码证据
 
-- `oc_app/modules/project/context_storage.py:1`：collection 与权限路由。
-- `oc_app/modules/project/policies/knowledge_promotion.py:1`：沉淀的固定写入位置与来源规则。
+- `oc_app/modules/project/context_storage.py:1`：通用内容与权限路由。
+- `oc_app/modules/project/adapters/resource_layout.py:1`：唯一规范路径与旧布局适配。
+- `oc_app/modules/project/adapters/resource_migration.py:1`：显式预演、摘要对账及续做。
+- `oc_app/modules/project/domain/resource_metadata.py:1`：分类、来源与 curation 合同。
+- `oc_app/modules/project/api/facade.py:1`：Project 公开面及内部 peer 读取/导入合同。
+- `oc_app/modules/project/policies/knowledge_promotion.py:1`：提升目标与来源规则。
 - `oc_app/modules/project/adapters/content_storage.py:1`：共享 Store 适配。
 - `oc_app/modules/project/application/knowledge_promotion.py:1`：提升状态与应用。
 - `oc_app/modules/work/adapters/task_context_storage.py:1`：独立任务内容目录。

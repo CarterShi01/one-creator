@@ -142,7 +142,7 @@ class RelationalTests(unittest.TestCase):
             # account.v6 added the session sign-out table and retired.drop.v7
             # dropped four retired tables (assistant, hand host link, schedule).
             # automation.v2 adds router-seat intent, schedules and settled runs.
-            self.assertEqual(tables, 54)
+            self.assertEqual(tables, 56)
         with self.assertRaises(sqlite3.ProgrammingError):
             connection.execute("SELECT 1")
         self.assertEqual(self.runtime.check()["status"], "ready")
@@ -165,12 +165,13 @@ class RelationalTests(unittest.TestCase):
     def test_bad_structure_index_constraint_and_partial_baseline_rejected(self):
         # Later baseline-capable owners are applied, never blindly registered.
         schemas = registered_schemas()
-        self.assertEqual(schemas[-29].migration_id, "notification.v1")
-        self.assertTrue(schemas[-29].baseline)
-        self.assertEqual(schemas[-28].migration_id, "message.v1")
-        self.assertFalse(schemas[-28].baseline)
+        notification = next(index for index, row in enumerate(schemas) if row.migration_id == "notification.v1")
+        self.assertTrue(schemas[notification].baseline)
+        self.assertEqual(schemas[notification + 1].migration_id, "message.v1")
+        self.assertFalse(schemas[notification + 1].baseline)
+        historical_end = next(index for index, row in enumerate(schemas) if row.migration_id == "automation.v2") + 1
         self.assertEqual(
-            [migration.migration_id for migration in schemas[-27:]],
+            [migration.migration_id for migration in schemas[notification + 2:historical_end]],
             ["authorization.v1", "assistant.v1", "project.v2", "team.v2", "resident.v1",
              "account.v3", "account.v4", "reconciliation.v1", "account.v5", "work.tasks.v1",
              "message.v2", "work.leases.v1", "work.planning.v2", "work.tasks.v2",
@@ -285,7 +286,9 @@ class RelationalTests(unittest.TestCase):
                 "retired.drop.v3", "retired.drop.v4", "retired.drop.v5",
                 "retired.drop.v6", "account.v6", "retired.drop.v7", "retired.drop.v8",
                 "project.v3", "retired.drop.v9", "automation.v2"]
-        previous = schemas[:-len(tail)]
+        boundary = next(index for index, row in enumerate(schemas) if row.migration_id == "project.v2")
+        previous = schemas[:boundary]
+        tail.extend(row.migration_id for row in schemas[boundary + len(tail):])
         old_runtime = StorageRuntime(path=self.path, migrations=previous)
         self.assertEqual(old_runtime.initialize()["registered"], len(previous))
         with self.raw() as connection:

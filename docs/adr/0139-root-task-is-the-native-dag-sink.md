@@ -1,7 +1,7 @@
 ---
 id: "0139"
 title: "Root Task 是 Kanboard 原生依赖 DAG 的唯一汇点"
-status: accepted
+status: superseded
 date: 2026-09-06
 decision: "一次完整事项直接表示为同一 Project Kanboard 中的一组 Task 与 blocks/is blocked by 依赖边；负责最终集成和整体验收的唯一汇点 Task 是 Root Task。事项成员是 Root Task 的传递上游闭包，运行期只从原生依赖边推导，不保存 root_task_id，不创建 child-of 归属边、WorkItem、事项板或 Swimlane authority。"
 why: "OC 已经用 Kanboard 承担 Task、状态列和依赖链接；再保存 root_task_id 或 child-of 会复制同一个结构事实，并产生与依赖图漂移的第二套归属。唯一汇点既能表达一件事的收口和整体验收，又能让规划、上下文交接、自动消费和 Cockpit DAG 共用同一张原生图。"
@@ -9,8 +9,12 @@ design_refs: [modules, interfaces, runtime]
 deciders: [founder, architect]
 tags: [work, task, kanboard, dag, planning, cockpit]
 depends_on: ["0119", "0126"]
-superseded_by: null
+superseded_by: "0176"
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0176](0176-shared-context-space-stable-affairs-and-owner-methods.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0134. Root Task 是 Kanboard 原生依赖 DAG 的唯一汇点
 

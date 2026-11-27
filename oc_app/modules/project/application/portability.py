@@ -14,10 +14,14 @@ from oc_app.platform.resource_package import (
 
 from ..api import ProjectAPI
 from ..domain.entities import RESERVED_SLUGS, Slug
+from ..domain.resource_metadata import ResourceMetadata, ResourceOrigin, ResourceProvenance
+from ..domain.resource_paths import LEGACY_GENRES, resource_path
 
 
 _SLUG = TypeAdapter(Slug)
-_COLLECTIONS = frozenset({"notes", "resources", "documents"})
+PROJECT_DECLARATION_SCHEMA = "oc.project-declaration/2"
+PROJECT_LAYOUT_SCHEMA = "oc.project-layout/2"
+_LEGACY_COLLECTIONS = frozenset({"notes", "resources", "documents"})
 _PRIVATE_KEY = b"PRIVATE KEY-----"
 
 
@@ -32,16 +36,21 @@ class ProjectPortability:
     def authorize(self, ref: str) -> None:
         self.projects.get_project(ref.removeprefix("project://"))
 
-    def _files(self, slug: str, paths: list[str] | None) -> tuple[dict[str, bytes], list[str]]:
+    def _files(self, slug: str, paths: list[str] | None) -> tuple[
+            dict[str, bytes], list[str], dict[str, dict], list[str]]:
         if paths is not None and (not isinstance(paths, list) or not paths or len(paths) > MAX_FILES):
             raise ValueError("share_paths_invalid")
-        requested = sorted(set(paths)) if paths is not None else sorted(_COLLECTIONS)
+        requested = sorted(set(paths)) if paths is not None else [""]
+        requested = [
+            path.removeprefix("documents/") if path.startswith("documents/")
+            and path.split("/")[1] in LEGACY_GENRES else path for path in requested
+        ]
         for path in requested:
-            package_path(path)
-            if path.split("/", 1)[0] not in _COLLECTIONS:
-                raise ValueError("share_path_outside_project_materials")
+            resource_path(path, allow_root=True)
         result: dict[str, bytes] = {}
         excluded: list[str] = []
+        metadata: dict[str, dict] = {}
+        directories: set[str] = set()
         pending = list(requested)
         visited: set[str] = set()
         while pending:
@@ -51,29 +60,37 @@ class ProjectPortability:
             visited.add(path)
             if len(visited) > MAX_FILES * 2:
                 raise ValueError("share_source_too_many_entries")
-            full = f"projects/{slug}/{path}"
-            try:
-                facts = self.folder.stat(full)
-            except FileNotFoundError:
-                if paths is not None:
-                    raise ValueError(f"share_path_not_found: {path}") from None
-                continue
-            if facts["kind"] == "dir":
-                children = self.folder.list(full)
-                if len(children) >= 10_000:
+            parent, _, name = path.rpartition("/")
+            if path:
+                try:
+                    listing = self.projects.list_resources(f"project://{slug}", path=parent, limit=1000)
+                except FileNotFoundError as error:
+                    raise ValueError(f"share_path_not_found: {path}") from error
+                if listing.get("truncated"):
                     raise ValueError("share_directory_listing_exceeds_budget")
-                for child in children:
-                    name = child["name"]
-                    child_path = f"{path}/{name}"
-                    if name.startswith("."):
-                        excluded.append(child_path)
-                    else:
-                        pending.append(child_path)
+                facts = next((row for row in listing["entries"] if row["name"] == name), None)
+                if facts is None:
+                    raise ValueError(f"share_path_not_found: {path}")
+                value = self.projects.read_resource_metadata(f"project://{slug}", ref=path)
+                metadata[path] = {key: value[key] for key in ResourceMetadata.model_fields}
+            else:
+                facts = {"kind": "directory"}
+            if facts["kind"] in {"dir", "directory", "collection"}:
+                if path:
+                    directories.add(path)
+                listing = self.projects.list_resources(f"project://{slug}", path=path, limit=1000)
+                if listing.get("truncated"):
+                    raise ValueError("share_directory_listing_exceeds_budget")
+                for child in listing["entries"]:
+                    pending.append(f"{path}/{child['name']}" if path else child["name"])
                 continue
             package_path(path)
             if any(part.startswith(".") for part in path.split("/")):
                 excluded.append(path)
                 continue
+            full = facts.get("space_path")
+            if not isinstance(full, str) or not full.startswith(f"projects/{slug}/"):
+                raise RuntimeError("Project owner listing did not provide its canonical Space mapping")
             value = self.folder.read(full, byte_budget=MAX_FILE_BYTES)
             data = bytes(value["data"])
             if value["truncated"]:
@@ -83,14 +100,14 @@ class ProjectPortability:
             result[path] = data
             if len(result) > MAX_FILES:
                 raise ValueError("share_source_too_many_files")
-        return result, excluded
+        return result, excluded, metadata, sorted(directories)
 
     def snapshot(self, slug: str, *, paths: list[str] | None = None) -> ResourcePackage:
         project = self.projects.get_project(slug)
         store = getattr(self.folder, "store", None)
         lock = store.locked() if store is not None else nullcontext()
         with lock:
-            files, excluded = self._files(slug, paths)
+            files, excluded, resources, directories = self._files(slug, paths)
         current = self.projects.get_project(slug)
         if current["revision"] != project["revision"]:
             raise RuntimeError("share_source_revision_conflict")
@@ -107,12 +124,16 @@ class ProjectPortability:
                 "required": True,
             })
         declaration = {name: project[name] for name in ("title", "description", "types", "tags")}
+        declaration["schema"] = PROJECT_DECLARATION_SCHEMA
         return build_resource_package(
             kind="project", source={
                 "ref": f"project://{slug}", "title": project["title"],
                 "revision": str(project["revision"]),
             },
-            files=files, metadata={"project": declaration}, dependencies=dependencies,
+            files=files, metadata={
+                "project": declaration, "layout": PROJECT_LAYOUT_SCHEMA,
+                "resources": resources, "directories": directories,
+            }, dependencies=dependencies,
             excluded=excluded, created_at=self.clock(),
         )
 
@@ -135,9 +156,46 @@ class ProjectPortability:
             raise ValueError("share_project_package_required")
         metadata = package.manifest["metadata"]
         declaration = metadata.get("project")
-        if (not isinstance(declaration, dict)
-                or set(declaration) != {"title", "description", "types", "tags"}):
+        if not isinstance(declaration, dict):
             raise ValueError("share_project_declaration_invalid")
+        legacy = set(declaration) == {"title", "description", "types", "tags"}
+        if not legacy and (set(declaration) != {"schema", "title", "description", "types", "tags"}
+                           or declaration.get("schema") != PROJECT_DECLARATION_SCHEMA):
+            raise ValueError("share_project_declaration_version_unsupported")
+        declaration = {key: value for key, value in declaration.items() if key != "schema"}
+        draft_edits = metadata.get("draft_edits", [])
+        if (not isinstance(draft_edits, list) or len(draft_edits) > MAX_FILES
+                or any(not isinstance(path, str) or path not in package.files for path in draft_edits)
+                or len(set(draft_edits)) != len(draft_edits)):
+            raise ValueError("share_project_draft_edits_invalid")
+        if legacy and set(metadata) - {"project", "draft_edits"}:
+            raise ValueError("share_project_legacy_metadata_unsupported")
+        resource_metadata: dict[str, ResourceMetadata] = {}
+        directories: list[str] = []
+        if not legacy:
+            if (set(metadata) - {"draft_edits"} != {"project", "layout", "resources", "directories"}
+                    or metadata["layout"] != PROJECT_LAYOUT_SCHEMA
+                    or not isinstance(metadata["resources"], dict)
+                    or not isinstance(metadata["directories"], list)
+                    or any(not isinstance(path, str) for path in metadata["directories"])
+                    or len(metadata["directories"]) > MAX_FILES * 2):
+                raise ValueError("share_project_layout_invalid")
+            directories = sorted(set(metadata["directories"]), key=lambda path: (path.count("/"), path))
+            if len(directories) != len(metadata["directories"]):
+                raise ValueError("share_project_directories_invalid")
+            for path in directories:
+                package_path(path)
+                resource_path(path)
+                if path in package.files:
+                    raise ValueError("share_project_file_directory_collision")
+            if set(metadata["resources"]) != set(package.files) | set(directories):
+                raise ValueError("share_project_resource_metadata_incomplete")
+            resource_metadata = {
+                path: ResourceMetadata.model_validate(value)
+                for path, value in metadata["resources"].items()
+            }
+            if any(value.deleted for value in resource_metadata.values()):
+                raise ValueError("share_project_deleted_metadata_invalid")
         from ..domain.entities import Project
         candidate = Project(
             slug=self._target(package.manifest["source"]["ref"], target_slug),
@@ -162,11 +220,12 @@ class ProjectPortability:
             conflicts.append("required_project_type_unresolved")
         files = []
         for path in package.files:
-            if path.split("/", 1)[0] not in _COLLECTIONS:
+            if legacy and path.split("/", 1)[0] not in _LEGACY_COLLECTIONS:
                 raise ValueError("share_project_file_outside_materials")
             destination = ("resources/shared-documents/" + path.removeprefix("documents/")
-                           if path.startswith("documents/") else path)
-            if not destination.startswith("resources/"):
+                           if legacy and path.startswith("documents/") else path)
+            resource_path(destination)
+            if legacy and not destination.startswith("resources/"):
                 try:
                     package.files[path].decode("utf-8")
                 except UnicodeDecodeError as error:
@@ -176,18 +235,50 @@ class ProjectPortability:
                 "sha256": next(row["sha256"] for row in package.manifest["files"] if row["path"] == path),
                 "action": "create_as_untrusted_material" if destination != path else "create",
             })
-        if len({row["path"].casefold() for row in files}) != len(files):
+        destinations = [row["path"] for row in files] + directories
+        if len({path.casefold() for path in destinations}) != len(destinations):
             conflicts.append("import_destination_collision")
+        file_paths = {row["path"].casefold() for row in files}
+        if any("/".join(path.split("/")[:i]).casefold() in file_paths
+               for path in destinations for i in range(1, len(path.split("/")))):
+            conflicts.append("import_file_ancestor_collision")
+        imported_metadata = {}
+        for entry in [*files, *({"path": path, "source_path": path} for path in directories)]:
+            source_path = entry["source_path"]
+            original = resource_metadata.get(source_path, ResourceMetadata(
+                doc_type=source_path.split("/")[1] if legacy and source_path.startswith("documents/")
+                and source_path.split("/")[1] in LEGACY_GENRES else None))
+            upstream = original.provenance.model_dump(mode="json", exclude={"lineage"})
+            upstream["source_curation"] = original.curation.model_dump(mode="json") if original.curation else upstream["source_curation"]
+            lineage = [ResourceOrigin.model_validate(upstream), *original.provenance.lineage]
+            if len(lineage) > 16:
+                raise ValueError("share_project_provenance_lineage_exceeds_budget")
+            provenance = ResourceProvenance(
+                kind="imported", source_refs=[
+                    package.manifest["source"]["ref"],
+                    f"package://{package.digest}/{source_path}",
+                ], source_version=package.manifest["source"].get("revision"),
+                source_etag=next((row["sha256"] for row in package.manifest["files"]
+                                  if row["path"] == source_path), None),
+                package_digest=package.digest, lineage=lineage, draft_edited=source_path in draft_edits,
+            )
+            imported_metadata[entry["path"]] = {
+                "doc_type": original.doc_type, "tags": original.tags,
+                "provenance": provenance.model_dump(mode="json"),
+            }
         return {
             "kind": "project", "source_ref": package.manifest["source"]["ref"],
             "target_slug": candidate.slug, "files": files, "dependencies": dependencies,
             "conflicts": conflicts, "can_commit": not conflicts,
             "declaration": declaration,
+            "owner_schema": "legacy" if legacy else PROJECT_DECLARATION_SCHEMA,
+            "directories": directories, "resource_metadata": imported_metadata,
         }
 
     def commit(self, package: ResourcePackage, plan: Mapping[str, Any]) -> dict:
         fresh = self.preview(package, target_slug=str(plan["target_slug"]))
-        if not fresh["can_commit"] or fresh["files"] != plan["files"]:
+        reviewed = {key: value for key, value in plan.items() if not key.startswith("_")}
+        if not fresh["can_commit"] or fresh != reviewed:
             raise RuntimeError("share_import_target_conflict")
         target = fresh["target_slug"]
         self.projects.upsert_project(slug=target, **fresh["declaration"])
@@ -196,20 +287,25 @@ class ProjectPortability:
         try:
             created = self.projects.get_project(target)
             self.projects.pause_project(slug=target, expected_revision=created["revision"])
+            for path in fresh["directories"]:
+                current_path = path
+                self.projects.mkdir_resource(f"project://{target}", path=path)
+                self.projects.update_resource_metadata(
+                    f"project://{target}", ref=path, expected_revision=0,
+                    **fresh["resource_metadata"][path])
+                current_path = None
             for entry in fresh["files"]:
                 current_path = entry["path"]
                 data = package.files[entry["source_path"]]
                 import base64
-                if entry["path"].startswith("resources/"):
-                    self.projects.upload_resource(
-                        f"project://{target}", ref=entry["path"],
-                        content=base64.b64encode(data).decode("ascii"),
-                    )
-                else:
-                    self.projects.write_resource(
-                        f"project://{target}", ref=entry["path"], body=data.decode("utf-8"),
-                    )
+                self.projects.upload_resource(
+                    f"project://{target}", ref=entry["path"],
+                    content=base64.b64encode(data).decode("ascii"),
+                )
                 written.append(entry["path"])
+                self.projects.update_resource_metadata(
+                    f"project://{target}", ref=entry["path"], expected_revision=0,
+                    **fresh["resource_metadata"][entry["path"]])
                 current_path = None
             project = self.projects.get_project(target)
             self.projects.resume_project(slug=target, expected_revision=project["revision"])

@@ -44,6 +44,40 @@ class ReadyTasks(Tool):
                                                   ready=True)
 
 
+class SetContextBindings(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="set-context-bindings", description="Pin selected Project, Task result and Team method references at the Task's revision; release a held Task before rebasing.")
+
+    @committed_owner_result
+    async def invoke(self, task_id: str, bindings: list[dict], expected_revision: str,
+                     project: str | None = None) -> dict:
+        return services(self).work_api.set_context_bindings(
+            task_id, bindings, expected_revision=expected_revision, project=project,
+        )
+
+
+class ReadInputs(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="read-inputs", description="Read only the Task's selected inputs with exact source versions and a UTF-8 byte budget; report unavailable or omitted sources.", read_only=True)
+
+    async def invoke(self, task_id: str, project: str | None = None,
+                     byte_budget: int = 262_144) -> dict:
+        return services(self).work_api.read_inputs(
+            task_id, project=project, byte_budget=byte_budget,
+        )
+
+class PrepareTask(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="prepare-task", description="Prepare a recorded Task for Agent execution with explicit acceptance and a resumable execution contract at its revision.")
+
+    @committed_owner_result
+    async def invoke(self, task_id: str, acceptance: list[str], expected_revision: str,
+                     brief: str = "") -> dict:
+        return services(self).work_api.prepare_task(
+            task_id, acceptance, expected_revision=expected_revision, brief=brief,
+        )
+
+
 class TaskGraph(Tool):
     def __init__(self) -> None:
         super().__init__(name="task-graph", description="Read the Task DAG, optionally of one Project, or one Root Task's complete dependency closure.", read_only=True)
@@ -71,6 +105,7 @@ class CreateTask(Tool):
         unattended: bool | None = None,
         machine: str | None = None,
         agent: str | None = None,
+        affair_root_id: str | None = None,
     ) -> dict:
         return services(self).work_api.create_task(
             title, project=project, description=description, dependencies=dependencies,
@@ -78,6 +113,7 @@ class CreateTask(Tool):
             execution_mode=execution_mode, acceptance=acceptance,
             required_capabilities=required_capabilities, brief=brief, spec=spec,
             idempotency_key=idempotency_key, unattended=unattended, machine=machine, agent=agent,
+            affair_root_id=affair_root_id,
         )
 
 
@@ -116,8 +152,12 @@ class AddDependency(Tool):
         super().__init__(name="add-dependency", description="Make one Task wait for another Task; cycles are rejected.")
 
     @committed_owner_result
-    async def invoke(self, task_id: str, depends_on: str, project: str | None = None) -> dict:
-        return services(self).work_api.add_dependency(task_id, depends_on, project=project)
+    async def invoke(self, task_id: str, depends_on: str, project: str | None = None,
+                     dependency_scope: str | None = None, expected_revision: str | None = None) -> dict:
+        return services(self).work_api.add_dependency(
+            task_id, depends_on, project=project, dependency_scope=dependency_scope,
+            expected_revision=expected_revision,
+        )
 
 
 class RemoveDependency(Tool):
@@ -125,8 +165,11 @@ class RemoveDependency(Tool):
         super().__init__(name="remove-dependency", description="Remove one Task dependency edge.")
 
     @committed_owner_result
-    async def invoke(self, task_id: str, depends_on: str, project: str | None = None) -> dict:
-        return services(self).work_api.remove_dependency(task_id, depends_on, project=project)
+    async def invoke(self, task_id: str, depends_on: str, project: str | None = None,
+                     expected_revision: str | None = None) -> dict:
+        return services(self).work_api.remove_dependency(
+            task_id, depends_on, project=project, expected_revision=expected_revision,
+        )
 
 
 class ArchiveTask(Tool):
@@ -178,10 +221,12 @@ class ControlTask(Tool):
         )
 
     async def invoke(self, task_id: str, action: str, project: str | None = None,
-                     note: str = "", expected_control_revision: int | None = None) -> dict:
+                     note: str = "", expected_control_revision: int | None = None,
+                     scope: str = "task", expected_revision: str | None = None) -> dict:
         return services(self).work_lease_api.control_task(
             task_id, action, project=project, note=note,
             expected_control_revision=expected_control_revision,
+            scope=scope, expected_revision=expected_revision,
         )
 
 
@@ -234,8 +279,9 @@ class WorkRole(Role):
                 "belong to a Project; its id alone addresses it, and project=none selects Tasks "
                 "without a Project. Ready is derived from "
                 "completed dependencies; do not create parallel lifecycle or dependency state. "
-                "A complete affair is one Root Task plus its transitive dependency closure; derive "
-                "that Root as the unique final sink and never persist separate membership. "
+                "A complete affair has one stable Root Task and explicit execution members. "
+                "Prerequisites never change that identity. Use affair prerequisites between whole "
+                "affairs, and task prerequisites for individual steps. "
                 "Enter `planning` to preview and commit a small Task DAG. An Agent executing a Task enters "
                 "task-execution or root-task-execution from Work's server-selected execution "
                 "descriptor; do not guess Root identity or bypass their Publications."
@@ -245,6 +291,7 @@ class WorkRole(Role):
             skills=action_skills(),
             tools=[
                 ListTasks(), GetTask(), ReadyTasks(), TaskGraph(), CreateTask(), UpdateTask(),
+                SetContextBindings(), ReadInputs(), PrepareTask(),
                 MoveTask(), AddDependency(), RemoveDependency(), ArchiveTask(), AddComment(),
                 ListComments(), TaskLease(), ControlTask(),
                 AnswerTaskQuestion(), DispatchStatus(), SetDispatchPause(),
@@ -254,6 +301,9 @@ class WorkRole(Role):
 # Which business objects each call touches, for the usage ledger (Contexture ADR 026).
 _TASK = Subjects.template("work://task/{task_id}")
 GetTask.subjects = _TASK
+SetContextBindings.subjects = _TASK
+ReadInputs.subjects = _TASK
+PrepareTask.subjects = _TASK
 UpdateTask.subjects = _TASK
 MoveTask.subjects = _TASK
 ArchiveTask.subjects = _TASK

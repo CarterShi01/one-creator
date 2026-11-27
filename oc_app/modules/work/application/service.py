@@ -39,6 +39,8 @@ from ..domain import (
     ready_ids,
     shared_root_problem,
     task_family,
+    effective_dependencies, membership_problem, dependency_edges,
+    WorkConflictError, WorkBoundaryMigrationRequired,
 )
 from ..policies.task_lease import agent_value, machine_value
 from ..policies import (
@@ -47,6 +49,7 @@ from ..policies import (
 from .ports import WorkStore
 from .task_context import TaskContextApplication
 from .change_projection import task_projection
+from .inputs import DEFAULT_INPUT_BYTES, WorkInputs
 
 #: The ``project`` value that selects Tasks without a Project.
 NO_PROJECT = "none"
@@ -72,6 +75,9 @@ class WorkApplication:
     team: Any | None = None
     project_slugs: Callable[[], tuple[str, ...]] | None = None
     planning_context_reader: Any | None = None
+    input_reader: Callable[[dict, int], dict] | None = None
+    input_candidates_reader: Callable[[dict, str, int], dict] | None = None
+    task_is_held: Callable[[str], bool] | None = None
     clock: Callable[[], str] | None = None
     #: ``(project, action)``; ``project`` is ``None`` for tenant-scoped Tasks.
     access_authorize: Callable[[str | None, str], None] | None = None
@@ -123,7 +129,8 @@ class WorkApplication:
     def _startable(task: dict) -> bool:
         """Every dependency is done and, for an automatic Task, it can be handed out."""
         execution = task.get("execution") or {}
-        return task.get("status") == "ready" and (
+        return (task.get("status") == "ready"
+                and not task.get("plan_pending") and not task.get("affair_control")) and (
             execution.get("mode") != "automatic"
             or (
                 execution.get("materials_committed") is True
@@ -173,8 +180,190 @@ class WorkApplication:
         """Return the canonical Agent execution and publication refs for one Task."""
 
         task = self.get_task(task_id, project=project)
+        if task.get("plan_pending") or task.get("affair_control"):
+            raise ValueError("the affair is paused or its plan is not fully prepared")
+        context = self.context_view(task_id)
+        if not any(row["name"] == "brief.md" and row["present"] for row in context["documents"]):
+            raise ValueError("task_contract_required: prepare the outcome and acceptance before Agent execution")
         self._revalidate_allocation_versions(task.get("project"), task.get("allocation"))
+        if task.get("context_bindings"):
+            inputs = self.read_inputs(task_id)
+            if not inputs["complete"]:
+                raise ValueError("required_inputs_unavailable: review the Task's selected sources")
         return task_execution_descriptor(task)
+
+    def set_affair_control(self, task_id: str, action: str, *,
+                           expected_revision: str | None = None) -> dict:
+        selected = self._require_task(task_id, action="update")
+        if str(selected.get("affair_root_id")) != str(selected["id"]):
+            raise ValueError("affair control must name its Root")
+        if action not in {"pause", "resume", "stop"}:
+            raise ValueError("affair action must be pause, resume or stop")
+        if selected["status"] in {"done", "archived"}:
+            raise ValueError("a completed affair cannot be paused or stopped")
+        result = self.store.update_task(
+            str(selected["id"]), title=None, description=None,
+            metadata={"oc_affair_control": "" if action == "resume" else action},
+            expected_revision=expected_revision or str(selected["revision"]),
+        )
+        self._committed_task(result["task"], result)
+        return result
+
+    def set_context_bindings(self, task_id: str, bindings: list[dict], *,
+                             expected_revision: str, project: str | None = None) -> dict:
+        selected = self._require_task(task_id, project=project, action="update")
+        if selected["status"] in {"running", "archived"} or (
+                self.task_is_held is not None and self.task_is_held(str(selected["id"]))):
+            raise ValueError("release or finish the held Task before changing its inputs")
+        if str(selected["revision"]) != str(expected_revision):
+            raise WorkConflictError("Task revision conflict")
+        pinned = WorkInputs(self.input_reader).pin(bindings)
+        for binding in pinned:
+            method_version = (binding.get("version") or {}).get("graph_version")
+            if not isinstance(method_version, dict):
+                continue
+            for assignment in (selected.get("allocation") or {}).get("assignments") or ():
+                assigned_version = assignment.get("graph_version")
+                if not isinstance(assigned_version, dict):
+                    continue
+                nodes = {assigned_version.get("node_id"), *(assigned_version.get("skill_node_ids") or ())}
+                if method_version.get("node_id") not in nodes:
+                    continue
+                left, right = assigned_version.get("profile_digest"), method_version.get("profile_digest")
+                conflicts = (method_version.get("node_id") == assigned_version.get("node_id")
+                             and left and right and left != right)
+                if (method_version.get("node_id") != assigned_version.get("node_id")
+                        and method_version.get("generation_uuid") != assigned_version.get("generation_uuid")):
+                    name = str(assignment.get("profile_ref") or "").removeprefix("team/")
+                    current = self._resolve_plan_profile(selected.get("project"), name).get("graph_version")
+                    conflicts = (current is None or not same_profile_version(assigned_version, current)
+                                 or current.get("generation_uuid") != method_version.get("generation_uuid"))
+                if conflicts:
+                    raise ValueError("the selected method conflicts with this Task's pinned allocation; review an upgrade first")
+        result = self.store.update_task(
+            str(selected["id"]), title=None, description=None,
+            metadata={"oc_context_bindings_json": json.dumps(pinned, ensure_ascii=False, sort_keys=True)},
+            expected_revision=expected_revision,
+        )
+        self._committed_task(result["task"], result)
+        return result
+
+    def _require_editable_dependencies(self, task: dict) -> None:
+        root = self.store.get_task(str(task.get("affair_root_id") or task["id"]))
+        if task.get("plan_pending") or (root or {}).get("plan_pending"):
+            raise ValueError("finish the exact pending plan before editing prerequisites")
+        if task["status"] in {"running", "done", "archived"} or (
+                self.task_is_held is not None and self.task_is_held(str(task["id"]))):
+            raise ValueError("release the unfinished Task before editing prerequisites")
+
+    def read_inputs(self, task_id: str, *, project: str | None = None,
+                    byte_budget: int = DEFAULT_INPUT_BYTES) -> dict:
+        selected = self._require_task(task_id, project=project)
+        return WorkInputs(self.input_reader).read(
+            task_ref(selected["id"]), selected.get("context_bindings") or [],
+            byte_budget=byte_budget,
+        )
+
+    def input_candidates(self, task_id: str, *, query: str = "", limit: int = 32) -> dict:
+        selected = self.get_task(task_id)
+        if not isinstance(query, str) or len(query) > 200 or type(limit) is not int or not 1 <= limit <= 32:
+            raise ValueError("input candidate query must be bounded")
+        if self.input_candidates_reader is None:
+            raise RuntimeError("Work input discovery is unavailable")
+        return self.input_candidates_reader(selected, query, limit)
+
+    def role_impacts(self, *, role_keys: tuple[str, ...], profile_keys: tuple[str, ...],
+                     limit: int = 128) -> dict:
+        if type(limit) is not int or not 1 <= limit <= 128 or len(role_keys) > 128:
+            raise ValueError("role impact lookup must be bounded")
+        role_nodes: dict[str, set[str]] = {}
+        omissions = []
+        if self.team is None:
+            raise RuntimeError("Team owner is unavailable for Work impact lookup")
+        for key in role_keys:
+            try:
+                role = self.team.get_role(key)
+            except KeyError:
+                continue
+            version = role.get("graph_version")
+            if not isinstance(version, dict):
+                omissions = [{"owner": "work", "reason": "method_identity_unavailable"}]
+                continue
+            role_nodes[key] = {str(version["node_id"]), *(str(node) for node in version.get("skill_node_ids") or ())}
+        allocations, methods = [], []
+        allocation_seen, method_seen = set(), set()
+        truncated = False
+        for task in self.store.list_tasks():
+            try:
+                self._association(task.get("project"), "read")
+            except PermissionError:
+                if not any(row["reason"] == "permission_limited" for row in omissions):
+                    omissions.append({"owner": "work", "reason": "permission_limited"})
+                continue
+            for assignment in (task.get("allocation") or {}).get("assignments") or ():
+                key = str(assignment.get("profile_ref") or "").removeprefix("team/")
+                identity = (str(task["id"]), key)
+                if key in profile_keys and identity not in allocation_seen:
+                    allocation_seen.add(identity)
+                    if len(allocations) >= limit:
+                        truncated = True
+                    else:
+                        allocations.append({"ref": task_ref(task["id"]), "role": key,
+                                            "version": {"revision": str(task["revision"])}})
+            for binding in task.get("context_bindings") or ():
+                version = (binding.get("version") or {}).get("graph_version") or {}
+                for key, nodes in role_nodes.items():
+                    identity = (str(task["id"]), key)
+                    if version.get("node_id") in nodes and identity not in method_seen:
+                        method_seen.add(identity)
+                        if len(methods) >= limit:
+                            truncated = True
+                        else:
+                            methods.append({"ref": task_ref(task["id"]), "role": key,
+                                            "version": {"revision": str(task["revision"])}})
+        return {"complete": not omissions and not truncated, "truncated": truncated,
+                "allocations": allocations, "method_inputs": methods, "omissions": omissions}
+
+    def prepare_task(self, task_id: str, acceptance: list[str], *,
+                     expected_revision: str, brief: str = "") -> dict:
+        selected = self._require_task(task_id, action="update")
+        task_id = str(selected["id"])
+        if selected["status"] in {"running", "done", "archived"} or (
+                self.task_is_held is not None and self.task_is_held(str(selected["id"]))):
+            raise ValueError("release the unfinished Task before preparing its contract")
+        problems: list[dict] = []
+        criteria = self._plan_string_list(acceptance, "acceptance", problems, required=True)
+        if not isinstance(brief, str) or len(brief.encode("utf-8")) > 65_536:
+            raise ValueError("brief must be text within 65536 UTF-8 bytes")
+        if problems:
+            raise ValueError("; ".join(row["message"] for row in problems))
+        contract = {
+            "title": selected["title"], "outcome": selected["description"] or selected["title"],
+            "acceptance": criteria, "required_capabilities": [],
+            "depends_on": selected.get("dependencies") or [], "brief": brief,
+        }
+        pending = "prepare:" + hashlib.sha256(json.dumps(contract, sort_keys=True).encode()).hexdigest()
+        if selected.get("plan_pending") not in {None, pending}:
+            raise ValueError("finish the existing pending plan before changing its contract")
+        self._task_context.ensure_storage()
+        if selected.get("plan_pending") != pending:
+            result = self.store.update_task(
+                task_id, title=None, description=None, metadata={"oc_plan_pending": pending},
+                expected_revision=expected_revision,
+            )
+            selected = result["task"]
+            self._committed_task(selected, result)
+        self._task_context.write_managed(task_id, "brief.md", self._plan_brief(contract))
+        if str(selected.get("affair_root_id")) == str(selected["id"]):
+            spec = self._plan_spec(
+                None, title=selected["title"], objective=contract["outcome"],
+                success_criteria=criteria, problems=[],
+            )
+            self._task_context.write_managed(
+                task_id, "spec.md", self._render_spec(selected.get("project"), selected["title"], spec),
+            )
+        task = self._publish_materials(self._require_task(task_id), clear_pending=True)
+        return {"ok": True, "task": task}
 
     def task_graph(self, *, project: str | None = None, task_id: str | None = None,
                    limit: int = 1000) -> dict:
@@ -210,7 +399,9 @@ class WorkApplication:
                 continue
             if selected_level == "root" and (task.get("dag") or {}).get("role") != "root":
                 continue
-            if task.get("status") != selected_status:
+            board_state = ((task.get("affair_summary") or {}).get("state")
+                           if selected_level == "root" else task.get("status"))
+            if board_state != selected_status:
                 continue
             if needle and needle not in self._search_text(task):
                 continue
@@ -257,6 +448,24 @@ class WorkApplication:
         graph["selected_id"] = selected_id
         graph["truncated"] = False
         graph["schema_version"] = "oc.task-dag/2"
+        member_ids = {str(task["id"]) for task in family}
+        boundary_ids = sorted({
+            identity for task in family
+            for identity in task.get("effective_dependencies", task.get("dependencies")) or ()
+            if identity not in member_ids
+        })
+        boundaries = []
+        for identity in boundary_ids:
+            try:
+                parent = self._require_task(identity)
+            except (KeyError, PermissionError):
+                boundaries.append({"ref": task_ref(identity), "available": False})
+            else:
+                boundaries.append({
+                    "ref": task_ref(identity), "id": identity, "title": parent["title"],
+                    "status": parent["status"], "available": True,
+                })
+        graph["external_prerequisites"] = boundaries
         return graph
 
     @staticmethod
@@ -339,6 +548,11 @@ class WorkApplication:
                     str(task["id"]), byte_budget=context_byte_budget,
                 ),
             }
+            root_id, members = task_family(self._annotated(), str(task["id"]))
+            result["target_task"]["affair_ref"] = task_ref(root_id)
+            result["target_task"]["member_revisions"] = {
+                str(member["id"]): str(member["revision"]) for member in members
+            }
         if self.planning_context_reader is not None and slug is not None:
             result["context_closure"] = self.planning_context_reader(
                 slug, context_byte_budget,
@@ -349,10 +563,33 @@ class WorkApplication:
         self, tasks: list[dict], *, root_key: str, project: str | None = None,
         advisors: list[str] | None = None, spec: dict | None = None,
         inspection: dict | None = None,
+        target_task_id: str | None = None, expected_revision: str | None = None,
+        prerequisites: list[str] | None = None,
+        member_revisions: dict[str, str] | None = None,
     ) -> dict:
         """Validate a complete affair whose final acceptance Task is ``root_key``."""
         slug = self._association(project, "read")
         problems: list[dict] = []
+        if target_task_id is not None:
+            target = self.get_task(target_task_id, project=self._scope_value(slug))
+            if target["dag"]["role"] != "root":
+                problems.append({"path": "target_task_id", "message": "split the affair Root, not a member"})
+            if not expected_revision:
+                problems.append({"path": "expected_revision", "message": "the existing Root revision is required"})
+            _, members = task_family(self._annotated(), str(target["id"]))
+            if member_revisions is None and (
+                    len(members) == 1 or target.get("plan_pending") or target.get("plan_receipt_ref")):
+                member_revisions = {str(target["id"]): str(expected_revision or "")}
+            if (not isinstance(member_revisions, dict)
+                    or any(not isinstance(key, str) or not key.isdigit()
+                           or not isinstance(value, str) or not value.isdigit()
+                           for key, value in member_revisions.items())):
+                problems.append({"path": "member_revisions", "message": "supply the reviewed affair member revisions from planning context"})
+        prerequisite_ids = self._plan_string_list(prerequisites or [], "prerequisites", problems)
+        for identity in prerequisite_ids:
+            prerequisite = self.get_task(identity)
+            if prerequisite["dag"]["role"] != "root" or prerequisite["status"] == "archived":
+                problems.append({"path": "prerequisites", "message": "an affair prerequisite must be an active Root"})
         normalized: list[dict] = []
         seen: set[str] = set()
         selected_root = str(root_key or "").strip()
@@ -531,9 +768,12 @@ class WorkApplication:
         )
         valid = not problems
         canonical = {
-            "schema": "oc.task-plan/3", "project": slug,
+            "schema": "oc.task-plan/4", "project": slug,
             "root_key": selected_root, "inspection": inspection_evidence,
             "advisors": advisor_names, "spec": affair_spec, "tasks": normalized,
+            "target_task_id": target_task_id, "expected_revision": expected_revision,
+            "prerequisites": sorted(set(prerequisite_ids)),
+            "member_revisions": member_revisions,
         }
         digest = (
             hashlib.sha256(json.dumps(
@@ -542,6 +782,19 @@ class WorkApplication:
             ).encode("utf-8")).hexdigest()
             if valid else None
         )
+        if target_task_id is not None and digest is not None:
+            replay = target.get("plan_pending") == digest or (
+                not target.get("plan_pending") and target.get("plan_receipt_ref") == f"work-plan://plan:{digest}"
+            )
+            if not replay:
+                if target["status"] in {"running", "done", "archived"} or (
+                        self.task_is_held is not None and self.task_is_held(str(target["id"]))):
+                    problems.append({"path": "target_task_id", "message": "release the unfinished affair before splitting"})
+                current = {str(member["id"]): str(member["revision"]) for member in members}
+                if current != member_revisions or str(target["revision"]) != str(expected_revision):
+                    problems.append({"path": "member_revisions", "message": "affair membership or content changed after the reviewed snapshot"})
+            if problems:
+                valid, digest = False, None
         return {
             **canonical,
             "valid": valid,
@@ -737,11 +990,17 @@ class WorkApplication:
         self, tasks: list[dict], *, plan_digest: str, root_key: str,
         project: str | None = None, advisors: list[str] | None = None,
         spec: dict | None = None, inspection: dict | None = None,
+        target_task_id: str | None = None, expected_revision: str | None = None,
+        prerequisites: list[str] | None = None,
+        member_revisions: dict[str, str] | None = None,
     ) -> dict:
         if self.change_batch is None:
             return self._commit_plan(
                 tasks, plan_digest=plan_digest, root_key=root_key, project=project,
                 advisors=advisors, spec=spec, inspection=inspection,
+                target_task_id=target_task_id, expected_revision=expected_revision,
+                prerequisites=prerequisites,
+                member_revisions=member_revisions,
             )
         slug = self._association(project, "create")
         with self.change_batch(
@@ -751,6 +1010,9 @@ class WorkApplication:
             return self._commit_plan(
                 tasks, plan_digest=plan_digest, root_key=root_key, project=project,
                 advisors=advisors, spec=spec, inspection=inspection,
+                target_task_id=target_task_id, expected_revision=expected_revision,
+                prerequisites=prerequisites,
+                member_revisions=member_revisions,
             )
 
     def _commit_plan(
@@ -758,11 +1020,17 @@ class WorkApplication:
         project: str | None = None,
         advisors: list[str] | None = None, spec: dict | None = None,
         inspection: dict | None = None,
+        target_task_id: str | None = None, expected_revision: str | None = None,
+        prerequisites: list[str] | None = None,
+        member_revisions: dict[str, str] | None = None,
     ) -> dict:
         """Commit one validated preview as idempotent Tasks and dependency edges."""
         preview = self.validate_plan(
             tasks, root_key=root_key, project=project, advisors=advisors, spec=spec,
             inspection=inspection,
+            target_task_id=target_task_id, expected_revision=expected_revision,
+            prerequisites=prerequisites,
+            member_revisions=member_revisions,
         )
         if not preview["valid"]:
             details = "; ".join(
@@ -775,14 +1043,48 @@ class WorkApplication:
         self._task_context.ensure_storage()  # Fail before creating partial plan state.
 
         slug = preview["project"]
-        # The digest covers the Project, so it alone identifies the plan.
         receipt_id = f"plan:{expected}"
         receipt_ref = f"work-plan://{receipt_id}"
         by_key = {row["key"]: row for row in preview["tasks"]}
         task_ids: dict[str, str] = {}
         receipts: list[dict] = []
         order = self._plan_order(preview["tasks"])
-        for key in order:
+        root_key = preview["root_key"]
+        root_row = by_key[root_key]
+        if target_task_id is None:
+            root = self.create_task(
+                root_row["title"], project=slug, description=root_row["outcome"],
+                allocation=root_row["allocation"], execution_mode=root_row["execution_mode"],
+                acceptance=root_row["acceptance"], required_capabilities=root_row["required_capabilities"],
+                brief=root_row.get("brief"), spec=preview["spec"],
+                idempotency_key=f"task-plan:{expected}:{root_key}", plan_receipt_ref=receipt_ref,
+                _plan_pending=expected, _publish_materials=False,
+            )["task"]
+        else:
+            root = self._require_task(target_task_id, action="update")
+            if root.get("plan_pending") not in {None, expected}:
+                raise ValueError("another plan is already being prepared for this affair")
+            if not root.get("plan_pending") and root.get("plan_receipt_ref") != receipt_ref:
+                root = self.store.update_task(
+                    str(root["id"]), title=None, description=None,
+                    metadata={"oc_plan_pending": expected, "oc_plan_receipt_ref": receipt_ref},
+                    expected_revision=expected_revision,
+                )["task"]
+                self._committed_task(root, {"ok": True})
+                self._task_context.write_managed(
+                    str(root["id"]), "spec.md", self._render_spec(slug, root["title"], preview["spec"]),
+                )
+        task_ids[root_key] = str(root["id"])
+        completed_retry = not root.get("plan_pending") and root.get("plan_receipt_ref") == receipt_ref
+        if completed_retry:
+            existing = {str(row.get("idempotency_key")): row for row in self.store.list_tasks(include_archived=True)}
+            for key in order:
+                if key != root_key:
+                    prior = existing.get(f"task-plan:{expected}:{key}")
+                    if prior is None or str(prior.get("affair_root_id")) != str(root["id"]):
+                        raise RuntimeError("published plan has missing members; repair before retrying")
+                    task_ids[key] = str(prior["id"])
+        for key in (value for value in order if value != root_key and not completed_retry):
             row = by_key[key]
             created = self.create_task(
                 row["title"], project=slug, description=row["outcome"],
@@ -791,9 +1093,9 @@ class WorkApplication:
                 acceptance=row["acceptance"],
                 required_capabilities=row["required_capabilities"],
                 brief=row.get("brief"),
-                spec=preview["spec"] if key == preview["root_key"] else None,
                 idempotency_key=f"task-plan:{expected}:{key}",
                 plan_receipt_ref=receipt_ref,
+                affair_root_id=str(root["id"]), _plan_pending=expected,
                 _publish_materials=False,
             )
             task = created["task"]
@@ -810,24 +1112,36 @@ class WorkApplication:
                 "context_ref": context.get("ref"),
             })
 
-        # Task creation is one transaction per Task. Build the complete native DAG
-        # and every brief first, then publish automatic Tasks from the Root
-        # backwards. Sources become dispatchable only after the batch exists.
-        receipts_by_key = {row["key"]: row for row in receipts}
-        for key in reversed(order):
-            receipt = receipts_by_key[key]
-            task = self.get_task(receipt["task_id"])
-            if ((task.get("execution") or {}).get("mode") == "automatic"
-                    and (
-                        (task.get("execution") or {}).get("dispatchable")
-                        or (task.get("allocation") or {}).get("state")
-                        == "no_team_required"
-                    )
-                    and not (task.get("execution") or {}).get("materials_committed")):
-                task = self._publish_materials(task)
-                receipt["execution"] = task.get("execution")
+        if not completed_retry:
+            for key in order:
+                task = self._require_task(task_ids[key], action="update", _pending_plan_digest=expected)
+                edges = dependency_edges(task)
+                for parent in by_key[key]["depends_on"]:
+                    edges = [edge for edge in edges if edge["depends_on"] != task_ids[parent]]
+                    edges.append({"depends_on": task_ids[parent], "scope": "task"})
+                if key == root_key:
+                    for parent in preview["prerequisites"]:
+                        edges = [edge for edge in edges if edge["depends_on"] != parent]
+                        edges.append({"depends_on": parent, "scope": "affair"})
+                linked = self.store.replace_dependencies(
+                    task_ids[key], [edge["depends_on"] for edge in edges],
+                    dependency_edges=edges, expected_revision=task["revision"],
+                )
+                self._committed_task(linked["task"], linked)
+            # Members can be complete individually while the Root's pending gate
+            # keeps the entire plan non-runnable. Publish the Root last.
+            for key in [value for value in reversed(order) if value != root_key] + [root_key]:
+                task = self._require_task(task_ids[key], action="update", _pending_plan_digest=expected)
+                self._publish_materials(task, clear_pending=True)
+        receipts = [{
+            "key": key, "task_id": identity, "deduped": completed_retry,
+            "allocation": (task := self._require_task(identity)).get("allocation"),
+            "assignee": task.get("assignee"), "execution": task.get("execution"),
+            "dependencies": task.get("dependencies"),
+            "context_ref": task["context_ref"],
+        } for key in order for identity in (task_ids[key],)]
         return {
-            "ok": True, "schema": "oc.task-plan-commit/3",
+            "ok": True, "schema": "oc.task-plan-commit/4",
             "project": slug,
             "plan_digest": expected, "tasks": receipts,
             "root_id": task_ids[preview["root_key"]],
@@ -852,6 +1166,8 @@ class WorkApplication:
         unattended: bool | None = None,
         machine: str | None = None,
         agent: str | None = None,
+        affair_root_id: str | None = None,
+        _plan_pending: str | None = None,
         _publish_materials: bool = True,
     ) -> dict:
         slug = self._association(project, "create")
@@ -860,6 +1176,15 @@ class WorkApplication:
             raise ValueError("title is required")
         deps = list(dict.fromkeys(self._task_id(value) for value in dependencies or ()))
         self._require_dependencies(deps)
+        if affair_root_id is not None:
+            root = self._require_task(affair_root_id, action="update")
+            if root.get("plan_pending") and root["plan_pending"] != _plan_pending:
+                raise ValueError("finish the current pending plan before adding execution members")
+            if str(root.get("affair_root_id")) != str(root["id"]) or root.get("project") != slug:
+                raise ValueError("a member must belong to an affair in the same Project")
+            if root["status"] in {"running", "done", "archived"} or (
+                    self.task_is_held is not None and self.task_is_held(str(root["id"]))):
+                raise ValueError("release the affair before splitting or adding members")
         allocation_problems: list[dict] = []
         normalized_allocation = self._normalize_allocation(
             slug, allocation, legacy_assignee=assignee,
@@ -880,6 +1205,8 @@ class WorkApplication:
         metadata.update(self._unattended_metadata(
             str(execution_mode).strip().lower(), unattended, machine, agent,
         ))
+        if _plan_pending:
+            metadata["oc_plan_pending"] = _plan_pending
         context_body = None
         spec_body = None
         if acceptance is not None or required_capabilities is not None or brief is not None:
@@ -903,7 +1230,7 @@ class WorkApplication:
                 **({"brief": str(brief).strip()} if str(brief or "").strip() else {}),
             })
             self._task_context.ensure_storage()
-        if spec is not None:
+        if spec is not None or (affair_root_id is None and acceptance is not None):
             problems = []
             normalized_spec = self._plan_spec(
                 spec, title=clean_title,
@@ -918,7 +1245,7 @@ class WorkApplication:
             self._task_context.ensure_storage()
         created = self.store.create_task(
             project=slug, title=clean_title, description=str(description or ""),
-            dependencies=deps, metadata=metadata,
+            dependencies=deps, metadata=metadata, affair_root_id=affair_root_id,
         )
         try:
             return self._initialize_created_task(
@@ -987,6 +1314,8 @@ class WorkApplication:
         about the Task changes. Unchanged Profiles report ``unchanged``.
         """
         selected = self._require_task(task_id, project=project, action="update")
+        if selected.get("plan_pending"):
+            raise ValueError("finish the pending plan before changing its selected inputs")
         allocation = selected.get("allocation")
         if not isinstance(allocation, dict) or not allocation.get("assignments"):
             raise ValueError("Task has no Profile allocation to upgrade")
@@ -1019,6 +1348,8 @@ class WorkApplication:
         agent: str | None = None,
     ) -> dict:
         selected = self._require_task(task_id, project=project, action="update")
+        if selected.get("plan_pending"):
+            raise ValueError("finish the exact pending plan before revising this Task")
         slug = selected.get("project")
         if title is not None and not str(title).strip():
             raise ValueError("title must not be empty")
@@ -1193,42 +1524,71 @@ class WorkApplication:
         return {**moved, "completion": decision}
 
     def add_dependency(self, task_id: str, depends_on: str, *,
-                       project: str | None = None) -> dict:
+                       project: str | None = None, dependency_scope: str | None = None,
+                       expected_revision: str | None = None) -> dict:
         """Make one Task wait for another visible Task, whatever their Projects."""
 
         child = self._require_task(task_id, project=project, action="update")
         parent = self._require_task(depends_on)
         if parent.get("status") == "archived":
             raise ValueError("an archived task cannot become a dependency")
-        dependencies = list(dict.fromkeys([
-            *child.get("dependencies", []), str(parent["id"])
-        ]))
-        current = self.store.list_tasks()
+        previous = next((edge for edge in dependency_edges(child)
+                         if edge["depends_on"] == str(parent["id"])), None)
+        if dependency_scope is None and previous is not None and previous["scope"] != "task":
+            raise ValueError("scoped_dependency_contract_required: read and explicitly preserve the prerequisite scope")
+        dependency_scope = dependency_scope or "task"
+        if dependency_scope not in {"task", "affair"}:
+            raise ValueError("dependency_scope must be task or affair")
+        self._require_editable_dependencies(child)
+        edges = [edge for edge in dependency_edges(child) if edge["depends_on"] != str(parent["id"])]
+        edges.append({"depends_on": str(parent["id"]), "scope": dependency_scope})
+        dependencies = [edge["depends_on"] for edge in edges]
+        current = self.store.list_tasks(include_archived=True)
         changed = [
-            {**task, "dependencies": dependencies}
+            {**task, "dependencies": dependencies, "dependency_edges": edges}
             if str(task.get("id")) == str(child.get("id")) else task
             for task in current
         ]
-        if problem := cycle_problem(changed) or shared_root_problem(current, changed):
+        if problem := membership_problem(changed) or cycle_problem(changed):
             raise ValueError(problem)
-        result = self.store.replace_dependencies(str(child["id"]), dependencies)
+        result = self.store.replace_dependencies(
+            str(child["id"]), dependencies, dependency_edges=edges,
+            expected_revision=expected_revision or str(child["revision"]),
+        )
         self._committed_task(result["task"], result)
         return result
 
     def remove_dependency(self, task_id: str, depends_on: str, *,
-                          project: str | None = None) -> dict:
+                          project: str | None = None,
+                          expected_revision: str | None = None) -> dict:
         child = self._require_task(task_id, project=project, action="update")
+        self._require_editable_dependencies(child)
         dependency = self._task_id(depends_on)
-        dependencies = [
-            value for value in child.get("dependencies", [])
-            if str(value) != dependency
-        ]
-        result = self.store.replace_dependencies(str(child["id"]), dependencies)
+        if expected_revision is None and any(edge["depends_on"] == dependency and edge["scope"] == "affair"
+                                              for edge in dependency_edges(child)):
+            raise ValueError("scoped_dependency_contract_required: read the affair and submit its revision")
+        edges = [edge for edge in dependency_edges(child) if edge["depends_on"] != dependency]
+        result = self.store.replace_dependencies(
+            str(child["id"]), [edge["depends_on"] for edge in edges],
+            dependency_edges=edges, expected_revision=expected_revision or str(child["revision"]),
+        )
         self._committed_task(result["task"], result)
         return result
 
     def archive_task(self, task_id: str, *, project: str | None = None) -> dict:
         selected = self._require_task(task_id, project=project, action="delete")
+        if selected.get("plan_pending"):
+            raise ValueError("finish or explicitly repair the pending plan before archiving")
+        if str(selected.get("affair_root_id")) != str(selected["id"]):
+            raise ValueError("archive the whole affair, not an execution member independently")
+        members = [task for task in self.store.list_tasks()
+                   if str(task.get("affair_root_id")) == str(selected["id"])]
+        if len(members) > 1:
+            result = self.store.archive_affair(str(selected["id"]), expected_revision=selected["revision"])
+            for member in members:
+                self._notify_closed(str(member["id"]))
+            self._committed_task(selected, result)
+            return result
         dependants = [
             task["id"] for task in self.store.list_tasks()
             if selected["id"] in task.get("dependencies", [])
@@ -1599,7 +1959,7 @@ class WorkApplication:
         return task_id
 
     def _require_task(self, task_id: str, *, project: str | None = None,
-                      action: str = "read") -> dict:
+                      action: str = "read", _pending_plan_digest: str | None = None) -> dict:
         """One stored Task, authorized at its own scope for *action*.
 
         A named scope is authorized before the Task is read, so a caller
@@ -1614,6 +1974,15 @@ class WorkApplication:
             raise KeyError(task_id)
         if not named:
             self._association(selected.get("project"), action)
+        if action != "read" and selected.get("affair_root_id") is None:
+            raise WorkBoundaryMigrationRequired()
+        if action != "read" and str(selected.get("affair_root_id")) != str(selected["id"]):
+            root = self.store.get_task(str(selected["affair_root_id"]))
+            if (action in {"update", "delete"} and root is not None and root.get("plan_pending")
+                    and root["plan_pending"] != _pending_plan_digest):
+                raise ValueError("finish the exact pending plan before mutating its execution members")
+            if root is not None and root["status"] in {"running", "done", "archived"}:
+                raise ValueError("the affair's final integration has started; do not mutate its completed members")
         return selected
 
     def _require_dependencies(self, identifiers: list[str]) -> None:
@@ -1638,14 +2007,26 @@ class WorkApplication:
         dependencies are done; the two refusals say which reason applies.
         """
 
-        tasks = {str(row["id"]): row for row in self.store.list_tasks()}
+        all_tasks = self.store.list_tasks()
+        tasks = {str(row["id"]): row for row in all_tasks}
         current = tasks.get(str(selected["id"]), selected)
+        root = tasks.get(str(current.get("affair_root_id"))) or current
+        if current.get("plan_pending") or root.get("plan_pending"):
+            raise ValueError("plan_materials_pending: retry the exact committed preview")
+        if root.get("affair_control"):
+            raise ValueError("affair is paused or stopped")
         pending = [
-            dependency for dependency in (current.get("dependencies") or ())
+            dependency for dependency in effective_dependencies(all_tasks).get(str(current["id"]), ())
             if (tasks.get(str(dependency)) or {}).get("status") != "done"
         ]
         if pending:
             raise ValueError("task dependencies are not complete: " + ", ".join(map(str, pending)))
+        if str(current["id"]) == str(current.get("affair_root_id")):
+            unfinished = [str(task["id"]) for task in all_tasks
+                          if str(task.get("affair_root_id")) == str(current["id"])
+                          and str(task["id"]) != str(current["id"]) and task["status"] != "done"]
+            if unfinished:
+                raise ValueError("affair members are not complete: " + ", ".join(unfinished))
         if current.get("status") not in {"todo", "running", "blocked"}:
             raise ValueError(
                 f"a {current.get('status')} Task cannot move to {target} directly"
@@ -1717,8 +2098,12 @@ class WorkApplication:
     def _with_ready(tasks: list[dict]) -> list[dict]:
         rows = [dict(task) for task in tasks]
         ready = ready_ids(rows)
+        roots = {str(row["id"]): row for row in rows}
         for task in rows:
-            if str(task.get("id")) in ready:
+            root = roots.get(str(task.get("affair_root_id"))) or task
+            task["plan_pending"] = task.get("plan_pending") or root.get("plan_pending")
+            task["affair_control"] = root.get("affair_control")
+            if str(task.get("id")) in ready and not task["plan_pending"] and not task["affair_control"]:
                 task["status"] = "ready"
         return rows
 
@@ -1757,7 +2142,7 @@ class WorkApplication:
         with self._board_cache_lock:
             self._board_cache = None
 
-    def _publish_materials(self, task: dict) -> dict:
+    def _publish_materials(self, task: dict, *, clear_pending: bool = False) -> dict:
         execution = task.get("execution") or {}
         metadata = self._execution_metadata(
             task.get("project"),
@@ -1767,6 +2152,8 @@ class WorkApplication:
             plan_receipt_ref=task.get("plan_receipt_ref"),
             idempotency_key=task.get("idempotency_key"),
         )
+        if clear_pending:
+            metadata["oc_plan_pending"] = ""
         published = self.store.update_task(
             str(task["id"]), title=None, description=None,
             metadata=metadata,

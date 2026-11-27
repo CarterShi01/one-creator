@@ -6,8 +6,6 @@ from datetime import datetime, timezone
 import os
 from typing import Any
 
-from storage import FileConflict
-
 
 def _modified(row: dict[str, Any]) -> str | None:
     value = row.get("mtime_ns")
@@ -18,7 +16,7 @@ def _modified(row: dict[str, Any]) -> str | None:
 
 
 class ContentSpaceFolder:
-    """List, read, walk and import-write space files; every write is recorded."""
+    """Read-only physical projection of the content root; owners perform writes."""
 
     def __init__(self, store: Any, history: Any, *, local: bool | None = None) -> None:
         if store.prefix:
@@ -77,27 +75,6 @@ class ContentSpaceFolder:
                 else:
                     result.append(child)
         return sorted(result)
-
-    def write(self, path: str, data: bytes, *, actor: str, op: str) -> dict[str, Any]:
-        """Create or replace one file (import), keeping both versions in the history."""
-        with self.store.locked():
-            try:
-                current = self.files.stat(path, hash_content=True)
-            except FileNotFoundError:
-                current = None
-            if current is not None and current["kind"] != "file":
-                raise ValueError(f"a folder already exists at {path}")
-            if current is not None and current.get("etag") == self.history.keep(data):
-                return {"path": path, "changed": False}
-            before = self.history.keep_file(self.files, path) if current is not None else None
-            try:
-                self.files.write(path, data, expected_etag=current["etag"] if current else None,
-                                 create_only=current is None)
-            except FileConflict as error:
-                raise ValueError(f"{path} changed during import") from error
-        self.history.record(actor=actor, op=op, path=path, size=len(data), before=before,
-                            after=self.history.keep(data))
-        return {"path": path, "changed": True}
 
 
 __all__ = ["ContentSpaceFolder"]

@@ -102,7 +102,9 @@ def _declarations() -> None:
         assert [skill.name for skill in built] == [
             action.name for action in AGENT if action.module == module], module
     # Module consolidation: discuss and review-portfolio replaced two Team members.
-    assert (len(ACTIONS), len(AGENT), len(DIRECT)) == (56, 33, 23)
+    assert (len(ACTIONS), len(AGENT), len(DIRECT)) == (60, 34, 26)
+    assert "task.continuing" in by_ref["work/pause"].requires
+    assert "task.paused" in by_ref["work/resume"].requires
     for ref, target in (("project/share-draft", "project"), ("team/share-draft", "member")):
         action = by_ref[ref]
         assert action.kind == "direct" and action.target == target
@@ -255,7 +257,7 @@ def _catalog() -> None:
     assert [row["ref"] for row in catalog.list_actions("agent", target="", kind="all")["actions"]] == [
         "agent/connect", "agent/overview", "agent/review-sessions"]
     assert [row["ref"] for row in catalog.list_actions("work", target="task")["actions"]] == [
-        "work/take-task", "work/split", "work/explain"]
+        "work/take-task", "work/split", "work/explain", "work/save-results"]
     assert [row["ref"] for row in catalog.list_actions("work", target="")["actions"]] == [
         "work/plan", "work/take", "work/tidy"]
     assert [row["ref"] for row in catalog.list_actions("team", target="")["actions"]] == [

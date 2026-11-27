@@ -16,6 +16,8 @@ acceptance_questions:
 
 # 运行时架构
 
+术语索引：[Project](../glossary.md#project)。
+
 术语：[Host](../glossary.md#host)、[Role](../glossary.md#role)、
 [authority](../glossary.md#authority)、[Object DB](../glossary.md#object-db)、
 [Task Context](../glossary.md#task-context)、[Task Lease](../glossary.md#task-lease)、

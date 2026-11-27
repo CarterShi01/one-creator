@@ -90,8 +90,8 @@ ACTIONS = (
             "read only."
         ),
         sentence="请用 OC 的 project/use 读入项目「{target}」，带上它开始干活。",
-        uses=("project/get-project", "project/list-projects", "project/resource/list",
-              "project/resource/read", "project/resource/search"),
+        uses=("project/get-project", "project/list-projects",
+              "project/resource/context-candidates", "project/resource/read-version"),
     ),
     Action(
         # Tasks belong to Work: the procedure hands over to work/planning by name.

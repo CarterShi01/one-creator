@@ -109,6 +109,10 @@
    "oc.rt.node.734b08c08580445cb32a"
   ],
   [
+   "project/resource/propose-knowledge",
+   "oc.rt.node.cff4a9dd441d0af27365"
+  ],
+  [
    "project/resource/decide-knowledge-promotion",
    "oc.rt.node.814ac09741557bac346d"
   ],
@@ -131,6 +135,50 @@
   [
    "project/resource/append",
    "oc.rt.node.a2ba51b9fc457e05e1ee"
+  ],
+  [
+   "project/resource/context-candidates",
+   "oc.rt.node.510f88d3b78ebee58c7b"
+  ],
+  [
+   "project/resource/read-version",
+   "oc.rt.node.c4d0e0814b6fdfb7d6b1"
+  ],
+  [
+   "project/resource/read-metadata",
+   "oc.rt.node.d7c5a17e3cae09939a93"
+  ],
+  [
+   "project/resource/update-metadata",
+   "oc.rt.node.699d042252e6af7c581b"
+  ],
+  [
+   "project/resource/mkdir",
+   "oc.rt.node.6a8749fcc9a05a2ef00e"
+  ],
+  [
+   "project/resource/move",
+   "oc.rt.node.62e3a851cb52ae1170cd"
+  ],
+  [
+   "project/resource/trash",
+   "oc.rt.node.6c3b84d98524e5c4efa2"
+  ],
+  [
+   "project/resource/recovery-status",
+   "oc.rt.node.e04c152821e790b7f026"
+  ],
+  [
+   "project/resource/repair-mutation",
+   "oc.rt.node.b212fe31901013ababcc"
+  ],
+  [
+   "project/resource/preview-layout-migration",
+   "oc.rt.node.35626655e0a8591c66a8"
+  ],
+  [
+   "project/resource/apply-layout-migration",
+   "oc.rt.node.b22e00f45dd0def74193"
   ],
   [
    "project/save",
@@ -361,6 +409,10 @@
    "oc.rt.node.2b7fa6d5411b1ec8aa68"
   ],
   [
+   "work/save-results",
+   "oc.rt.node.39bf19a4f572c81ac132"
+  ],
+  [
    "work/list-tasks",
    "oc.rt.node.2c642daac21ef259cfe0"
   ],
@@ -383,6 +435,18 @@
   [
    "work/update-task",
    "oc.rt.node.c50dce077814061f770e"
+  ],
+  [
+   "work/set-context-bindings",
+   "oc.rt.node.86a60424ec49184c6f4d"
+  ],
+  [
+   "work/read-inputs",
+   "oc.rt.node.09201f0f982aed53a811"
+  ],
+  [
+   "work/prepare-task",
+   "oc.rt.node.d8df430a4c8c0951c6d3"
   ],
   [
    "work/move-task",

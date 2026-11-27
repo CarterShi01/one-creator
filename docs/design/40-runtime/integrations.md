@@ -10,6 +10,8 @@ owns: [service-hosts, workers, external-integrations]
 
 # 服务进程与 Provider 集成
 
+术语索引：[Team](../glossary.md#team)。
+
 术语：[Host](../glossary.md#host)、[Adapter](../glossary.md#adapter)、
 [Module API](../glossary.md#module-api)、[Role](../glossary.md#role)、
 [principal](../glossary.md#principal)、[authority](../glossary.md#authority)、

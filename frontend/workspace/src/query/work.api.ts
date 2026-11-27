@@ -1,5 +1,5 @@
 import type { ProjectTask, TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationRequest,
-  TaskCommentPage } from "@oc/contract/task";
+  TaskCommentPage, TaskInputBinding, TaskInputCandidate, TaskInputsView } from "@oc/contract/task";
 import type { LeaseControlAction } from "@oc/contract/work-dispatch";
 import { apiClient } from "./api-client";
 import { operationReader } from "./views/client";
@@ -26,6 +26,27 @@ export const workApi = {
     controlLease(operationReader(), taskId, action, { note, ...(expectedControlRevision === undefined ? {} : { expectedControlRevision }) }),
   answerLease: (taskId: string, answer: string, questionId?: string) => answerLease(operationReader(), taskId, answer, questionId),
   context: (taskId: string, signal?: AbortSignal) => taskContext<TaskContextView>(operationReader(), taskId, signal),
+  inputs: (taskId: string, signal?: AbortSignal) =>
+    apiClient.get<TaskInputsView>(`/v1/work/inputs?task_id=${encodeURIComponent(taskId)}`, signal),
+  inputCandidates: (taskId: string, query: string, signal?: AbortSignal) =>
+    apiClient.get<{ documents: { candidates: TaskInputCandidate[]; truncated: boolean };
+      methods: { candidates: TaskInputCandidate[]; truncated: boolean } }>(
+      `/v1/work/input-candidates?task_id=${encodeURIComponent(taskId)}&query=${encodeURIComponent(query)}`, signal),
+  setInputs: (task: ProjectTask, bindings: readonly TaskInputBinding[]) =>
+    apiClient.request<{ ok: boolean }>("/v1/work/context-bindings", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ task_id: task.id, bindings, expected_revision: task.revision }),
+    }),
+  prepare: (task: ProjectTask, acceptance: string[], brief: string) =>
+    apiClient.request<{ ok: boolean }>("/v1/work/tasks/prepare", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ task_id: task.id, acceptance, brief, expected_revision: task.revision }),
+    }),
+  controlAffair: (task: ProjectTask, action: "pause" | "resume" | "stop") =>
+    apiClient.request<{ ok: boolean; controls: readonly { task_id: string; recorded: boolean; error?: string }[] }>("/v1/work/lease/control", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ task_id: task.id, action, scope: "affair", expected_revision: task.revision }),
+    }),
   /** 换到当前版本: move one Task to its members' current versions (dispatch said upgrade_required). */
   upgradeProfiles: (taskId: string, expectedRevision: string) => apiClient.request<{ ok: boolean; profiles?: { status: string }[] }>("/v1/work/tasks/upgrade-profiles", {
     method: "POST", headers: { "content-type": "application/json" },

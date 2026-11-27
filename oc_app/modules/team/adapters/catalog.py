@@ -14,6 +14,12 @@ class ContextureProfileCatalog:
         self._profile_body, self._skill_body = profile_body, skill_body
 
     def profiles(self) -> tuple[ProfileDescriptor, ...]: return self._profiles()
+    def business_roles(self) -> tuple[ProfileDescriptor, ...]: return self.profiles()
+    def methods(self) -> tuple:
+        raise RuntimeError("accepted_team_methods_unavailable")
+    def read_method(self, ref: str, *, graph_version: dict | None = None,
+                    byte_budget: int = 262144) -> dict:
+        raise RuntimeError("accepted_team_methods_unavailable")
     def hands(self) -> tuple[HandDescriptor, ...]: return self._hands()
     def profile_descriptors(self) -> tuple[ProfileDescriptor, ...]: return self.profiles()
     def hand_descriptors(self) -> tuple[HandDescriptor, ...]: return self.hands()

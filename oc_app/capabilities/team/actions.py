@@ -6,7 +6,7 @@ ACTIONS = (
         module="team", name="consult", title="问问谁合适",
         icon="message-circle-question-mark", prominent=True,
         group="use", order=10,
-        hint="让 Agent 帮你看一件事适合交给哪个团队成员、还缺什么。只读。",
+        hint="让 Agent 查找适用的职责与做法；不要求创建任务或分配执行者。只读。",
         description=(
             "Say which Team member suits a piece of work and what the Team lacks for it; read only."
         ),
@@ -30,7 +30,7 @@ ACTIONS = (
         module="team", name="capture", title="沉淀能力",
         icon="lightbulb", prominent=True,
         group="new", order=20,
-        hint="让 Agent 把这次对话里证明好用的方法写成团队能力的草案。你在团队页采纳后才生效。",
+        hint="让 Agent 把证明好用的方法写成职责 / 做法草案，不必先选执行 Agent。你采纳后才生效。",
         description=(
             "Turn a method that proved useful in the current conversation into a Team ability, as a "
             "draft the person decides on; then record the session."
@@ -55,25 +55,26 @@ ACTIONS = (
         module="team", name="hire", title="招新成员",
         icon="user-plus", prominent=True,
         group="new", order=10,
-        hint="让 Agent 带着建议问清你要什么样的成员，再拟一份草案。它先显示为「培养中」，你采纳后转正。",
+        hint="让 Agent 查重后拟一份职责与方法草案；通用职责不要求执行 Hand。决定前显示为「培养中」。",
         description=(
-            "Propose a new Team member for a need the person describes, as an add_profile draft the "
-            "person decides on."
+            "Propose a reusable business Role, optionally with Skills, using one bounded "
+            "oc.team-graph-draft/2 intent at the accepted base_revision. Do not invent a Hand; "
+            "legacy execution-specific add_profile drafts remain supported."
         ),
         sentence="请用 OC 的 team/hire 帮我给团队招一个新成员。",
         uses=("team/list-roster", "team/scope-roster", "team/get-role", "team/list-resources",
               "team/list-hands", "team/list-drafts", "team/create-draft"),
     ),
     Action(
-        module="team", name="assign", title="让它来做", target="member",
+        module="team", name="assign", title="借用它的做法", target="member",
         icon="send", prominent=True, requires=("member.accepted",),
         group="use", order=10,
-        hint="让你的 Agent 以这个成员的身份、照它的说明来做你手上的事。动手前它会先说打算怎么做。",
+        hint="把这个职责的方法交给你的 Agent 使用；复制不等于执行，不创建或分配工作。",
         description=(
-            "Do the person's piece of work as one named Team member, following that member's "
-            "instructions; changes nothing in OC by itself."
+            "Read the accepted native capability_ref and use that Role's methods with the person's "
+            "Agent; no Work allocation is required. Generic business Roles are not assignable Profiles."
         ),
-        sentence="请用 OC 的 team/assign，让团队成员「{target}」来做这件事。",
+        sentence="请用 OC 的 team/assign，读取团队职责「{target}」的当前方法并用于这件事，不要因此创建或分配任务。",
         uses=("team/get-role", "team/list-roster"),
     ),
     Action(

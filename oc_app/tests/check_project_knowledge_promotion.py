@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
 
 from oc_app.tests.content_fixture import content_fixture
@@ -34,12 +35,14 @@ class Messages:
 
 def main() -> int:
     with (tempfile.TemporaryDirectory(prefix="oc-project-knowledge-") as directory,
-          content_fixture(directory) as content):
+          content_fixture(directory) as content, ExitStack() as cleanup):
         root = Path(directory)
         db = root / "oc.db"
         from oc_app.bootstrap.storage import storage_runtime
-        storage_runtime(db).initialize()
-        project_repository = ObjectDbProjectRepository(db)
+        runtime = storage_runtime(db)
+        runtime.initialize()
+        cleanup.callback(runtime.relational.close_pooled)
+        project_repository = ObjectDbProjectRepository(factory=runtime.relational)
         projects = ProjectApplication(
             project_repository, clock=lambda: "2026-09-07T01:00:00Z",
         )
@@ -53,11 +56,12 @@ def main() -> int:
             actor=lambda: WorkActor("agent", allowed_projects=("demo",)),
             project_lookup=projects.get_project, context_storage=task_storage,
         )
-        ordinary_task = work.create_task(
-            "Investigate API options", project="demo", acceptance=["Options are compared"],
-        )["task"]
         created_task = work.create_task(
             "Discover stable API", project="demo", acceptance=["API is verified"],
+        )["task"]
+        ordinary_task = work.create_task(
+            "Investigate API options", project="demo", acceptance=["Options are compared"],
+            affair_root_id=created_task["id"],
         )["task"]
         work.add_dependency(created_task["id"], ordinary_task["id"])
         task = work.get_task(created_task["id"])
@@ -75,10 +79,15 @@ def main() -> int:
         )
         messages = Messages()
         actor = [ProjectKnowledgeActor("agent", allowed_projects=("demo",))]
+        projects.context_storage = project_context
         knowledge = ProjectKnowledgeApplication(
-            ObjectDbKnowledgePromotionRepository(db), project_repository,
+            ObjectDbKnowledgePromotionRepository(factory=runtime.relational), project_repository,
             project_context, work, actor=lambda: actor[0],
             clock=lambda: "2026-09-07T02:00:00Z", messages=messages,
+            target_metadata_reader=lambda slug, path: projects.read_resource_metadata(
+                f"project://{slug}", ref=path,
+            ),
+            record_curation=project_context.record_curation,
         )
         loose = work.create_task("Unfiled finding", acceptance=["It is written"])["task"]
         try:
@@ -116,12 +125,12 @@ def main() -> int:
         promotion = proposed["promotion"]
         assert promotion["state"] == "pending"
         assert promotion["draft_ref"].startswith(
-            task_context_ref(task["id"]) + "/promotions/"
+            "project-knowledge://"
         )
         assert proposed["message_delivery"]["ok"] is True
         repeated = knowledge.propose(
             project="demo", task_id=task["id"], genre="product",
-            path="stable-api.md", title="Stable API", body="ignored on retry",
+            path="stable-api.md", title="Stable API", body="# Stable API\n\nUse one reviewed entry point.",
             source_refs=[findings["ref"]], idempotency_key="stable-api-v1",
         )
         assert repeated["deduped"] is True
@@ -152,8 +161,11 @@ def main() -> int:
         # policy or Git target any more.
         assert approved["target_ref"] == "project://demo/context/product/stable-api.md"
         assert approved["target_location"] == "project-resource"
-        stored = content.store.read("content/projects/demo/documents/product/stable-api.md")["data"]
+        stored = content.store.read("content/projects/demo/product/stable-api.md")["data"]
         assert stored.decode() == document["content"]
+        assert projects.read_resource_metadata(
+            "project://demo", ref="product/stable-api.md",
+        )["curation_state"] == "curated"
         design = knowledge.propose(
             project="demo", task_id=task["id"], genre="design",
             path="architecture/stable-api.md", title="Stable API design",

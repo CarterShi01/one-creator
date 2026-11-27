@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import tempfile
+from contextlib import ExitStack, closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -149,9 +150,10 @@ def _publish_outcome(work, task_id, outcome: str) -> None:
 
 def check() -> None:
     with (tempfile.TemporaryDirectory(prefix="oc-work-leases-") as directory,
-          content_fixture(directory) as content):
+          content_fixture(directory) as content, ExitStack() as cleanup):
         runtime = storage_runtime(Path(directory) / "oc.db")
         runtime.initialize()
+        cleanup.callback(runtime.relational.close_pooled)
         clock, identity, attention = Clock(), Identity(), Attention()
         work = WorkApplication(
             ObjectDbWorkStore(factory=runtime.relational), actor=identity.actor,
@@ -188,7 +190,7 @@ def check() -> None:
         claimed = leases.next_task("pi-coding")["work"]
         token = claimed["lease"]["token"]
         assert claimed["task"]["id"] == first["id"] and claimed["lease"]["attempt_no"] == 1
-        assert claimed["execution"]["execution_ref"] == "work/task-execution"
+        assert claimed["execution"]["execution_ref"] == "work/root-task-execution"
         assert claimed["execution"]["subject_ref"] == f"work://task/{first['id']}"
         assert claimed["control"]["desired"] == "continue"
         assert work.get_task(first["id"])["status"] == "running"
@@ -461,7 +463,7 @@ def check() -> None:
         # A manual Task can be claimed by name and completes under the same gate.
         identity.use("alice", "oc-hand-laptop")
         leases.release_task(final["lease"]["token"], "Switching to the manual Task")
-        manual = work.create_task("Review by hand", project="demo")["task"]
+        manual = work.create_task("Review by hand", project="demo", acceptance=["Review is complete"])["task"]
         named = leases.claim_task(manual["id"], "codex")["work"]
         assert named["task"]["execution_mode"] == "manual"
         _publish_evidence(work, manual["id"])
@@ -501,7 +503,7 @@ def check() -> None:
         identity.use("alice", "oc-hand-laptop")
 
         # A Task a person finishes by hand ends the lease of whoever held it.
-        handmade = work.create_task("Finish by hand", project="demo")["task"]
+        handmade = work.create_task("Finish by hand", project="demo", acceptance=["Work is complete"])["task"]
         holding = leases.claim_task(handmade["id"], "codex")["work"]
         _publish_evidence(work, handmade["id"])
         work.move_task(handmade["id"], "done")
@@ -580,7 +582,7 @@ def check() -> None:
         clock.advance(7200)
 
         def snapshot():
-            with sqlite3.connect(Path(directory) / "oc.db") as connection:
+            with closing(sqlite3.connect(Path(directory) / "oc.db")) as connection:
                 return list(connection.iterdump())
         before, calls = snapshot(), len(attention.calls)
         leases.dispatch_status()
@@ -606,9 +608,10 @@ def check_recovery_and_boundaries() -> None:
     """Failures between the lease row and the Task row, and who may do what."""
 
     with (tempfile.TemporaryDirectory(prefix="oc-work-leases-edge-") as directory,
-          content_fixture(directory) as content):
+          content_fixture(directory) as content, ExitStack() as cleanup):
         runtime = storage_runtime(Path(directory) / "oc.db")
         runtime.initialize()
+        cleanup.callback(runtime.relational.close_pooled)
         clock, identity, attention = Clock(), Identity(), Attention()
         work = WorkApplication(
             ObjectDbWorkStore(factory=runtime.relational), actor=identity.actor,
@@ -744,7 +747,7 @@ def check_recovery_and_boundaries() -> None:
 
         # A holder who loses project access can no longer act on the lease.
         identity.use("alice", "oc-hand-laptop")
-        another = work.create_task("Access withdrawn", project="demo")["task"]
+        another = work.create_task("Access withdrawn", project="demo", acceptance=["Work is complete"])["task"]
         token = leases.claim_task(another["id"], "codex")["work"]["lease"]["token"]
         faults["revoked_access"] = True
         for call in (lambda: leases.report_progress(token, "still here"),

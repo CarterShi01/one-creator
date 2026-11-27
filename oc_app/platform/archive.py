@@ -18,17 +18,31 @@ class ArchiveLimits:
     max_total_bytes: int = 1024 * 1024 * 1024
 
 
-def write_archive(files: Iterable[tuple[str, bytes]]) -> IO[bytes]:
+def write_archive(files: Iterable[tuple[str, bytes]], *, limits: ArchiveLimits | None = None) -> IO[bytes]:
     """A rewound zip of ``(path, bytes)`` pairs, spooled to disk past 64 MiB."""
     handle = tempfile.SpooledTemporaryFile(max_size=64 * 1024 * 1024)
-    with zipfile.ZipFile(handle, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for path, data in files:
-            info = zipfile.ZipInfo(path, date_time=(2026, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = (stat.S_IFREG | 0o644) << 16
-            archive.writestr(info, data)
-    handle.seek(0)
-    return handle
+    try:
+        seen: set[str] = set()
+        total = 0
+        with zipfile.ZipFile(handle, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for path, data in files:
+                if limits is not None:
+                    safe = _safe(path)
+                    if safe is None or safe != path or path in seen:
+                        raise ValueError(f"unsafe or duplicate archive output path: {path[:200]}")
+                    seen.add(path)
+                    total += len(data)
+                    if len(seen) > limits.max_files or len(data) > limits.max_file_bytes or total > limits.max_total_bytes:
+                        raise ValueError("archive output exceeds its file or byte budget")
+                info = zipfile.ZipInfo(path, date_time=(2026, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = (stat.S_IFREG | 0o644) << 16
+                archive.writestr(info, data)
+        handle.seek(0)
+        return handle
+    except BaseException:
+        handle.close()
+        raise
 
 
 def _safe(name: str) -> str | None:

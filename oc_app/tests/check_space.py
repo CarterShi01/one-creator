@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+from datetime import datetime, timedelta, timezone
 import io
 import json
 from pathlib import Path
@@ -30,7 +31,8 @@ class Clock:
 
     def __call__(self) -> str:
         self.tick += 1
-        return f"2026-11-10T09:00:{self.tick:02d}.000Z"
+        moment = datetime(2026, 11, 10, 9, tzinfo=timezone.utc) + timedelta(seconds=self.tick)
+        return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 class FakeTeam:
@@ -47,9 +49,11 @@ class FakeTeam:
                  "before": None, "after": "sha256:" + "0" * 64, "revision": 2}][:limit]
 
     def preview(self, files) -> dict:
-        return {"changes": len(files), "refused": []}
+        return {"changes": len(files), "refused": [], "version": {"revision": "2"}}
 
-    def commit(self, files) -> dict:
+    def commit(self, files, *, expected_version=None) -> dict:
+        if expected_version != {"revision": "2"}:
+            raise ValueError("stale Team preview")
         self.committed.append(dict(files))
         return {"revision": 3}
 
@@ -63,10 +67,14 @@ class FakeWorkApi:
 class Space:
     """One isolated OC space: SQL Projects, local content, history and the Space owner."""
 
+    _instances: list["Space"] = []
+
     def __init__(self, root: Path, *, founder: bool = True) -> None:
         from oc_app.bootstrap.storage import storage_runtime
         runtime = storage_runtime(root / "oc.db")
         runtime.initialize()
+        self.runtime = runtime
+        self._instances.append(self)
         self.store = LocalContentStore(LocalContentConfig(root=root / "content-root").validate())
         self.store.initialize()
         self.store.mkdir("content/projects")
@@ -98,6 +106,11 @@ class Space:
             team=self.team, work=WorkSpacePort(FakeWorkApi()), oc_version="test",
         )
 
+    def close(self) -> None:
+        self.runtime.relational.close_pooled()
+        if self in self._instances:
+            self._instances.remove(self)
+
     def project(self, slug: str, **fields) -> None:
         self.repository.put(Project(
             slug=slug, title=fields.pop("title", slug.title()), description=f"{slug} description",
@@ -116,7 +129,8 @@ def refused(call, error: type[Exception]) -> None:
 def check_paths_and_card() -> None:
     where = parse_space_path("/projects/demo/notes/a.md/")
     assert (where.area, where.slug, where.rest, where.editable) == ("projects", "demo", "notes/a.md", True)
-    assert not parse_space_path("projects/demo/documents/adr/x.md").editable
+    assert parse_space_path("projects/demo/documents/adr/x.md").editable
+    assert parse_space_path("projects/demo/interviews/recording.bin").editable
     for bad in ("../x", "projects/demo/.oc-meta/x", "elsewhere", "projects/Bad Slug"):
         refused(lambda bad=bad: parse_space_path(bad), ValueError)
     card = parse_project_card("demo", b"---\ntitle: Demo\ntypes: goal, area\nparent: \"root\"\n---\nWhy.\n")
@@ -172,7 +186,8 @@ def check_browse_history_restore(root: Path) -> None:
     # Trash keeps the bytes so the deleted version can still be read back.
     etag = s.space.file("projects/demo/notes/a.md")["etag"]
     s.projects.trash_resource("project://demo", path="notes/a.md", expected_etag=etag)
-    trashed = s.space.history_entries("projects/demo/notes")["entries"][0]
+    trashed = next(entry for entry in s.space.history_entries("projects/demo/notes")["entries"]
+                   if entry["op"] == "trash" and entry["path"] == "projects/demo/notes/a.md")
     assert trashed["op"] == "trash" and s.space.version(trashed["id"])["text"] == "first"
     restored = s.space.restore(trashed["id"])
     assert restored["changed"] and s.space.file("projects/demo/notes/a.md")["text"] == "first"
@@ -197,16 +212,18 @@ def check_export_import(root: Path) -> None:
     source.store.mkdir("content/agents/connection-abc")
     source.store.write("content/agents/connection-abc/self.md", b"# self\n")
     archive = source.space.export(include_history=True).read()
-    names = set(zipfile.ZipFile(io.BytesIO(archive)).namelist())
+    members = zipfile.ZipFile(io.BytesIO(archive))
+    assert members.read("SPACE-FORMAT") == b"oc.space/v2\n"
+    names = {path.removeprefix("space-v2/") for path in members.namelist()}
     assert {".oc/manifest.json", "projects/root/project.md", "projects/child/project.md",
             "projects/child/notes/plan.md", "projects/child/resources/logo.bin",
             "team/team/roles/writer/skills/tone/SKILL.md", "work/7/context/notes.md",
             "work/7/task.md", "agents/connection-abc/self.md"} <= names
-    card = zipfile.ZipFile(io.BytesIO(archive)).read("work/7/task.md").decode()
+    card = members.read("space-v2/work/7/task.md").decode()
     assert card.startswith('---\nid: "7"\ntitle: "Ship"\nproject: null') and card.endswith("Ship the folder.\n")
     assert any(name.startswith(".oc/history/log/") for name in names)
-    manifest = json.loads(zipfile.ZipFile(io.BytesIO(archive)).read(".oc/manifest.json"))
-    assert manifest["format"] == "oc.space/v1" and manifest["projects"] == ["child", "root"]
+    manifest = json.loads(members.read("space-v2/.oc/manifest.json"))
+    assert manifest["format"] == "oc.space/v2" and manifest["projects"] == ["child", "root"]
 
     target = Space(root / "target")
     target.project("child", title="Existing child")
@@ -214,8 +231,8 @@ def check_export_import(root: Path) -> None:
     with zipfile.ZipFile(io.BytesIO(archive)) as zin, zipfile.ZipFile(buffer, "w") as zout:
         for name in zin.namelist():
             zout.writestr("my-space/" + name, zin.read(name))  # a person zipped the folder itself
-        zout.writestr("my-space/projects/orphan/notes/x.md", b"no card")
-        zout.writestr("my-space/projects/child/.oc-meta/trash/x", b"hidden")
+        zout.writestr("my-space/space-v2/projects/orphan/notes/x.md", b"no card")
+        zout.writestr("my-space/space-v2/projects/child/.oc-meta/trash/x", b"hidden")
     encoded = base64.b64encode(buffer.getvalue()).decode()
     preview = target.space.import_preview(encoded)
     assert preview["projects"]["create"] == ["root"]
@@ -231,7 +248,7 @@ def check_export_import(root: Path) -> None:
     assert target.repository.project("child").title == "Existing child"  # metadata not overwritten
     assert target.space.file("projects/child/notes/plan.md")["text"] == "ship it"
     imported = target.space.history_entries("projects/child")["entries"]
-    assert {e["op"] for e in imported} == {"import"}
+    assert any(e["op"] == "write" for e in imported)
     refused(lambda: target.space.import_commit(preview["import_id"]), FileNotFoundError)
     again = target.space.import_preview(encoded)
     assert again["projects"]["create"] == [] and again["projects"]["unchanged"] == 2
@@ -244,6 +261,7 @@ def check_export_import(root: Path) -> None:
 
 def check_http(root: Path) -> None:
     import asyncio
+    from concurrent.futures import ThreadPoolExecutor
 
     from contexture.core.principal import Principal
 
@@ -296,7 +314,7 @@ def check_http(root: Path) -> None:
         assert status == 200 and history["entries"][0]["op"] == "write"
         status, archive = await call("GET", "/v1/space/export?history=1")
         assert status == 200 and zipfile.ZipFile(io.BytesIO(archive)).read(
-            "projects/demo/notes/a.md") == b"hello"
+            "space-v2/projects/demo/notes/a.md") == b"hello"
         status, preview = await call("POST", "/v1/space/import/preview",
                                      {"archive_base64": base64.b64encode(archive).decode()})
         assert status == 200 and preview["projects"]["unchanged"] == 1, preview
@@ -307,15 +325,27 @@ def check_http(root: Path) -> None:
         assert (await call("GET", "/v1/space/export"))[0] == 403
         assert (await call("GET", "/v1/space/nowhere"))[0] == 404
 
-    asyncio.run(scenario())
+    async def run() -> None:
+        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=1))
+        try:
+            await scenario()
+        finally:
+            await asyncio.to_thread(s.runtime.relational.close_pooled)
+
+    s.runtime.relational.close_pooled()
+    asyncio.run(run())
 
 
 def main() -> int:
     check_paths_and_card()
     with tempfile.TemporaryDirectory(prefix="oc-space-") as directory:
-        check_browse_history_restore(Path(directory) / "browse")
-        check_export_import(Path(directory) / "transfer")
-        check_http(Path(directory) / "http")
+        try:
+            check_browse_history_restore(Path(directory) / "browse")
+            check_export_import(Path(directory) / "transfer")
+            check_http(Path(directory) / "http")
+        finally:
+            for fixture in list(Space._instances):
+                fixture.close()
     print("Space: folder browse, change history, external edits, restore, export, import and HTTP pass")
     return 0
 
