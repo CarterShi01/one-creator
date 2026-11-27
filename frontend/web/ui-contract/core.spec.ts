@@ -148,7 +148,7 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(19);
+  expect(SURFACE_MANIFEST).toHaveLength(25);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
   expect(resolveSurface("/?v=agent&agent_view=execution").surfaceId).toBe("automation.running");
   expect(resolveSurface("/").surfaceId).toBe("projects.index");
@@ -174,8 +174,14 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["agent.connect", "02-connect-machine.html"],
     ["projects.index", "04-project.html"],
     ["projects.overview", "04-project.html"],
+    ["projects.types", "04-project.html"],
     ["team.roles", "12-team.html"],
     ["team.object", "12-team.html"],
+    ["team.market", "12-team.html"],
+    ["user.inbox", "01-account.html"],
+    ["user.sent", "01-account.html"],
+    ["user.account", "01-account.html"],
+    ["user.bindings", "01-account.html"],
     ["work.board", "07-plan-and-track-work.html"],
     ["work.dag", "07-plan-and-track-work.html"],
     ["system.overview", "14-owner-administration.html"],
@@ -247,26 +253,24 @@ test("route patches apply the registered history policy", () => {
   );
 });
 
-test("browser controller preserves direct, refresh, Back and Forward restoration", async ({ page }) => {
+test("private browser light Project links preserve direct, refresh, Back and Forward restoration", async ({ page }) => {
   test.setTimeout(90_000);
   await mockProbeApi(page);
   await mockM5Api(page);
   await page.goto("/?v=projects");
-  const moduleUrl = `/@fs/${fileURLToPath(new URL("../../workspace/src/routing/index.ts", import.meta.url)).replaceAll("\\", "/")}`;
-  await page.evaluate(async (url) => {
-    const { createBrowserRouteController } = await import(url);
-    createBrowserRouteController().navigate({ obj: "project:one" });
-  }, moduleUrl);
-  await expect(page).toHaveURL(/obj=project%3Aone$/);
+  await expect(page).toHaveURL(/\/m\/library$/);
+  await page.getByRole("article").filter({ has: page.getByRole("heading", { name: "algorithm_practice", exact: true }) })
+    .getByRole("button", { name: "查看资料" }).click();
+  await expect(page).toHaveURL(/\/m\/library\?project=algorithm_practice$/);
   await page.reload();
-  await expect(page).toHaveURL(/obj=project%3Aone$/);
+  await expect(page).toHaveURL(/\/m\/library\?project=algorithm_practice$/);
   await page.evaluate(() => window.history.back());
-  await expect(page).toHaveURL(/\?v=projects$/);
+  await expect(page).toHaveURL(/\/m\/library$/);
   await page.evaluate(() => window.history.forward());
-  await expect(page).toHaveURL(/obj=project%3Aone$/);
+  await expect(page).toHaveURL(/\/m\/library\?project=algorithm_practice$/);
 });
 
-test("machine link uses one focused OC login and reveals a paste-back code", async ({ page }) => {
+for (const entry of ["/setup", "/link"]) test(`machine ${entry} uses one focused OC login and reveals a paste-back code`, async ({ page }) => {
   let authed = false;
   await page.route("**/v1/me", (route) => route.fulfill({ json: {
     login_required: true, authed, user: authed ? "founder" : null,
@@ -279,16 +283,16 @@ test("machine link uses one focused OC login and reveals a paste-back code", asy
       : base });
   });
 
-  await page.goto("/link?request=ABCD-EFGH");
+  await page.goto(`${entry}?request=ABCD-EFGH`);
   await expect(page.getByRole("heading", { name: "登录并继续" })).toBeVisible();
   await expect(page.getByText("Cockpit Next")).toHaveCount(0);
   await expect(page.getByText("我有一个邀请码")).toHaveCount(0);
   await expect(page.getByText("Google 账号或邮箱")).toBeVisible();
   await expect(page.getByRole("link", { name: "登录并继续" })).toHaveAttribute(
-    "href", "/v1/auth/start?return_to=%2Flink%3Frequest%3DABCD-EFGH",
+    "href", `/v1/auth/start?return_to=${encodeURIComponent(`${entry}?request=ABCD-EFGH`)}`,
   );
   authed = true;
-  await page.goto("/link?request=ABCD-EFGH");
+  await page.goto(`${entry}?request=ABCD-EFGH`);
   await expect(page.getByRole("heading", { name: "允许连接这台机器？" })).toBeVisible();
   await expect(page.getByText("Singapore 2")).toBeVisible();
   await expect(page.getByText("Pi", { exact: true })).toBeVisible();

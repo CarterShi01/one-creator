@@ -541,6 +541,29 @@ def _binding_result(instance_root: Path) -> dict[str, Any] | None:
     }
 
 
+def official_binding(instance_root: Path) -> dict[str, Any] | None:
+    """Verified public binding for instance-signed official API requests."""
+    binding = _load_binding(instance_root)
+    if binding is None:
+        return None
+    instance = inspect_instance(instance_root)
+    key = _key(instance_root)
+    public = key.public_key().public_bytes(
+        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    if (binding["instance_id"] != instance["instance_id"]
+            or binding["public_key_thumbprint"] != hashlib.sha256(public).hexdigest()):
+        raise PairingError("official binding does not match this Instance identity")
+    return binding
+
+
+def sign_instance_message(instance_root: Path, message: bytes) -> bytes:
+    """Sign an exact outbound message without exposing or creating a key."""
+    if official_binding(instance_root) is None:
+        raise PairingError("Instance has not been claimed")
+    return _key(instance_root).sign(message)
+
+
 def pairing_review(instance_root: Path) -> dict[str, Any]:
     """Return a restart-safe, secret-free view of the current claim step."""
     instance = inspect_instance(instance_root)

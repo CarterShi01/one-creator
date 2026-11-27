@@ -1001,6 +1001,34 @@
    "oc.rt.node.9af211329b2fc82e5efe"
   ],
   [
+   "account/sharing",
+   "oc.rt.node.bf2c1753df26c6de5e04"
+  ],
+  [
+   "account/sharing/list-drafts",
+   "oc.rt.node.bfb423fa37c759b9ba72"
+  ],
+  [
+   "account/sharing/get-draft",
+   "oc.rt.node.cef47a94827b404a14d1"
+  ],
+  [
+   "account/sharing/create-draft",
+   "oc.rt.node.b81e414204e2ec8d6a81"
+  ],
+  [
+   "account/sharing/update-draft",
+   "oc.rt.node.177b75d9909d3a7fd418"
+  ],
+  [
+   "account/sharing/read-draft-file",
+   "oc.rt.node.71f2272f37cf411b8afc"
+  ],
+  [
+   "account/sharing/edit-draft-file",
+   "oc.rt.node.0fa9967259b23519c2a8"
+  ],
+  [
    "account/get-my-account",
    "oc.rt.node.428a7114604cd142a85c"
   ],
@@ -1039,6 +1067,38 @@
   [
    "account/set-account-permissions",
    "oc.rt.node.8bc138a1a9e5732d0b90"
+  ],
+  [
+   "account/begin-change-operation",
+   "oc.rt.node.25a5c331555f77ab07c3"
+  ],
+  [
+   "account/apply-change-operation",
+   "oc.rt.node.8bfb839d2a7f026f3fdc"
+  ],
+  [
+   "account/finish-change-operation",
+   "oc.rt.node.39b45091176b44f02db2"
+  ],
+  [
+   "account/resume-change-operation",
+   "oc.rt.node.b2983716b907f25dacc7"
+  ],
+  [
+   "account/list-change-operations",
+   "oc.rt.node.faa3980aa24f66f5e23b"
+  ],
+  [
+   "account/read-change-operation",
+   "oc.rt.node.c5362869d55fc2188fa3"
+  ],
+  [
+   "account/diff-change-operation",
+   "oc.rt.node.97e1fd414e1675af725c"
+  ],
+  [
+   "account/change-operations-index",
+   "oc.rt.node.835f0a13d2086ac4d9e4"
   ]
  ],
  "publication_ids": [
@@ -1049,6 +1109,14 @@
   [
    "resource:resident://manifest",
    "oc.rt.pub.3decbe820f076080d16c"
+  ],
+  [
+   "resource:account://sharing/drafts",
+   "oc.rt.pub.5033015d37457301d98f"
+  ],
+  [
+   "resource:oc-app://change-operations",
+   "oc.rt.pub.aadcdee8437ec45a3645"
   ]
  ]
 }

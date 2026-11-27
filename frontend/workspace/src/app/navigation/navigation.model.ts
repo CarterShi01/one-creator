@@ -1,7 +1,7 @@
 import { resolveSurface, surfaceSupportsPlatform, type RouteSnapshot, type SurfacePlatform } from "@frontend/frontend-core";
 import type { NavigationIconName } from "@/ui/enterprise";
 
-export type DomainId = "agent" | "projects" | "team" | "work" | "automation" | "system";
+export type DomainId = "agent" | "projects" | "team" | "work" | "automation" | "system" | "user";
 /** The module whose waiting items and unseen changes a navigation entry shows as a dot. */
 export type AttentionModule = "project" | "work" | "team" | "automation" | "system";
 
@@ -20,11 +20,17 @@ export interface NavigationBranch extends NavigationNode {
   readonly children: readonly NavigationNode[];
 }
 
-// Agent and 工作 list only their top level: their views are tabs on the page.
+// 工作 remains one board; the dependency graph belongs to a selected task.
 export const navigationBranches: readonly NavigationBranch[] = [
   { id: "agent", label: "Agent", href: "/cockpit?v=agent", icon: "agent", children: [] },
-  { id: "projects", label: "项目", href: "/cockpit?v=projects", icon: "projects", attention: "project", children: [] },
-  { id: "team", label: "团队", href: "/cockpit?v=team", icon: "team", attention: "team", children: [] },
+  { id: "projects", label: "项目", href: "/cockpit?v=projects", icon: "projects", attention: "project", children: [
+    { id: "projects-all", label: "全部项目", href: "/cockpit?v=projects", attention: "project" },
+    { id: "projects-types", label: "类型管理", href: "/cockpit?v=projects&project_view=types" },
+  ] },
+  { id: "team", label: "团队", href: "/cockpit?v=team", icon: "team", attention: "team", children: [
+    { id: "team-mine", label: "我的团队", href: "/cockpit?v=team", attention: "team" },
+    { id: "team-market", label: "专家市场", href: "/cockpit?v=team&team_view=market" },
+  ] },
   { id: "work", label: "工作", href: "/cockpit?v=work", icon: "work", attention: "work", children: [] },
   // What happens while the person is not watching. It follows the five things
   // they own, and the product is complete without it.
@@ -34,14 +40,18 @@ export const navigationBranches: readonly NavigationBranch[] = [
     { id: "automation-running", label: "执行", href: "/cockpit?v=automation&automation_view=running" },
     { id: "automation-schedules", label: "定时", href: "/cockpit?v=automation&automation_view=schedules" },
   ] },
-  // 主机: the computer or server this OC runs on. 概览 holds its place, address and
-  // version; 运行状态 holds 健康 and 架构 as tabs. There is no 设置 layer here:
-  // the one place called 设置 is this application's own (bottom left).
-  { id: "system", label: "主机", href: "/cockpit?v=system", icon: "system", attention: "system", children: [
+  { id: "system", label: "运行中心", href: "/cockpit?v=system", icon: "system", attention: "system", children: [
     { id: "system-overview", label: "概览", href: "/cockpit?v=system" },
     { id: "system-files", label: "文件", href: "/cockpit?v=system&system=files" },
     { id: "system-members", label: "成员", href: "/cockpit?v=system&system=members" },
     { id: "system-status", label: "运行状态", href: "/cockpit?v=system&system=health" },
+  ] },
+  // Sharing has no unread contract yet; never borrow Automation's attention dot.
+  { id: "user", label: "用户中心", href: "/cockpit?v=user", icon: "account", children: [
+    { id: "user-inbox", label: "收件箱", href: "/cockpit?v=user" },
+    { id: "user-sent", label: "发件箱", href: "/cockpit?v=user&user_view=sent" },
+    { id: "user-account", label: "账号信息", href: "/cockpit?v=user&user_view=account" },
+    { id: "user-bindings", label: "账号绑定", href: "/cockpit?v=user&user_view=bindings" },
   ] },
 ] as const;
 
@@ -81,7 +91,7 @@ export function navigationBranchesFor(platform?: SurfacePlatform): readonly Navi
 
 const domainByView: Readonly<Record<string, DomainId>> = {
   agent: "agent", projects: "projects", team: "team", work: "work", automation: "automation",
-  system: "system",
+  system: "system", user: "user",
 };
 
 export function activeDomain(route: RouteSnapshot): DomainId | null {
@@ -96,6 +106,8 @@ export function navigationNodeIsCurrent(item: NavigationNode, currentSurfaceId: 
   const target = resolveSurface(item.href).surfaceId;
   if (target === currentSurfaceId) return true;
   if (item.id === "team" && currentSurfaceId === "team.object") return true;
+  if (item.id === "team-mine" && currentSurfaceId === "team.object") return true;
+  if (item.id === "projects-all" && currentSurfaceId === "projects.overview") return true;
   if (item.id === "work" && currentSurfaceId.startsWith("work.")) return true;
   if (item.id === "agent" && currentSurfaceId.startsWith("agent.")) return true;
   return item.id === "system-status" && currentSurfaceId === "system.architecture";

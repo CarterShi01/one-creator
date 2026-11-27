@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
-import { mockM6TodayApi, mockProbeApi } from "../../web/ui-contract/fixtures";
+import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM8OperationsApi, mockM9AgentApi, mockProbeApi } from "../../web/ui-contract/fixtures";
+import { mockSharingApi } from "../../web/ui-contract/sharing-fixtures";
 
 /**
  * The client's first run, against a scripted native host (`window.oc`).
@@ -67,10 +68,11 @@ async function scriptedHost(page: Page, script: HostScript = {}) {
       oc: {
         platform: "linux",
         api: {
-          request: async ({ path }: { path: string }) => path === "/v1/work/dispatch"
+          request: async ({ path, method, headers, body }: { path: string; method?: string; headers?: Record<string, string>; body?: string }) => path === "/v1/work/dispatch"
             ? { status: 200, headers: {}, body: JSON.stringify({ agents: Array.from({ length: read().agents }, (_, index) => ({ agent_key: `agent-${index}`, agent: "mcp" })) }) }
             // Everything else is what the Workspace reads; the test routes it like the server would.
-            : fetch(path).then(async (response) => ({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() })),
+            : fetch(path, { ...(method ? { method } : {}), ...(headers ? { headers } : {}), ...(body ? { body } : {}) })
+              .then(async (response) => ({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() })),
         },
         auth: {
           status: async () => authState(),
@@ -133,6 +135,68 @@ const host = (page: Page) => page.evaluate(() => (window as unknown as { ocTest:
 const phases = async (page: Page) => JSON.parse(await page.locator("#diagnostics").textContent() ?? "{}").phases as Record<string, string>;
 
 const AGENT_CONNECT = /\/cockpit\?v=agent&agent_view=connect$/;
+
+test.describe("share handoff", () => {
+  const share = `share_${"x".repeat(24)}`;
+  const shareUrl = `https://official.example.test/share/${share}`;
+  test.beforeEach(async ({ page }) => {
+    await mockProbeApi(page); await mockM5Api(page); await mockM6TodayApi(page);
+    await mockM6KnowledgeSystemApi(page); await mockM8OperationsApi(page); await mockM9AgentApi(page);
+  });
+
+  test("opens only the exact target share preview and reload restores without another download or commit", async ({ page }) => {
+    await scriptedHost(page, { ready: true, agents: 1 });
+    const sharing = await mockSharingApi(page, { shareId: share, shareUrl });
+    await page.goto(`/connect?${new URLSearchParams({ share, share_instance: sharing.instanceId })}`);
+    await expect(page.getByRole("region", { name: "导入预览", exact: true })).toBeVisible();
+    const opened = new URL(page.url());
+    expect(opened.searchParams.get("share")).toBe(share);
+    expect(opened.searchParams.get("share_instance")).toBe(sharing.instanceId);
+    expect(opened.searchParams.get("share_intent")).toBe("import");
+    await expect(page.getByRole("textbox", { name: "官方分享链接", exact: true })).toHaveValue(shareUrl);
+    expect(sharing.writes.map((write) => write.path)).toEqual(["/import/preview"]);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "导入预览", exact: true })).toBeVisible();
+    await expect.poll(() => sharing.reads.some((read) => read.startsWith("/import/preview?id="))).toBe(true);
+    expect(sharing.writes.map((write) => write.path)).toEqual(["/import/preview"]);
+    expect((await host(page)).actions).not.toContain("connect-view");
+    expect((await host(page)).signIns).toBe(0);
+  });
+
+  test("wrong instance never reads the share or starts an import", async ({ page }) => {
+    await scriptedHost(page, { ready: true });
+    const sharing = await mockSharingApi(page, { shareId: share, shareUrl });
+    await page.goto(`/connect?${new URLSearchParams({ share, share_instance: "another-owned-instance" })}`);
+    await expect(page.locator("#feedback")).toContainText("当前连接的 OC 不是官网所选目标");
+    expect(sharing.writes).toEqual([]);
+    expect(sharing.reads.some((read) => read.startsWith("/item"))).toBe(false);
+    expect((await host(page)).actions).not.toContain("connect-view");
+    await page.getByRole("button", { name: "取消分享接入", exact: true }).click();
+    await expect(page).not.toHaveURL(/share_instance=/);
+  });
+
+  test("retains intent through the host's route reset and waits for explicit connection consent", async ({ page }) => {
+    const origin = "https://target.example.test";
+    await scriptedHost(page, { agents: 1, chosen: origin });
+    const sharing = await mockSharingApi(page, { shareId: share, shareUrl });
+    sharing.instanceId = "selected-remote-instance";
+    await page.goto(`/connect?${new URLSearchParams({ share, share_instance: sharing.instanceId, endpoint: origin })}`);
+    await expect(page.locator("#join-target")).toHaveText("target.example.test");
+    expect((await host(page)).actions).not.toContain("connect-view");
+    await page.evaluate(() => {
+      history.replaceState(null, "", "/connect");
+      window.dispatchEvent(new Event("cockpit-route-change"));
+    });
+    await expect(page).toHaveURL(/share_instance=selected-remote-instance/);
+    await page.locator("#join-confirm-submit").click();
+    await expect(page.getByRole("region", { name: "导入预览", exact: true })).toBeVisible();
+    const actions = (await host(page)).actions;
+    if (!Array.isArray(actions)) throw new Error("Scripted native action history is unavailable");
+    expect(actions.filter((action: unknown) => action === "connect-view")).toHaveLength(1);
+    expect((await host(page)).signIns).toBe(1);
+    expect(sharing.writes.map((write) => write.path)).toEqual(["/import/preview"]);
+  });
+});
 
 test("first run starts with one main path, then the browser confirmations follow by themselves", async ({ page }) => {
   await scriptedHost(page);

@@ -9,10 +9,10 @@ const affected: Readonly<Record<ResourceKind, readonly string[]>> = {
   // An Agent archived a session or rewrote its self-description; an Agent or
   // hosting computer came online, went offline or changed (the dispatch roster).
   agent: ["agent", "hub", "work"],
-  work: ["work", "agent", "space", "hub", "mobile-next", "command-search"],
+  work: ["work", "agent", "space", "space-files", "hub", "mobile-next", "command-search"],
   project: ["space", "space-files", "work", "agent", "mobile-next", "command-search"],
   space: ["space", "space-files", "work", "operations", "command-search"],
-  team: ["operations", "space", "agent", "work"],
+  team: ["operations", "space", "space-files", "agent", "work"],
   account: [],
   information: ["information"],
   resident: ["resident", "automation", "agent", "space"],

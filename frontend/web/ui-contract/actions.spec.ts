@@ -36,7 +36,7 @@ test("a Project page hands its actions to the person's Agent as one copied sente
   // dangerous operations close their group.
   await expect.poll(() => ribbonRefs(page)).toEqual([
     "project/save", "project/create-sub", "project/new-page", "project/upload",
-    "project/use", "project/plan",
+    "project/use", "project/plan", "project/share-draft",
     "project/organize", "project/merge", "project/distill", "project/edit", "project/move", "project/pause", "project/trash", "project/archive",
     "project/history",
   ]);

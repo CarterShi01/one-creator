@@ -74,8 +74,8 @@ function presentForVisitor(catalog, visitor) {
   if (visitor.os === "linux") {
     hero.setAttribute("href", "#linux-headless");
     heroLabel.innerHTML = bi("Get OC", "获取 OC");
-    heroNote.innerHTML = bi("On Linux, OC installs on a server with one line. The desktop app is for Mac and Windows.",
-      "在 Linux 上，OC 用一行命令装在服务器上。桌面应用支持 Mac 和 Windows。");
+    heroNote.innerHTML = bi("For Linux, prepare your own server and public address in the deployment guide. This is not local Agent hosting. The desktop app is for Mac and Windows.",
+      "Linux 请在部署向导中准备自己的服务器与公网地址；这不是本机 Agent 托管。桌面应用支持 Mac 和 Windows。");
     return;
   }
   const artifact = recommendedArtifact(catalog, visitor);

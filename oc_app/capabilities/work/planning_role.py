@@ -5,6 +5,7 @@ from __future__ import annotations
 from contexture import Role, Skill, Tool
 
 from oc_app.capabilities.access import services
+from oc_app.capabilities.change_operation_results import committed_owner_result
 
 
 class PlanningContext(Tool):
@@ -52,6 +53,7 @@ class CommitPlan(Tool):
             description="Commit the exact validated preview as idempotent Tasks, Root spec, Context briefs, and DAG edges.",
         )
 
+    @committed_owner_result
     async def invoke(
         self, root_key: str, tasks: list[dict], plan_digest: str,
         project: str | None = None,

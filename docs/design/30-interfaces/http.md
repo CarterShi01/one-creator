@@ -4,13 +4,13 @@ title: "Human HTTP：显式业务公开面"
 status: current
 summary: "HTTP 由闭集路由与专用控制器组成，直接调用模块 API；动作目录只返回 owner-local Skill 的按钮元数据。"
 canon_ref: interfaces
-last_reconciled: "2026-11-23"
+last_reconciled: "2026-11-26"
 owns: [human-http]
 ---
 
 # Human HTTP：显式业务公开面
 
-HTTP 和 MCP 是同一 [Application](../glossary.md#application) 的平级入口。
+HTTP 和基于 [Contexture](../glossary.md#contexture) 的 MCP 是同一 [Application](../glossary.md#application) 的平级入口。
 每个写操作进入 [Module API](../glossary.md#module-api)，
 由 [owner Module](../glossary.md#owner-module) 授权并解释结果，没有任意 Tool 名称的 RPC。
 
@@ -48,7 +48,7 @@ Account、OAuth、Session、Distribution、收件箱（`/v1/messages`）、推�
 | `/v1/messages` | 个人消息及专用处置子路径 | 收件箱控制器（Automation 的 inbox） |
 | `/v1/resident/*` | GET Agent 上报的 Provider、定时定义与运行 | `resident_api`（Automation 的 reports） |
 | `/v1/receipts` | GET 业务与安全回执；没有写入路由，回执由 owner 在用例里写 | `audit_api` |
-| `/v1/usage`、`/v1/usage/views` | GET 某前缀下对象的使用（1/3/7/30 天读写次数、最后读写时间、排序用衰减分）；POST 页面上报一个人打开了哪些对象（≤ 8 个，带 `X-Contexture-Intent: background` 的不记）。写入路由在 `ROUTE_SUBJECTS` 声明碰到的对象，成功后进同一本账 | 使用账本控制器（`oc_app/platform/usage.py`，Contexture 的 `contexture.usage`） |
+| `/v1/usage`、`/v1/usage/views` | GET 某前缀下对象的使用（1/3/7/30 天读写次数、最后读写时间、排序用衰减分）；POST 页面上报一个人打开了哪些对象（≤ 8 个，带 `X-Contexture-Intent: background` 的不记）。写入路由在 `ROUTE_SUBJECTS` 声明碰到的对象，成功后进同一本账 | 使用账本控制器（`oc_app/platform/usage.py`，[Contexture](../glossary.md#contexture) 的 `contexture.usage`） |
 
 表中通配写法仅概括一组显式路径，不表示服务器接受任意后缀或操作。
 完整 method/path 以代码为准。Human [Task Context](../glossary.md#task-context)

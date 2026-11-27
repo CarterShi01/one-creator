@@ -52,4 +52,8 @@ class ProjectAPI(Protocol):
                          tag: str | None = None, limit: int = 20) -> dict: ...
 
 
-__all__ = ["ProjectAPI"]
+class ProjectTypeCatalogAPI(Protocol):
+    def list_catalog(self) -> dict: ...
+
+
+__all__ = ["ProjectAPI", "ProjectTypeCatalogAPI"]

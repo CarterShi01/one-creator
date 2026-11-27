@@ -226,7 +226,7 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
     <span className="oc-toolbar-spacer" />
     <ViewSwitcher label="看哪一类" current={view} onSelect={(id) => onNavigate(healthHref(id as "sources" | "storage"))}
       items={[{ id: "sources", label: "数据源" }, { id: "storage", label: "存储" }]} /></>;
-  return <F5DenseOperations label="主机健康" state={floorState} route={{ canonicalHref: healthHref(view), detailParam: "source", selectionActive: Boolean(route.params.source), restorationKey: "health-title" }}
+  return <F5DenseOperations label="运行中心健康" state={floorState} route={{ canonicalHref: healthHref(view), detailParam: "source", selectionActive: Boolean(route.params.source), restorationKey: "health-title" }}
     identity={<IdentityBand title="运行状态" meta={<span>{rows.length} 项 · {bad ? `${bad} 项需要注意` : "全部正常"}</span>} />}
     tertiaryNavigation={tabs} toolbar={toolbar}
     primary={<section className="oc-m6-health-index" id="health-title" tabIndex={-1}><header><h2>事实台账</h2><p>刷新只重新读取现有收据，不会运行 doctor。</p></header>{!rows.length ? <p className="oc-m6-empty">Authority 明确返回了空健康台账。</p> : rows.map((row) => <button key={row.name} type="button" data-state={row.state} aria-current={selectedName === row.name || undefined} onClick={() => onNavigate(healthHref(view, row.name))}><span>{stateLabels[row.state]}</span><strong>{row.name}</strong><small>{row.detail}</small></button>)}</section>}

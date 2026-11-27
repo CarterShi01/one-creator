@@ -68,6 +68,12 @@ async function filesBelow(directory) {
     : [resolve(directory, entry.name)]))).flat();
 }
 const dist = resolve(root, "dist");
+const privateWeb = JSON.parse(await readFile(resolve(dist, "private-web-bundle-evidence.json"), "utf8"));
+if (privateWeb.schema !== "oc.private-web-bundle/1"
+  || !Array.isArray(privateWeb.forbidden_desktop_or_graph_modules)
+  || privateWeb.forbidden_desktop_or_graph_modules.length) {
+  throw new Error("release evidence requires a verified light-only private Web build");
+}
 const bundleRows = [];
 for (const path of (await filesBelow(dist)).filter((item) => /\.(?:js|css)$/.test(item))) {
   const bytes = await readFile(path);
@@ -83,7 +89,12 @@ const performance = {
   totals,
   largest_chunk: bundleRows[0],
   over_budget_chunks: bundleRows.filter((row) => row.bytes > 500_000),
-  route_isolation: { cytoscape: "loaded only by Team panorama" },
+  route_isolation: {
+    cytoscape: "absent from private Web application JS; desktop graphs belong to the shared workspace",
+    source: "dist/private-web-bundle-evidence.json",
+    rendered_module_count: privateWeb.rendered_module_count,
+    forbidden_desktop_or_graph_modules: privateWeb.forbidden_desktop_or_graph_modules,
+  },
   files: bundleRows,
 };
 if (performance.over_budget_chunks.length || totals.gzip_bytes > performance.budgets.total_js_css_gzip_bytes) {

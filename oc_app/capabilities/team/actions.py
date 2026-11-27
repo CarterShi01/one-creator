@@ -111,6 +111,12 @@ ACTIONS = (
     ),
     # What the page does itself: no sentence, no Skill, no MCP node.
     Action(
+        module="team", name="share-draft", title="生成分享草稿", target="member", kind="direct",
+        icon="send", requires=("member.accepted",),
+        command="team.share-draft", group="use", order=35,
+        hint="在本实例固定所选已接纳成员及允许的定义闭包，到发件箱核对；不上传、不发送。",
+    ),
+    Action(
         module="team", name="edit", title="编辑", target="member", kind="direct",
         icon="pencil", requires=("member.accepted",),
         command="team.edit", group="organize", order=10,

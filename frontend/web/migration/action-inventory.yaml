@@ -6,10 +6,19 @@ generated_from:
   - ../../workspace/src/query/views/cron.ts
   - ../../workspace/src/query/views/runtime.ts
   - ../../workspace/src/query/views/space.ts
-updated_at: "2026-11-22"
+updated_at: "2026-11-26"
 default_authority: "Browser or client -> OC App /v1 human API -> owner Module (the Panel BFF is retired)"
 
 actions:
+  - { id: project.types-update, surface: projects.types, kind: write, method: POST, endpoint: "/v1/projects/update", authority: project-module, risk: high, migration: migrate, note: "Existing Project revise CAS; the union of before/after Types must resolve." }
+  - { id: sharing.draft-create, surface: user.sent, kind: write, method: POST, endpoint: "/v1/account/sharing/drafts/create", authority: account-sharing, risk: medium, migration: migrate, note: "Instance-local immutable snapshot; no official upload." }
+  - { id: sharing.draft-update, surface: user.sent, kind: write, method: POST, endpoint: "/v1/account/sharing/drafts/update", authority: account-sharing, risk: medium, migration: migrate, note: "expected_revision; refresh_attachment is explicit and invalidates prior confirmation." }
+  - { id: sharing.draft-file-edit, surface: user.sent, kind: write, method: POST, endpoint: "/v1/account/sharing/drafts/file", authority: account-sharing, risk: medium, migration: migrate, note: "Edits only the draft snapshot under CAS, never its source; bounded 1 MiB UTF-8, revision and digest invalidate old confirmation." }
+  - { id: sharing.draft-delete, surface: user.sent, kind: write, method: POST, endpoint: "/v1/account/sharing/drafts/delete", authority: account-sharing, risk: medium, migration: migrate }
+  - { id: sharing.draft-send, surface: user.sent, kind: write, method: POST, endpoint: "/v1/account/sharing/drafts/send", authority: account-sharing-human-session, risk: high, migration: migrate, note: "Only an explicit person confirmation; revision and confirmed_digest, no automatic retry or Agent send." }
+  - { id: sharing.import-preview, surface: user.inbox, kind: write, method: POST, endpoint: "/v1/account/sharing/import/preview", authority: account-sharing-domain-package-owners, risk: medium, migration: migrate }
+  - { id: sharing.import-commit, surface: user.inbox, kind: write, method: POST, endpoint: "/v1/account/sharing/import/commit", authority: project-or-team-owner, risk: high, migration: migrate, note: "expected_digest; conflicts, missing dependencies and expired previews fail closed." }
+  - { id: sharing.catalog-preview, surface: team.market, kind: write, method: POST, endpoint: "/v1/account/sharing/catalog/preview", authority: team-package-owner, risk: medium, migration: migrate }
   - { id: auth.start, surface: app.admission, kind: write, method: GET, endpoint: "/v1/auth/start", authority: workos-authkit, risk: low, migration: migrate, note: "Preserves a validated same-origin return path; no local password material." }
   - { id: auth.logout, surface: app.admission, kind: write, method: GET, endpoint: "/v1/auth/logout", authority: workos-authkit, risk: low, migration: migrate }
   - { id: account.invite-identity, surface: system.members, kind: write, method: POST, endpoint: "/v1/account/accounts/identity-invite", authority: account-membership, risk: high, migration: migrate, note: "Preauthorizes one verified email; never issues an invite code or password." }

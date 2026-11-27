@@ -33,9 +33,9 @@ class GraphDraftTests(unittest.TestCase):
         members = lambda **kw: SimpleNamespace(children=kw.get("children", ()), skills=kw.get("skills", ()),
             placements=lambda: tuple(("children" if c in kw.get("children", ()) else "skills", i, c)
                                      for i, c in enumerate((*kw.get("children", ()), *kw.get("skills", ())))))
-        nodes = {"T": SimpleNamespace(name="team", members=members(children=("D",))),
-                 "D": SimpleNamespace(name="dev", members=members(skills=("S",))),
-                 "S": SimpleNamespace(name="old", members=None)}
+        nodes = {"T": SimpleNamespace(name="team", members=members(children=("D",)), extensions={}),
+                 "D": SimpleNamespace(name="dev", members=members(skills=("S",)), extensions={}),
+                 "S": SimpleNamespace(name="old", members=None, extensions={})}
         definition = SimpleNamespace(roots=(SimpleNamespace(node_id="T"),), nodes=nodes)
         draft = {"draft_id": "trd_1"}
         add = draft_commands(draft, parse_graph_draft(doc(op="add_skill", profile="dev", skill="new",
@@ -55,6 +55,50 @@ class GraphDraftTests(unittest.TestCase):
         with self.assertRaises(GraphError):
             draft_commands(draft, parse_graph_draft(doc(op="add_skill", profile="dev", skill="old",
                            description="d", instructions="i")), definition)
+
+    def test_imported_profile_business_key_survives_readable_native_name(self):
+        from contexture.core.graph.errors import GraphError
+
+        binding = SimpleNamespace(as_json=lambda: {"kind": "local", "target": "known-owner"})
+
+        def members(*, children=(), skills=(), tools=()):
+            placements = tuple((slot, index, identity)
+                               for slot, identities in (("children", children), ("skills", skills), ("tools", tools))
+                               for index, identity in enumerate(identities))
+            return SimpleNamespace(children=children, skills=skills, tools=tools, placements=lambda: placements)
+
+        nodes = {
+            "T": SimpleNamespace(name="team", members=members(children=("P",)), extensions={}),
+            "P": SimpleNamespace(
+                name="\u9879\u76ee\u63a8\u8fdb\u987e\u95ee",
+                members=members(skills=("S",), tools=("R",)),
+                extensions={"one-creator:profile": {"profile_id": "oc-project-coach"}},
+                instructions="Original literal Profile method",
+            ),
+            "S": SimpleNamespace(name="guide", members=None, extensions={}, instructions="Original literal guide"),
+            "R": SimpleNamespace(name="read", kind="tool", binding=binding, members=None, extensions={}),
+        }
+        definition = SimpleNamespace(roots=(SimpleNamespace(node_id="T"),), nodes=nodes)
+        draft = {"draft_id": "trd_readable"}
+
+        def translate(**fields):
+            return draft_commands(draft, parse_graph_draft(doc(profile="oc-project-coach", **fields)), definition)
+
+        for fields, identity in (
+            ({"op": "update_profile", "description": "Updated", "instructions": "New Profile method"}, "P"),
+            ({"op": "update_skill", "skill": "guide", "description": "Updated", "instructions": "New guide"}, "S"),
+        ):
+            updated = translate(**fields)[0]
+            self.assertEqual(updated["node_id"], identity)
+            self.assertEqual(updated["unset_fields"], ["instructions"])
+        self.assertEqual(translate(op="add_skill", skill="extra", description="New", instructions="Do it")[1][
+            "target"]["parent_id"], "P")
+        commands = translate(op="bind_tool", tool="copy-read", binding_of="team/oc-project-coach/read",
+                             description="Reuse binding")
+        self.assertEqual(commands[0]["node"]["binding"], binding.as_json())
+        self.assertEqual(commands[1]["target"]["parent_id"], "P")
+        with self.assertRaises(GraphError):
+            translate(op="add_profile", hand="codex", description="Duplicate", instructions="No overwrite")
 
 
 if __name__ == "__main__":

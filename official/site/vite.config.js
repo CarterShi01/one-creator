@@ -5,6 +5,18 @@ import { desktopDownloads } from "./scripts/desktop-downloads.mjs";
 import { serverDownloads } from "./scripts/server-downloads.mjs";
 import { expandBilingual } from "./src/bilingual.js";
 
+function sharePageRoutes() {
+  const install = (server) => {
+    server.middlewares.use((request, _response, next) => {
+      if (request.url?.split("?", 1)[0]?.startsWith("/share/")) {
+        request.url = `/account.html${request.url.includes("?") ? request.url.slice(request.url.indexOf("?")) : ""}`;
+      }
+      next();
+    });
+  };
+  return { name: "oc-share-pages", configureServer: install, configurePreviewServer: install };
+}
+
 function inlineWebsiteStyles() {
   let base;
   return {
@@ -62,6 +74,7 @@ export default defineConfig(({ mode }) => {
   return {
     base,
     plugins: [
+      sharePageRoutes(),
       {
         name: "oc-public-social-card",
         transformIndexHtml: {
@@ -86,7 +99,7 @@ export default defineConfig(({ mode }) => {
       inlineWebsiteStyles(),
     ],
     resolve: {
-      // The only code shared with anything else is the official Home contract (types).
+      // Share official contracts, never private OC business owners or surfaces.
       alias: { "@oc/contract/home": resolve(import.meta.dirname, "../identity/contract/home.ts") },
     },
     server: {

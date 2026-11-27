@@ -12,6 +12,9 @@ import { SurfaceErrorBoundary } from "./SurfaceErrorBoundary";
 const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
 const AgentPage = lazy(() => import("@/surfaces/agent").then((module) => ({ default: module.AgentPage })));
 const WorkPage = lazy(() => import("@/surfaces/work").then((module) => ({ default: module.WorkPage })));
+const UserCenterPage = lazy(() => import("@/surfaces/user-center/user-center-page").then((module) => ({ default: module.UserCenterPage })));
+const ProjectTypesPage = lazy(() => import("@/surfaces/space/project-types-page").then((module) => ({ default: module.ProjectTypesPage })));
+const ExpertMarketPage = lazy(() => import("@/surfaces/operations/expert-market-page").then((module) => ({ default: module.ExpertMarketPage })));
 
 const ALL_READS: readonly unknown[] = [];
 
@@ -61,12 +64,16 @@ export function SurfaceWorkspace({ route, active }: {
   const isAppSettings = surface.surfaceId === "app.settings";
   const isConnection = surface.surfaceId === "app.connection";
   const isWork = surface.surfaceId.startsWith("work.");
+  const isUser = surface.surfaceId.startsWith("user.");
   const fallback = <SurfaceCodeLoading onLoading={setLoadingCode} />;
   const props = { surfaceId: surface.surfaceId, route, onNavigate: navigateWorkspace };
   return <div className="oc-next-surface" data-workspace-surface={surface.surfaceId}>
     {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong></header> : null}
     <SurfaceErrorBoundary resetKey={formatRoute(route)}>{isAppSettings ? <AppSettingsSurface route={route} onNavigate={navigateWorkspace} />
       : isConnection ? <ConnectionSurface onNavigate={navigateWorkspace} />
+      : isUser ? <Suspense fallback={fallback}><UserCenterPage {...props} /></Suspense>
+      : surface.surfaceId === "projects.types" ? <Suspense fallback={fallback}><ProjectTypesPage route={route} onNavigate={navigateWorkspace} /></Suspense>
+      : surface.surfaceId === "team.market" ? <Suspense fallback={fallback}><ExpertMarketPage route={route} onNavigate={navigateWorkspace} /></Suspense>
       : isAgent ? <Suspense fallback={fallback}><AgentPage {...props} /></Suspense>
       : isWork ? <Suspense fallback={fallback}><WorkPage {...props} /></Suspense>
       : isM8Operations ? <Suspense fallback={fallback}><M8OperationsSurface {...props} /></Suspense>

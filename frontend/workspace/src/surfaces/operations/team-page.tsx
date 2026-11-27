@@ -13,6 +13,8 @@ import { CollectionGrid, registerDirectActions, ResourceCard, ResourceEmpty, Res
 import type { DirectActionContext, DirectActionHandler, ExplorerSpec } from "../resource";
 import { DisclosurePath, ProcedureDocument, ToolInputContract } from "./capability-detail";
 import { buildTeamGraph, type TeamGraphMember, type TeamGraphNode } from "./team-graph";
+import { ShareDraftForm } from "../user-center/share-draft-form";
+import { shareDraftHref } from "@/query/sharing-model";
 import "./team-page.css";
 
 /**
@@ -255,7 +257,7 @@ function MemberObject({ member, loading }: { readonly member: Member; readonly l
       <dl className="oc-object__facts oc-team-facts">
         <div><dt>职责</dt><dd>{member.description || "还没有写职责"}</dd></div>
         {node?.description && node.description !== member.description ? <div><dt>什么时候用</dt><dd>{node.description}</dd></div> : null}
-        <div><dt>来源</dt><dd>{member.group === "builtin" ? "OC 内置" : member.group === "captured" ? "你批准的草案" : "等你在右侧「等你决定」 里决定的草案"}</dd></div>
+        <div><dt>来源</dt><dd>{member.group === "builtin" ? "OC 内置" : member.group === "captured" ? "你添加的成员 / 内容" : "等你在右侧「等你决定」 里决定的草案"}</dd></div>
         {member.hand ? <div><dt>由谁来做</dt><dd>{member.hand}{member.division ? ` · ${member.division}` : ""}</dd></div> : null}
         {member.tools.length ? <div><dt>建议配套的外部工具</dt><dd>{member.tools.join("、")}<small>由你的 Agent 自己接入</small></dd></div> : null}
         {version ? <div><dt>版本</dt><dd>修订 {version.revision}</dd></div> : null}
@@ -352,6 +354,13 @@ export function TeamPage({ route, onNavigate }: {
       return member;
     };
     const handlers: Record<string, DirectActionHandler> = {
+      "team.share-draft": (context) => {
+        const member = current(context);
+        if (!member) return;
+        context.open("生成团队成员分享草稿", (close) => <ShareDraftForm kind="team" sourceRef={`team/${member.name}`}
+          title={member.title} onCancel={close} onSubmitting={() => { close(); context.navigate("/cockpit?v=user&user_view=sent"); }}
+          onCreated={(draft) => { close(); context.navigate(shareDraftHref(draft.id)); }} />);
+      },
       "team.edit": (context) => {
         const member = current(context);
         if (!member) return;

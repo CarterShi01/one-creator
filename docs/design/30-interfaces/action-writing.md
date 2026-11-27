@@ -4,7 +4,7 @@ title: "OC action writing guide"
 status: current
 summary: "An action is a procedure a person hands to their own Agent with one copied sentence; this guide sets how its five texts are written, where an action sits, how consent is obtained, with a template and a review checklist."
 canon_ref: interfaces
-last_reconciled: "2026-11-23"
+last_reconciled: "2026-11-26"
 owns: []
 ---
 
@@ -43,7 +43,9 @@ by its Chinese title, because that is what they see, followed by the ref: the Âê
 | `description` | the Agent, on the module's routing cards | what the action is, whether it writes, how a change takes effect | English, one sentence |
 | procedure (`.md`) | the Agent, after opening the action | steps, and the reference those steps consult | English, one screen |
 
-`ENTRY` is prepended to every procedure and holds what all actions share. A procedure does not repeat it.
+`ENTRY` and the shared writing-objective protocol in
+`oc_app/capabilities/change_operation_guidance.py` are prepended to every procedure.
+A procedure does not repeat them.
 
 ## 3. Pointers: the sentence and the routing card
 
@@ -122,6 +124,39 @@ declines. Write `stop` at that point.
 - When a procedure exceeds one screen: delete first, then push branch-only content behind a pointer, and split
   only as a last resort.
 
+### 4.5 One writing objective, one explicit Operation
+
+For already-authorized Project [Resource](../glossary.md#resource) writes, the shared protocol opens `account` and uses
+`begin-change-operation`, `apply-change-operation` and `finish-change-operation`. Keep the returned
+`operation_id` explicit on every call and use a distinct `mutation_key` for each intended write. A
+transport retry repeats the exact key and arguments; a changed payload or refreshed CAS baseline is
+a new call. Finish on failure paths too, retaining committed effects as partial rather than claiming
+rollback or complete success. Read-only actions do not begin an Operation.
+
+An Operation is neither an approval nor an Agent session. Merely beginning one does not attach later
+standalone `project/resource/write` or `append` calls, and no time window or MCP metadata is assumed to
+carry the association. Examples use `notes/decision.md` or `resources/overview.md`. The original
+standalone writing Tools remain compatible single-call paths.
+
+The shared authorization contract is objective-level: the person's request authorizes its stated
+scope within their existing access. In-scope recoverable edits do not ask for per-file or per-version
+approval or print every intermediate full text. Missing authorization, scope expansion, irreversible
+effects and explicit owner/action-specific consent still stop first. A factual report never replaces
+Team governance, session-archive acceptance or the person's final sharing Send.
+
+The new wrapper intentionally exposes owner-controlled `move` and recoverable `trash` inside the
+editable `notes/` and `resources/` collections, with the current source etag. Trash preserves file
+content versions for authorized restore; it is not arbitrary-path or permanent deletion. Do not retain
+the old blanket claim that OC has no deletion-related Tool. An individual action may remain stricter:
+if its procedure leaves moves or recycling to the person, the shared capability does not widen that
+action's consent. Team definition governance and sharing's human final Send are unchanged.
+
+Committed-failure receipts explicitly say `ok: false`, `committed: true`, `retry_safe: false`.
+Read the Operation and owner state before deciding what remains; do not blindly repeat the effect.
+Server-owned synchronous multi-write use cases use the trusted public `owner_scope` context manager,
+which binds the real Operation context and releases locks between owner mutations. They do not ask
+an Agent to infer grouping from neighboring history entries.
+
 ## 5. OC's principles
 
 Each row is a rule a procedure can be checked against. P1 to P7 are about what the person experiences; P8 to
@@ -131,7 +166,7 @@ P14 keep what OC holds trustworthy.
 |---|---|---|
 | P1 | The person never needs to know OC's internals | Nothing the Agent is told to say to the person contains a ref, slug, etag, digest or tool name; the person is asked only for what they can name (a project, a period, a piece of work) |
 | P2 | One sentence in, a plain result out | The copied sentence is enough to start; the Agent looks up facts and leaves only decisions to the person; the last step tells the person the outcome |
-| P3 | Ask before writing, show the full text | Before every write step there is a step that shows where each item lands, new or changed, and its full text, and waits for the person |
+| P3 | Authorize the objective, report actual changes | Read the baseline and stay inside the person's authorized scope; no per-file/version approval for recoverable edits. Stop for missing access, scope expansion, irreversible effects or an explicit owner/action consent gate |
 | P4 | Add to what exists before creating | A read of what exists comes before any creation; an existing page, member or Task is extended when it fits |
 | P5 | Every kept conclusion points to its source | Each item kept names the session, Task or page it comes from; an item with no source is dropped |
 | P6 | Nothing rather than padding | The procedure says what to do with an empty result: tell the person there is nothing worth keeping, and stop |
@@ -144,8 +179,8 @@ P14 keep what OC holds trustworthy.
 | P13 | The person sets the scope | A batch action handles only the scope the person names; with no scope it asks, and never assumes "everything" |
 | P14 | OC runs nothing and triggers nothing | No procedure promises that something happens later by itself; schedules and reminders belong to the Agent's side or the person |
 
-P1, P3, P8, P9, P12 and "OC's Tools cannot delete" are stated in `ENTRY`. A procedure writes only where it
-differs.
+P1, P3, P8, P9, P12 and the owner/CAS boundary for recoverable Project recycling are stated in `ENTRY`.
+A procedure writes only where it differs; a stricter suggest-only action remains suggest-only.
 
 ## 6. Where an action sits and how consent is obtained
 

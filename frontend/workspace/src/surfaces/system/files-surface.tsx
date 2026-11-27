@@ -503,7 +503,7 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
     <FileDropReview target="空间压缩包预览" validate={(file) => !file.name.toLowerCase().endsWith(".zip") ? "请拖入空间 ZIP 压缩包。"
       : file.size > MAX_IMPORT_BYTES ? "导入包超过 64 MB，请拆分后再导入。" : null}
       onConfirm={(file) => previewImport.mutateAsync(file)} />
-    <F4HierarchyBrowser label="主机 · 文件" state={(listing.isError && listing.data === undefined) || (file.isError && file.data === undefined) ? "partial" : "normal"}
+    <F4HierarchyBrowser label="运行中心 · 文件" state={(listing.isError && listing.data === undefined) || (file.isError && file.data === undefined) ? "partial" : "normal"}
       route={{ canonicalHref: filesHref(path), restorationKey: "files-title", secondarySelectionActive: Boolean(path) }} onNavigate={onNavigate}
       identity={<IdentityBand title="文件" meta={<span>{kind === "file" ? path : "projects/ 可以编辑，team/ 与 work/ 由 OC 生成，只能查看"}</span>} />}
       toolbar={toolbar}

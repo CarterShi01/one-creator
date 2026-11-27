@@ -3,16 +3,19 @@ import { useQuery } from "@tanstack/react-query";
 import { spaceQueries } from "@/query/space.queries";
 import { useConnectionState } from "@/query/connection-state";
 
-export function MobileProjectContext({ project }: { readonly project: string }) {
-  const [open, setOpen] = useState(false), [path, setPath] = useState(""), [selected, setSelected] = useState("");
+export function MobileProjectContext({ project, initiallyOpen = false, initialPath = "", initialRef = "" }: {
+  readonly project: string; readonly initiallyOpen?: boolean; readonly initialPath?: string; readonly initialRef?: string;
+}) {
+  const prefix = `project://${project}/context/`;
+  const [open, setOpen] = useState(initiallyOpen), [path, setPath] = useState(initialPath),
+    [selected, setSelected] = useState(initialRef.startsWith(prefix) ? initialRef : "");
   const [error, setError] = useState("");
   const connection = useConnectionState();
   const identity = useQuery({ ...spaceQueries.resource("project", project, "identity"), enabled: open });
   const directory = useQuery({ ...spaceQueries.resources(project, path), enabled: open });
   const body = useQuery({ ...spaceQueries.resourceBody(project, selected), enabled: open && !!selected });
   const card = identity.data?.projects.flatMap((group) => group.projects).find((value) => value.slug === project);
-  const prefix = `project://${project}/context/`;
-  return <details onToggle={(event) => setOpen(event.currentTarget.open)} className="oc-mobile-next__project">
+  return <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="oc-mobile-next__project">
     <summary>查看项目信息与资料</summary>
     {identity.isPending ? <p role="status">正在读取项目信息…</p> : identity.isError && !identity.data ? <p role="alert">项目信息暂时无法读取。<button onClick={() => void identity.refetch()}>重新读取</button></p>
       : card ? <><h3>{card.title}</h3><p>{card.description || "没有补充说明。"}</p></> : <p>没有读取到当前项目的说明。</p>}

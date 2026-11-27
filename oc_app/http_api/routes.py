@@ -87,6 +87,8 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/project-resources/list", "project_api", "list_resources"),
     ApiRoute("GET", "/v1/project-resources/read", "project_api", "read_resource"),
     ApiRoute("GET", "/v1/project-resources/search", "project_api", "search_resources"),
+    ApiRoute("POST", "/v1/projects/update", "project_api", "revise_project",
+             accepts=("slug", "expected_revision", "types")),
     ApiRoute("POST", "/v1/projects/pause", "project_api", "pause_project"),
     ApiRoute("POST", "/v1/projects/resume", "project_api", "resume_project"),
     ApiRoute("POST", "/v1/projects/archive", "project_api", "archive_project"),
@@ -158,7 +160,7 @@ _TASK = Subjects.template("work://task/{task_id}")
 ROUTE_SUBJECTS: dict[tuple[str, str], Subjects] = {
     **{("POST", f"/v1/project-resources/{name}"): _PROJECT_RESOURCE
        for name in ("write", "upload", "append", "mkdir", "move", "trash")},
-    **{("POST", f"/v1/projects/{name}"): _PROJECT for name in ("pause", "resume", "archive")},
+    **{("POST", f"/v1/projects/{name}"): _PROJECT for name in ("update", "pause", "resume", "archive")},
     ("POST", "/v1/work/tasks"): Subjects.template("project://{project}"),
     **{("POST", path): _TASK for path in (
         "/v1/work/tasks/move", "/v1/work/tasks/archive", "/v1/work/tasks/upgrade-profiles", "/v1/work/comments",

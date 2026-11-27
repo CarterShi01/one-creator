@@ -1,5 +1,10 @@
 # M10 platform scope decision
 
+> Historical decision. The 2026-11-26 product-evolution implementation supersedes
+> its platform allocation: the installed client is the full workspace; private
+> Web / phone use the light `/m` entry. See `frontend/README.md` and the current
+> Surface manifest. This note does not remove any HTTP/MCP/OAuth/setup/link route.
+
 - Decided by Founder: 2026-09-04 (Asia/Shanghai).
 - Current product platforms: desktop Web and installable mobile Web application.
 - Deferred from the current delivery: Capacitor/iOS and Tauri/Windows native containers, native signing and native

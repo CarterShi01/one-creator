@@ -26,6 +26,7 @@ const JOURNEY_FILES = [
   "13-recovery.md",
   "14-owner-administration.md",
   "15-reference.md",
+  "16-private-cloud.md",
 ];
 
 const INDEX_FILE = "README.md";

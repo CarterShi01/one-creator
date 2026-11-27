@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { operationHost, type AuthState, type ConnectionState, type NativeHost, type RuntimeResult, type ServerCompatibility } from "../native";
 import { DiagnosticsSettings, UpdateSettings } from "@/surfaces/app/app-settings-surface";
 import { OPEN_APP_PART_EVENT } from "@/app/chrome/app-pages";
@@ -8,6 +8,7 @@ import { BrandMark, Dialog } from "@/ui/primitives";
 import { navigateClient } from "../router";
 import { useConnectionState } from "@/query/connection-state";
 import { ONBOARDED_KEY, onboardingPhases, redactedState } from "./phases";
+import { readShareHandoff, shareHandoffConnectHref, shareHandoffHref } from "./share-handoff";
 import "./connection.css";
 
 /**
@@ -115,8 +116,26 @@ function StepIndicator({ current, compact = false }: { current: number; compact?
 
 export function ConnectionApplication({ host }: { host: NativeHost }) {
   const { live } = useConnectionState();
-  const query = new URLSearchParams(window.location.search);
-  const linkedEndpoint = query.get("endpoint") ?? "";
+  const search = window.location.search;
+  const query = new URLSearchParams(search);
+  const incomingShare = useMemo(() => readShareHandoff(search), [search]);
+  const [shareHandoff, setShareHandoff] = useState(incomingShare);
+  const linkedEndpoint = shareHandoff?.origin ?? query.get("endpoint") ?? "";
+  const [shareCheck, setShareCheck] = useState(0);
+  useEffect(() => {
+    if (incomingShare && (incomingShare.shareId !== shareHandoff?.shareId
+        || incomingShare.instanceId !== shareHandoff.instanceId || incomingShare.origin !== shareHandoff.origin)) {
+      setShareHandoff(incomingShare);
+    }
+  }, [incomingShare, shareHandoff]);
+  useEffect(() => {
+    // The host clears ordinary routes when changing connections. Preserve only
+    // this non-authorizing intent until the target is verified or cancelled.
+    if (shareHandoff && !incomingShare) {
+      window.history.replaceState(null, "", shareHandoffConnectHref(shareHandoff));
+      window.dispatchEvent(new Event("cockpit-route-change"));
+    }
+  }, [shareHandoff, incomingShare]);
   const showUpdatesByDefault = query.get("updates") === "1";
   /** Opened because the Workspace could not open: stay here even when connected, with everything needed to fix it. */
   const stay = query.get("stay") === "1";
@@ -258,8 +277,8 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   useEffect(() => {
     // A computer that is connected and allowed manages its connection on 连接 inside the Workspace.
     // Someone who asked for the application update (an old /connect?updates=1 link) lands there instead.
-    if (stage === "settings" && !autoEnter.current && !stay) navigateClient(showUpdatesByDefault ? APP_UPDATES_PAGE : CONNECTION_PAGE);
-  }, [stage, showUpdatesByDefault, stay]);
+    if (!shareHandoff && stage === "settings" && !autoEnter.current && !stay) navigateClient(showUpdatesByDefault ? APP_UPDATES_PAGE : CONNECTION_PAGE);
+  }, [stage, showUpdatesByDefault, stay, shareHandoff]);
 
   useEffect(() => {
     // The same roster the Workspace Agent page shows (05-F3 / 08-A3): every
@@ -287,11 +306,11 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     // already connected, signed in and compatible with the server. Once the
     // first status says it is unconfigured, consume the launch intent: a
     // connection the person starts moments later must still show onboarding.
-    if (!autoEnter.current || !state) return;
+    if (shareHandoff || !autoEnter.current || !state) return;
     if (!state.mode) { autoEnter.current = false; return; }
     if (workspaceReady) { autoEnter.current = false; remember(ONBOARDED_KEY); navigateClient("/cockpit"); }
     else if (auth && compatibility) autoEnter.current = false;
-  }, [workspaceReady, state, auth, compatibility]);
+  }, [workspaceReady, state, auth, compatibility, shareHandoff]);
 
   // Whether this visit went through getting started (choose or confirm).
   const gettingStarted = useRef(false);
@@ -300,10 +319,38 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     // Getting started ends in the Workspace (08-C8): on Agent › 接入新 Agent
     // when no Agent is connected yet, otherwise on the Agent page itself. A
     // computer that was already set up stays here, on its settings.
-    if (!workspaceReady || onboarded || connectedAgents === null) return;
+    if (shareHandoff || !workspaceReady || onboarded || connectedAgents === null) return;
     finishOnboarding();
     if (gettingStarted.current) navigateClient(connectedAgents === 0 ? AGENT_CONNECT_PATH : AGENT_CONNECTIONS_PATH);
-  }, [workspaceReady, onboarded, connectedAgents, finishOnboarding]);
+  }, [workspaceReady, onboarded, connectedAgents, finishOnboarding, shareHandoff]);
+
+  useEffect(() => {
+    if (!shareHandoff || !workspaceReady || !endpoint) return;
+    if (shareHandoff.origin && addressOf(endpoint)?.origin !== shareHandoff.origin) return;
+    let active = true;
+    const connection = operationHost(host);
+    void (async () => {
+      try {
+        const response = await connection.api.request({ path: "/v1/account/sharing/status" });
+        if (!active) return;
+        if (response.status !== 200) throw new Error(`目标 OC 分享身份检查失败（HTTP ${response.status}），没有开始导入。`);
+        const status: unknown = JSON.parse(response.body);
+        if (status && typeof status === "object" && "instance_id" in status && status.instance_id === null
+            && "reason" in status && typeof status.reason === "string") {
+          throw new Error(`尚不能核对目标 OC 的分享身份：${status.reason} 没有开始导入。`);
+        }
+        if (!status || typeof status !== "object" || !("instance_id" in status)
+            || status.instance_id !== shareHandoff.instanceId) {
+          throw new Error("当前连接的 OC 不是官网所选目标。请先断开并连接正确的 OC，或回官网重新选择；不会自动切换或导入。");
+        }
+        finishOnboarding();
+        navigateClient(shareHandoffHref(shareHandoff));
+      } catch (error) {
+        if (active) setFeedback({ message: error instanceof Error ? error.message : "无法确认分享目标 OC，没有开始导入。", error: true });
+      }
+    })();
+    return () => { active = false; };
+  }, [shareHandoff, workspaceReady, endpoint, auth?.account, host, shareCheck, finishOnboarding]);
 
   async function start() {
     flowOperation.current = currentOperationId();
@@ -428,7 +475,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     // unless they asked for exactly this a moment ago by pressing 从我的账户选择,
     // which the native host (not this page, not the link) remembers.
     if (!linkedEndpoint || !state) return;
-    window.history.replaceState(null, "", "/connect");
+    if (!shareHandoff) window.history.replaceState(null, "", "/connect");
     if (configured) {
       if (endpoint !== addressOf(linkedEndpoint)?.origin) {
         setFeedback({ message: `这台电脑已经连接了一个 OC。要改为连接 ${addressOf(linkedEndpoint)?.host ?? "另一个 OC"}，请先在下方「管理」里断开当前连接。`, error: false });
@@ -438,13 +485,14 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     setShowJoin(true);
     setJoinTarget(linkedEndpoint);
     setAccountNote("");
+    if (shareHandoff) return;
     void (async () => {
       const chosen = await host.takeChosenOc?.().catch(() => null);
       if (chosen?.origin && chosen.origin === addressOf(linkedEndpoint)?.origin) await connectTo(linkedEndpoint);
     })();
   // Only a newly arrived link (or the first known state) starts this.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linkedEndpoint, Boolean(state)]);
+  }, [linkedEndpoint, Boolean(state), shareHandoff, shareHandoff ? configured : null]);
 
   async function chooseFromAccount() {
     setAccountNote("");
@@ -555,6 +603,16 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       <span id="phase" className="oc-connection__badge" data-phase={state?.phase ?? "checking"}>{PHASE_NAMES[state?.phase ?? ""] ?? "正在检查"}</span>
     </header>
     <main className="oc-connection__main">
+      {shareHandoff ? <section aria-label="分享导入接入">
+        <h2>接入这份分享</h2>
+        <p>目标 OC：{shareHandoff.origin || shareHandoff.instanceId}。连接并登录该 OC 后，将检查实例身份并打开本地预览；不会自动导入或切换当前连接。</p>
+        {configured && shareHandoff.origin && addressOf(endpoint || "")?.origin !== shareHandoff.origin
+          ? <p role="alert">当前连接的是另一个 OC。请先在下方「管理」中断开，再确认连接目标地址。</p> : null}
+        <button type="button" disabled={busy || !workspaceReady} onClick={() => setShareCheck((value) => value + 1)}>重新核对分享目标</button>
+        <button type="button" onClick={() => {
+          setShareHandoff(null); setFeedback(null); setShowJoin(false); setJoinTarget(""); navigateClient("/connect");
+        }}>取消分享接入</button>
+      </section> : null}
       {stage === "choose" ? <StepIndicator current={0} compact={!showJoin} /> : null}
       {stage === "finish" && chained ? <StepIndicator current={1} /> : null}
 

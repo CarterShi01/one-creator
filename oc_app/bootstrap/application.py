@@ -32,6 +32,24 @@ class ResidentManifestResource(Resource):
                          description="Current sanitized Resident capability manifest.")
 
 
+class SharingDraftsResource(Resource):
+    def __init__(self) -> None:
+        super().__init__(
+            opens="account/sharing/list-drafts", uri="account://sharing/drafts",
+            mime_type="application/json",
+            description="Only this authenticated account's private, instance-local sharing drafts.",
+        )
+
+
+class ChangeOperationsResource(Resource):
+    def __init__(self) -> None:
+        super().__init__(
+            opens="account/change-operations-index", uri="oc-app://change-operations",
+            mime_type="application/json",
+            description="Authorized, durable intent-level change reports, not an approval queue.",
+        )
+
+
 app = Contexture(
     name="one-creator",
     roots=(
@@ -43,7 +61,8 @@ app = Contexture(
         AccountRole,
     ),
     channels=OcApplicationRuntime,
-    resources=(ProjectIndexResource, ResidentManifestResource),
+    resources=(ProjectIndexResource, ResidentManifestResource, SharingDraftsResource,
+               ChangeOperationsResource),
     presentation=RUNTIME_PRESENTATION,
 )
 

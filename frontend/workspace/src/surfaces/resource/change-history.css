@@ -1,0 +1,38 @@
+.oc-change-activity { display: grid; gap: 10px; min-width: 0; }
+.oc-change-operation, .oc-change-legacy { border: 1px solid var(--oc-color-line); border-radius: 8px; overflow: hidden; min-width: 0; }
+.oc-change-operation[data-receipt], .oc-change-legacy[data-receipt] { border-inline-start: 3px solid var(--oc-color-trace); }
+.oc-change-operation__summary { border: 0; background: transparent; padding: 11px; display: grid; gap: 6px; width: 100%; text-align: start; color: inherit; cursor: pointer; }
+.oc-change-operation__heading { display: flex; align-items: start; gap: 6px; justify-content: space-between; }
+.oc-change-operation__heading strong { overflow-wrap: anywhere; }
+.oc-change-operation__status { font-size: 11px; white-space: nowrap; border-radius: 4px; padding: 2px 4px; background: var(--oc-color-chip); }
+.oc-change-operation[data-status="partial"] .oc-change-operation__status,
+.oc-change-operation[data-status="failed"] .oc-change-operation__status,
+.oc-change-operation[data-status="interrupted"] .oc-change-operation__status { color: var(--oc-color-attention); background: var(--oc-color-attention-soft); }
+.oc-change-operation__byline, .oc-change-legacy small { font-size: 11px; opacity: .76; display: block; }
+.oc-change-operation__detail { border-top: 1px solid var(--oc-color-line); padding: 10px; font-size: 12px; }
+.oc-change-operation__resources, .oc-change-operation__evidence ol { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.oc-change-operation__resources button { border: 0; background: transparent; text-align: start; color: inherit; cursor: pointer; display: block; width: 100%; padding: 3px 0; }
+.oc-change-operation code, .oc-change-operation__evidence small { overflow-wrap: anywhere; white-space: normal; font-size: 11px; }
+.oc-change-operation__resources small, .oc-change-operation__evidence code { display: block; }
+.oc-change-operation__evidence summary { cursor: pointer; }
+.oc-change-operation__evidence li { border-top: 1px solid var(--oc-color-line); padding-top: 6px; display: grid; gap: 4px; }
+.oc-change-legacy { padding: 10px; font-size: 12px; }
+.oc-change-legacy p { margin: 0 0 6px; }
+.oc-change-warning { color: var(--oc-color-attention); background: var(--oc-color-attention-soft); padding: 8px 10px; border-radius: 5px; font-size: 12px; overflow-wrap: anywhere; }
+.oc-change-diff { width: min(1000px, calc(100vw - 32px)); max-width: 1000px; max-height: calc(100vh - 40px); overflow: auto; padding: 22px; background: var(--oc-color-instrument); color: var(--oc-color-graphite); }
+.oc-change-diff__header { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.oc-change-diff__header h2 { margin: 0; font-size: 18px; }
+.oc-change-diff__header p { overflow-wrap: anywhere; font-size: 12px; }
+.oc-change-diff__segment { border-top: 1px solid var(--oc-color-line); padding: 12px 0; }
+.oc-change-diff__segment h3 { font-size: 13px; margin: 0 0 10px; }
+.oc-change-diff__versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; font-size: 12px; }
+.oc-change-diff__versions dd { margin: 4px 0 0; display: grid; gap: 6px; }
+.oc-change-diff__versions code { font-size: 10px; overflow-wrap: anywhere; }
+.oc-change-diff__versions button { justify-self: start; }
+.oc-change-diff__text { overflow: auto; padding: 12px; font-size: 12px; line-height: 1.6; background: var(--oc-color-canvas); max-height: 55vh; tab-size: 4; }
+.oc-change-diff__text span { display: block; min-height: 1em; white-space: pre; }
+.oc-change-diff__text span[data-change="add"] { background: color-mix(in srgb, var(--oc-color-success) 7%, var(--oc-color-instrument)); color: var(--oc-color-success); }
+.oc-change-diff__text span[data-change="remove"] { background: color-mix(in srgb, var(--oc-color-critical) 7%, var(--oc-color-instrument)); color: var(--oc-color-critical); }
+.oc-change-diff__fields { padding-inline-start: 20px; font-size: 12px; }
+.oc-change-diff__fields pre { overflow: auto; max-height: 30vh; background: var(--oc-color-canvas); padding: 10px; }
+.oc-change-diff__pages { display: flex; justify-content: end; gap: 10px; }

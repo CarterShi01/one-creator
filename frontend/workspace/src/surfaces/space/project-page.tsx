@@ -15,6 +15,8 @@ import { FileDropReview } from "@/ui/patterns/FileDropReview";
 import { CollectionGrid, confirmAndCall, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useReportView, useResourcePage } from "../resource";
 import type { DirectActionHandler, ExplorerSpec } from "../resource";
 import { displayName, ProjectExplorerTree, relativeRef as relative } from "./project-explorer";
+import { ShareDraftForm } from "../user-center/share-draft-form";
+import { projectSharePath, shareDraftHref } from "@/query/sharing-model";
 import "./project-page.css";
 
 /**
@@ -157,7 +159,9 @@ function ProjectFacts({ project, projects, onNavigate }: {
         进行中 {count(counted?.running)} · 卡住 {count(counted?.blocked)} · 可以开始 {count(counted?.ready)} · 待办 {count(counted?.todo)}</a></dd></div>
       {project.tags.length ? <div><dt>标签</dt><dd className="oc-project-facts__tags">{project.tags.map((tag) =>
         <button type="button" key={tag} className="oc-project-chip" onClick={() => onNavigate(`/cockpit?${new URLSearchParams({ v: "projects", tag }).toString()}`)}>{tag}</button>)}</dd></div> : null}
-      {project.types.length ? <div><dt>类型</dt><dd>{project.types.map((type) => TYPE_LABEL[type] ?? type).join("、")}</dd></div> : null}
+      <div><dt>类型</dt><dd>{project.types.length ? project.types.map((type) =>
+        <button type="button" key={type} className="oc-project-chip" onClick={() => onNavigate(`/cockpit?${new URLSearchParams({ v: "projects", project_view: "types", type_key: type })}`)}>{TYPE_LABEL[type] ?? type}</button>)
+        : <button type="button" className="oc-project-chip" onClick={() => onNavigate("/cockpit?v=projects&project_view=types")}>管理项目类型</button>}</dd></div>
     </dl>
   </header>;
 }
@@ -411,6 +415,15 @@ export function ProjectsPage({ route, onNavigate }: {
       })(context);
     };
     const handlers: Record<string, DirectActionHandler> = {
+      "project.share-draft": (context) => {
+        const { slug: current, doc, path } = live.current;
+        if (!current) { context.notify("先打开要分享的项目。", true); return; }
+        const chosen = projectSharePath(doc ? relative(current, doc) : path);
+        context.open("生成项目分享草稿", (close) => <ShareDraftForm kind="project" sourceRef={`project://${current}`}
+          title={context.target?.title || current} initialPaths={chosen ? [chosen] : []} onCancel={close}
+          onSubmitting={() => { close(); context.navigate("/cockpit?v=user&user_view=sent"); }}
+          onCreated={(draft) => { close(); context.navigate(shareDraftHref(draft.id)); }} />);
+      },
       "project.new-page": (context) => {
         const { slug: current, path, route: at, editable: roots } = live.current;
         const folder = writable(path, roots) ? path : "notes";

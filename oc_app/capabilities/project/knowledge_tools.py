@@ -3,6 +3,8 @@
 from contexture import Tool
 
 from oc_app.capabilities.access import services
+from oc_app.capabilities.change_operation_guidance import PROJECT_WRITE_GUIDANCE
+from oc_app.capabilities.change_operation_results import committed_owner_result
 from contexture.usage import Subjects
 
 
@@ -32,8 +34,9 @@ class ReadProjectResource(Tool):
 
 class WriteProjectResource(Tool):
     def __init__(self) -> None:
-        super().__init__(name="write", description="Create one Project Resource; replacing an existing one requires the expected_etag read from it.")
+        super().__init__(name="write", description="Create one Project Resource; replacing an existing one requires the expected_etag read from it." + PROJECT_WRITE_GUIDANCE)
 
+    @committed_owner_result
     async def invoke(self, project: str, ref: str, body: str,
                      expected_etag: str | None = None) -> dict:
         return services(self).project_api.write_resource(
@@ -44,8 +47,9 @@ class WriteProjectResource(Tool):
 
 class AppendProjectResource(Tool):
     def __init__(self) -> None:
-        super().__init__(name="append", description="Append one durable entry to a Project Resource.")
+        super().__init__(name="append", description="Append one durable entry to a Project Resource." + PROJECT_WRITE_GUIDANCE)
 
+    @committed_owner_result
     async def invoke(self, project: str, destination: str, body: str,
                      title: str | None = None,
                      expected_etag: str | None = None) -> dict:

@@ -5,7 +5,7 @@ schema_version: 1
 sources:
   - ../frontend-core/src/surface.ts
   - ../frontend-core/src/route.ts
-updated_at: "2026-11-22"
+updated_at: "2026-11-26"
 # Neutral placeholder: each deployment serves the Web build on its own origin.
 canonical_origin: "https://oc.example"
 
@@ -16,8 +16,8 @@ surfaces:
     title: Agent / 已连接
     canonical_route: "/cockpit?v=agent"
     legacy_match: "v=workbench&runtime_view=resources|v=onboarding&connection_view=machines|add|v=agent&agent_view=providers|knowledge|v=chat|v=assistant&assistant=chat|v=assistant|v=act"
-    route_params: [v, agent_view, agent]
-    platforms: [desktop, web]
+    route_params: [v, agent_view, machine, agent, session]
+    platforms: [desktop]
     floorplan: R-resource-page
     reads: [work.dispatch, reconciliation.sessions, agent.self, actions.catalog, attention]
     actions: [ui.select-object, reconciliation.decision]
@@ -30,7 +30,7 @@ surfaces:
     canonical_route: "/cockpit?v=agent&agent_view=connect"
     legacy_match: "v=onboarding&connection_view=programs"
     route_params: [v, agent_view]
-    platforms: [desktop, web]
+    platforms: [desktop]
     floorplan: R-resource-page
     reads: [distribution.setup, account.credentials, work.dispatch]
     actions: [ui.reveal-evidence, agent.disconnect, credential.revoke]
@@ -43,7 +43,7 @@ surfaces:
     canonical_route: "/cockpit?v=projects"
     legacy_match: "v=map&kind=projects|v=map|v=projects"
     route_params: [v, tag, dim, group, q, obj]
-    platforms: [desktop, web]
+    platforms: [desktop, web, mobile]
     floorplan: R-resource-page
     reads: [space, create.options]
     actions: [ui.select-object]
@@ -56,7 +56,7 @@ surfaces:
     canonical_route: "/cockpit?v=projects&obj=project%3A%7Bid%7D"
     legacy_match: "v=map&kind=projects&obj=project:*|v=projects&obj=project:*&ptab=overview|content|v=projects&obj=project:*&content_view=documents|review|v=projects&obj=project:*&extension=intent|v=work&work_view=automation&project=*"
     route_params: [v, tag, obj, path, doc, q]
-    platforms: [desktop, web]
+    platforms: [desktop, web, mobile]
     floorplan: R-resource-page
     reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.knowledge.promotions, actions.catalog, attention, space.history]
     actions: [project.resources.write, project.resources.upload, project.resources.mkdir, project.resources.move, project.resources.trash, project.pause, project.resume, project.knowledge-decision]
@@ -64,12 +64,25 @@ surfaces:
     migration: migrate
     status: complete
 
+  - id: projects.types
+    title: 项目 / 类型管理
+    canonical_route: "/cockpit?v=projects&project_view=types"
+    legacy_match: "new; existing Project.types and accepted Team Roles"
+    route_params: [v, project_view, type_key, q]
+    platforms: [desktop]
+    floorplan: R-resource-page
+    reads: [project.types, team.roster]
+    actions: [project.types-update, team.draft-create]
+    priority: 13
+    migration: migrate
+    status: complete
+
   - id: team.roles
-    title: 团队 / 整个团队
+    title: 团队 / 我的团队
     canonical_route: "/cockpit?v=team"
     legacy_match: "v=map&kind=team&lens absent|panorama|run|build|review|governance|drafts|health|capability-optimization|v=team&team_area=learning|build|governance|v=team&team_node|team_view|team_item|v=team&obj=skill:*|tool:*|team-resource:*"
     route_params: [v, q, group]
-    platforms: [desktop, web]
+    platforms: [desktop]
     floorplan: R-resource-page
     reads: [space, team.tree, team.roster, team.drafts, actions.catalog, attention, space.history]
     actions: [ui.select-object, team.draft-decision]
@@ -82,11 +95,76 @@ surfaces:
     canonical_route: "/cockpit?v=team&obj=role%3A%7Bname%7D"
     legacy_match: "v=map&kind=team&obj=role:*"
     route_params: [v, q, obj, group]
-    platforms: [desktop, web]
+    platforms: [desktop]
     floorplan: R-resource-page
     reads: [space, team.tree, graph.node-history, graph.history]
     actions: [team.draft-create, graph.revert]
     priority: 34
+    migration: migrate
+    status: complete
+
+  - id: team.market
+    title: 团队 / 专家市场
+    canonical_route: "/cockpit?v=team&team_view=market"
+    legacy_match: "new; non-market team_view aliases still retire to my Team"
+    route_params: [v, team_view, entry_id, harness, q]
+    platforms: [desktop]
+    floorplan: R-resource-page
+    reads: [sharing.catalog]
+    actions: [sharing.catalog-preview, sharing.import-commit]
+    priority: 31
+    migration: migrate
+    status: complete
+
+  - id: user.inbox
+    title: 用户中心 / 收件箱
+    canonical_route: "/cockpit?v=user"
+    legacy_match: "new; never aliases Automation messages"
+    route_params: [v, user_view, share]
+    platforms: [desktop, web, mobile]
+    floorplan: F3-list-object
+    reads: [sharing.status, sharing.mailbox, sharing.item, sharing.import-preview]
+    actions: [sharing.import-preview, sharing.import-commit]
+    priority: 45
+    migration: migrate
+    status: complete
+
+  - id: user.sent
+    title: 用户中心 / 发件箱
+    canonical_route: "/cockpit?v=user&user_view=sent"
+    legacy_match: "new; drafts remain instance-local"
+    route_params: [v, user_view, draft, draft_path, share]
+    platforms: [desktop, web, mobile]
+    floorplan: F3-list-object
+    reads: [sharing.status, sharing.drafts, sharing.draft, sharing.draft-file, sharing.draft-package, sharing.mailbox, sharing.item, sharing.import-preview]
+    actions: [sharing.draft-create, sharing.draft-update, sharing.draft-file-edit, sharing.draft-delete, sharing.draft-send]
+    priority: 46
+    migration: migrate
+    status: complete
+
+  - id: user.account
+    title: 用户中心 / 账号信息
+    canonical_route: "/cockpit?v=user&user_view=account"
+    legacy_match: "new; top-right Account menu enters this surface"
+    route_params: [v, user_view]
+    platforms: [desktop, web, mobile]
+    floorplan: F10-settings-admission
+    reads: [account.self, sharing.status, server-info]
+    actions: []
+    priority: 47
+    migration: migrate
+    status: complete
+
+  - id: user.bindings
+    title: 用户中心 / 账号绑定
+    canonical_route: "/cockpit?v=user&user_view=bindings"
+    legacy_match: "new; existing Account credentials and official identity entry"
+    route_params: [v, user_view]
+    platforms: [desktop, web, mobile]
+    floorplan: F10-settings-admission
+    reads: [account.self, account.credentials, sharing.status]
+    actions: [credential.revoke, agent.disconnect]
+    priority: 48
     migration: migrate
     status: complete
 
@@ -108,7 +186,7 @@ surfaces:
     canonical_route: "/cockpit?v=work&work_view=dag&task=%7Bid%7D"
     legacy_match: "v=map&kind=projects&obj=project:*&ptab=work&work_view=dag|v=map&kind=tasks&task_view=dag|v=map&kind=memory&doc=memory://project/*/tasks/*"
     route_params: [v, work_view, project, q, task, sel]
-    platforms: [desktop, web, mobile]
+    platforms: [desktop]
     floorplan: R-resource-page
     reads: [task.dag, task.context, work.lease]
     actions: [task.mutate, lease.control, lease.answer]
@@ -121,7 +199,7 @@ surfaces:
     canonical_route: "/cockpit?v=automation"
     legacy_match: "today_view=direction"
     route_params: [v, automation_view]
-    platforms: [desktop, web]
+    platforms: [desktop]
     floorplan: F10-settings-admission
     reads: [automation.overview, automation.definitions]
     actions: [automation.seat, automation.seat-intent, automation.seat-state, automation.seat-remove, automation.definition-save, automation.definition-restore]
@@ -160,7 +238,7 @@ surfaces:
     canonical_route: "/cockpit?v=automation&automation_view=schedules"
     legacy_match: "v=agent&agent_view=automation|v=assistant&assistant=automation|v=cron|v=agent&agent_view=automation&automation_view=projects|v=workbench&runtime_view=schedules"
     route_params: [v, automation_view, job, sel, act]
-    platforms: [desktop, web]
+    platforms: [desktop]
     floorplan: F5-dense-operations
     reads: [automation.schedules, automation.schedule, automation, cron.job, cron.runs]
     actions: [automation.schedule-save, automation.schedule-state, automation.schedule-remove, automation.schedule-run-now]
@@ -169,11 +247,11 @@ surfaces:
     status: complete
 
   - id: system.overview
-    title: 主机 / 概览
+    title: 运行中心 / 概览
     canonical_route: "/cockpit?v=system"
     legacy_match: "v=system|v=system&system=settings|v=onboarding&connection_view=address|update|external-tools"
     route_params: [v, system, settings_view]
-    platforms: [desktop, web]
+    platforms: [desktop]
     floorplan: F10-settings-admission
     reads: [system]
     actions: []
@@ -182,11 +260,11 @@ surfaces:
     status: complete
 
   - id: system.files
-    title: 主机 / 文件
+    title: 运行中心 / 文件
     canonical_route: "/cockpit?v=system&system=files"
     legacy_match: "v=system&system=files|v=onboarding&system=files"
     route_params: [v, system, path]
-    platforms: [desktop, web, mobile]
+    platforms: [desktop]
     floorplan: F4-hierarchy-browser
     reads: [space.tree, space.file, space.history, space.history.version, project.resources.read]
     actions: [project.resources.write, space.restore, space.export, space.import.preview, space.import.commit]
@@ -195,11 +273,11 @@ surfaces:
     status: complete
 
   - id: system.members
-    title: 主机 / 成员
+    title: 运行中心 / 成员
     canonical_route: "/cockpit?v=system&system=members"
     legacy_match: "v=system&system=settings&settings_view=members|v=onboarding&system=connections|v=onboarding&connection_view=members"
     route_params: [v, system]
-    platforms: [desktop, web]
+    platforms: [desktop]
     floorplan: F10-settings-admission
     reads: [system]
     actions: [account.invite-identity, account.set-status, account.revoke-sessions, account.set-permissions, account.set-role]
@@ -208,11 +286,11 @@ surfaces:
     status: complete
 
   - id: system.health
-    title: 主机 / 运行状态 / 健康
+    title: 运行中心 / 运行状态 / 健康
     canonical_route: "/cockpit?v=system&system=health"
     legacy_match: "v=onboarding&system=health|v=storage|v=onboarding&system=integrations|v=onboarding&system=infra|today_view=connections|v=assistant&assistant=capabilities|v=map&kind=infra|v=infra"
     route_params: [v, system, health_view, source]
-    platforms: [desktop, web]
+    platforms: [desktop]
     floorplan: F5-dense-operations
     reads: [system]
     actions: []
@@ -221,11 +299,11 @@ surfaces:
     status: complete
 
   - id: system.architecture
-    title: 主机 / 运行状态 / 架构
+    title: 运行中心 / 运行状态 / 架构
     canonical_route: "/cockpit?v=system&system=architecture"
     legacy_match: "v=map&kind=architecture|v=onboarding&system=architecture|v=onboarding&system=map"
     route_params: [v, system, role_surface, role_ref]
-    platforms: [desktop, web]
+    platforms: [desktop]
     floorplan: F4-hierarchy-browser
     reads: [system.role-map]
     actions: []
@@ -238,7 +316,7 @@ surfaces:
     canonical_route: "/cockpit?v=settings"
     legacy_match: "v=system&system=settings&settings_view=appearance|/connect?updates=1"
     route_params: [v, settings_view]
-    platforms: [desktop, web, mobile]
+    platforms: [desktop]
     floorplan: F10-settings-admission
     reads: []
     actions: [auth.logout]

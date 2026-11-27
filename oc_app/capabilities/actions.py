@@ -35,6 +35,8 @@ from pathlib import Path
 
 from contexture import Skill
 
+from .change_operation_guidance import CHANGE_OPERATION_GUIDANCE
+
 _FRONTMATTER = re.compile(r"\A---\n.*?\n---\n+", re.DOTALL)
 
 #: Opens every procedure: what a person relies on whichever action they hand to
@@ -45,10 +47,16 @@ ENTRY = (
     "OC works inside: talk to them in their own language about what they can see (projects, pages, tasks, team "
     "members), and keep tool names, refs and ids to your tool calls. Write content into OC in the language the "
     "person and the existing material use; never translate their material.\n"
-    "> Before any write, show the person every item you will write: where it lands, whether it is new or a "
-    "change, and its full text. Write only what they explicitly agreed to.\n"
+    "> The person's request authorizes its stated objective within their existing access. Read the current "
+    "baseline, explain a concise plan when useful, and carry out in-scope, recoverable changes. Do not request "
+    "per-file or per-version approval or paste every intermediate edit. Stop for missing authorization, "
+    "scope expansion, irreversible effects, or an explicit owner/action-specific consent requirement; "
+    "explain the proposed effect and obtain that consent before proceeding.\n"
     "> State only what the Tools returned, and say so when you could not read something. Secrets and transcripts "
-    "never go into OC. OC's Tools cannot delete: list what should go as a suggestion for the person.\n"
+    "never go into OC. Project Resources can be moved or recoverably recycled only through their owner, "
+    "inside notes/ or resources/, using the current source etag. Recycling preserves file contents in history "
+    "for authorized restore; it is not arbitrary-path or permanent deletion. Follow any stricter "
+    "suggest-only limit in this action, and never bypass Team governance or sharing's human final Send.\n"
     "> When OC refuses, tell the person why in plain words. If the content changed underneath you, read it again "
     "and show the person again; if a format was rejected, correct it as OC says and resubmit; otherwise stop. "
     "Never reach the same effect another way.\n"
@@ -160,7 +168,7 @@ class Action:
         if bool(self.target) != ("{target}" in self.sentence):
             raise ValueError(f"{self.ref}: a targeted action names {{target}} exactly when it has a target")
         if self.danger:
-            raise ValueError(f"{self.ref}: only a direct action is dangerous; an Agent asks before it writes")
+            raise ValueError(f"{self.ref}: only a direct action uses danger; an Agent respects objective and owner consent")
         self._check_variants()
 
     def _check_variants(self) -> None:
@@ -220,7 +228,7 @@ def skills(actions: tuple[Action, ...], declared_in: str) -> list[Skill]:
     """The Skills of one module's Agent actions; direct actions produce none."""
     directory = Path(declared_in).resolve().parent
     return [Skill(name=action.name, description=action.description,
-                  instructions=ENTRY.format(ref=action.ref) + _body(directory, action.name),
+                  instructions=ENTRY.format(ref=action.ref) + CHANGE_OPERATION_GUIDANCE + "\n\n" + _body(directory, action.name),
                   uses=action.uses)
             for action in actions if action.kind == "agent"]
 

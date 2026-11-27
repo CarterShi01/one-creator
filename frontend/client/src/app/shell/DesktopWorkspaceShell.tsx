@@ -24,7 +24,7 @@ import "./desktop-workspace-shell.css";
  * The installed application's window. Three corners, one object each: the top
  * left names the host this window works on (and opens 连接), the bottom left is
  * this application (应用设置, 帮助), the top right is the person. The sidebar's
- * sixth module, 主机, is the host itself.
+ * 运行中心 is the private host; 用户中心 owns sharing and personal Account entry.
  */
 export function DesktopWorkspaceShell({ principal, onLogout, controller }: WorkspaceShellProps) {
   const { surface, active, branches } = controller;

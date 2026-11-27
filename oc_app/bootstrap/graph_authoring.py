@@ -23,6 +23,8 @@ from contexture.core.graph.releases import ReleaseRequest
 from contexture.core.graph.transactions import Preview, TransactionEnvelope
 
 from .graph_native import NativeGraphProvider
+from .graph_change_projection import record_team_definition_commit, team_definition_mutation_scope
+from oc_app.platform.owner_change_projection import ChangeRecorder
 
 
 def digest(value: object) -> str:
@@ -109,12 +111,17 @@ class AuthoringSources(Protocol):
 
 class NativeTeamAuthoring:
     def __init__(self, *, owner: GraphOwner, provider: NativeGraphProvider,
-                 releases: ReleaseIntentCoordinator, sources: AuthoringSources):
+                 releases: ReleaseIntentCoordinator, sources: AuthoringSources,
+                 record_change: ChangeRecorder | None = None):
         if (not isinstance(owner, GraphOwner) or not isinstance(provider, NativeGraphProvider)
                 or not isinstance(releases, ReleaseIntentCoordinator)
                 or releases.owner is not owner or releases.manifests is not provider):
             raise TypeError("One real GraphOwner and its native release provider are required")
         self.owner, self.provider, self.releases, self.sources = owner, provider, releases, sources
+        self.record_change = record_change
+
+    def set_change_recorder(self, recorder: ChangeRecorder | None) -> None:
+        self.record_change = recorder
 
     def require_actor(self, principal_id: str) -> None:
         if self._fence()[0].context.actor_id != principal_id:
@@ -270,11 +277,22 @@ class NativeTeamAuthoring:
             prior = self._receipt(review)
             if prior is not None:
                 self._recheck(cast(Mapping[str, object], review["fence"]))
+                self._record_definition_change(draft, review, prior, fence)
                 return prior
             preview = self._preview(review, fence, approval_ref)
             self._proof(approval_ref, cast(str, review["subject_digest"]), fence)
             self._recheck(cast(Mapping[str, object], review["fence"]))
-            return self.owner.commit(preview, approval_ref=approval_ref)
+            with team_definition_mutation_scope(preview=preview, actor=fence.context.actor_id):
+                receipt = self.owner.commit(preview, approval_ref=approval_ref)
+                self._record_definition_change(draft, review, receipt, fence)
+                return receipt
+
+    def _record_definition_change(self, draft, review, receipt, fence) -> None:
+        record_team_definition_commit(
+            self.record_change, owner=self.owner, graph_id=str(review["envelope"]["graph_id"]),
+            before_revision=str(review["preview"]["base_revision"]), receipt=receipt,
+            actor=fence.context.actor_id,
+        )
 
     def request_release(self, draft: Mapping[str, object], review: Mapping[str, object], *,
                         approval_ref: str) -> dict:

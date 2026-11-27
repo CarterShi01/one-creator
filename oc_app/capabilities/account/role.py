@@ -4,6 +4,8 @@ from contexture import Role, Tool
 
 from oc_app.capabilities.access import services
 from oc_app.modules.account.api import AccountAPI, DEFAULT_IDENTITY_CLAIM_TTL_DAYS
+from .sharing import SharingRole
+from .change_operations import operation_tools
 
 
 def _api(tool: Tool) -> AccountAPI:
@@ -120,11 +122,13 @@ class AccountRole(Role):
                 "Account establishes request identity and credential lifecycle. Authorization "
                 "resolves Tenant roles, capabilities and Project membership live per request."
             ),
+            children=[SharingRole()],
             tools=[
                 GetMyAccount(), AccountSessionEpoch(), MyProjects(),
                 ListAccounts(), InviteIdentityAccount(), SetAccountStatus(),
                 RevokeAccountSessions(),
                 PermissionCatalog(), GetAccountPermissions(), SetAccountPermissions(),
+                *operation_tools(),
             ],
         )
 

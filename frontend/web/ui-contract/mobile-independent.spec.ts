@@ -1,6 +1,4 @@
 import { expect, test, type Route } from "@playwright/test";
-import type { ReconciliationRun } from "@oc/contract/agent-knowledge";
-import type { KnowledgePromotionDetail } from "@oc/contract/project-knowledge";
 import axe from "axe-core";
 import {
   mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM8OperationsApi, mockM9AgentApi, mockProbeApi,
@@ -42,9 +40,8 @@ test("phone routes load no desktop surfaces and answer the authorized task quest
   expect(questionId).not.toBe("");
   await expect(page).toHaveURL(/\/m\/work\?task=305$/);
   await expect(page.getByRole("button", { name: "标记完成", exact: true })).toHaveCount(0);
-  // The phone's Agent tab was retired (round two); 审阅 is a tab of its own and stays in the same document.
-  await page.getByRole("navigation", { name: "主要导航" }).getByRole("link", { name: "审阅", exact: true }).click();
-  await expect(page).toHaveURL(/\/m\/review$/);
+  await page.getByRole("navigation", { name: "主要导航" }).getByRole("link", { name: "资料", exact: true }).click();
+  await expect(page).toHaveURL(/\/m\/library$/);
   expect(await page.evaluate(() => document.documentElement.dataset.journey)).toBe(documentId);
   expect(modules.filter((url) => /workspace\/src\/(?:surfaces|floorplans)\//.test(decodeURIComponent(url)))).toEqual([]);
   await expect(page.locator(".oc-floorplan, .oc-context-shell, .oc-agent-directory")).toHaveCount(0);
@@ -52,97 +49,15 @@ test("phone routes load no desktop surfaces and answer the authorized task quest
   expect(nav!.y + nav!.height).toBeLessThanOrEqual(845);
 });
 
-test("phone exact review confirms only the previewed digest and never silently approves a replacement plan", async ({ page }) => {
-  let digest = "a".repeat(64), finalized = false;
-  const decisions: { plan_digest: string; decision: string; idempotency_key: string }[] = [];
-  const run = (): ReconciliationRun => ({
-    schema_version: "oc.reconciliation-view/1", run_ref: "reconciliation://run/phone-review",
-    selector: { kind: "upload" }, scope: {}, target_policy: { project_ref: "project://algorithm_practice" },
-    state: finalized ? "finalized" : "awaiting_review", revision: 1, source_summary: [], plan_digest: digest,
-    allowed_decisions: finalized ? [] : ["approve_exact", "dismiss"], receipts: finalized ? [{ receipt_ref: "project-receipt://phone", applied: true }] : [],
-    created_at: "2026-11-12T10:00:00Z", updated_at: "2026-11-12T10:00:00Z",
-    plan: { schema_version: "oc.reconcile-plan/1", plan_ref: "reconciliation-plan://phone", run_ref: "reconciliation://run/phone-review",
-      plan_digest: digest, candidate_coverage: {}, created_at: "2026-11-12T10:00:00Z",
-      operations: [{ operation_id: "one", owner: "project", action: "write_project_context", target_ref: "project://algorithm_practice",
-        payload: { content: "需要保存的明确结论。" }, evidence_refs: ["upload://phone"], reason: "保存已核对结论。" }] },
+for (const kind of ["exact", "team", "promotion"]) test(`retired phone ${kind} review preserves a desktop handoff and submits no governance decision`, async ({ page }) => {
+  const decisions: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && /draft-decision|reconciliation\/decision|project-knowledge\/decision/.test(new URL(request.url()).pathname)) decisions.push(request.url());
   });
-  await page.route("**/v1/reconciliation/run?*", (route) => route.fulfill({ json: run() }));
-  await page.route("**/v1/reconciliation/decision", (route) => {
-    const body = route.request().postDataJSON(); decisions.push(body);
-    if (body.plan_digest !== digest) return route.fulfill({ status: 409, json: { detail: "计划已改变，请重新预览。" } });
-    finalized = true; return route.fulfill({ json: run() });
-  });
-  await page.goto(`/m/review?kind=exact&run=${encodeURIComponent("reconciliation://run/phone-review")}`);
-  await expect(page.getByText("保存已核对结论。")).toBeVisible();
-  await page.getByRole("button", { name: "批准这一版计划" }).click();
-  digest = "b".repeat(64);
-  await page.getByRole("button", { name: "确认", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "计划已改变，请重新预览。" })).toBeVisible();
-  expect(decisions[0]!.plan_digest).toBe("a".repeat(64));
-  expect(decisions[0]!.idempotency_key).toMatch(/^[a-f0-9-]{36}$/);
-  await expect(page.getByText("这一版更新已收到完成回执。")).toHaveCount(0);
-  await page.getByRole("button", { name: "取消", exact: true }).click();
-  await page.evaluate(() => window.dispatchEvent(new Event("cockpit-platform-resume")));
-  await expect(page.getByText(digest, { exact: true })).toHaveCount(1);
-  await page.getByRole("button", { name: "批准这一版计划" }).click();
-  await page.getByRole("button", { name: "确认", exact: true }).click();
-  await expect(page.getByText("这一版更新已收到完成回执。")).toBeVisible();
-  expect(decisions.at(-1)!.plan_digest).toBe(digest);
-  await expect(page).toHaveURL(/\/m\/review/);
-});
-
-test("phone Team review retains owner authority and never presents approval as applied", async ({ page }) => {
-  const writes: unknown[] = [];
-  let approved = false;
-  await page.route("**/v1/team/drafts", (route) => route.fulfill({ json: { drafts: [{
-    draft_id: "phone-draft", kind: "team_resource", status: approved ? "approved" : "pending", title: "改善资料核对",
-    reason: "先核对引用来源再保存。", effect: "只调整明确的检查规则。", targets: [{ object_ref: "team-resource://source-check" }],
-    legacy: { change: "先检查引用，再给结论。" },
-  }] } }));
-  await page.route("**/v1/team/draft-decision", (route) => {
-    writes.push(route.request().postDataJSON()); approved = true;
-    return route.fulfill({ json: { ok: true, decision: "approved", audit: { receipt_id: "phone-team-receipt" } } });
-  });
-  await page.goto("/m/review?kind=team");
-  await expect(page.getByText("先核对引用来源再保存。")).toBeVisible();
-  await page.getByRole("button", { name: "批准进入实施" }).click();
-  await page.getByRole("textbox", { name: "审核说明" }).fill("仅批准预览的检查规则。");
-  await page.getByRole("button", { name: "确认", exact: true }).click();
-  await expect(page.getByText("审核已记录。批准的改动会自动发布到团队，稍后生效。")).toBeVisible();
-  expect(writes).toEqual([{ draft_id: "phone-draft", decision: "approve", note: "仅批准预览的检查规则。" }]);
-  await expect(page).toHaveURL(/\/m\/review/);
-});
-
-test("phone Project knowledge review previews the draft and submits the exact owner revision", async ({ page }) => {
-  const id = `kpr_${"c".repeat(32)}`, writes: unknown[] = [];
-  let state: "pending" | "applied" = "pending";
-  const detail = (): KnowledgePromotionDetail => ({
-    ok: true, promotion: {
-      schema_version: "oc.project-knowledge-promotion/1", promotion_id: id, project: "algorithm_practice",
-      task_id: "305", task_ref: "work://task/305", state, revision: 7, idempotency_key: "phone-promotion",
-      genre: "design", path: "design/phone.md", title: "保存任务核对结论",
-      draft_ref: "project://algorithm_practice/context/resources/draft.md", source_refs: ["work://task/305"],
-      target_ref: "project://algorithm_practice/context/design/phone.md", target_location: "project-resource",
-      target: { ref: "project://algorithm_practice/context/design/phone.md", genre: "design",
-        location: "project-resource", relative_path: "documents/design/phone.md" },
-      policy: { policy_id: "policy-phone", version: 1, approval: "required" }, requested_by: "e2e",
-      created_at: "2026-11-12T10:00:00Z", updated_at: "2026-11-12T10:00:00Z",
-      ...(state === "applied" ? { receipt: { ref: "project-receipt://phone", state: "applied" } } : {}),
-    },
-    draft: { ref: "project://algorithm_practice/context/resources/draft.md", content: "需要核对后保存的任务结论。", bytes: 42, etag: "draft-7", truncated: false },
-  });
-  await page.route("**/v1/project-knowledge/promotion?*", (route) => route.fulfill({ json: detail() }));
-  await page.route("**/v1/project-knowledge/decision", (route) => {
-    writes.push(route.request().postDataJSON()); state = "applied"; return route.fulfill({ json: detail() });
-  });
-  await page.goto(`/m/review?kind=promotion&project=algorithm_practice&promotion=${id}`);
-  await expect(page.getByText("需要核对后保存的任务结论。")).toBeVisible();
-  await page.getByRole("button", { name: "批准保存", exact: true }).click();
-  expect(writes).toEqual([]);
-  await page.getByRole("button", { name: "确认", exact: true }).click();
-  await expect(page.getByText("资料已收到保存回执。")).toBeVisible();
-  expect(writes).toEqual([{ promotion_id: id, decision: "approve", expected_revision: 7, note: "" }]);
-  await expect(page).toHaveURL(/\/m\/review/);
+  await page.goto(`/m/review?kind=${kind}`);
+  await expect(page.getByRole("heading", { name: "请在桌面客户端继续" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /批准|确认保存/ })).toHaveCount(0);
+  expect(decisions).toEqual([]);
 });
 
 test("phone cached Message appears on reload before any data response and offline writes never queue", async ({ page }) => {

@@ -20,15 +20,40 @@ that does not alter the product protocol.
 
 | Page | Route | What it is for |
 | --- | --- | --- |
-| `index.html` | `/` | Introduction and downloads. Static HTML with a small script; complete without JavaScript. |
+| `index.html` | `/` | Introduction, downloads and the in-page BYOC guide. Desktop links and preparation notes are server-rendered; generating a server install command requires JavaScript validation. |
 | `account.html` | `/account` | "My OC": sign in, confirm a newly installed OC, open an OC, plan and features. React. |
+| `account.html` | `/share/<share_id>` | Standalone, recipient-authorized snapshot viewer and choice of the reader's own OC for import preview. Same renderer, not a private Workspace. |
 | `privacy.html` | `/privacy.html` | Plain-language privacy notice. `noindex`. |
 
-There is no fourth page and no placement wizard. Installation is explained in one
-place (the home page's "Get OC" section) for both ways of running OC: on a
-computer (desktop download) or on the person's own Linux server (one command).
+There are still only three HTML documents; share URLs reuse the account document.
+The home page's "Get OC" section has two placements:
+the person's own computer (desktop download), or their own Linux server (BYOC).
+The BYOC guide explicitly separates deploying the private OC instance from
+**local Agent hosting**, and never asks for cloud AK/SK or long-lived SSH keys.
+Tencent Cloud, Alibaba Cloud and Baidu AI Cloud have official preparation-guide
+links, not an implemented cloud API, marketplace image or resource-purchasing
+integration. Existing machines are the working main path; the separate template
+path explains this future boundary and returns to the same native installer.
 
 ## How it behaves
+
+- **Share links are not credentials.** Only the sender and named recipient
+  accounts can read a sent snapshot after official sign-in. Login returns to
+  the exact share URL; no OC needs to be online merely to read it. The viewer
+  renders bounded text as text, never executes shared HTML or skills, and
+  offers a full-package download for binary/large files. Revoked or expired
+  shares cannot be newly previewed or downloaded.
+- **Import stays private.** The reader chooses an owned OC. An updated client
+  receives the share and immutable instance IDs, verifies its actual connected
+  instance, and keeps normal connection/device-consent gates. The browser
+  launcher preserves the same destination through the OC's own login. A local
+  OC without a web address offers client handoff only, not a fallback to the
+  official site's OC. Both paths prepare a local preview; neither accepts an
+  import automatically. Phone/Web Team acceptance stays a desktop task.
+- **Deployment remains explicit.** Share pages inherit the temporary browser
+  preview gate. Shipping this feature does not remove that operator policy or
+  enable official sharing by default. `npm run test:sharing` builds identity
+  and runs real Cookie/API/browser mailbox and link journeys.
 
 - **Two languages.** Every string exists in English and Chinese in the same
   document; `<html lang>` decides which is shown (`src/styles.css`). Page
@@ -54,15 +79,40 @@ computer (desktop download) or on the person's own Linux server (one command).
   once the live catalog confirms the file. A Mac's chip cannot be read reliably
   (Safari reports every Mac as Intel), so an unknown Mac is offered the Apple
   chip build and told so, with the other downloads one click away. Phones are
-  told to use a computer; Linux is pointed at the server command.
+  told to use a computer; Linux is pointed at the own-server deployment guide.
 - **Release state in plain words.** `src/release-contract.js` maps the channel
   (`dev-preview`, `release-candidate`, `stable`) to a badge, one sentence under
   the downloads and, for an unsigned preview, a "why does my computer warn me"
   question. Checksums and signing details sit behind "File details".
-- **Server command.** After entering the website preview, the copy button works only after the live
-  `/server/catalog.json` confirms the exact command the page was built with;
-  otherwise the command is removed, not guessed. Without a published server
-  release the card says so and `install.sh` exits nonzero without installing.
+- **Fail-closed server acquisition.** The live, credential-free
+  `/server/catalog.json` must confirm the complete catalog binding used at build
+  time (immutable manifest/signature/runtime URLs, digests, sizes and bootstrap),
+  not just the version. A supported Linux target, preparation confirmation and
+  validated public IPv4 / IDNA DNS host are required before generating a command.
+  It hashes the exact bootstrap bytes **before sudo**, then invokes
+  `sudo bash -s -- --host '<normalized-host>'`. The catalog's legacy base
+  `command` is validated but is not offered as the user's deployment command.
+  Missing, redirected, HTML or changed metadata withdraws the installer.
+  `loadServerEntry` still requires bounded regular inputs, the exact bootstrap
+  hash and public re-download evidence, including nonredirected immutable
+  signature-file evidence. There is no unsigned fallback or invented release.
+- **A resumable checklist, not cloud monitoring.** Preparation → install → HTTPS
+  reachability → claim → client connection → update/backup/restore. Only validated
+  provider/host/platform, entry mode, release (unknown for an existing install),
+  self-reported stage, bounded failure code and timestamp stay in this browser,
+  for at most 14 days. The browser does not probe a supplied host, upload machine
+  details or infer ownership. Clear removes only this browser record.
+  "Already installed" skips reinstall and works even when no new release can be
+  confirmed. Existing-instance recovery commands do not bypass acquisition gates.
+- **Actual handoffs.** Users test trusted HTTPS from another device; IP
+  certificates reuse the existing Caddy short-lived profile and are not claimed
+  as cloud-tested. The terminal's current `/account#claim=…` link and
+  `contextoctopus finish-setup` retain the existing claim flow. The client link is
+  `contextoctopus://connect?origin=<encoded-HTTPS-origin>`; the browser sign-in
+  goes directly to that instance, with no official-account/session shortcut.
+  Restore command generation requires a validated absolute `.zip` path and a
+  fresh destructive confirmation; neither is persisted. Backups are explicitly
+  unencrypted and same-disk by default; binary rollback is not data recovery.
 
 The anchors `#downloads` and `#linux-headless` are a contract with the product:
 the desktop client and the Workspace link to them. `/account#claim=<code>` is the
@@ -92,8 +142,23 @@ shared brand tokens/mark. Browser tests use the **already installed**
 added. They start and stop their own local Vite servers, and exercise the home
 page (both languages, dark, 390px/320px, no JavaScript, catalog outage) and the
 account page against a stand-in for the official account service (sign-in,
-empty state, list, plan and feature dialogs, claim). Screenshots are saved under
+empty state, list, plan and feature dialogs, claim). The BYOC fixture exercises
+input validation, all handoff stages, reload/error recovery, absent/changed
+catalogs, no-catalog existing-instance recovery, denied storage/clipboard and
+320px Chinese layout, without contacting any cloud machine or account service.
+Node tests additionally execute the generated shell in local Bash with
+non-network curl/sudo stand-ins: correct bytes forward `--host` as one argument,
+while corrupt/HTML/failed downloads execute nothing. Screenshots are saved under
 `official/site/test-results/website/`.
+
+Focused BYOC tests (Git Bash on Windows; system Bash on Linux):
+
+```powershell
+node --test tests\private-cloud.test.mjs tests\server-install.test.mjs
+```
+
+The user-facing machine/network/TLS/claim/update/recovery acceptance checklist is
+in [`docs/handbook/16-private-cloud.md`](../../docs/handbook/16-private-cloud.md).
 Optional `npm run test:edge` uses an **already installed** local
 `nginxinc/nginx-unprivileged` image (or `OC_WEBSITE_NGINX_IMAGE`) to verify actual
 unified/recovery static-file ranges/headers and account routing.

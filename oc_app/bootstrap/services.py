@@ -212,6 +212,8 @@ class ApplicationServices:
         # Project Types are mandatory Team Role contracts. The selected local
         # (or injected managed) catalog is the only resolver authority.
         self.project_api.type_role_resolver = self.team_api.resolve_project_types
+        from ..modules.project.application.type_catalog import ProjectTypeCatalog
+        self.project_types_api = ProjectTypeCatalog(self.project_api, self.team_api)
         self.work_api = WorkApplication(
             ObjectDbWorkStore(factory=self.relational),
             changes=self.resource_changes,
@@ -287,6 +289,19 @@ class ApplicationServices:
             caller=self.caller,
             clock=self.clock,
         )
+        from .sharing import build_account_sharing
+        self.sharing_api = build_account_sharing(self, catalog.instance_root)
+        from ..platform.change_operations import ChangeOperations
+        self.operations_api = ChangeOperations(
+            history=self.file_history, tenant_id=self.tenant_id,
+            project_api=self.project_api, authorize=self._authorize_change_history,
+            clock=self.clock, changes=self.resource_changes,
+        )
+        self.sharing_api.group_changes = self.operations_api.owner_scope
+        self.project_api.record_change = self.operations_api.record_projection
+        self.work_api.record_change = self.operations_api.record_projection
+        self.work_api.change_batch = self.operations_api.owner_scope
+        self.team_api.record_change = self.operations_api.record_projection
         # Builds the Inbox, Delivery (push and Agent wake-ups), Sources (external
         # events) and the Router's store, and subscribes the Agent-change
         # notices. The Router itself is attached once Work exists.
@@ -551,6 +566,34 @@ class ApplicationServices:
         )
         if not decision.allowed:
             raise PermissionError("project_not_found")
+
+    def _authorize_change_history(self, path: str, action: str) -> None:
+        parts = path.split("/")
+        if parts[0] == "projects" and len(parts) > 1:
+            try:
+                self.project_api.get_project(parts[1])
+            except (KeyError, FileNotFoundError):
+                if action != "write" or len(parts) != 2:
+                    raise
+                from pydantic import TypeAdapter
+                from ..modules.project.domain.entities import Slug
+                TypeAdapter(Slug).validate_python(parts[1])
+                self._authorize_project_create()
+                return
+            self._authorize_project_context(parts[1], action == "write")
+        elif parts[0] == "work":
+            if len(parts) == 1:
+                self._authorize_work_access(None, "create" if action == "write" else "read")
+            else:
+                task = self.work_api.get_task(parts[1])
+                self._authorize_work_access(task.get("project"), "update" if action == "write" else "read")
+        elif parts[0] == "team":
+            self._authorize_tenant_resource(
+                "govern" if action == "write" else "read",
+                "team.declaration-governance-learning-usage",
+            )
+        else:
+            self._authorize_space_admin()
 
     def _authorize_space_admin(self) -> None:
         """Whole-space export, import, work records and history: the Founder only."""

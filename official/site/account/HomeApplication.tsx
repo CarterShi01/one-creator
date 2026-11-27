@@ -8,6 +8,7 @@ import { componentCopy, placementCopy, planCopy, statusCopy } from "./copy";
 import { useT } from "./i18n";
 import { Mark } from "./Mark";
 import { ComponentsSheet, UpgradeSheet } from "./sheets";
+import { SharingMailbox } from "./SharingMailbox";
 
 const CLAIM_KEY = "contextoctopus.pendingClaim";
 
@@ -35,7 +36,7 @@ function connectIntent(): boolean {
   return new URLSearchParams(window.location.search).get("intent") === "connect";
 }
 
-function Page({ home, children }: { readonly home?: HomeView; readonly children: ReactNode }) {
+export function Page({ home, children }: { readonly home?: HomeView; readonly children: ReactNode }) {
   const { t } = useT();
   return <>
     <header className="site-header">
@@ -59,11 +60,12 @@ function Moment({ children }: { readonly children: ReactNode }) {
   return <section className="moment">{children}</section>;
 }
 
-function SignIn({ loginAvailable, signInReachable, claiming, connecting }: {
+export function SignIn({ loginAvailable, signInReachable, claiming, connecting, sharing = false }: {
   readonly loginAvailable: boolean;
   readonly signInReachable: boolean;
   readonly claiming: boolean;
   readonly connecting: boolean;
+  readonly sharing?: boolean;
 }) {
   const { t } = useT();
   const entry = useMemo(() => {
@@ -82,8 +84,9 @@ function SignIn({ loginAvailable, signInReachable, claiming, connecting }: {
   return <Page>
     <Moment>
       <Mark className="moment-mark" />
-      <h1>{claiming ? t("One last step", "最后一步") : t("Welcome to ContextOctopus", "欢迎使用 ContextOctopus")}</h1>
-      <p>{claiming
+      <h1>{sharing ? t("Open a shared resource", "查看分享") : claiming ? t("One last step", "最后一步") : t("Welcome to ContextOctopus", "欢迎使用 ContextOctopus")}</h1>
+      <p>{sharing ? t("Sign in with a recipient account to view this share. The link does not grant access by itself.",
+        "请使用收件账号登录后查看。持有或转发链接本身不会获得访问权限。") : claiming
         ? t("Sign in to confirm that the OC you just installed is yours.", "登录后确认刚安装的 OC 属于你。")
         : connecting
           ? t("Sign in to choose the OC this computer should connect to.", "登录后选择这台电脑要连接的 OC。")
@@ -314,7 +317,9 @@ function MyOc({ home, catalog, catalogFailed, retryCatalog }: {
       <p>{t("Download OC, open it and click Start. It appears here once you confirm it is yours.", "下载 OC，打开后点「开始使用」。确认它属于你之后，它就会出现在这里。")}</p>
       <a className="btn btn-primary btn-lg" href="/#downloads">{t("Download OC", "下载 OC")}</a>
     </section>}
-    <p className="account-foot">{t("We keep only your account and your plan. Your work stays on your OC.", "我们只保存你的账户和套餐，你的工作内容始终留在你的 OC 上。")}</p>
+    <SharingMailbox key={home.account.id} home={home} />
+    <p className="account-foot">{t("We keep your account, plan and explicitly sent shares. Unsent work stays on your OC.",
+      "我们保存你的账户、套餐和明确发送的分享，未发送的工作仍留在你的 OC。")}</p>
   </Page>;
 }
 

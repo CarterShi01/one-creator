@@ -1,8 +1,8 @@
 /**
  * Activity: who changed what, for one resource or one selected object
- * (design 第七节). No new table: the rows are the space change history
- * (`GET /v1/space/history`, kept fresh by the `/v1/changes` stream that
- * invalidates `space-files` queries) and the open change notices
+ * (design 第七节). Durable Operations are the default human reports; unlinked
+ * space history remains explicitly single-change evidence, not invented goals.
+ * The existing `/v1/changes` stream invalidates `space-files` queries and the open change notices
  * (`project.change`, `team.change`, `work.change`) that OC raises only for
  * writes made through an Agent connection.
  *
@@ -15,6 +15,7 @@ import type { ActionTarget } from "./agent-actions";
 import type { ResourceModule } from "./resource-actions";
 import type { ReviewObject } from "./resource-review";
 import type { SpaceHistoryEntry } from "./space-files";
+import type { ChangeOperation } from "./change-history";
 
 export interface ActivityEntry {
   readonly key: string;
@@ -28,6 +29,9 @@ export interface ActivityEntry {
   /** Space path of the changed file, when there is one. */
   readonly path: string;
   readonly receipt: boolean;
+  readonly operation?: ChangeOperation;
+  readonly paths?: readonly string[];
+  readonly legacy?: boolean;
 }
 
 const OPS: Readonly<Record<string, string>> = {
@@ -68,7 +72,41 @@ export function activityFromHistory(entries: readonly SpaceHistoryEntry[]): read
         summary: `${OPS[entry.op] ?? "改动了"}「${leaf(parts.slice(2).join("/") || parts[1])}」` });
     }
   }
-  return result;
+  return result.map((entry) => ({ ...entry, legacy: true }));
+}
+
+/** One report per intent on a resource page, even after many tool calls. */
+export function activityFromOperations(operations: readonly ChangeOperation[]): readonly ActivityEntry[] {
+  return operations.flatMap((operation) => {
+    const groups = new Map<ResourceModule, ReviewObject[]>();
+    for (const path of [...operation.scope, ...operation.paths]) {
+      const [area, id] = path.split("/");
+      const module: ResourceModule | null = area === "projects" ? "project" : area === "work" ? "work"
+        : area === "team" ? "team" : area === "agents" ? "agent" : null;
+      if (!module) continue;
+      const objects = groups.get(module) ?? [];
+      const kind = module === "project" ? "project" : module === "work" ? "task" : module === "agent" ? "agent" : null;
+      if (kind && id && !objects.some((object) => object.kind === kind && object.id === id)) objects.push({ kind, id });
+      if (module === "team" && id === "members") {
+        const member = path.split("/")[2];
+        if (member && !objects.some((object) => object.kind === "member" && object.id === member)) {
+          objects.push({ kind: "member", id: member });
+        }
+      }
+      groups.set(module, objects);
+    }
+    return [...groups].map(([module, objects]) => ({
+      key: `operation:${operation.id}:${module}`, module, objects,
+      at: operation.updatedAt, actor: operation.actor, summary: operation.intent,
+      path: operation.paths[0] ?? "", paths: operation.paths, receipt: false, operation,
+    }));
+  });
+}
+
+export function activityFromChangeHistory(operations: readonly ChangeOperation[],
+                                          history: readonly SpaceHistoryEntry[]): readonly ActivityEntry[] {
+  const linked = new Set(operations.flatMap((operation) => [...operation.historyIds, ...(operation.ownerHistoryIds ?? [])]));
+  return [...activityFromOperations(operations), ...activityFromHistory(history.filter((entry) => !linked.has(entry.id)))];
 }
 
 /**
@@ -94,6 +132,7 @@ export interface ChangeNotice {
   readonly module: ResourceModule;
   readonly object: ReviewObject | null;
   readonly since: string;
+  readonly operationId?: string;
 }
 
 /** `oc-app://team` is the one subject of the whole Team area. */
@@ -104,6 +143,16 @@ export function changeNotices(items: readonly HubMessage[]): readonly ChangeNoti
     const type = item.message.message_type;
     const subject = item.message.subject_refs[0] ?? "";
     const since = item.message.occurred_at;
+    const operationRef = item.message.subject_refs.find((ref) => ref.startsWith("oc-app://change-operation/"));
+    if (operationRef && ["project.change", "team.change", "work.change", "agent.change"].includes(type)) {
+      const operationId = operationRef.slice("oc-app://change-operation/".length);
+      // The exact id, rather than a bounded notice's subject list, covers a
+      // report on every resource page without marking another intent.
+      for (const module of ["project", "work", "team", "agent"] as const) {
+        result.push({ module, object: null, since, operationId });
+      }
+      continue;
+    }
     if (type === "project.change" && subject.startsWith("project://")) {
       result.push({ module: "project", object: { kind: "project", id: subject.slice("project://".length) }, since });
     } else if (type === "work.change" && subject.startsWith("work://task/")) {
@@ -124,6 +173,7 @@ export function markReceipts(entries: readonly ActivityEntry[], notices: readonl
   return entries.map((entry) => ({
     ...entry,
     receipt: notices.some((notice) => notice.module === entry.module && entry.at >= notice.since
+      && (!notice.operationId || entry.operation?.id === notice.operationId)
       && (notice.object === null || entry.objects.some((object) => object.kind === notice.object!.kind && object.id === notice.object!.id))),
   }));
 }
@@ -141,7 +191,7 @@ export function filterActivity(entries: readonly ActivityEntry[], module: Resour
 
 /** Paths the object view marks 「新」. */
 export function freshPaths(entries: readonly ActivityEntry[]): ReadonlySet<string> {
-  return new Set(entries.filter((entry) => entry.receipt && entry.path).map((entry) => entry.path));
+  return new Set(entries.filter((entry) => entry.receipt).flatMap((entry) => entry.paths ?? (entry.path ? [entry.path] : [])));
 }
 
 /** The space history path for a page: the whole resource, or one object. */

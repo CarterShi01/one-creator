@@ -153,7 +153,12 @@ class ModuleRouteHttpApplication:
             # Object repositories use CAS and raise a stable *ConflictError on
             # stale revisions.  A conflict is a user-recoverable refresh, not
             # an unavailable authority.
-            if type(error).__name__.endswith(("ConflictError", "Conflict")):
+            if getattr(error, "committed", False) is True:
+                _LOG.exception("module route evidence incomplete after commit: %s %s", method, path)
+                await send_json(send, 503, {
+                    "error": "operation_evidence_incomplete", "committed": True, "retry_safe": False,
+                })
+            elif type(error).__name__.endswith(("ConflictError", "Conflict")):
                 await send_json(send, 409, {"error": "revision_conflict", "detail": str(error)})
             else:
                 _LOG.exception("module route source unavailable: %s %s", method, path)

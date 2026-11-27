@@ -64,7 +64,7 @@ export function HostOverviewSurface({ route, onNavigate }: { readonly route: Rou
     : !address.data ? <dd>暂时读不到这台主机的位置。<button type="button" className="quiet" onClick={() => void address.refetch()}>重新读取</button></dd>
     : local ? <dd><strong>这台电脑</strong><small>只有这台电脑上的应用和 Agent 能访问，不对外开放任何端口。</small>
       {address.data.origin ? <small><code>{address.data.origin}</code></small> : null}
-      <small>想用手机、其他电脑或云端的 Agent 访问，需要把 OC 装到你自己的服务器上；数据可以在「主机 › 文件」导出后在服务器上导入。
+      <small>想用手机、其他电脑或云端的 Agent 访问，需要把 OC 装到你自己的服务器上；数据可以在「运行中心 › 文件」导出后在服务器上导入。
         {official ? <> <a href={`${official}/#linux-headless`} target="_blank" rel="noreferrer">查看服务器安装方法</a></> : null}</small></dd>
     : <dd><strong>你自己的服务器</strong>
       <small><code>{address.data.origin ?? host ?? "—"}</code>{address.data.address_kind ? `（${address.data.address_kind === "ip" ? "公网 IP" : "自己的域名"}）` : ""}</small>
@@ -114,7 +114,7 @@ export function HostOverviewSurface({ route, onNavigate }: { readonly route: Rou
     </Dialog> : null}
   </section>;
 
-  return <F10SettingsAdmission label="主机概览" route={{ canonicalHref: OVERVIEW_HREF, restorationKey: "host-overview-title" }}
+  return <F10SettingsAdmission label="运行中心概览" route={{ canonicalHref: OVERVIEW_HREF, restorationKey: "host-overview-title" }}
     identity={<IdentityBand title="概览" meta={<span>{local ? "这台电脑" : host ?? "你自己的服务器"}</span>} />}
     primary={primary} />;
 }

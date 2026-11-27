@@ -12,6 +12,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node scripts/test-browser.mjs",
+    "test:sharing": "npm --prefix ../identity run build && node --test tests/account-sharing.browser.mjs tests/share-link.browser.mjs",
     "test:edge": "node scripts/test-edge.mjs",
     "test:public-acquisition": "node scripts/test-public-acquisition.mjs",
     "audit:release": "node scripts/audit-release-dependencies.mjs",

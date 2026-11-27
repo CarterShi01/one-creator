@@ -23,7 +23,7 @@
 | 客户端合同不兼容 | 核对客户端与服务端版本，按受信任交付来源更新，不能绕过检查 |
 | “请在客户端中使用此功能” | 换受支持端，保留对象地址；不是账号权限自动修复 |
 
-「主机 → 运行状态 → 健康」区分来源状态与存储健康；这台电脑上应用自己的日志在「应用设置 → 诊断」（或按 Ctrl+Shift+L）。
+「运行中心 → 运行状态 → 健康」区分来源状态与存储健康；这台电脑上应用自己的日志在「应用设置 → 诊断」（或按 Ctrl+Shift+L）。
 能打开健康页不代表 Agent 可领取任务；能读架构图也不代表 Agent 在线。
 任务执行问题按[自动执行恢复](09-automatic-work.md)，文件冲突按[资料恢复](11-information-and-knowledge.md)。
 
@@ -40,17 +40,74 @@
 
 ## 原生实例备份与恢复
 
-原生实例 ZIP 与「主机 → 文件」的空间导出不是同一种包。原生包收集选中的 `config / data / state`，
-包含实例身份和机器 secret；**未加密，默认备份位置仍在同一磁盘**。限制文件访问并另存受保护的异盘副本，
-不要把包当成可公开发送的诊断附件。
+原生全实例备份与「运行中心 → 文件」的空间导出不是同一种包。原生包收集选中的
+`config / data / state`，包含实例身份和机器 secret。**默认仍为未加密 ZIP，默认位置仍在同一磁盘**；
+显式指定独立 `--key-file` 才生成带认证的 AES-256-GCM 容器，旧 ZIP/旧参数继续可用。
+限制文件访问并另存受保护的异机副本，不把备份当成可公开发送的诊断附件。
+
+**自动更新的 `pre-update-*.zip` 仍是受文件权限保护的本地明文回退点**，不需要新密钥，
+本功能不会改写它们或把既有备份自动加密；不能因手动生成过一个加密包，就称所有备份已加密。
 
 SQLite 使用在线 backup，但数据库与普通文件不是全局同一时刻快照；备份成功不能证明跨存储原子一致。
 恢复时：
 
-1. 先停止实例，保留必要的任务/执行回执，确认要恢复的包属于正确实例。
+1. 先保全现状、执行回执和必要备份，确认包属于正确实例，用 `backup-verify` 校验；
+   服务器 `restore` 会先完整校验再停服务，原生实例 `restore` 仍要求实例已停止。
 2. 另行备份所需 runtime；原生数据 ZIP 不等于可直接重装运行时的完整镜像。
 3. 使用原生恢复流程校验包及摘要，不能跳过校验或直接覆盖数据目录。
 4. 保留恢复前的 `pre-restore` 副本，恢复后重新启动并核对身份、项目、Task 和关键正文，再决定是否保留新状态。
+
+### 可选加密备份与密钥
+
+使用包含这些命令的 native 版本，在自己的 Linux 服务器上显式选择模式：
+
+| 模式 | 创建与校验/恢复 |
+|---|---|
+| 旧明文 ZIP | `backup` 不带 `--key-file`；`backup-verify` / `restore` 也不带密钥。 |
+| 加密容器 | `backup --key-file ...`，默认扩展名 `.ocbackup`；校验与恢复必须指定**同一份32字节原始密钥**。 |
+
+先准备由 root 私有控制、位于服务器数据根 `/var/lib/contextoctopus` **之外**的密钥目录。
+以下是操作示例，不是本轮已对用户机器执行的命令；每次备份选择新文件名，不覆盖旧成功归档：
+
+```bash
+sudo install -d -m 0700 '/root/oc-backup-keys'
+sudo contextoctopus backup-keygen --key-file '/root/oc-backup-keys/owner-20261126.key'
+sudo contextoctopus backup --archive '/var/lib/contextoctopus/instance/backups/manual-20261126.ocbackup' --key-file '/root/oc-backup-keys/owner-20261126.key'
+sudo contextoctopus backup-verify --archive '/var/lib/contextoctopus/instance/backups/manual-20261126.ocbackup' --key-file '/root/oc-backup-keys/owner-20261126.key'
+```
+
+`backup-keygen` 只写一个新的私密二进制密钥文件，stdout 只返回路径/字节数等结果，
+**不打印密钥内容、不覆盖已有密钥**。密钥不是口令、base64 文本、official master key 或 Agent 凭据；
+不要用 `cat` 打印它，不把内容放进 shell 参数、环境变量、官网表单、聊天或诊断附件。
+服务器 CLI 的 root 工作密钥不会复制到实例目录；仅在操作期间经私有 stdin 传给实例子命令。
+
+同一密钥恢复：
+
+```bash
+sudo contextoctopus restore --archive '/var/lib/contextoctopus/instance/backups/manual-20261126.ocbackup' --key-file '/root/oc-backup-keys/owner-20261126.key' --confirm
+sudo contextoctopus status
+```
+
+加密输入先完整认证/解密到权限受控的临时文件，关闭源文件后才走原有 ZIP 路径和摘要校验/
+恢复；错误密钥、篡改、截断或追加会失败，不替换实例数据。服务器正式恢复还会再次认证，
+避免只信任停机前的一次检查。`backup-verify` 是只读校验，不是已恢复或业务一致性的证明。
+文件名不决定格式：把 `.ocbackup` 改名为 `.zip` 不会去掉加密；明文 ZIP 带密钥也会被拒绝。
+
+- **密钥位置/权限：**拒绝把工作密钥放在实例目录内（包括 `config/data/state/backups`）及其
+  链接路径；拒绝符号链接、多硬链接、非32字节文件及不符合私密文件合同的权限。
+  POSIX 要求当前操作用户所有、0600，父目录由该用户控制且其他用户不可写。
+  Windows 沿用现有用户 profile 的私有 ACL 前提，密钥和加密工作区仅允许在该受保护 profile 内；
+  不宣称已验证任意外盘 ACL，生成成功后可由用户另存密文。
+- **丢钥与异机责任：**单独保有受保护的离线/异机密钥副本，与密文分开保管并做恢复演练。
+  另一台机器必须取得原来的32字节内容并建立同样私密权限；**重新 keygen 不能解开旧包，官方不能重置丢失的密钥**。
+  换新密钥只影响后续备份，旧包所需旧密钥不能提前丢弃。不要手动把密钥副本塞回被备份的数据树。
+- **边界：**文件内容分块处理，不把整包读入内存；v1 加密 ZIP 载荷上限小于64 GiB。
+  打包、解密和恢复仍会在本机暂存私密明文，并需要容纳 ZIP/密文/恢复暂存和旧状态的磁盘空间。
+  清理不是介质安全擦除，不能抵御持有工作密钥的主机、管理员、交换区或转储泄漏。
+  显式加密服务器命令同步执行，不套用旧实例命令的20分钟超时；强制终止/断电仍可能留下
+  权限保护的工作文件。只转移已成功校验的目标 `.ocbackup` 文件，不整目录上传 `backups`：
+  该目录仍可能含明文 pre-update 和工作副本，不要为清理残留而批量删除备份树。
+  本功能只保护显式创建的归档，不加密运行中的数据根，不上传密钥/备份，不连接云账号或增加后台调度。
 
 原生包不覆盖任意 Workspace/Git、外部 Agent Home/会话、Autopilot 状态、客户端 safeStorage
 或官方身份服务。需要恢复它们时，必须另有对应所有者的备份与恢复办法。

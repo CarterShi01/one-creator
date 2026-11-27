@@ -5,6 +5,7 @@ from __future__ import annotations
 from contexture import Role, Tool
 
 from oc_app.capabilities.access import services
+from oc_app.capabilities.change_operation_results import committed_owner_result
 from contexture.usage import Subjects
 
 
@@ -33,6 +34,7 @@ class NextTask(Tool):
             description="Claim the next automatic Task this Agent may run, or learn why none is offered.",
         )
 
+    @committed_owner_result
     async def invoke(self, agent: str, project: str | None = None,
                      machine: str | None = None, slot: int | None = None) -> dict:
         automation = services(self).automation_api
@@ -55,6 +57,7 @@ class ClaimTask(Tool):
             description="Claim one named ready Task, automatic or manual.",
         )
 
+    @committed_owner_result
     async def invoke(self, task_id: str, agent: str, project: str | None = None) -> dict:
         return services(self).work_lease_api.claim_task(task_id, agent, project=project)
 
@@ -124,6 +127,7 @@ class SubmitTask(Tool):
             ),
         )
 
+    @committed_owner_result
     async def invoke(self, lease: str, summary: str = "", outcome: str = "succeeded") -> dict:
         return services(self).work_lease_api.submit_task(lease, summary, outcome=outcome)
 
@@ -135,6 +139,7 @@ class ReleaseTask(Tool):
             description="Give the held Task back with a reason; blocked keeps it off the queue.",
         )
 
+    @committed_owner_result
     async def invoke(self, lease: str, reason: str, blocked: bool = False) -> dict:
         return services(self).work_lease_api.release_task(lease, reason, blocked=blocked)
 

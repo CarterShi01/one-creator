@@ -109,14 +109,16 @@ export class ApiClient {
     }
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) this.onAuthenticationFailure();
-      const failure = await response.json().catch(() => null) as { detail?: unknown; error?: unknown } | null;
+      const value: unknown = await response.json().catch(() => null);
+      const failure = value && typeof value === "object" && !Array.isArray(value) ? value as Readonly<Record<string, unknown>> : undefined;
       const detail = typeof failure?.detail === "string" ? failure.detail.slice(0, 1000)
         : typeof failure?.error === "string" ? failure.error.slice(0, 1000) : "";
       throw new CockpitApiError(
         response.status,
         apiErrorKind(response.status),
         detail || `${path} 返回 HTTP ${response.status}`,
-        response.status === 408 || response.status === 429 || response.status >= 500,
+        failure?.committed !== true && (response.status === 408 || response.status === 429 || response.status >= 500),
+        failure,
       );
     }
     return response;

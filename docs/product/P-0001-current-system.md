@@ -63,14 +63,17 @@ Agent 与机器的边界上维护可授权、可携带、可复用的业务事�
 |---|---|---|---|
 | 获得自己的 OC 实例 | 安装形态、平台与通道决定能否取得可运行产物；连接服务器不等于获得一台执行 Agent | [开始使用](../handbook/00-start-here.md)、[连接与机器](../handbook/02-connect-machine.md) | [实例部署](../design/50-delivery/instance-deployment.md)、[交付门](../design/50-delivery/delivery.md) |
 | 受授权地访问与协作 | 登录、成员/资源授权、Agent 授权分别生效；Agent 只经 OAuth 接入，可单独断开或改名；退出登录让这次会话令牌立即失效；知道地址不等于有权限 | [账号](../handbook/01-account.md)、[所有者管理](../handbook/14-owner-administration.md) | [身份与协作模块](../design/20-modules/collaboration.md)、[授权边界](../design/10-application/security.md) |
-| 组织 Project 与可复用上下文 | 新建、整理、合并、提炼交给 Agent；页面读写资料（同名不覆盖）、移动、回收（回收进空间历史，可恢复）、暂停与继续；决策写进项目内容，没有单独的意图图 | [方向](../handbook/03-direction.md)、[Project](../handbook/04-project.md) | [项目模型](../design/20-modules/portfolio.md) |
+| 组织 Project 与可复用上下文 | 项目与类型管理分开；Type对应必需Team成员，Tag仍是筛选。新建、整理、合并、提炼交给Agent；页面读写、移动、可恢复回收、暂停与继续；决策留项目内容 | [方向](../handbook/03-direction.md)、[Project](../handbook/04-project.md) | [项目模型](../design/20-modules/portfolio.md) |
 | 规划和跟踪工作 | 页面有「我来推进」「交给 Agent」「托管」选项，状态词一套（待办、可以开始、进行中、卡住、完成、已归档）；创建等待不代表已执行，自动 Task 的完成受租约和证据约束 | [计划与跟踪](../handbook/07-plan-and-track-work.md)、[选择工作方式](../handbook/05-choose-a-work-mode.md) | [Work](../design/20-modules/work.md) |
 | 在自己的 Agent 中使用 OC | 外部 Agent 接入 Runtime MCP，按身份获得能力；会话、模型和工具由 Agent 自管 | [交互工作](../handbook/08-interactive-work.md) | [MCP](../design/30-interfaces/mcp.md)、[Agent 接入边界](../design/40-runtime/agent-adapters.md) |
-| 从页面把一件事交给 Agent | 每个按钮只复制一句话，发给哪个 Agent 由你决定；Agent 经 MCP 打开同名动作，先说方案、你同意后才写入；页面自己能做的操作与这些按钮登记在同一张动作表里 | [交互工作](../handbook/08-interactive-work.md) | [能力声明](../design/10-application/capabilities.md)、[HTTP](../design/30-interfaces/http.md)、[Cockpit](../design/30-interfaces/cockpit.md) |
+| 从页面把一件事交给 Agent | Agent按钮复制一句话，由你交给自己的Agent；已授权目标内的可恢复修改不逐文件逐版本索批，事后查实际报告。扩大范围、不可逆影响及owner明确门另确认；页面直做动作同表登记 | [交互工作](../handbook/08-interactive-work.md) | [能力声明](../design/10-application/capabilities.md)、[HTTP](../design/30-interfaces/http.md)、[Cockpit](../design/30-interfaces/cockpit.md) |
 | 让 Agent 领取并交付 Task | 必须有符合资格、主动连接的 Agent；OC App 不代为启动；停止意图不等于强杀 | [自动工作](../handbook/09-automatic-work.md) | [租约与控制 API](../design/30-interfaces/task-automation-api.md)、[租约运行机制](../design/40-runtime/task-automation-runtime.md) |
 | 查看 Agent 与自动化事实 | 注册、观测和外部自动化记录可供判断；声明不是实时验证，记录不是 OC App 运行的 cron | [Agent 与自动化](../handbook/10-agent-and-automation.md) | [运行时边界](../design/40-runtime/runtime.md)、[集成边界](../design/40-runtime/integrations.md) |
 | 处理信息并保留知识 | 信息入口与外部处理器需接入和授权，OC 自己不调用模型做抽取；工作证据需显式治理才成为长期材料；Agent 会话只保存概括与提炼结果，归档方案经你批准才写入 | [信息与知识](../handbook/11-information-and-knowledge.md) | [Information](../design/20-modules/information.md)、[知识与材料](../design/20-modules/knowledge.md) |
-| 组织可复用 Team 能力 | 成员（Profile）、Role 与资源帮助选择和组织工作；新成员与能力变更都以固定格式的草稿提出，批准后生效；不托管供应商模型、Session 或 MCP 凭据，也不转发外部工具 | [Team](../handbook/12-team.md) | [协作模块](../design/20-modules/collaboration.md)、[规划披露](../design/20-modules/work-planning-two-stage-disclosure.md) |
+| 组织可复用 Team 能力 | 我的团队与专家市场分开；首期精选方法包按场景/声明兼容Agent检索，经精确预览接受加入。常规能力变更保留typed draft治理；不导入凭据或自动执行方法 | [Team](../handbook/12-team.md) | [协作模块](../design/20-modules/collaboration.md)、[规划披露](../design/20-modules/work-planning-two-stage-disclosure.md) |
+| 在用户间分享Project和Team | 用户中心的收发件箱独立于Agent工作消息；私有草稿/附件副本用CAS编辑，人类复核后Send。需已认领实例及已启用的官方分享服务；当前仅安全匹配绑定账号，不冒充其他实例成员 | [账号](../handbook/01-account.md)、[Project](../handbook/04-project.md)、[Team](../handbook/12-team.md) | [身份与分享](../design/20-modules/collaboration.md) |
+| 查看一次目标的实际改动 | 持久Operation默认聚合报告，可展开文件/资源及有界diff；底层版本与实时刷新保留，无额外改动审批；跨Agent调用显式携带Operation，不按会话或时间猜测 | [交互工作](../handbook/08-interactive-work.md) | [Cockpit](../design/30-interfaces/cockpit.md)、[Storage](../design/60-data/storage.md) |
+| 部署到自己的云机器 | 官网向导明确host、安全安装、可达、claim及客户端连接；仍用签名native运行时。准备状态是用户自查，不伪装官网已实测目标机；云商网络/TLS另验 | [私有云](../handbook/16-private-cloud.md) | [实例部署](../design/50-delivery/instance-deployment.md) |
 | 保管数据与恢复现场 | 恢复范围以 OC 自有状态、文件和实际备份为准；外部仓库、凭据与 Agent 状态需独立恢复 | [恢复](../handbook/13-recovery.md)、[所有者管理](../handbook/14-owner-administration.md) | [数据权威](../design/60-data/authorities.md)、[Storage](../design/60-data/storage.md) |
 <!-- CAPABILITY-MAP:END -->
 
@@ -95,6 +98,8 @@ Agent 与机器的边界上维护可授权、可携带、可复用的业务事�
 - **Windows 桌面**：当前活跃平台是 Windows 预览；下载描述不等于签名候选已经发布，更不等于已验证远端文件可下载。
 - **macOS**：发行通道冻结，不作为当前用户可取得安装器的承诺。
 - **Linux 私有云**：原生安装、签名与更新链有实现；官网是否提供安装选项还受实际 publication 门控制。
+- **官方 Sharing**：在既有官方身份进程中显式启用，需独立密钥和存储预算；未配置时私有草稿仍可编辑，
+  不把关闭/离线显示为发送成功。TLS与服务端加密不等于E2EE；撤回/到期不能召回已收到的副本。
 - **Architecture MCP**：有独立结构服务实现，但不是默认原生实例交付的可运行服务；普通用户安装不能推出它可达。
 - **OC Autopilot**：独立、可选的 Agent 侧执行伴随工具，可驱动本机会话与本机 schedules；不在默认原生服务/
   桌面附送能力中，不能以其源码存在承诺当前公开安装与真人验收。「自动驾驶」还需要受支持的 Agent 机器、

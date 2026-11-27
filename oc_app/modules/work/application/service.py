@@ -28,6 +28,8 @@ from typing import Any
 from oc_app.kernel.references import task_ref
 from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
+from oc_app.platform.change_operations import OperationEvidenceError
+from oc_app.platform.owner_change_projection import ChangeRecorder, owner_mutation_scope, record_owner_change
 from oc_app.modules.team.api.types import ProfileGraphVersion, same_profile_version
 
 from ..domain import (
@@ -44,6 +46,7 @@ from ..policies import (
 )
 from .ports import WorkStore
 from .task_context import TaskContextApplication
+from .change_projection import task_projection
 
 #: The ``project`` value that selects Tasks without a Project.
 NO_PROJECT = "none"
@@ -79,6 +82,8 @@ class WorkApplication:
     #: The calling credential's facts (kind, label); a comment records the Agent
     #: connection it came through.
     credential: Callable[[], dict] | None = None
+    record_change: ChangeRecorder | None = None
+    change_batch: Callable[..., Any] | None = None
     _board_cache: tuple[float, list[dict]] | None = field(
         default=None, init=False, repr=False,
     )
@@ -86,6 +91,12 @@ class WorkApplication:
     _task_context: TaskContextApplication = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
+        record = getattr(self.store, "set_task_change_recorder", None)
+        if callable(record):
+            record(self._record_native_task, enabled=lambda: self.record_change is not None,
+                   mutation_context=self._native_mutation_scope)
+        elif self.record_change is not None:
+            raise ValueError("Work change recording requires transaction-local native before/after evidence")
         self._task_context = TaskContextApplication(
             storage=self.context_storage,
             get_task=lambda task_id: self.get_task(task_id),
@@ -724,6 +735,26 @@ class WorkApplication:
 
     def commit_plan(
         self, tasks: list[dict], *, plan_digest: str, root_key: str,
+        project: str | None = None, advisors: list[str] | None = None,
+        spec: dict | None = None, inspection: dict | None = None,
+    ) -> dict:
+        if self.change_batch is None:
+            return self._commit_plan(
+                tasks, plan_digest=plan_digest, root_key=root_key, project=project,
+                advisors=advisors, spec=spec, inspection=inspection,
+            )
+        slug = self._association(project, "create")
+        with self.change_batch(
+            intent="创建任务计划", scope=[f"projects/{slug}"] if slug else ["work"],
+            actor=str(self.actor().principal_id), source="work-plan", authorize_action="read",
+        ):
+            return self._commit_plan(
+                tasks, plan_digest=plan_digest, root_key=root_key, project=project,
+                advisors=advisors, spec=spec, inspection=inspection,
+            )
+
+    def _commit_plan(
+        self, tasks: list[dict], *, plan_digest: str, root_key: str,
         project: str | None = None,
         advisors: list[str] | None = None, spec: dict | None = None,
         inspection: dict | None = None,
@@ -889,6 +920,20 @@ class WorkApplication:
             project=slug, title=clean_title, description=str(description or ""),
             dependencies=deps, metadata=metadata,
         )
+        try:
+            return self._initialize_created_task(
+                created, context_body=context_body, spec_body=spec_body,
+                publish_materials=_publish_materials, allocation=normalized_allocation,
+            )
+        except Exception as error:
+            if not created.get("deduped"):
+                self._committed_task(created["task"], created)
+                raise OperationEvidenceError(
+                    "Task committed but its requested context/materials did not finish; inspect it before retrying"
+                ) from error
+            raise
+
+    def _initialize_created_task(self, created, *, context_body, spec_body, publish_materials, allocation):
         if context_body is not None:
             task_id = str(created["task"]["id"])
             existing = None
@@ -920,11 +965,11 @@ class WorkApplication:
                 )
             created["spec"] = existing_spec
         execution = created["task"].get("execution") or {}
-        if (context_body is not None and _publish_materials
+        if (context_body is not None and publish_materials
                 and execution.get("mode") == "automatic"
                 and (
                     execution.get("dispatchable")
-                    or normalized_allocation.get("state") == "no_team_required"
+                    or allocation.get("state") == "no_team_required"
                 )
                 and not execution.get("materials_committed")):
             # A Root's whole-affair spec is part of its dispatchable material.
@@ -1740,6 +1785,46 @@ class WorkApplication:
             "unattended": execution.get("unattended") is True,
             "machine": str(execution.get("machine") or ""),
         })
+
+    def _record_native_task(self, before: dict | None, after: dict) -> None:
+        if self.record_change is None:
+            return
+        try:
+            if before is not None and (
+                str(before["id"]), before.get("project")
+            ) != (str(after["id"]), after.get("project")):
+                raise OperationEvidenceError(
+                    "Task owner identity/Project invariant violated; historical projection is unavailable"
+                )
+            left, right = task_projection(before), task_projection(after)
+            if left == right:
+                return
+            record_owner_change(
+                self.record_change, actor=str(self.actor().principal_id),
+                path=f"work/{after['id']}/task.json", resource_ref=task_ref(str(after["id"])),
+                before=left, after=right,
+                before_version={"revision": str(before.get("revision") or "")} if before else None,
+                after_version={"revision": str(after.get("revision") or "")},
+                idempotency_key=f"task:{after['id']}:{after.get('revision')}",
+                intent=f"{'新建' if before is None else '更新'}任务「{after.get('title') or after['id']}」",
+                parent_path=f"projects/{after['project']}" if after.get("project") else None,
+            )
+        except Exception as error:
+            # SQL already committed. Keep the original invalidation semantics
+            # even though the application call now reports incomplete evidence.
+            self._committed_task(after, {"ok": True})
+            if isinstance(error, OperationEvidenceError):
+                raise
+            raise OperationEvidenceError("Task committed but its metadata history is incomplete") from error
+
+    def _native_mutation_scope(self, *, task_id: str | None, project: str | None):
+        def parent():
+            selected = self.store.get_task(str(task_id)) if task_id is not None else None
+            slug = selected.get("project") if selected is not None else project
+            return f"projects/{slug}" if slug else None
+        path = (f"work/{task_id}/task.json" if task_id is not None
+                else f"projects/{project}" if project else "work")
+        return owner_mutation_scope(actor=lambda: str(self.actor().principal_id), path=path, parent_path=parent)
 
     @staticmethod
     def _allocation_dispatchable(allocation: dict, execution_mode: str) -> bool:

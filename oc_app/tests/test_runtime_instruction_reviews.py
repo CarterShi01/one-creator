@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from uuid import uuid4
 
 from contexture import Role, Skill, Tool
 from contexture.core.graph.bindings import AppDependencyContract
@@ -32,6 +33,8 @@ from oc_app.bootstrap.presentation import RUNTIME_PRESENTATION
 from oc_app.bootstrap.runtime import OcApplicationRuntime
 from oc_app.bootstrap.runtime_instruction_reviews import (
     _NAVIGATION,
+    _OPERATION_NAVIGATION,
+    _OPERATION_PROGRAMS,
     _PINS,
     _UNRESOLVED,
     IncompleteRuntimeInstructionReview,
@@ -40,13 +43,14 @@ from oc_app.bootstrap.runtime_instruction_reviews import (
     reviewed_instructions,
 )
 from oc_app.capabilities.team.declarations import hand_descriptors
+from oc_app.capabilities.change_operation_guidance import CHANGE_OPERATION_GUIDANCE
 
 # Committed baseline of the authored Runtime programs (regenerated from source;
 # every body is also pinned by its SHA256 in runtime_instruction_reviews._PINS).
 PROOF = Path(__file__).resolve().parent / "fixtures"
 INVENTORY = PROOF / "runtime-authored-inventory.json"
 # A configuration-only path that is never created (asserted below).
-COMPLETION_PROOF = Path(tempfile.gettempdir()) / "oc-runtime-review-never-opened"
+COMPLETION_PROOF = Path(tempfile.gettempdir()) / ("oc-runtime-review-never-opened-" + uuid4().hex)
 RESOLVED_REFS = {
     "team/architect", "team/architect/architecture-review-rubric",
     "team/security/owasp-asvs-review", "team/social-media",
@@ -96,6 +100,7 @@ NEW_FIXTURE_IDS = {
 }
 # Roles added after the committed baseline (their bodies are pinned in _PINS).
 NEW_ROLE_FIXTURE_IDS = {
+    "account/sharing": "review-fixture-added-account-sharing",
     "work/claim": "review-fixture-added-work-claim",
     "agent": "review-fixture-added-agent",
     "automation": "review-fixture-added-automation",
@@ -105,6 +110,20 @@ NEW_ROLE_FIXTURE_IDS = {
     "work/task-context": "review-fixture-added-work-task-context",
 }
 NEW_TOOL_FIXTURE_IDS = {
+    "account/sharing/list-drafts": "review-fixture-sharing-list-drafts",
+    "account/sharing/get-draft": "review-fixture-sharing-get-draft",
+    "account/sharing/create-draft": "review-fixture-sharing-create-draft",
+    "account/sharing/update-draft": "review-fixture-sharing-update-draft",
+    "account/sharing/read-draft-file": "review-fixture-sharing-read-file",
+    "account/sharing/edit-draft-file": "review-fixture-sharing-edit-file",
+    "account/begin-change-operation": "review-fixture-operation-begin",
+    "account/apply-change-operation": "review-fixture-operation-apply",
+    "account/finish-change-operation": "review-fixture-operation-finish",
+    "account/resume-change-operation": "review-fixture-operation-resume",
+    "account/list-change-operations": "review-fixture-operation-list",
+    "account/read-change-operation": "review-fixture-operation-read",
+    "account/diff-change-operation": "review-fixture-operation-diff",
+    "account/change-operations-index": "review-fixture-operation-index",
     "work/task-context/list-context": "review-fixture-task-context-list",
     "work/task-context/read-context": "review-fixture-task-context-read",
     "work/task-context/append-notes": "review-fixture-task-context-notes",
@@ -243,14 +262,14 @@ def cold_shadow(compiled, manifest, catalog, reviews, *, observed_effects=None):
 
 
 class RuntimeInstructionReviewTests(unittest.TestCase):
-    def test_all_programs_pinned_and_original_bodies_and_ids_unchanged(self):
+    def test_all_programs_pinned_with_only_reviewed_common_changes_and_stable_ids(self):
         compiled, manifest, _ = cold_runtime()
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 141)
-        self.assertEqual(len(inventory.source_digests), 141)
-        self.assertEqual(len(inventory.reviews), 141)
+        self.assertEqual(len(nodes), 142)
+        self.assertEqual(len(inventory.source_digests), 142)
+        self.assertEqual(len(inventory.reviews), 142)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -265,9 +284,13 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(ids[ref], identity)
         for row in snapshot["programs"]:
             source = nodes[row["ref"]].instructions
-            self.assertEqual(source, row["instructions"])
+            expected = row["instructions"]
+            if row["ref"] in _OPERATION_PROGRAMS:
+                expected += CHANGE_OPERATION_GUIDANCE
+            self.assertEqual(source, expected)
             self.assertEqual(hashlib.sha256(source.encode()).hexdigest(), _PINS[row["ref"]])
-            self.assertEqual(inventory.source_digests[row["ref"]], "sha256:" + row["source_sha256"])
+            self.assertEqual(hashlib.sha256(row["instructions"].encode()).hexdigest(), row["source_sha256"])
+            self.assertEqual(inventory.source_digests[row["ref"]], "sha256:" + _PINS[row["ref"]])
         self.assertEqual(inventory.gaps, ())
         self.assertEqual(
             set(inventory.reviews),
@@ -284,10 +307,10 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 141)
+        self.assertEqual(len(result.lowered.literal_inventory), 142)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 259)
-        self.assertEqual(len(bridge.execution), 118)
+        self.assertEqual(len(result.plan.definition.nodes), 274)
+        self.assertEqual(len(bridge.execution), 132)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -324,7 +347,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 118)
+        self.assertEqual(len(bridge.execution), 132)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)
@@ -356,7 +379,10 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             assert isinstance(parts, list)
             expected = sorted(
                 (node.instructions.index(context) + context.index(literal), literal, identities[target])
-                for context, literal, target in _NAVIGATION.get(ref, ())
+                for context, literal, target in (
+                    *_NAVIGATION.get(ref, ()),
+                    *(_OPERATION_NAVIGATION if ref in _OPERATION_PROGRAMS else ()),
+                )
             )
             targets = [part["target_id"] for part in parts if part["kind"] == "NodeRef"]
             self.assertEqual(targets, [target for _, _, target in expected])
@@ -368,7 +394,26 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(rebuilt, node.instructions)
             self.assertTrue(set(targets) <= set(identities.values()))
             converted += len(targets)
-        self.assertEqual(converted, 132)
+        self.assertEqual(converted, 385)
+
+    def test_every_multiwrite_program_has_explicit_typed_operation_guidance(self):
+        compiled, manifest, _ = cold_runtime()
+        inventory = review_inventory(compiled, manifest)
+        nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
+        self.assertEqual({ref for ref, node in nodes.items() if CHANGE_OPERATION_GUIDANCE in node.instructions},
+                         _OPERATION_PROGRAMS)
+        self.assertEqual(len(_OPERATION_PROGRAMS), 36)
+        identities = dict(manifest.node_ids)
+        required = {identities[target] for _, _, target in _OPERATION_NAVIGATION}
+        for ref in _OPERATION_PROGRAMS:
+            parts = inventory.reviews[identities[ref]].template.as_json()["parts"]
+            self.assertTrue(required <= {part["target_id"] for part in parts if part["kind"] == "NodeRef"}, ref)
+            self.assertEqual(nodes[ref].instructions.count(CHANGE_OPERATION_GUIDANCE), 1)
+            self.assertNotIn("Before any write, show the person every item", nodes[ref].instructions)
+            self.assertIn("sharing's human final Send", nodes[ref].instructions)
+        nodes["project/save"].instructions += "\nchanged shared protocol"
+        with self.assertRaisesRegex(ValueError, "source changed"):
+            review_inventory(compiled, manifest)
 
     def test_prompt_business_resource_cli_paths_and_external_hand_names_stay_text(self):
         compiled, manifest, _ = cold_runtime()
@@ -395,10 +440,12 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertEqual(list(compiled.prompts), [])
         self.assertEqual(
             [(resource.uri, resource.opens) for resource in compiled.resources],
-            [("project://index", "project/list-projects"), ("resident://manifest", "automation/reports/manifest")],
+            [("project://index", "project/list-projects"), ("resident://manifest", "automation/reports/manifest"),
+             ("account://sharing/drafts", "account/sharing/list-drafts"),
+             ("oc-app://change-operations", "account/change-operations-index")],
         )
 
-    def test_all_144_templates_render_exact_refs_and_formal_processes_without_execution(self):
+    def test_all_templates_render_exact_refs_and_formal_processes_without_execution(self):
         compiled, manifest, catalog = cold_runtime()
         inventory = review_inventory(compiled, manifest)
         result, _ = cold_shadow(compiled, manifest, catalog, inventory.reviews)

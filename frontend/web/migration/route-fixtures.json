@@ -2,6 +2,15 @@
   "schema_version": 1,
   "route_params": [
     "v",
+    "project_view",
+    "user_view",
+    "type_key",
+    "entry_id",
+    "harness",
+    "draft",
+    "draft_path",
+    "share",
+    "machine",
     "assistant",
     "assistant_target",
     "provider_target",
@@ -63,11 +72,20 @@
     "runtime_view",
     "runtime_resource",
     "seed",
-    "sel"
+    "sel",
+    "surface"
   ],
   "history_policy": {
     "push": [
       "v",
+      "project_view",
+      "user_view",
+      "type_key",
+      "entry_id",
+      "draft",
+      "draft_path",
+      "share",
+      "machine",
       "agent",
       "run",
       "binding",
@@ -93,6 +111,8 @@
       "runtime_resource"
     ],
     "replace": [
+      "harness",
+      "surface",
       "assistant",
       "assistant_target",
       "provider_target",
@@ -142,6 +162,54 @@
     ]
   },
   "fixtures": [
+    {
+      "id": "project-types",
+      "input": "/cockpit?v=projects&project_view=types&type_key=goal&obj=project%3Aignored",
+      "canonical": "/cockpit?v=projects&project_view=types&type_key=goal",
+      "surface": "projects.types"
+    },
+    {
+      "id": "expert-market",
+      "input": "/cockpit?v=team&team_view=market&entry_id=expert-goal&harness=codex&q=review",
+      "canonical": "/cockpit?v=team&team_view=market&entry_id=expert-goal&harness=codex&q=review",
+      "surface": "team.market"
+    },
+    {
+      "id": "user-inbox-not-automation",
+      "input": "/cockpit?v=user&user_view=inbox&automation_view=messages&msg=old",
+      "canonical": "/cockpit?v=user",
+      "surface": "user.inbox"
+    },
+    {
+      "id": "user-inbox-item",
+      "input": "/cockpit?v=user&share=share-1",
+      "canonical": "/cockpit?v=user&share=share-1",
+      "surface": "user.inbox"
+    },
+    {
+      "id": "user-sent-draft",
+      "input": "/cockpit?v=user&user_view=sent&draft=draft-1&share=share-ignored",
+      "canonical": "/cockpit?v=user&user_view=sent&draft=draft-1",
+      "surface": "user.sent"
+    },
+    {
+      "id": "user-account",
+      "input": "/cockpit?v=user&user_view=account&draft=ignored",
+      "canonical": "/cockpit?v=user&user_view=account",
+      "surface": "user.account"
+    },
+    {
+      "id": "user-draft-attachment",
+      "input": "/cockpit?v=user&user_view=sent&draft=draft-1&draft_path=notes%2Fmethod.md",
+      "canonical": "/cockpit?v=user&user_view=sent&draft=draft-1&draft_path=notes%2Fmethod.md",
+      "surface": "user.sent"
+    },
+    {
+      "id": "user-bindings",
+      "input": "/cockpit?v=user&user_view=bindings",
+      "canonical": "/cockpit?v=user&user_view=bindings",
+      "surface": "user.bindings"
+    },
     {
       "id": "today",
       "input": "/",

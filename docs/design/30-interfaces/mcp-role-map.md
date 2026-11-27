@@ -23,7 +23,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 58 / 83 / 118 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 59 / 83 / 132 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 15 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -87,6 +87,7 @@ owns: [mcp-role-map]
 │       ├── `automation/reports/definitions` — Read and report the automations Agents run on their own platforms.
 │       └── `automation/reports/runs` — Read and report the runs of automations Agents run themselves.
 └── `account` — Manage accounts, admission, permissions and session revocation.
+    └── `account/sharing` — Private draft resources; the platform mailbox and final Send require a human.
 ```
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
@@ -148,7 +149,8 @@ owns: [mcp-role-map]
 | `automation/reports/providers` | Inspect persistent Agent provider bindings, capability offers, and observed readiness. | 0 | 1 | 3 |
 | `automation/reports/definitions` | Read and report the automations Agents run on their own platforms. | 0 | 1 | 3 |
 | `automation/reports/runs` | Read and report the runs of automations Agents run themselves. | 0 | 0 | 4 |
-| `account` | Manage accounts, admission, permissions and session revocation. | 0 | 0 | 10 |
+| `account` | Manage accounts, admission, permissions and session revocation. | 1 | 0 | 18 |
+| `account/sharing` | Private draft resources; the platform mailbox and final Send require a human. | 0 | 0 | 6 |
 
 ## 3. Architecture MCP
 

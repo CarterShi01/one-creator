@@ -5,7 +5,8 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, createServer, preview } from "vite";
-import { renderServerInstall } from "../src/server-install.js";
+import { buildServerInstallCommand, renderServerInstall } from "../src/server-install.js";
+import { journeyStorageKey, restoreCommand } from "../src/private-cloud.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const desktopRequire = createRequire(new URL("../../../frontend/client/host/package.json", import.meta.url));
@@ -312,10 +313,23 @@ try {
 
   const serverContext = await browser.newContext();
   const serverPage = await serverContext.newPage();
-  const serverModules = Object.fromEntries(await Promise.all(["bilingual.js", "server-install.js"].map(
+  const serverErrors = [];
+  const externalRequests = [];
+  serverPage.on("pageerror", (error) => serverErrors.push(error.message));
+  const serverStyles = (await readFile(resolve(root, "src", "styles.css"), "utf8")).replace(/^@import.*$/gm, "");
+  const serverModules = Object.fromEntries(await Promise.all(["bilingual.js", "private-cloud.js", "server-install.js"].map(
     async (name) => [name, await readFile(resolve(root, "src", name), "utf8")])));
-  await serverContext.route("https://fixture.test/**", (route) => {
+  let catalogHeaders;
+  await serverContext.route("**/*", (route) => {
+    if (new URL(route.request().url()).origin !== "https://fixture.test") {
+      externalRequests.push(route.request().url());
+      return route.abort();
+    }
     const name = new URL(route.request().url()).pathname.slice(1);
+    if (name === "server/catalog.json") {
+      catalogHeaders = route.request().headers();
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify(serverCatalog) });
+    }
     return name in serverModules
       ? route.fulfill({ contentType: "text/javascript", body: serverModules[name] })
       : route.fulfill({ contentType: "text/html", body: "<!doctype html><html lang=\"en\"><body></body></html>" });
@@ -334,35 +348,180 @@ try {
     },
     bootstrap: { size: 4096, sha256: "c".repeat(64) },
   };
-  async function installationFixture({ failure = false, changed = false } = {}) {
+  async function installationFixture({ failure = false, changed = null, reset = true, storageFailure = false,
+    defaultFetch = false, publication = serverCatalog } = {}) {
     await serverPage.goto("https://fixture.test/");
-    await serverPage.setContent(renderServerInstall(serverCatalog));
-    await serverPage.evaluate(async ({ catalog, failure, changed }) => {
+    if (reset) await serverPage.evaluate(() => localStorage.clear());
+    await serverPage.setContent(`<!doctype html><html lang="en"><head><style>${serverStyles}</style></head><body><main class="wrap"><article class="card">${renderServerInstall(publication)}</article></main></body></html>`);
+    await serverPage.evaluate(async ({ catalog, failure, changed, storageFailure, defaultFetch }) => {
       const { wireServerInstall } = await import("https://fixture.test/server-install.js");
       window.copiedCommand = null;
+      window.clipboardFails = false;
+      window.catalogScenario = { failure, changed };
       await wireServerInstall(document, {
-        fetchCatalog: async () => ({
-          ok: !failure, headers: { get: () => failure ? "text/html" : "application/json" },
-          json: async () => changed ? { ...catalog, version: "1.2.4" } : catalog,
-        }),
-        clipboard: { writeText: async (text) => { window.copiedCommand = text; } },
+        ...(defaultFetch ? {} : { fetchCatalog: async () => ({
+          ok: !window.catalogScenario.failure, headers: { get: () => window.catalogScenario.failure ? "text/html" : "application/json" },
+          json: async () => ({ ...catalog, ...window.catalogScenario.changed }),
+        }) }),
+        clipboard: { writeText: async (text) => {
+          if (window.clipboardFails) throw new Error("clipboard denied");
+          window.copiedCommand = text;
+        } },
+        storage: storageFailure ? {
+          getItem() { throw new Error("storage denied"); }, setItem() { throw new Error("storage denied"); },
+          removeItem() { throw new Error("storage denied"); },
+        } : localStorage,
       });
-    }, { catalog: serverCatalog, failure, changed });
+    }, { catalog: publication, failure, changed, storageFailure, defaultFetch });
   }
   await installationFixture();
-  assert.equal(await serverPage.locator("[data-server-copy]").isEnabled(), true);
-  await serverPage.locator("[data-server-copy]").click();
-  assert.equal(await serverPage.evaluate(() => window.copiedCommand), serverCatalog.command);
-  assert.match(await serverPage.locator("[data-server-status]").innerText(), /Copied/);
-  for (const options of [{ failure: true }, { changed: true }]) {
+  assert.equal(await serverPage.locator('[data-server-copy="install"]').isEnabled(), false);
+  assert.equal(await serverPage.locator("[data-server-command]").textContent(), "");
+  assert.match(await serverPage.locator("[data-server-guide] a").getAttribute("href"), /cloud\.tencent\.com/);
+  await serverPage.locator('[data-server-provider][value="alibaba"]').check();
+  assert.match(await serverPage.locator("[data-server-guide] a").getAttribute("href"), /help\.aliyun\.com/);
+  await serverPage.locator('[data-server-provider][value="baidu"]').check();
+  assert.match(await serverPage.locator("[data-server-guide] a").getAttribute("href"), /cloud\.baidu\.com/);
+  await serverPage.locator('[data-server-path][value="template"]').check();
+  assert.equal(await serverPage.locator("[data-server-prepare]").isVisible(), false);
+  assert.match(await serverPage.locator("[data-server-template]").innerText(), /cloud APIs are not released/);
+  await serverPage.locator("[data-server-use-existing]").click();
+  await serverPage.locator("[data-server-platform]").selectOption("unsupported");
+  await serverPage.locator("[data-server-host]").fill("93.184.216.34");
+  await serverPage.locator("[data-server-prepared]").check();
+  await serverPage.locator("[data-server-generate]").click();
+  assert.match(await serverPage.locator("[data-server-input-error]").innerText(), /supported Linux/);
+  assert.equal(await serverPage.locator("[data-server-command]").textContent(), "");
+  await serverPage.locator("[data-server-platform]").selectOption("linux-arm64");
+  await serverPage.locator("[data-server-host]").fill("oc.example.com;id");
+  await serverPage.locator("[data-server-generate]").click();
+  assert.match(await serverPage.locator("[data-server-input-error]").innerText(), /public IPv4/);
+  await serverPage.locator("[data-server-host]").fill("93.184.216.34");
+  await serverPage.locator("[data-server-generate]").click();
+  const expectedCommand = buildServerInstallCommand(serverCatalog, {
+    provider: "baidu", path: "existing", platform: "linux-arm64", host: "93.184.216.34", prepared: true,
+  });
+  assert.equal(await serverPage.locator("[data-server-command]").textContent(), expectedCommand);
+  await serverPage.locator('[data-server-copy="install"]').click();
+  assert.equal(await serverPage.evaluate(() => window.copiedCommand), expectedCommand);
+  assert.match(await serverPage.locator("[data-server-status]").innerText(), /Copied only, not executed/);
+  await serverPage.evaluate(() => { window.catalogScenario.failure = true; });
+  await serverPage.locator("[data-server-retry]").click();
+  await serverPage.waitForFunction(() => !document.querySelector("[data-server-retry]").disabled);
+  assert.equal(await serverPage.locator("[data-server-command]").textContent(), "");
+  assert.equal(await serverPage.locator('[data-server-copy="install"]').isEnabled(), false);
+  await serverPage.evaluate(() => { window.catalogScenario.failure = false; });
+  await serverPage.locator("[data-server-retry]").click();
+  await serverPage.waitForFunction(() => !document.querySelector("[data-server-retry]").disabled);
+  assert.equal(await serverPage.locator("[data-server-command]").textContent(), expectedCommand);
+  await serverPage.locator('[data-server-next="install"]').click();
+  assert.equal(await serverPage.locator("[data-server-health]").getAttribute("href"), "https://93.184.216.34/health/live");
+  assert.doesNotMatch(await serverPage.locator('[data-server-code="health"]').textContent(), /--insecure| -k /);
+  await serverPage.locator("[data-server-recovery] summary").click();
+  await serverPage.locator("[data-server-failure]").selectOption("certificate_pending");
+  assert.match(await serverPage.locator("[data-server-recovery-text]").innerText(), /Never use -k/);
+  await installationFixture({ reset: false });
+  assert.equal(await serverPage.locator('[data-server-stage="reach"]').isVisible(), true);
+  assert.equal(await serverPage.locator("[data-server-failure]").inputValue(), "certificate_pending");
+  assert.match(await serverPage.locator("[data-server-progress]").innerText(), /not a live check/);
+  await serverPage.locator('[data-server-next="reach"]').click();
+  assert.equal(await serverPage.locator('[data-server-code="claim"]').textContent(), "sudo contextoctopus finish-setup");
+  await serverPage.locator("[data-server-failure]").selectOption("claim_expired");
+  assert.match(await serverPage.locator("[data-server-recovery-text]").innerText(), /no reinstall/);
+  await serverPage.locator('[data-server-next="claim"]').click();
+  assert.equal(await serverPage.locator("[data-server-client]").getAttribute("href"),
+    "contextoctopus://connect?origin=https%3A%2F%2F93.184.216.34");
+  assert.equal(await serverPage.locator("[data-server-login]").getAttribute("href"), "https://93.184.216.34/v1/auth/start");
+  await serverPage.locator('[data-server-copy="origin"]').click();
+  assert.equal(await serverPage.evaluate(() => window.copiedCommand), "https://93.184.216.34");
+  await serverPage.locator('[data-server-next="connect"]').click();
+  assert.equal(await serverPage.locator('[data-server-code="update"]').textContent(),
+    "sudo contextoctopus update && sudo contextoctopus status");
+  await serverPage.locator("details").filter({ has: serverPage.locator("[data-server-archive]") }).locator("summary").click();
+  await serverPage.locator("[data-server-archive]").fill("/mnt/bad;id.zip");
+  await serverPage.locator("[data-server-restore-confirm]").check();
+  assert.equal(await serverPage.locator('[data-server-copy="restore"]').isEnabled(), false);
+  const archive = "/mnt/owner's backups/oc.zip";
+  await serverPage.locator("[data-server-archive]").fill(archive);
+  assert.equal(await serverPage.locator('[data-server-code="restore"]').textContent(), restoreCommand(archive, true));
+  await serverPage.locator('[data-server-copy="restore"]').click();
+  assert.equal(await serverPage.evaluate(() => window.copiedCommand), restoreCommand(archive, true));
+  const record = await serverPage.evaluate((key) => localStorage.getItem(key), journeyStorageKey);
+  assert.doesNotMatch(record, /archive|owner's backups|claim_code|token|secret|ssh/i);
+  await installationFixture({ reset: false });
+  assert.equal(await serverPage.locator('[data-server-stage="maintain"]').isVisible(), true);
+  assert.equal(await serverPage.locator("[data-server-archive]").inputValue(), "");
+  assert.equal(await serverPage.locator("[data-server-restore-confirm]").isChecked(), false);
+  assert.equal(await serverPage.locator('[data-server-copy="restore"]').isEnabled(), false);
+  await serverPage.setViewportSize({ width: 320, height: 740 });
+  await serverPage.evaluate(() => { document.documentElement.lang = "zh-CN"; });
+  await noOverflow(serverPage);
+  await serverPage.locator("[data-server-clear]").click();
+  assert.equal(await serverPage.evaluate((key) => localStorage.getItem(key), journeyStorageKey), null);
+  assert.equal(await serverPage.locator("[data-server-host]").inputValue(), "");
+  assert.equal(await serverPage.locator("[data-server-host]").getAttribute("aria-invalid"), null);
+  assert.equal(await serverPage.locator("[data-server-command]").textContent(), "");
+  await noOverflow(serverPage);
+  await serverPage.screenshot({ path: resolve(screenshots, "byoc-320-zh.png"), fullPage: true });
+
+  await installationFixture({ storageFailure: true });
+  await serverPage.locator("[data-server-platform]").selectOption("linux-x86_64");
+  await serverPage.locator("[data-server-host]").fill(" OC.Example.com. ");
+  await serverPage.locator("[data-server-prepared]").check();
+  await serverPage.locator("[data-server-generate]").click();
+  assert.match(await serverPage.locator("[data-server-command]").textContent(), /--host 'oc.example.com'/);
+  assert.match(await serverPage.locator("[data-server-progress]").innerText(), /cannot save progress/);
+  await serverPage.evaluate(() => { window.clipboardFails = true; });
+  await serverPage.locator('[data-server-copy="install"]').click();
+  assert.match(await serverPage.locator("[data-server-status]").innerText(), /Clipboard unavailable/);
+
+  for (const options of [{ failure: true }, { changed: { version: "1.2.4" } },
+    { changed: { manifest: { ...serverCatalog.manifest, sha256: "e".repeat(64) } } },
+    { changed: { runtime: { ...serverCatalog.runtime, "linux-arm64": { ...serverCatalog.runtime["linux-arm64"], size: 1 } } } }]) {
     await installationFixture(options);
-    assert.equal(await serverPage.locator("[data-server-copy]").count(), 0);
-    assert.equal(await serverPage.locator("[data-server-command]").count(), 0);
-    assert.equal(await serverPage.locator("[data-server-files]").count(), 0);
+    assert.equal(await serverPage.locator("[data-server-command]").textContent(), "");
+    assert.equal(await serverPage.locator('[data-server-copy="install"]').isEnabled(), false);
+    assert.equal(await serverPage.locator("[data-server-files]").isVisible(), false);
+    assert.equal(await serverPage.locator("[data-server-generate]").isEnabled(), false);
     assert.match(await serverPage.locator("[data-server-status]").innerText(), /cannot be confirmed/);
   }
+  const unpublished = {
+    schema: "oc.server-acquisition/2", status: "unavailable", official_origin: "https://oc.enjoyapier.cloud",
+    reason: "not yet published", command: null, version: null, release_id: null, manifest: null,
+    signature: null, runtime: null, bootstrap: null,
+  };
+  await installationFixture({ publication: unpublished });
+  assert.equal(await serverPage.locator("[data-server-command]").count(), 0);
+  assert.equal(await serverPage.locator("[data-server-generate]").isEnabled(), false);
+  await serverPage.locator("[data-server-platform]").selectOption("linux-x86_64");
+  await serverPage.locator("[data-server-host]").fill("oc.example.com");
+  await serverPage.locator("[data-server-prepared]").check();
+  await serverPage.locator("[data-server-resume]").click();
+  assert.equal(await serverPage.locator('[data-server-stage="reach"]').isVisible(), true);
+  assert.equal(await serverPage.locator("[data-server-back]").isVisible(), false);
+  await serverPage.locator('[data-server-copy="health"]').click();
+  assert.match(await serverPage.evaluate(() => window.copiedCommand), /https:\/\/oc\.example\.com\/health\/live/);
+  await installationFixture({ publication: unpublished, reset: false });
+  assert.equal(await serverPage.locator('[data-server-stage="reach"]').isVisible(), true);
+  await serverPage.locator('[data-server-next="reach"]').click();
+  await serverPage.locator('[data-server-copy="claim"]').click();
+  assert.equal(await serverPage.evaluate(() => window.copiedCommand), "sudo contextoctopus finish-setup");
+  assert.equal(await serverPage.locator("[data-server-command]").count(), 0);
+  await serverPage.evaluate((key) => localStorage.setItem(key, JSON.stringify({
+    schema: "oc.private-cloud-journey/1", stage: "connect", host: "evil.example.com;id", token: "not-a-token",
+  })), journeyStorageKey);
+  await installationFixture({ reset: false });
+  assert.equal(await serverPage.locator('[data-server-stage="prepare"]').isVisible(), true);
+  assert.equal(await serverPage.evaluate((key) => localStorage.getItem(key), journeyStorageKey), null);
+  assert.equal(await serverPage.locator("[data-server-command]").textContent(), "");
+  await serverContext.addCookies([{ name: "fixture_session", value: "not-an-install-credential", domain: "fixture.test", path: "/", secure: true }]);
+  await installationFixture({ defaultFetch: true });
+  assert.equal(catalogHeaders.cookie, undefined);
+  assert.equal(await serverPage.locator("[data-server-generate]").isEnabled(), true);
+  assert.deepEqual(serverErrors, []);
+  assert.deepEqual(externalRequests, []);
   await serverContext.close();
-  report.push("server install: copy works only for the confirmed command; an outage or a changed release removes the command");
+  report.push("BYOC: three official cloud guides + explicit template boundary; validated IP/DNS/platform; digest-pinned host command; local step/error resume; HTTPS/claim/client/update/restore; existing-install recovery works without a published catalog; no secret persistence, arbitrary probes or catalog cookies; outage/changed catalog fail closed; denied clipboard/storage; 320px Chinese");
 
   // A signed-in visitor's home is their own OC. A link to a part of this page is honoured as written.
   const signedIn = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "en-US" });

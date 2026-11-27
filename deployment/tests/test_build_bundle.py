@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import io
 import re
+import tarfile
 import tempfile
 import tomllib
 import unittest
@@ -50,6 +52,53 @@ class RuntimeDependencyLockTest(unittest.TestCase):
             )
         }
         self.assertEqual(required - locked, set())
+
+
+class ProtectedObservationTest(unittest.TestCase):
+    def test_invalid_observation_duration_never_starts_an_instance(self):
+        from deployment.tests.validate_protected_bundle import _live
+        for value in (None, True, 0, 89, 43201, 90.0, "90"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                _live(Path("unused-bundle"), Path("unused-work"), observation_seconds=value)
+
+
+class InstallPythonTest(unittest.TestCase):
+    def test_pruned_posix_share_aliases_are_never_materialized_during_cross_build(self):
+        with tempfile.TemporaryDirectory(prefix="oc-python-cross-") as directory:
+            root = Path(directory)
+            archive = root / "python.tar.gz"
+            with tarfile.open(archive, "w:gz") as bundle:
+                alias = tarfile.TarInfo("python/share/terminfo/N/NCR260VT300WPP")
+                alias.type = tarfile.SYMTYPE
+                alias.linkname = "../n/ncr260vt300wpp"
+                bundle.addfile(alias)
+                for name, value in (
+                    ("python/share/terminfo/n/ncr260vt300wpp", b"unused terminfo"),
+                    ("python/bin/python3.12", b"retained interpreter"),
+                    ("python/lib/python3.12/asyncio/__init__.py", b"VALUE = 1\n"),
+                ):
+                    member = tarfile.TarInfo(name)
+                    member.size = len(value)
+                    bundle.addfile(member, io.BytesIO(value))
+            output = root / "runtime"
+            output.mkdir()
+            build_bundle.install_python(output, archive, build_bundle._sha256(archive), "linux-x86_64")
+            self.assertFalse((output / "python" / "share").exists())
+            self.assertEqual((output / "python" / "bin" / "python3.12").read_bytes(), b"retained interpreter")
+            self.assertEqual((output / "python" / "lib" / "python3.12" / "asyncio" / "__init__.py").read_bytes(),
+                             b"VALUE = 1\n")
+
+    def test_excluded_share_members_still_undergo_traversal_validation(self):
+        with tempfile.TemporaryDirectory(prefix="oc-python-safe-") as directory:
+            root = Path(directory)
+            archive = root / "unsafe.tar"
+            with tarfile.open(archive, "w") as bundle:
+                bundle.addfile(tarfile.TarInfo("python/share/../../../escape"))
+            destination = root / "output"
+            destination.mkdir()
+            with tarfile.open(archive) as bundle, self.assertRaisesRegex(build_bundle.BuildError, "escapes"):
+                build_bundle._safe_extract(bundle, destination, excluded=("python/share",))
+            self.assertEqual(list(destination.iterdir()), [])
 
 
 class TrimPythonTest(unittest.TestCase):

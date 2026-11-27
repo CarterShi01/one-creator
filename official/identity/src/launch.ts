@@ -6,9 +6,11 @@
  * asks the official site for a signed identity handoff. No Instance session is
  * created or forwarded here.
  */
-export function cockpitStartUrl(cockpitLocation: string, officialOrigin: string): string {
+import { shareImportPath } from "../contract/share-links.js";
+
+export function cockpitStartUrl(cockpitLocation: string, officialOrigin: string, shareId?: string, instanceId?: string): string {
   const destination = new URL(cockpitLocation, `${new URL(officialOrigin).origin}/`);
   const target = new URL("/v1/auth/start", destination.origin);
-  target.searchParams.set("return_to", destination.pathname || "/");
+  target.searchParams.set("return_to", shareId ? shareImportPath(shareId, instanceId) : destination.pathname || "/");
   return target.toString();
 }

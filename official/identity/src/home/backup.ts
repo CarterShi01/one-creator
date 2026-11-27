@@ -110,7 +110,8 @@ export function verifyHomeBackup(document: unknown): HomeBackup {
 function requirePrivateFile(path: string): void {
   if (!isAbsolute(path)) throw new Error("Home backup path must be absolute");
   const info = lstatSync(path);
-  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || (info.mode & 0o777) !== 0o600
+  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1
+      || (process.platform !== "win32" && (info.mode & 0o777) !== 0o600)
       || info.size > 32 * 1024 * 1024) {
     throw new Error("Home backup must be a bounded mode-0600 regular file");
   }
@@ -119,7 +120,8 @@ function requirePrivateFile(path: string): void {
 function requirePrivateParent(path: string): void {
   const parent = dirname(path);
   const info = lstatSync(parent);
-  if (!info.isDirectory() || info.isSymbolicLink() || (info.mode & 0o777) !== 0o700) {
+  if (!info.isDirectory() || info.isSymbolicLink()
+      || (process.platform !== "win32" && (info.mode & 0o777) !== 0o700)) {
     throw new Error("Home backup parent must be a mode-0700 directory");
   }
 }
@@ -139,8 +141,10 @@ export function writeHomeBackup(path: string, backup: HomeBackup): void {
     descriptor = null;
     // Linking a complete fsynced inode publishes atomically and refuses replacement.
     linkSync(temporary, path);
-    const parent = openSync(dirname(path), constants.O_RDONLY);
-    try { fsyncSync(parent); } finally { closeSync(parent); }
+    if (process.platform !== "win32") {
+      const parent = openSync(dirname(path), constants.O_RDONLY);
+      try { fsyncSync(parent); } finally { closeSync(parent); }
+    }
   } finally {
     if (descriptor !== null) closeSync(descriptor);
     if (existsSync(temporary)) unlinkSync(temporary);

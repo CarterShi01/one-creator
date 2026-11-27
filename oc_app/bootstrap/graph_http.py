@@ -97,8 +97,26 @@ _CATALOG_CHANNELS = frozenset({
 })
 _QUERY_PATHS = frozenset({
     "/v1/team/roster", "/v1/team/resources", "/v1/team/tree",
+    "/v1/projects/types",
     "/v1/work/tasks", "/v1/work/task",
     "/v1/work/context", "/v1/work/board", "/v1/work/dag",
+})
+_CATALOG_ROUTES = frozenset({
+    ("GET", "/v1/account/sharing/drafts"),
+    ("GET", "/v1/account/sharing/draft"),
+    ("GET", "/v1/account/sharing/draft-file"),
+    ("GET", "/v1/account/sharing/catalog"),
+    ("POST", "/v1/account/sharing/drafts/create"),
+    ("POST", "/v1/account/sharing/drafts/update"),
+    ("POST", "/v1/account/sharing/drafts/file"),
+    ("POST", "/v1/account/sharing/drafts/delete"),
+    ("POST", "/v1/account/sharing/drafts/send"),
+    ("POST", "/v1/account/sharing/catalog/preview"),
+    ("POST", "/v1/account/sharing/import/preview"),
+    ("POST", "/v1/account/sharing/import/commit"),
+    *(("GET", "/v1/change-history/" + route)
+      for route in ("operations", "operation", "diff", "version", "download")),
+    *(("POST", "/v1/change-history/" + route) for route in ("begin", "apply", "finish", "resume")),
 })
 
 
@@ -153,6 +171,8 @@ class ManagedHttpApiApplication(HttpApiApplication):
         method = str(scope.get("method") or "GET").upper()
         path = str(scope.get("path") or "/")
         if method == "GET" and path in _QUERY_PATHS:
+            return True
+        if (method, path) in _CATALOG_ROUTES:
             return True
         if method in {"GET", "HEAD"} and path.startswith((
             "/bundle/", "/v1/distribution/targets/", "/v1/distribution/artifacts/",

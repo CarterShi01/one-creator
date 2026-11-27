@@ -2,9 +2,9 @@
 doc: design
 title: "身份、授权、团队与审计"
 status: current
-summary: "Account 管身份凭据，Authorization 管实时资源裁决，Team 管可复用能力与审核草稿，Audit 管收据。"
+summary: "Account管身份与私有分享草稿/人工发送，Authorization实时裁决，Team拥有可复用定义及接受治理，Audit保留收据。"
 canon_ref: modules
-last_reconciled: "2026-11-23"
+last_reconciled: "2026-11-26"
 owns: [account, authorization, team, audit]
 ---
 
@@ -22,6 +22,38 @@ Account 提供账号、外部身份链接、状态、Session epoch、设备授�
 不是某个 Agent 或桌面安装的档案。
 人类登录、Client Device、Hand MCP 与 Autopilot 注册具有不同入口和凭据范围。
 官方 Home 身份服务与实例 Account 不能因为用户相同就当成同一数据库。
+
+### 用户中心与分享
+
+用户中心是人的账号和Project/Team分享入口，不迁移Automation的Agent工作消息。
+实例Account的sharing组件拥有持久草稿、不可变附件副本、revision/CAS、SendIntent、
+本实例预览与导入回执；Project/Team分别拥有选择性导出及导入规则，不能由Account互写其表。
+
+草稿及副本编辑不调用官方上传。人类确认的Send绑定草稿revision、收件人和完整包digest；
+只有`account_session/app_session`交互身份可最终发送。MCP只发布私有草稿索引和编辑工具，
+并复核该Agent凭据的当前源Project/Team范围，不隐式授予旧Agent全平台信箱。
+[Contexture](../glossary.md#contexture)发布层使用无参只读索引[Resource](../glossary.md#resource)，单项经`get-draft`读取，正文不写进静态能力图。
+
+官方sharing复用Home的全局账号与已认领实例公钥，在现有身份进程内显式启用。
+实例请求签名覆盖method、原始path/query、时间、nonce与body摘要；中心由真实注册关系确定owner。
+私有实例先匹配当前已验证issuer/subject和绑定账号，不能按邮箱或管理员标志冒充。
+中心按发送者/收件人授权，AES-GCM加密保存正文和包，并实施字节/条目预算；
+不回连用户实例、不接收未Send的草稿，不提供Agent或Cookie最终Send旁路。
+
+同一intent重试先查单；响应未知冻结原内容，不生成另一次发送。已接受但私有回执失败会显式返回
+`committed`与重试边界。收件、下载、导入不同；当前实例回执留本地SQL，不默认汇报他人，
+也不把一个实例已导入当作同账号其他实例已导入。
+
+包内核`oc.resource-package/1`复用有界安全ZIP和摘要。Project默认新建副本，收到的长期文档
+先作为未信任资料；Team保留原生Directory定义、精确预览/接受和部署绑定验证，不运行方法或带凭据。
+市场与好友共享同一导入通路；已有成员不静默覆盖，稳定Profile业务key不依赖可读显示名。
+到期/撤回仅阻止未来下载，受控包清理不等于信封正文删除，也不承诺召回已导入内容。
+
+实现入口：
+[Account用例](../../../oc_app/modules/account/application/sharing.py)、
+[资源包](../../../oc_app/platform/resource_package.py)、
+[Project适配](../../../oc_app/modules/project/application/portability.py)、
+[Team适配](../../../oc_app/modules/team/application/portability.py)。
 
 ## 2. Authorization
 

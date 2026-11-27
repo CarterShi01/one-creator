@@ -52,6 +52,32 @@ Design and acceptance:
 
 ## Connection, sign-in and account
 
+Official snapshot links use the existing `contextoctopus` OS protocol with a
+new, closed `import-share` action:
+
+```text
+contextoctopus://import-share?instance=<official-instance-id>&share=<share-id>[&origin=<encoded-https-origin>]
+```
+
+Only these identifiers and an optional validated HTTPS/loopback origin are
+accepted. The link carries no credential, approval, command, package or
+auto-connect flag. Opening it does not switch the current OC. For another OC,
+the person first disconnects and confirms the target through the existing
+connection/device-login flow. The renderer retains the non-authorizing intent
+when the host clears routes during that transition, then verifies
+`/v1/account/sharing/status` against the requested official instance ID.
+It opens the exact received share's local preview only after that check;
+Project/Team acceptance remains an explicit human action. Cancelling withdraws
+the intent. Existing `connect`, `open`, `account` and `connection` links keep
+their previous behavior.
+
+An address-less local target carries its instance ID only and must be opened
+on its own computer. Do not invent a loopback address on another computer.
+This action needs the updated native host as well as the renderer; updating
+only the server or website does not teach an older installed host a new
+action. OS registration and signed installer checks remain release-machine
+acceptance tasks.
+
 For a Linux-hosted center, choose **Connect to an existing OC**, paste the
 HTTPS OC address printed by the server's `connection` command, and submit once.
 The labeled submit action confirms the selected origin; no second checkbox,

@@ -73,10 +73,19 @@ def _template(text: str) -> dict[str, Any]:
     return {"parts": [{"kind": "Text", "text": text}]}
 
 
+def _update_node(definition, identity: str, fields: dict[str, Any]) -> list[dict]:
+    unset = (["instructions"] if "instruction_template" in fields
+             and definition.nodes[identity].instructions is not None else [])
+    return [{"op": "update_node", "node_id": identity, "set_fields": fields, "unset_fields": unset}]
+
+
 def draft_commands(draft: Mapping[str, Any], spec: Mapping[str, str], definition) -> list[dict]:
     """Closed translation of one typed draft against the current head."""
+    from .graph_team import team_profile_paths
+
     paths = _paths(definition)
-    profile_path = "team/" + spec["profile"]
+    profiles = team_profile_paths(definition, paths)
+    profile_path = profiles.get(spec["profile"], "team/" + spec["profile"])
     seed = digest({"draft": draft["draft_id"], "spec": dict(spec)})[7:27]
     op = spec["op"]
     fields: dict[str, Any] = {"description": spec["description"]}
@@ -102,12 +111,15 @@ def draft_commands(draft: Mapping[str, Any], spec: Mapping[str, str], definition
                 {"op": "attach_node", "node_id": node_id,
                  "target": {"parent_id": paths["team"], "slot": "children", "position": position}}]
     if op == "update_profile":
-        return [{"op": "update_node", "node_id": paths[profile_path], "set_fields": fields,
-                 "unset_fields": []}]
+        return _update_node(definition, paths[profile_path], fields)
     if op == "bind_tool":
         # B8: reuse a deployed binding (no code upload); a new Tool node with the
         # same exact binding descriptor executes without a restart.
-        source = paths.get(spec["binding_of"]) or paths.get(BINDING_ALIASES.get(spec["binding_of"], ""))
+        binding_ref = BINDING_ALIASES.get(spec["binding_of"], spec["binding_of"])
+        parts = binding_ref.split("/", 2)
+        if len(parts) == 3 and parts[0] == "team" and parts[1] in profiles:
+            binding_ref = profiles[parts[1]] + "/" + parts[2]
+        source = paths.get(binding_ref)
         node = definition.nodes.get(source) if source else None
         if node is None or node.kind != "tool" or getattr(node, "binding", None) is None:
             raise GraphError("reference_not_found", "Unknown deployed Tool: " + spec["binding_of"])
@@ -126,8 +138,7 @@ def draft_commands(draft: Mapping[str, Any], spec: Mapping[str, str], definition
     if op == "update_skill":
         if skill_path not in paths:
             raise GraphError("reference_not_found", "Unknown Skill: " + skill_path)
-        return [{"op": "update_node", "node_id": paths[skill_path], "set_fields": fields,
-                 "unset_fields": []}]
+        return _update_node(definition, paths[skill_path], fields)
     if skill_path in paths:
         raise GraphError("identity_conflict", "Skill already exists: " + skill_path)
     node_id = "oc.rt.skill." + seed

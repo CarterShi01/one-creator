@@ -2,7 +2,41 @@
 
 The OC provider's own infrastructure: where signed runtime releases are
 published, and the official Home (account, membership, Instance claim). It
-holds no customer Workspace data and is never in a customer's network path.
+does not mirror private Workspace data and is never in a customer's private
+instance network path. The optional official Sharing component stores only
+content the person explicitly sent, independently encrypted from Home state.
+
+## Optional official Sharing component
+
+The existing official identity/Home process serves `/api/sharing/`; no new
+public port, private-instance proxy or account system is introduced.
+`OC_SHARING_ENABLED` defaults to `0`. Enabling it requires the reviewed identity
+image, existing Home account/Instance records, and an independent 32-byte
+`OC_SHARING_MASTER_KEY_B64` generated on the controlled deployment machine.
+Never commit that key or pass a cloud/SSH/Agent credential in its place.
+
+The Compose profile keeps sharing files in the separate `sharing/` component
+directory under the existing official state mount. Home's logical state
+backup does not cover that directory. Back it up consistently together with
+an independently protected copy of its encryption key. Losing the key loses
+the shared content; rolling back state can also roll back nonce, acceptance
+and revocation facts.
+
+The official Nginx app snippet forwards the bounded sharing namespace to the
+same loopback identity listener without the temporary website preview cookie.
+The backend still requires an Instance signature or its supported official
+account cookie; this is not anonymous sharing access. Request/response
+buffering is disabled for this route so Nginx does not spool private package
+bodies to its ordinary temporary storage. The private Instance's signed
+method, path, query and body must arrive unmodified.
+
+Before any real activation, the test/deployment machine must validate Nginx
+configuration, TLS, state ownership/permissions, backup/restore and the
+Python-to-official sharing round trip in an isolated candidate environment.
+The static website staging snippet deliberately does not forward sharing to
+the production identity service. Feature configuration, budgets and precise
+retention/revocation limits are in
+[the Sharing backend guide](../../official/identity/README.md).
 
 ## Commercial acquisition contract during preview
 

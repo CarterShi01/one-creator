@@ -27,21 +27,28 @@
     </header>
     <main id="main" class="legal wrap" tabindex="-1">
       <h1>{{Privacy, in plain words||隐私说明}}</h1>
-      <p class="lede">{{This page covers the ContextOctopus website and account. Your work in OC stays on your own computer or server and is not covered here, because we never receive it.||本页说明 ContextOctopus 官网和账户如何处理信息。你在 OC 里的工作内容保存在你自己的电脑或服务器上，不在本页范围内，因为我们从不接收这些内容。}}</p>
+      <p class="lede">{{Your private OC work stays on your own computer or server by default. This page covers the website, account and optional official sharing service. Only content you explicitly send is uploaded for sharing; preparing or editing a private draft does not upload it.||你的私有 OC 工作内容默认保存在你自己的电脑或服务器上。本页说明官网、账户和可选官方分享服务如何处理信息。只有你明确发送的内容才会为分享上传；准备或编辑私有草稿不会上传这些内容。}}</p>
 
       <section>
         <h2>{{What we keep||我们保存什么}}</h2>
-        <p>{{When you sign in, we keep your account (your email and how you sign in), your plan, and a record of which OC is yours. That record holds the OC's name, its version and a public key. It does not hold anything you do in OC.||登录后，我们会保存你的账户（邮箱和登录方式）、套餐，以及哪个 OC 属于你的记录。这条记录包含 OC 的名称、版本和一个公钥，不包含你在 OC 里做的任何事情。}}</p>
+        <p>{{When you sign in, we keep your account identity, email, plan and a record of which OC is yours, including its name, address, version and public key. This registration is not a mirror of your private workspace. Authentication is handled with the configured identity provider.||登录后，我们会保存账户身份、邮箱、套餐和实例归属记录，包括 OC 的名称、访问地址、版本及公钥。这条登记记录不是私有工作空间的副本；登录由配置的身份服务共同完成。}}</p>
       </section>
 
       <section>
-        <h2>{{What we never receive||我们从不接收什么}}</h2>
-        <p>{{Your projects, tasks, conversations, files, backups and passwords. Traffic between you, your AI assistants and your OC does not pass through us.||你的项目、任务、对话、文件、备份和密码。你、你的 AI 助手与你的 OC 之间的往来数据不经过我们。}}</p>
+        <h2>{{What is not uploaded by default||默认不上传什么}}</h2>
+        <p>{{We do not mirror your projects, team, tasks, conversations, files or backups to the official service. Traffic between you, your assistants and your private OC is not proxied through the official website. A private instance on your own cloud server is still your instance, not official data hosting.||我们不会默认把你的项目、团队、任务、对话、文件或备份镜像到官方服务。你、助手和私有 OC 之间的业务往来不由官网代理。部署在你自己的云服务器上的 OC 仍是你的私有实例，不是官方数据托管。}}</p>
+        <p>{{An external AI assistant or cloud provider you choose has its own data handling terms. Keeping data out of the OC official cloud does not mean that no chosen assistant or infrastructure provider ever processes it.||你选择的外部 AI 助手或云供应商有各自的数据处理规则。数据默认不进 OC 官方云，并不等于你选择的助手或基础设施服务从不处理这些数据。}}</p>
+      </section>
+
+      <section>
+        <h2>{{When you choose to share||当你主动分享时}}</h2>
+        <p>{{If sharing is enabled, your explicit Send uploads the reviewed recipients, subject, body and Project or Team package. Drafts and attachment edits stay in the source private instance before Send. Receiving, downloading and importing are separate actions; receiving a package does not execute it or grant external tool access. Review the exact files and sensitive information before sending.||分享启用后，你明确点击 Send 才会上传已复核的收件人、主题、正文与 Project 或 Team 资源包。发送前，草稿及附件修改保存在来源私有实例。收到、下载和导入是不同动作；收件不会自动执行资源包或授权外部工具。发送前请核对文件范围和敏感信息。}}</p>
+        <p>{{The official service uses account access controls, protected transport and encrypted storage. It can decrypt content for authorized users: this is not end-to-end encryption or a zero-knowledge service. Expiry or revocation blocks future package downloads, not copies already downloaded or imported. Controlled package cleanup is not deletion of the whole message; envelopes, bodies and acceptance or revocation records may remain.||官方服务使用账户访问控制、受保护传输和加密存储，并可为有权用户解密内容；这不是端到端加密或零知识服务。到期或撤回阻止后续下载，不会删除别人已下载、导入的副本。受控包清理不等于删除整封信，信封、正文和接受或撤回记录仍可能保留。}}</p>
       </section>
 
       <section>
         <h2>{{This website||关于本网站}}</h2>
-        <p>{{The website has no advertising or tracking tools. It remembers two things in your browser: the language you chose, and whether you were signed in last time, so it can show the right page. Downloads need no account.||本网站没有广告和追踪工具。它只在你的浏览器里记住两件事：你选择的语言，以及上次是否已登录，以便显示正确的页面。下载不需要账户。}}</p>
+        <p>{{The website has no advertising or tracking tools. It remembers interface preferences and, when you choose to keep it, private-deployment guide progress in your browser. Account sessions use protected cookies. This is not a browser backup of unsent drafts or private workspace content.||本网站没有广告和追踪工具。浏览器会保存界面偏好，以及你选择保留的私有部署向导进度；账户会话使用受保护的 Cookie。这不是未发送草稿或私有工作内容的浏览器备份。}}</p>
         <p>{{Like any website, our server keeps ordinary access logs, such as IP address, browser type, page and time, to keep the service running and safe.||和所有网站一样，我们的服务器会保留常规访问日志（如 IP 地址、浏览器类型、访问页面和时间），用于保障服务正常和安全运行。}}</p>
       </section>
 

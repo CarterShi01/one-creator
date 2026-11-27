@@ -11,7 +11,10 @@ changed first".
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from datetime import datetime, timezone
+from contextlib import nullcontext
+from functools import wraps
 
 from oc_app.bootstrap.storage import repository_factory
 from storage.relational import SQLiteFactory, SQLiteRepository
@@ -182,11 +185,50 @@ def _task_id(value: str) -> int:
     return int(text)
 
 
+def _task_change_boundary(method):
+    @wraps(method)
+    def mutate(self, *args, **kwargs):
+        self._require_change_boundary()
+        task_id = None if method.__name__ == "create_task" else (args[0] if args else kwargs.get("task_id"))
+        with self._task_mutation_context(task_id=task_id, project=kwargs.get("project")):
+            return method(self, *args, **kwargs)
+    return mutate
+
+
 class ObjectDbWorkStore(SQLiteRepository):
     """The :class:`~oc_app.modules.work.application.ports.WorkStore` on Object DB."""
 
     def __init__(self, path=None, *, factory: SQLiteFactory | None = None, connection=None) -> None:
         super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
+        self._task_change_recorder: Callable[[dict | None, dict], None] | None = None
+        self._task_change_enabled: Callable[[], bool] = lambda: True
+        self._task_scope = None
+
+    def set_task_change_recorder(self, recorder: Callable[[dict | None, dict], None], *,
+                                 enabled: Callable[[], bool] | None = None,
+                                 mutation_context: Callable | None = None) -> None:
+        """One trusted synchronous owner hook, not the best-effort event bus."""
+        self._task_change_recorder = recorder
+        self._task_change_enabled = enabled or (lambda: True)
+        self._task_scope = mutation_context
+
+    def _task_mutation_context(self, **context):
+        return (self._task_scope(**context) if self._task_scope is not None and self._task_change_enabled()
+                else nullcontext())
+
+    def _require_change_boundary(self) -> None:
+        if (self._task_change_recorder is not None and self._task_change_enabled()
+                and self.connection is not None):
+            raise ValueError("Task change recording requires its owning commit, not a borrowed transaction")
+
+    def _record_committed_task(self, before: dict | None, after: dict, *, changed: bool) -> None:
+        if changed and self._task_change_recorder is not None and self._task_change_enabled():
+            self._task_change_recorder(before, after)
+
+    @staticmethod
+    def _assert_task_identity(before: dict, after: dict) -> None:
+        if (str(before["id"]), before.get("project")) != (str(after["id"]), after.get("project")):
+            raise WorkConflictError("Task identity and Project association are immutable in this owner")
 
     # ------------------------------------------------------------- helpers
     @staticmethod
@@ -275,8 +317,10 @@ class ObjectDbWorkStore(SQLiteRepository):
             row = self._row(connection, identifier)
             return None if row is None else self._task(connection, row)
 
+    @_task_change_boundary
     def create_task(self, *, project: str | None, title: str, description: str,
                     dependencies: list[str], metadata: dict) -> dict:
+        self._require_change_boundary()
         values = owned_metadata(metadata)
         key = values.get("oc_idempotency_key") or None
         with self._write() as connection:
@@ -308,15 +352,20 @@ class ObjectDbWorkStore(SQLiteRepository):
                 [(task_id, dependency) for dependency in selected],
             )
             row = self._row(connection, task_id)
-            return {"ok": True, "deduped": False, "task": self._task(connection, row)}
+            task = self._task(connection, row)
+        self._record_committed_task(None, task, changed=True)
+        return {"ok": True, "deduped": False, "task": task}
 
+    @_task_change_boundary
     def update_task(self, task_id: str, *, title: str | None,
                     description: str | None, metadata: dict,
                     expected_revision: str | None) -> dict:
+        self._require_change_boundary()
         with self._write() as connection:
             row = self._existing(connection, task_id)
             identifier = int(row["task_id"])
             self._verify(row, expected_revision)
+            before = self._task(connection, row)
             merged = {**json.loads(row["metadata"]), **owned_metadata(metadata)}
             new_title = row["title"] if title is None else str(title)
             new_description = row["description"] if description is None else str(description)
@@ -331,32 +380,46 @@ class ObjectDbWorkStore(SQLiteRepository):
                      self._next_revision(connection), _now(), identifier),
                 )
                 row = self._row(connection, identifier)
-            return {"ok": True, "task": self._task(connection, row)}
+            task = self._task(connection, row)
+            self._assert_task_identity(before, task)
+        self._record_committed_task(before, task, changed=changed)
+        return {"ok": True, "task": task}
 
+    @_task_change_boundary
     def move_task(self, task_id: str, *, status: str,
                   expected_revision: str | None) -> dict:
+        self._require_change_boundary()
         if status not in STATUSES:
             raise ValueError(f"unknown Task status: {status}")
         with self._write() as connection:
             row = self._existing(connection, task_id)
             identifier = int(row["task_id"])
             self._verify(row, expected_revision)
-            if row["status"] != status:
+            before = self._task(connection, row)
+            changed = row["status"] != status
+            if changed:
                 connection.execute(
                     "UPDATE work_task SET status=?, revision=?, updated_at=? WHERE task_id=?",
                     (status, self._next_revision(connection), _now(), identifier),
                 )
                 row = self._row(connection, identifier)
-            return {"ok": True, "task": self._task(connection, row)}
+            task = self._task(connection, row)
+            self._assert_task_identity(before, task)
+        self._record_committed_task(before, task, changed=changed)
+        return {"ok": True, "task": task}
 
+    @_task_change_boundary
     def replace_dependencies(self, task_id: str, dependencies: list[str]) -> dict:
+        self._require_change_boundary()
         with self._write() as connection:
             row = self._existing(connection, task_id)
+            before = self._task(connection, row)
             identifier = int(row["task_id"])
             selected = self._require_dependencies(connection, list(dependencies),
                                                   task_id=identifier)
             current = {int(value) for value in self._dependencies(connection, identifier)}
-            if current != set(selected):
+            changed = current != set(selected)
+            if changed:
                 connection.execute("DELETE FROM work_task_dependency WHERE task_id=?", (identifier,))
                 connection.executemany(
                     "INSERT INTO work_task_dependency(task_id, depends_on) VALUES(?, ?)",
@@ -367,16 +430,26 @@ class ObjectDbWorkStore(SQLiteRepository):
                     (self._next_revision(connection), _now(), identifier),
                 )
                 row = self._row(connection, identifier)
-            return {"ok": True, "task": self._task(connection, row)}
+            task = self._task(connection, row)
+            self._assert_task_identity(before, task)
+        self._record_committed_task(before, task, changed=changed)
+        return {"ok": True, "task": task}
 
+    @_task_change_boundary
     def archive_task(self, task_id: str) -> dict:
+        self._require_change_boundary()
         with self._write() as connection:
             row = self._existing(connection, task_id)
-            if row["active"]:
+            before = self._task(connection, row)
+            changed = bool(row["active"])
+            if changed:
                 connection.execute(
                     "UPDATE work_task SET active=0, revision=?, updated_at=? WHERE task_id=?",
                     (self._next_revision(connection), _now(), int(row["task_id"])),
                 )
+            after = self._task(connection, self._row(connection, int(row["task_id"])))
+            self._assert_task_identity(before, after)
+        self._record_committed_task(before, after, changed=changed)
         return {"ok": True, "task_id": str(task_id), "status": "archived"}
 
     def add_comment(self, task_id: str, body: str, author: str) -> dict:
