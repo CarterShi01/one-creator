@@ -44,6 +44,10 @@ if (!stackSource.includes('OC_CONTENT_PROVIDER: "local"')
     || !stackSource.includes("OC_LOCAL_CONTENT_ROOT:")) {
   failures.push("e2e/system/stack.mjs: Personal contract E2E must use the bundled local content provider");
 }
+if (!stackSource.includes('join(repo, "frontend/client")')
+    || !stackSource.includes("OC_SYSTEM_E2E_DESKTOP_PORT")) {
+  failures.push("e2e/system/stack.mjs: contract E2E must serve independent Desktop and private Web artifacts");
+}
 if (/OC_OPENVIKING_|startContentFixture|openviking_fixture/.test(stackSource)) {
   failures.push("e2e/system/stack.mjs: Personal contract E2E must not assemble the optional OpenViking adapter");
 }
@@ -236,4 +240,4 @@ if (failures.length) {
   process.stderr.write(`${failures.join("\n")}\n`);
   process.exit(1);
 }
-process.stdout.write(`System E2E architecture: one Cockpit Next entry, ${systemFiles.length} source file(s), no browser API interception\n`);
+process.stdout.write(`System E2E architecture: independent Desktop and private Web entries, ${systemFiles.length} source file(s), no browser API interception\n`);

@@ -38,7 +38,7 @@ function party(value, role) {
 
 function configuration() {
   if (process.argv.length !== 3) {
-    throw new Error("Usage: node tests\\support\\sharing-python-center.mjs <fixture-json>");
+    throw new Error("Usage: node tests/support/sharing-python-center.mjs <fixture-json>");
   }
   const input = JSON.parse(process.argv[2]);
   if (!object(input) || typeof input.root !== "string" || !input.root.trim()) {

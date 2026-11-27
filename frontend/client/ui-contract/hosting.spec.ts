@@ -108,7 +108,7 @@ test("hosting is one button, then two steps in place: Agents checked at once, fo
   await expect(agents.nth(1).getByRole("button", { name: "打开终端登录" })).toBeVisible();
   await expect(agents.nth(2).getByRole("button", { name: "复制安装命令" })).toBeVisible();
   // Without a folder it cannot start, and the page says why.
-  const finish = panel.getByRole("button", { name: "完成，开始托管" });
+  const finish = panel.getByRole("button", { name: "完成，自动继续托管" });
   await expect(finish).toBeDisabled();
   await expect(panel).toContainText("还没有选项目文件夹");
   await agents.nth(1).getByRole("button", { name: "打开终端登录" }).click();
@@ -129,15 +129,18 @@ test("hosting is one button, then two steps in place: Agents checked at once, fo
   await expect(panel.getByRole("radio", { name: /改项目里的文件不问，其余问我/ })).toBeChecked();
   await panel.getByRole("radio", { name: "都不问" }).check();
   await expect(panel.getByRole("alert")).toContainText("只建议在专用的虚拟机里用");
-  await panel.getByRole("checkbox", { name: "开机后自动托管" }).check();
+  await expect(panel.getByRole("checkbox", { name: "开机后自动托管" })).toBeChecked();
+  await panel.getByRole("checkbox", { name: "开机后自动托管" }).uncheck();
 
   await panel.locator("#hosting-disable").click();
   await expect(panel.locator("#hosting-phase")).toHaveText("未开启");
 
   const done = await calls(page);
   expect(done.filter((call) => call.action !== "state").map((call) => call.action)).toEqual(
-    ["detect-agents", "open-login", "add-project", "enable", "configure", "configure", "disable"]);
-  expect(done.filter((call) => call.action === "configure").map((call) => call.input)).toEqual([{ confirm: "never" }, { autostart: true }]);
+    ["detect-agents", "open-login", "add-project", "enable", "configure", "configure", "configure", "disable"]);
+  expect(done.filter((call) => call.action === "configure").map((call) => call.input)).toEqual([
+    { autostart: true }, { confirm: "never" }, { autostart: false },
+  ]);
   // The page names a Project or an Agent and nothing else: no path, code or credential crosses the bridge.
   expect(done.find((call) => call.action === "add-project")?.input).toBe("algorithm_practice");
   expect(done.find((call) => call.action === "open-login")?.input).toBe("codex");
@@ -168,7 +171,7 @@ for (const [code, words] of [
     await panel.locator("#hosting-enable").click();
     await panel.locator("#hosting-project").selectOption("algorithm_practice");
     await panel.locator("#hosting-add-project").click();
-    await panel.getByRole("button", { name: "完成，开始托管" }).click();
+    await panel.getByRole("button", { name: "完成，自动继续托管" }).click();
     await expect(panel.getByRole("alert")).toContainText(words);
     await expect(panel.locator("#hosting-phase")).toHaveText("未开启");
   });

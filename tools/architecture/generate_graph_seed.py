@@ -28,6 +28,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -90,15 +91,16 @@ def compile_runtime():
 
     catalog = AcceptedTeamCatalog(hand_descriptors())
 
-    class ColdRuntime(OcApplicationRuntime):
-        def __init__(self):
-            super().__init__(storage_root=str(ROOT / ".never-opened-seed-storage"), team_catalog=catalog)
+    with tempfile.TemporaryDirectory(prefix="oc-graph-seed-") as storage_root:
+        class ColdRuntime(OcApplicationRuntime):
+            def __init__(self):
+                super().__init__(storage_root=storage_root, team_catalog=catalog)
 
-    with patch.dict(os.environ, {
-        "OC_RUNTIME_PROFILE": "personal",
-        "OC_ACCOUNT_SESSION_SECRET": "graph-seed-generation-session-secret-32b",
-    }, clear=False), patch("sqlite3.connect", side_effect=AssertionError("No business SQL")):
-        return compile_application(replace(app, channels=ColdRuntime))
+        with patch.dict(os.environ, {
+            "OC_RUNTIME_PROFILE": "personal",
+            "OC_ACCOUNT_SESSION_SECRET": "graph-seed-generation-session-secret-32b",
+        }, clear=False), patch("sqlite3.connect", side_effect=AssertionError("No business SQL")):
+            return compile_application(replace(app, channels=ColdRuntime))
 
 
 def current(compiled) -> tuple[list[str], list[str]]:

@@ -1,5 +1,7 @@
 # ACP (Agent Client Protocol) and the client-to-coding-agent protocol layer — state as of November 2026
 
+> ⚠️ 历史调研档：这是 2026-11-24 的生态事实快照，不是现行架构或产品能力权威；现状以 `docs/design/` 和当前源码为准。
+
 Research date: 2026-11-24. "ACP" below always means Zed's **Agent Client Protocol** (agentclientprotocol.com) unless explicitly written as "IBM ACP".
 
 Evidence labels used in these notes:

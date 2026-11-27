@@ -1,5 +1,7 @@
 # Paseo (getpaseo/paseo, paseo.sh) — product fact sheet, state as of 24 Nov 2026
 
+> ⚠️ 历史调研档：这是 2026-11-24 的外部产品事实快照，不是 OC 的现行架构或选型权威；现状以 `docs/design/` 和当前源码为准。
+
 Scope note: this is the coding-agent tool at github.com/getpaseo/paseo and paseo.sh, not the Polkadot "Paseo" testnet or other products of that name. Most facts come from the official site, docs and README fetched on 24 Nov 2026 (page content was read through a summarising fetch tool, so wording is close paraphrase unless in quotation marks). Community-sentiment evidence is thin and partly second-hand; this is flagged where it applies.
 
 ## 1. What is Paseo exactly: components, positioning, licence, maturity, adoption

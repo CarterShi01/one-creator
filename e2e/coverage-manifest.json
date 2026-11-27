@@ -288,15 +288,15 @@
       "id": "J14",
       "area": "mobile",
       "title": "Mobile entries and the retired Agent tab",
-      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--mobile--mobile-control.spec.ts.txt", "note": "The phone's Agent tab was retired in round two (08-D4): C131-C132 now check that /m/chat lands on /m and that reload keeps the three entries; they no longer observe public-provider facts." },
+      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--mobile--mobile-control.spec.ts.txt", "note": "The phone's Agent tab was retired in round two (08-D4): C131-C132 check that /m/chat lands on /m and creates no session. Product evolution later added bounded Library and User Center entries without restoring a native Agent surface." },
       "risk": "critical",
       "modes": ["contract"],
       "evidence": "contract",
       "spec": "frontend/web/e2e-system/journeys/mobile/mobile-control.spec.ts",
       "cases": [
-        { "id": "C130", "title": "mobile admission exposes only 等你, 工作 and 审阅", "state": "covered" },
+        { "id": "C130", "title": "mobile admission exposes only 待处理, 工作, 资料 and 用户中心", "state": "covered" },
         { "id": "C131", "title": "the retired /m/chat link lands on 等你 without an Agent surface", "state": "covered" },
-        { "id": "C132", "title": "reload keeps /m and the three entries without creating a Session", "state": "covered" },
+        { "id": "C132", "title": "reload keeps /m and the four bounded entries without creating a Session", "state": "covered" },
         { "id": "C133", "title": "native send, stop and speech controls are absent while work navigation remains available", "state": "covered" }
       ],
       "paths": ["frontend/web/src/mobile-next/**", "frontend/workspace/src/query/views/mobile-next.ts", "frontend/contract/mobile-next.ts"]

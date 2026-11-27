@@ -1,5 +1,7 @@
 # Open-source control tools for several coding agents: landscape as of November 2026 (excluding T3 Code and Paseo)
 
+> ⚠️ 历史调研档：这是 2026-11-24 的市场与源码调研快照，不是现行架构或选型权威；现状以 `docs/design/` 和当前源码为准。
+
 Method note. Star counts, licences, creation dates and last-push dates were read from the public GitHub REST API on 2026-11-24 (one call per repository). Product behaviour comes from each project's README or docs fetched the same day, summarised by a fetch tool, so "not stated" means the README did not say it, not that the feature is absent. Vendor-authored comparison pages are marked as such. T3 Code and Paseo are deliberately left out (other researchers), and appear only where a source mentions them.
 
 ## 1. Form, licence, adoption and late-2026 activity (catalogue and comparison table)

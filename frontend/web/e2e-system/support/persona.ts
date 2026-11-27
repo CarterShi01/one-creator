@@ -12,6 +12,14 @@ export const persona = {
   project: process.env.OC_E2E_PROJECT ?? "system-e2e",
 } as const;
 
+export function privateWebHref(path: string): string {
+  const origin = mode === "full"
+    ? process.env.OC_E2E_COCKPIT_ORIGIN
+    : `http://127.0.0.1:${process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394"}`;
+  if (!origin) throw new Error("private Web origin is not configured");
+  return new URL(path, origin).href;
+}
+
 async function assertFounderSession(page: Page): Promise<void> {
   if (mode !== "full" || process.env.OC_E2E_REQUIRE_FOUNDER !== "1") return;
   const response = await page.context().request.get("/v1/me");
@@ -24,18 +32,19 @@ async function assertFounderSession(page: Page): Promise<void> {
 
 async function installSession(page: Page): Promise<void> {
   const token = process.env.OC_E2E_SESSION_TOKEN;
-  const origin = mode === "full"
-    ? process.env.OC_E2E_COCKPIT_ORIGIN
-    : `http://127.0.0.1:${process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394"}`;
-  if (!token || !origin) return;
-  await page.context().addCookies([{
+  const origins = mode === "full" ? [process.env.OC_E2E_COCKPIT_ORIGIN] : [
+    `http://127.0.0.1:${process.env.OC_SYSTEM_E2E_DESKTOP_PORT ?? "5393"}`,
+    `http://127.0.0.1:${process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394"}`,
+  ];
+  if (!token || origins.some((origin) => !origin)) return;
+  await page.context().addCookies(origins.map((origin) => ({
     name: "oc_session",
     value: token,
-    url: new URL(origin).origin,
+    url: new URL(origin!).origin,
     httpOnly: true,
-    secure: new URL(origin).protocol === "https:",
-    sameSite: mode === "full" ? "Lax" : "Strict",
-  }]);
+    secure: new URL(origin!).protocol === "https:",
+    sameSite: mode === "full" ? "Lax" as const : "Strict" as const,
+  })));
 }
 
 export async function authenticate(page: Page): Promise<void> {

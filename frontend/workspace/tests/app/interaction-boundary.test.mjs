@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { interactionViolations } from "../../scripts/check-architecture.mjs";
+import { importSources, interactionViolations } from "../../scripts/check-architecture.mjs";
+
+test("architecture imports only contain real static and literal dynamic module specifiers", () => {
+  const content = `
+    import "./side-effect";
+    import type { Route } from "./route";
+    import { surface } from "./surface";
+    export { query } from "./query";
+    export type { State } from "./state";
+    const lazy = import("./lazy");
+    const intent = route.share_intent === "import";
+    if (intent) query.set("view", "import");
+  `;
+  assert.deepEqual(importSources(content).sort(), [
+    "./lazy", "./query", "./route", "./side-effect", "./state", "./surface",
+  ]);
+});
 
 test("only shared primitives may import the single behavior library or its underlying packages", () => {
   for (const source of ["radix-ui", "@radix-ui/react-dialog", "../../node_modules/radix-ui/dist/index.mjs",

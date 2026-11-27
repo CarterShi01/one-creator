@@ -388,7 +388,7 @@ test("offline and an empty dispatch remain explicit and never masquerade as avai
   await page.goto(desktop("/cockpit?v=automation&automation_view=running"));
   await expect(page.getByText("现在没有 Agent 在做任务。", { exact: false })).toBeVisible();
   await context.setOffline(true);
-  await expect(page.locator(".oc-desktop-workspace__offline")).toContainText("当前离线");
+  await expect(page.getByRole("status").filter({ hasText: "当前离线，正在显示上次读取的内容。操作不会排队提交。" })).toBeVisible();
   // The offline notice never offers an inert reconnect control without a native connection screen.
   await expect(page.getByRole("button", { name: "检查连接" })).toHaveCount(0);
   await screenshot(page, "offline-dispatch-empty");

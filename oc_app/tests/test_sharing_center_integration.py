@@ -57,7 +57,8 @@ class SharingCenterFixture:
         cls.stderr = (cls.root / "center.stderr").open("w+", encoding="utf-8")
         cls.addClassCleanup(cls.stderr.close)
         cls.process = subprocess.Popen(
-            ["node", str(ROOT / r"official\identity\tests\support\sharing-python-center.mjs"),
+            ["node", str(ROOT / "official" / "identity" / "tests" / "support"
+                         / "sharing-python-center.mjs"),
              json.dumps(fixture)],
             cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=cls.stderr,
             text=True, encoding="utf-8", bufsize=1,

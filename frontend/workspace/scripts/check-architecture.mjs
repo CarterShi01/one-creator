@@ -33,8 +33,12 @@ function normalized(path) {
   return relative(root, path).split(sep).join("/");
 }
 
-function importSources(content) {
-  return [...content.matchAll(/(?:from\s+|import\s*\(?\s*)["']([^"']+)["']/g)].map((match) => match[1]);
+export function importSources(content) {
+  const staticSources = [...content.matchAll(
+    /^\s*(?:import\s+(?:type\s+)?(?:[^"'`;]*?\s+from\s+)?|export\s+(?:type\s+)?[^"'`;]*?\s+from\s+)["']([^"']+)["']/gm,
+  )];
+  const dynamicSources = [...content.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)];
+  return [...staticSources, ...dynamicSources].map((match) => match[1]);
 }
 
 export function interactionViolations(path, content) {

@@ -18,7 +18,7 @@ import { useDraftForm } from "@/state/sharing/useDraftForm";
 import { MobileDraftFile } from "./MobileDraftFile";
 import { useDraftPackageDownload } from "@/state/sharing/useDraftPackageDownload";
 import { useShareImportPreview } from "@/state/sharing/useShareImportPreview";
-import { ShareLinkControl } from "@/ui/sharing-link";
+import { MobileShareLink } from "./MobileShareLink";
 
 function MobileLocalStatus({ local, compact = false }: { readonly local: ShareLocalRecord | undefined; readonly compact?: boolean }) {
   const project = shareLocalProjectSlug(local), label = shareLocalLabel(local);
@@ -201,7 +201,7 @@ function MobileDraftEditor({ draft, status, filePath }: { readonly draft: DraftR
     {draft.status === "sent" && draft.share_id ? <>
       {sentShare.isPending ? <p role="status">正在读取已发送记录的官网链接…</p> : null}
       {sentShare.isError ? <p role="alert">分享链接读取失败：{sharingFailure(sentShare.error)} <button type="button" onClick={() => void sentShare.refetch()}>重新读取分享链接</button></p> : null}
-      {sentShare.data && !sentShare.isError ? <ShareLinkControl id={sentShare.data.item.id} url={sentShare.data.item.share_url} /> : null}
+      {sentShare.data && !sentShare.isError ? <MobileShareLink id={sentShare.data.item.id} url={sentShare.data.item.share_url} /> : null}
     </> : null}
     <form onSubmit={(event) => { event.preventDefault(); if (!invalid && editable && !stale && !fileDirty) update.mutate(false); }}>
       <label>收件 OC 账号 ID（每行一个，不是邮箱）<textarea rows={2} value={to} disabled={busy || fileDirty || !editable} onChange={(event) => { setTo(event.target.value); setReview(null); }} /></label>
@@ -285,7 +285,7 @@ function MobileShareItem({ id, folder, importRequested, instanceId }: {
     {read.isError ? <p role="alert">{sharingFailure(read.error)} <button onClick={() => void read.refetch()}>重新读取</button></p> : null}
     {item ? <><h2>{item.subject}</h2><p>来自 {item.sender_account_id} · 来源实例 {item.source_instance_id}</p><p>收件人 {item.recipients.join("、")}</p>
       <pre>{item.body}</pre><p>附件 {item.package_size} B · <code>{item.package_digest}</code></p><p>到期 {item.expires_at}</p>
-      <ShareLinkControl id={item.id} url={item.share_url} />
+      <MobileShareLink id={item.id} url={item.share_url} />
       {importRequested ? <p role="status">分享导入接入：仅准备本地预览，仍须你确认后才会导入。</p> : null}
       <MobileLocalStatus local={item.local} />
       <button type="button" disabled={read.isFetching || flow.busy} onClick={() => void read.refetch()}>重新读取当前实例状态</button>

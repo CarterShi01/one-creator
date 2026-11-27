@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
-import { enter, mode } from "../../support/persona";
+import { enter, mode, privateWebHref } from "../../support/persona";
 
 // 程序访问 left the product in round two (08-C6): Agents connect through MCP +
 // OAuth, and what may act as the person is the 已允许 list on Agent › 接入新 Agent.
@@ -82,7 +82,7 @@ test("J09 已允许列表显示程序钥匙但不显示秘密，撤销立即生�
 
     let authorizationCode = "";
     await test.step("C083 Founder 在独立浏览器页核对机器与 Agent 后批准连接", async () => {
-      await page.goto("/link?request=TEST-2345");
+      await page.goto(privateWebHref("/link?request=TEST-2345"));
       await expect(page.getByRole("heading", { name: "允许连接这台机器？" })).toBeVisible();
       await expect(page.getByText("System E2E workstation", { exact: true })).toBeVisible();
       await expect(page.getByText("Codex", { exact: true })).toBeVisible();

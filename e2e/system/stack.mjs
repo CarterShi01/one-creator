@@ -17,6 +17,7 @@ function boundedInteger(name, fallback, minimum, maximum) {
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
 const webNext = join(repo, "frontend/web");
+const desktopNext = join(repo, "frontend/client");
 const reuseVerifiedBuild = process.env.OC_SYSTEM_E2E_REUSE_VERIFIED_BUILD === "1";
 const retainFixture = process.env.OC_E2E_RETAIN_FIXTURE === "1";
 const contractSessionSecret = process.env.OC_SYSTEM_E2E_ACCOUNT_SESSION_SECRET ?? "";
@@ -57,9 +58,10 @@ if (retainFixture) {
 const handToken = randomBytes(32).toString("base64url");
 
 const ports = {
-  provider: Number.parseInt(process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391", 10),
-  app: Number.parseInt(process.env.OC_SYSTEM_E2E_APP_PORT ?? "5392", 10),
-  web: Number.parseInt(process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394", 10),
+  provider: boundedInteger("OC_SYSTEM_E2E_PROVIDER_PORT", 5391, 1, 65_535),
+  app: boundedInteger("OC_SYSTEM_E2E_APP_PORT", 5392, 1, 65_535),
+  desktop: boundedInteger("OC_SYSTEM_E2E_DESKTOP_PORT", 5393, 1, 65_535),
+  web: boundedInteger("OC_SYSTEM_E2E_WEB_PORT", 5394, 1, 65_535),
 };
 const stackStartupTimeoutMs = Number.parseInt(
   process.env.OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS ?? "600000",
@@ -568,12 +570,13 @@ try {
     VITE_APP_VERSION: "system-e2e",
   });
   if (reuseVerifiedBuild) {
-    if (!existsSync(join(webNext, "dist/index.html"))) {
-      throw new Error("OC_SYSTEM_E2E_REUSE_VERIFIED_BUILD requires an existing Web production artifact");
+    if (!existsSync(join(webNext, "dist/index.html")) || !existsSync(join(desktopNext, "dist/index.html"))) {
+      throw new Error("OC_SYSTEM_E2E_REUSE_VERIFIED_BUILD requires existing Web and Desktop production artifacts");
     }
     process.stdout.write("[system-e2e] reusing production artifacts built from the unchanged product source\n");
   } else {
     checked("npm", ["run", "build"], { cwd: webNext, env: webEnvironment });
+    checked("npm", ["run", "build"], { cwd: desktopNext, env: webEnvironment });
   }
   const contentEnvironment = localContentEnvironment();
   checked(join(repo, ".venv/bin/python"), [join(here, "seed.py"), "--root", fixtureRoot], {
@@ -612,8 +615,8 @@ try {
       // public browser origin, and its proxy keeps the preview Host header.
       OC_COOKIE_SECURE: "0",
       OC_PRIVATE_PUBLIC_ORIGIN: `http://127.0.0.1:${ports.web}`,
-      OC_APP_ALLOWED_ORIGINS: `http://127.0.0.1:${ports.web}`,
-      OC_APP_ALLOWED_HOSTS: `127.0.0.1:${ports.app},localhost:${ports.app},127.0.0.1:${ports.web}`,
+      OC_APP_ALLOWED_ORIGINS: `http://127.0.0.1:${ports.desktop},http://127.0.0.1:${ports.web}`,
+      OC_APP_ALLOWED_HOSTS: `127.0.0.1:${ports.app},localhost:${ports.app},127.0.0.1:${ports.desktop},127.0.0.1:${ports.web}`,
       OC_APP_AUTH_ISSUER: "https://system-e2e.invalid",
       OC_APP_AUTH_RESOURCE: `${appBase}/mcp`,
       OC_APP_TOKEN_VERIFIER: "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
@@ -661,8 +664,13 @@ try {
     cwd: webNext,
     env: webEnvironment,
   });
+  const desktopProcess = start("OC Desktop", join(desktopNext, "node_modules/.bin/vite"), ["preview", "--host", "127.0.0.1", "--port", String(ports.desktop), "--strictPort"], {
+    cwd: desktopNext,
+    env: webEnvironment,
+  });
   await waitFor(`http://127.0.0.1:${ports.web}`, "Cockpit Next", webProcess, serviceStartupTimeoutMs);
-  process.stdout.write(`[system-e2e] isolated Cockpit Next stack ready on 127.0.0.1:${ports.web}\n`);
+  await waitFor(`http://127.0.0.1:${ports.desktop}`, "OC Desktop", desktopProcess, serviceStartupTimeoutMs);
+  process.stdout.write(`[system-e2e] isolated Desktop and Web stack ready on 127.0.0.1:${ports.desktop} and 127.0.0.1:${ports.web}\n`);
 } catch (error) {
   process.stderr.write(`[system-e2e] environment failure: ${String(error.message ?? error)}\n`);
   await stop(1);

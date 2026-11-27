@@ -2,12 +2,12 @@
 doc: design
 title: "交付与分发架构"
 status: current
-summary: "原生实例、桌面客户端、Agent MCP 接入和独立 Autopilot 分开交付；Windows-first 发布有签名与原生验收门，源码不等于已发布产品。"
+summary: "原生实例、桌面客户端、Agent MCP 接入和独立 Hosting 组件分开交付；Windows-first 发布有签名与原生验收门，源码不等于已发布产品。"
 canon: delivery
-last_reconciled: "2026-11-13"
+last_reconciled: "2026-11-27"
 owns: [distribution]
 acceptance_questions:
-  - "实例、桌面、Hand 接入与 Autopilot 分别交付什么？"
+  - "实例、桌面、Hand 接入与 Hosting 分别交付什么？"
   - "Windows、Linux 与 macOS 当前分别具备什么交付证据？"
   - "安装事务怎样保护用户文件、凭据和宿主状态？"
   - "构建描述、签名候选、公开发布与真人验收怎样区分？"
@@ -27,9 +27,9 @@ acceptance_questions:
 | 原生 OC runtime | `deployment/native` | 自带 Python、依赖、业务原生库、Web 和实例生命周期；Linux 公网加 edge |
 | OC 桌面 | `frontend/client/host` + `desktop/runtime.py` | Electron、本地完整界面、原生 runtime、设备登录；不是远端网页壳 |
 | Hand bootstrap | `distribution` | MCP 注册、连接/凭据、宿主必要材料和有界文件事务；不安装供应商 Agent/模型账号 |
-| OC Autopilot | `autopilot` + `deployment/official/autopilot_bundle.py` | 独立 Linux 本机驱动，携带 Omnigent；实际 Agent CLI/登录由用户提供 |
+| OC Hosting | `hosting` + `deployment/official/hosting_bundle.py` | 独立本机 Agent 驱动和 ACP adapter；实际 Agent CLI/登录仍由用户提供 |
 
-服务端不任意控制 Agent；独立 Autopilot 能启动并看护其本机会话。
+服务端不任意控制 Agent；独立 Hosting 组件能启动并看护其本机会话。
 不能把 Hand bootstrap 的“不启动执行器”扩成整个仓库没有执行驱动。
 实例生命周期详见[实例部署](instance-deployment.md)，Agent 接入详见
 [Hand 安装](hand-installation.md)，自托管详见[Linux 获取](linux-center-acquisition.md)。

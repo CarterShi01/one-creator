@@ -1,5 +1,7 @@
 # Always-on / resident personal agents as a hub's "central controller" (state: November 2026)
 
+> ⚠️ 历史调研档：这是 2026-11-24 的外部生态调研快照，不是 OC 的现行产品合同；现状以 `docs/design/` 和当前源码为准。
+
 Reading notes for the report writer:
 
 - "Verified" below means I read the vendor's own documentation page in this session (November 2026). "Secondary" means a search-result summary of a third-party article or a mirror; treat those as leads, not facts.

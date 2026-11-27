@@ -2,6 +2,11 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 
+const apiOrigin = process.env.OC_API_ORIGIN?.trim();
+const apiProxy = apiOrigin ? Object.fromEntries(["/v1", "/mcp", "/api/setup", "/health"].map((path) => [
+  path, { target: apiOrigin, changeOrigin: false },
+])) : undefined;
+
 export default defineConfig(() => ({
   // The client serves this build from its own oc-app://workspace/ protocol.
   base: "/",
@@ -38,6 +43,11 @@ export default defineConfig(() => ({
   // The host's build outputs live under this directory (a packaged application and
   // its runtime are thousands of files); watching them slows every page the
   // development server serves, enough to fail the long-task checks.
-  server: { fs: { allow: [".."] }, watch: { ignored: ["**/host/dist/**", "**/host/build/**", "**/host/app/**"] } },
+  server: {
+    fs: { allow: [".."] },
+    watch: { ignored: ["**/host/dist/**", "**/host/build/**", "**/host/app/**"] },
+    ...(apiProxy ? { proxy: apiProxy } : {}),
+  },
+  preview: apiProxy ? { proxy: apiProxy } : {},
   build: { outDir: "dist", sourcemap: false, manifest: true },
 }));

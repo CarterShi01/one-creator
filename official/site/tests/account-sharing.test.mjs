@@ -4,7 +4,14 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
-const source = await readFile(new URL("../account/api/sharing.api.ts", import.meta.url), "utf8");
+const linksSource = await readFile(new URL("../../identity/contract/share-links.ts", import.meta.url), "utf8");
+const linksCompiled = ts.transpileModule(linksSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+});
+const linksUrl = `data:text/javascript;base64,${Buffer.from(linksCompiled.outputText).toString("base64")}`;
+const originalSource = await readFile(new URL("../account/api/sharing.api.ts", import.meta.url), "utf8");
+const source = originalSource.replace('"../../../identity/contract/share-links"', JSON.stringify(linksUrl));
+assert.notEqual(source, originalSource, "sharing API fixture must bind the official share-link contract");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
 const { sharingApi, SharingApiError } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputText).toString("base64")}`);
 const record = {

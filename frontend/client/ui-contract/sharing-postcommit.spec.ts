@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM8OperationsApi, mockM9AgentApi, mockProbeApi } from "../../web/ui-contract/fixtures";
 import { mockSharingApi } from "../../web/ui-contract/sharing-fixtures";
 
@@ -143,18 +143,12 @@ test("download package review uses the platform save port and never writes sourc
       "content-disposition": 'attachment; filename="server-safe.zip"' } });
   });
   await page.goto("/cockpit?v=user&user_view=sent&draft=draft-local");
-  const runtime = `/@fs/${fileURLToPath(new URL("../../workspace/src/platform/runtime.ts", import.meta.url)).replaceAll("\\", "/")}`;
-  await page.evaluate(async (url) => {
-    const { getPlatformBridge } = await import(url);
-    Object.assign(getPlatformBridge(), { saveFile: async (input: { suggestedName: string; type: string; bytes: Uint8Array }) => {
-      Object.assign(window, { savedDraftPackage: { name: input.suggestedName, type: input.type, bytes: Array.from(input.bytes) } }); return true;
-    } });
-  }, runtime);
+  const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "下载附件包复核", exact: true }).click();
+  const download = await downloadPromise;
   await expect(page.getByText("附件包已交给保存，并核对当前 revision / SHA256", { exact: false })).toBeVisible();
-  expect(await page.evaluate(() => (window as Window & { savedDraftPackage?: unknown }).savedDraftPackage)).toEqual({
-    name: "oc-share-draft.zip", type: "application/zip", bytes: Array.from(bytes),
-  });
+  expect(download.suggestedFilename()).toBe("oc-share-draft.zip");
+  expect(await readFile(await download.path())).toEqual(bytes);
   expect(downloads).toEqual(["GET"]);
   expect(state.writes).toEqual([]);
 });

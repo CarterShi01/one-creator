@@ -1,5 +1,7 @@
 # OC today: the 「自动化」 area (中控 seat, 执行/hosting, 消息, 定时) as implemented on master
 
+> ⚠️ 历史调研档：这是 2026-11-24 对当时 master 的代码阅读快照，路径和能力可能已经变化；现状以 `docs/design/` 和当前源码为准。
+
 Scope: local repository (this repository) at master `c02231a93` (2026-11-24). All sources are repository files, cited as `path:line`. Line numbers marked `~` are approximate (read through a filtered view). Nothing here was run: this is a reading of code and documents, not a test. "Code" outranks "document" wherever the two disagree, and each disagreement is called out.
 
 Vocabulary used by the product (a user must learn these): 中控 = router seat; 说明书 = definition; 值守 = on duty; 托管 = hosting; 自动驾驶 = the unattended Task mode; 租约 = lease; 领取 = claim.

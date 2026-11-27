@@ -1,5 +1,7 @@
 # T3 Code (pingdotgg/t3code) — product fact sheet, state as of 24 November 2026
 
+> ⚠️ 历史调研档：这是 2026-11-24 的外部产品事实快照，不是 OC 的现行架构或选型权威；现状以 `docs/design/` 和当前源码为准。
+
 Method note: most facts below were read directly from the repository's own README and `docs/` folder on the `main` branch on 2026-11-24, and from the public GitHub API the same day. Community sentiment comes from Hacker News comments, two independent blog posts and one vendor comparison. Doc links use the form `https://github.com/pingdotgg/t3code/blob/main/docs/...`.
 
 ## 1. What is T3 Code, who is it for, positioning, licence, maturity, cadence, adoption
