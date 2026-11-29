@@ -1,11 +1,13 @@
 """C6: the user explicitly upgrades a pinned Task to current Profile versions."""
 
 import unittest
+import tempfile
 from copy import deepcopy
 
 from oc_app.modules.team.api.types import ProfileGraphVersion
 from oc_app.modules.work.application import WorkActor, WorkApplication
 from oc_app.tests.check_work_planning import IdempotentMemoryStore, Team
+from oc_app.tests.content_fixture import content_fixture
 
 
 def version(revision="1"):
@@ -31,14 +33,19 @@ def allocation():
     }
 
 
-def application():
+def application(test):
     team = Team()
     team.profiles = deepcopy(Team.profiles)
     team.profiles["builder"]["graph_version"] = version()
     store = IdempotentMemoryStore()
+    temporary = tempfile.TemporaryDirectory(prefix="oc-task-profile-upgrade-")
+    test.addCleanup(temporary.cleanup)
+    fixture = content_fixture(temporary.name)
+    content = fixture.__enter__()
+    test.addCleanup(fixture.__exit__, None, None, None)
     app = WorkApplication(
         store, actor=lambda: WorkActor("actor", allowed_projects=("demo",)),
-        project_lookup=lambda slug: {"slug": slug}, team=team,
+        project_lookup=lambda slug: {"slug": slug}, context_storage=content.tasks, team=team,
     )
     return app, store, team
 
@@ -46,6 +53,7 @@ def application():
 def published_task(app):
     task = app.create_task(
         "Implement", project="demo", allocation=allocation(), execution_mode="automatic",
+        acceptance=["Implementation accepted"],
     )["task"]
     return app._publish_materials(task)
 
@@ -58,7 +66,7 @@ def digest_pin(generation, content):
 
 class TaskProfileUpgradeTests(unittest.TestCase):
     def test_unrelated_release_keeps_execution_and_upgrade_is_a_noop(self):
-        app, _, team = application()
+        app, _, team = application(self)
         team.profiles["builder"]["graph_version"] = digest_pin("1", "a")
         task = published_task(app)
         team.profiles["builder"]["graph_version"] = digest_pin("2", "a")  # other Profile changed
@@ -69,7 +77,7 @@ class TaskProfileUpgradeTests(unittest.TestCase):
         self.assertEqual(result["profiles"][0]["status"], "unchanged")
 
     def test_changed_profile_blocks_until_the_user_upgrades(self):
-        app, _, team = application()
+        app, _, team = application(self)
         team.profiles["builder"]["graph_version"] = digest_pin("1", "a")
         task = published_task(app)
         team.profiles["builder"]["graph_version"] = digest_pin("2", "b")

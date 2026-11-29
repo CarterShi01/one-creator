@@ -183,7 +183,7 @@ class ChangeOperationTests(unittest.TestCase):
                                body="different", expected_etag=expected)
             self.assertEqual(len(self.history.entries()[0]), 1)
 
-    def test_a_b_a_and_create_delete_have_no_net_change_but_keep_evidence(self):
+    def test_a_b_a_and_create_delete_keep_body_and_metadata_evidence(self):
         with bound(self.agent):
             operation = self.begin()
             first = self.apply(operation, "to-b", expected=self.etag())
@@ -192,10 +192,13 @@ class ChangeOperationTests(unittest.TestCase):
             self.apply(operation, "delete", path="resources/new.md", action="trash",
                        expected=created["result"]["etag"])
             detail = self.operations.finish(operation)
-            self.assertTrue(detail["no_net_change"])
-            self.assertEqual([delta["net_change"] for delta in detail["deltas"]], ["none", "none"])
-            self.assertEqual(detail["mutation_count"], 4)
-            self.assertEqual(len(self.history.entries()[0]), 4)
+            self.assertFalse(detail["no_net_change"])
+            self.assertEqual(
+                [(delta["kind"], delta["net_change"]) for delta in detail["deltas"]],
+                [("file", "none"), ("file", "none"), ("metadata", "changed")],
+            )
+            self.assertEqual(detail["mutation_count"], 5)
+            self.assertEqual(len(self.history.entries()[0]), 5)
 
     def test_interleaving_is_segmented_even_when_other_writer_returns_same_digest(self):
         with bound(self.agent):
@@ -250,8 +253,10 @@ class ChangeOperationTests(unittest.TestCase):
             self.apply(operation, "edit", path="resources/renamed.md",
                        expected=moved["result"]["etag"], body="renamed and edited\n")
             detail = self.operations.finish(operation)
-            self.assertEqual(len(detail["deltas"]), 1)
-            delta = detail["deltas"][0]
+            self.assertEqual(len(detail["deltas"]), 2)
+            delta = next(row for row in detail["deltas"] if row["kind"] == "file")
+            metadata = next(row for row in detail["deltas"] if row["kind"] == "metadata")
+            self.assertEqual(metadata["resource_ref"], "project://demo/context/resources/renamed.md")
             self.assertEqual(delta["path"], "projects/demo/resources/a.md")
             self.assertEqual(delta["target"], "projects/demo/resources/renamed.md")
             self.assertEqual(len(delta["segments"]), 1)
@@ -267,8 +272,10 @@ class ChangeOperationTests(unittest.TestCase):
                                expected_etag=files.stat("resources/folder")["etag"])
             report = self.operations.operations("projects/demo")["operations"][0]
             detail = self.operations.operation(report["id"])
-            self.assertEqual(len(detail["deltas"]), 3)
+            self.assertEqual(len(detail["deltas"]), 4)
             self.assertEqual(sum(delta["kind"] == "file" for delta in detail["deltas"]), 2)
+            self.assertEqual(sum(delta["kind"] == "directory" for delta in detail["deltas"]), 1)
+            self.assertEqual(sum(delta["kind"] == "metadata" for delta in detail["deltas"]), 1)
             deleted = files.trash("resources/other", expected_etag=moved["etag"])
             self.assertEqual(len(deleted["history"]), 2)
             self.assertEqual({self.history.content(self.history.entry(entry)["before"])

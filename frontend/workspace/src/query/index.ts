@@ -5,6 +5,7 @@ export type { UsagePage, UsageRow } from "./usage.api";
 export type { ServerInfo } from "./server-info.api";
 export type { ApiClientOptions, PrincipalProbe } from "./api-client";
 export { invalidateAfterReceipt, queryClient } from "./client";
+export { reconcileWorkTaskReceipt } from "./work.receipts";
 export { fallbackPoll } from "./resource-changes";
 export { queryKeys } from "./keys";
 export { actionsApi, actionsQueries } from "./actions.api";

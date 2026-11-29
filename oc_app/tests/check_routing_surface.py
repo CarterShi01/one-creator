@@ -28,7 +28,7 @@ ROUTING_DESCRIPTIONS = {
     ),
 }
 
-EXPECTED_COUNTS = {"role": 58, "skill": 81, "tool": 118}
+EXPECTED_COUNTS = {"role": 59, "skill": 84, "tool": 147}
 RETIRED_PASSWORD_TOOLS = frozenset({
     "account/authenticate-account",
     "account/invite-account",

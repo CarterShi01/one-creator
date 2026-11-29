@@ -133,7 +133,8 @@ class TeamMethodPortabilityTests(unittest.IsolatedAsyncioTestCase):
     @unittest.skipUnless((Path(".git").exists()), "baseline receiver source requires the Git worktree")
     async def test_real_baseline_receiver_process_rejects_new_owner_contract(self):
         baseline = subprocess.run(
-            ["git", "--no-pager", "show", "HEAD:oc_app/modules/team/application/portability.py"],
+            ["git", "--no-pager", "show",
+             "ef4ab80c858201f0f814ce6586aa14e48981d377:oc_app/modules/team/application/portability.py"],
             check=True, capture_output=True, text=True, encoding="utf-8",
         ).stdout
         package = self.experts.package("oc-project-coach")

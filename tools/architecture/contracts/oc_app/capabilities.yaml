@@ -1,9 +1,9 @@
 schema: oc-app-target-architecture/capabilities/1
-as_of: 2026-11-06
+as_of: 2026-11-29
 compiled_baseline:
-  git_sha: 627ea899+hermes-core-exit
+  git_sha: e7364681c631bbf583492cda4ca3ebc044a27f6e
   command: uv run contexture inspect --all --json
-  expected_tool_count: 118
+  expected_tool_count: 147
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -70,15 +70,29 @@ policy_exceptions:
     audit: append-only idempotent report receipt; no credentials, transcript or output body
 tools:
   - {ref: account/account-session-epoch, read_only: true}
+  - {ref: account/apply-change-operation, read_only: false}
+  - {ref: account/begin-change-operation, read_only: false}
+  - {ref: account/change-operations-index, read_only: true}
+  - {ref: account/diff-change-operation, read_only: true}
+  - {ref: account/finish-change-operation, read_only: false}
   - {ref: account/get-account-permissions, read_only: true}
   - {ref: account/get-my-account, read_only: true}
   - {ref: account/invite-identity-account, read_only: false}
   - {ref: account/list-accounts, read_only: true}
+  - {ref: account/list-change-operations, read_only: true}
   - {ref: account/my-projects, read_only: true}
   - {ref: account/permission-catalog, read_only: true}
+  - {ref: account/read-change-operation, read_only: true}
+  - {ref: account/resume-change-operation, read_only: false}
   - {ref: account/revoke-account-sessions, read_only: false}
   - {ref: account/set-account-permissions, read_only: false}
   - {ref: account/set-account-status, read_only: false}
+  - {ref: account/sharing/create-draft, read_only: false}
+  - {ref: account/sharing/edit-draft-file, read_only: false}
+  - {ref: account/sharing/get-draft, read_only: true}
+  - {ref: account/sharing/list-drafts, read_only: true}
+  - {ref: account/sharing/read-draft-file, read_only: true}
+  - {ref: account/sharing/update-draft, read_only: false}
   - {ref: agent/decide-session, read_only: false}
   - {ref: agent/get-session, read_only: true}
   - {ref: agent/list-session-targets, read_only: true}
@@ -129,12 +143,24 @@ tools:
   - {ref: project/list-projects, read_only: true}
   - {ref: project/pause-project, read_only: false}
   - {ref: project/resource/append, read_only: false}
+  - {ref: project/resource/apply-layout-migration, read_only: false}
+  - {ref: project/resource/context-candidates, read_only: true}
   - {ref: project/resource/decide-knowledge-promotion, read_only: false}
   - {ref: project/resource/get-knowledge-promotion, read_only: true}
   - {ref: project/resource/list, read_only: true}
   - {ref: project/resource/list-knowledge-promotions, read_only: true}
+  - {ref: project/resource/mkdir, read_only: false}
+  - {ref: project/resource/move, read_only: false}
+  - {ref: project/resource/preview-layout-migration, read_only: true}
+  - {ref: project/resource/propose-knowledge, read_only: false}
   - {ref: project/resource/read, read_only: true}
+  - {ref: project/resource/read-metadata, read_only: true}
+  - {ref: project/resource/read-version, read_only: true}
+  - {ref: project/resource/recovery-status, read_only: true}
+  - {ref: project/resource/repair-mutation, read_only: false}
   - {ref: project/resource/search, read_only: true}
+  - {ref: project/resource/trash, read_only: false}
+  - {ref: project/resource/update-metadata, read_only: false}
   - {ref: project/resource/write, read_only: false}
   - {ref: project/resume-project, read_only: false}
   - {ref: project/types/resolve, read_only: true}
@@ -173,11 +199,14 @@ tools:
   - {ref: work/planning/commit-plan, read_only: false}
   - {ref: work/planning/context, read_only: true}
   - {ref: work/planning/validate-plan, read_only: true}
+  - {ref: work/prepare-task, read_only: false}
+  - {ref: work/read-inputs, read_only: true}
   - {ref: work/ready-tasks, read_only: true}
   - {ref: work/remove-dependency, read_only: false}
   - {ref: work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion, read_only: true}
   - {ref: work/root-task-execution/root-task-result/project-knowledge/list-knowledge-promotions, read_only: true}
   - {ref: work/root-task-execution/root-task-result/project-knowledge/propose-knowledge, read_only: false}
+  - {ref: work/set-context-bindings, read_only: false}
   - {ref: work/set-dispatch-pause, read_only: false}
   - {ref: work/task-context/append-notes, read_only: false}
   - {ref: work/task-context/append-result, read_only: false}

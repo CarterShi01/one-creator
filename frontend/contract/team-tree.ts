@@ -245,6 +245,8 @@ export interface TeamCandidateMember {
   readonly group: "培养中";
   readonly status: "candidate";
   readonly draft_id: string;
+  /** Human review title of the proposal; distinct from this member's title. */
+  readonly draft_title: string;
   readonly title: string;
   readonly created_at: string | null;
   readonly execution_profile?: boolean;

@@ -677,6 +677,15 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
         from contexture.core.graph.directory import parse_front_matter, render_front_matter
 
         from oc_app.bootstrap.space import ManagedTeamSpace
+        # Production composes the same accepted Team catalog into both the
+        # application channels and the managed graph bridge. This lower-level
+        # fixture constructs the graph directly, so wire that production
+        # dependency explicitly for the Space owner contract under test.
+        self.graph = ManagedOCGraph(
+            self.compiled, self.settings, self.policy, build="sha256:" + "1" * 64,
+            team_catalog=self.team_catalog,
+        )
+        self.ids = dict(self.graph.manifest.node_ids)
         team = ManagedTeamSpace(self.graph)
         async with self.graph.administration():
             self.graph.seed()

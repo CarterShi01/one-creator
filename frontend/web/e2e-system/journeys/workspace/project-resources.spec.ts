@@ -67,7 +67,7 @@ test("J08 项目资料完成目录、上传、移动、回收与从历史恢复�
 
   try {
     await test.step("C070 在项目的资料目录里新建目录", async () => {
-      await enter(page, resourceRoot, "系统端到端验证");
+      await enter(page, resourceRoot, /^内容 \/ 资料/);
       await page.getByRole("button", { name: "＋ 新建目录" }).click();
       await page.getByLabel("新目录名").fill(directory);
       const created = page.waitForResponse(projectWrite("mkdir"), { timeout: 60_000 });
@@ -142,7 +142,7 @@ test("J08 项目资料完成目录、上传、移动、回收与从历史恢复�
       await treeRow(page, movedPath).click();
       expect((await trashSelected(page)).status()).toBe(200);
       await expect(treeRow(page, movedPath)).toHaveCount(0);
-      await enter(page, `${resourceRoot}%2F${directory}`, "系统端到端验证");
+      await enter(page, `${resourceRoot}%2F${directory}`, /^内容 \/ 资料/);
       expect((await trashSelected(page)).status()).toBe(200);
       await expect(treeRow(page, `resources/${directory}`)).toHaveCount(0);
     });

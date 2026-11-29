@@ -27,12 +27,15 @@ from oc_app.tests.test_graph_native import GENERATION_ONE
 
 
 class ArchitectureInstructionReviewTests(unittest.TestCase):
-    def test_all_19_source_pins_and_exact_same_graph_navigation(self):
+    def test_all_source_pins_and_exact_same_graph_navigation(self):
         compiled, manifest = fixture()
         reviews = reviewed_instructions(compiled, manifest)
-        self.assertEqual(len(reviews), 19)
         identities = dict(manifest.node_ids)
         nodes = dict(compiled.index.walk())
+        self.assertEqual(
+            set(reviews),
+            {identities[ref] for ref, node in nodes.items() if isinstance(node, (Role, Skill))},
+        )
         expected = {
             identities["one-creator-system/work-lifecycle/task-authority"],
             identities["one-creator-system/work-lifecycle/task-automation"],

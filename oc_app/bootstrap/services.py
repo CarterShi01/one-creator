@@ -479,9 +479,12 @@ class ApplicationServices:
             "methods": self.team_api.context_candidates(query=query, limit=limit),
         }
 
-    def team_role_impacts(self, *, role_keys: tuple[str, ...], profile_keys: tuple[str, ...]) -> dict:
+    def team_role_impacts(self, *, role_keys: tuple[str, ...], profile_keys: tuple[str, ...],
+                          role_nodes: Mapping[str, tuple[str, ...]]) -> dict:
         project = self.project_api.type_role_impacts(role_keys)
-        work = self.work_api.role_impacts(role_keys=role_keys, profile_keys=profile_keys)
+        work = self.work_api.role_impacts(
+            role_keys=role_keys, profile_keys=profile_keys, role_nodes=role_nodes,
+        )
         omissions = [*project["omissions"], *work["omissions"]]
         truncated = project["truncated"] or work["truncated"]
         return {

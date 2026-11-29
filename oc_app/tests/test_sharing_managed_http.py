@@ -154,7 +154,7 @@ class SharingManagedHttpTests(unittest.IsolatedAsyncioTestCase):
         status, roster = await self.request("GET", "/v1/team/roster")
         self.assertEqual(status, 200, roster)
         member = next(row for row in roster["roles"] if row["name"] == "oc-project-coach")
-        self.assertEqual(member["origin"], "captured")
+        self.assertEqual(member["origin"], "market")
         self.assertEqual(member["title"], "\u9879\u76ee\u63a8\u8fdb\u987e\u95ee")
         self.assertEqual(member["graph_version"]["generation_uuid"], self.graph.status().generation_id)
         status, created = await self.request("POST", "/v1/account/sharing/drafts/create", body={

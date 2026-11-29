@@ -111,7 +111,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "complete-manual-task-prepared", visible: "新建完整任务表单已填写目标、两条完成标准、人工推进方式与执行补充", founder_review: "创建前是否能一次看清完整任务需要交代的目标、验收和执行边界" });
       const created = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/work/tasks", { timeout: MUTATION_RESPONSE_TIMEOUT });
-      await page.getByRole("button", { name: "创建 Task" }).click();
+      await page.getByRole("button", { name: "记下这件事", exact: true }).click();
       await settleMutation(created, 201, async () => {
         const authority = await authorityTask(page, title);
         return authority.active && authority.column === "Backlog";
@@ -161,7 +161,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await page.getByLabel(/完成标准/).fill("DAG 可以添加并移除此依赖");
       const created = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/work/tasks", { timeout: MUTATION_RESPONSE_TIMEOUT });
-      await page.getByRole("button", { name: "创建 Task" }).click();
+      await page.getByRole("button", { name: "记下这件事", exact: true }).click();
       await settleMutation(created, 201, async () => (await authorityTask(page, upstreamTitle)).active);
       await openBoard(page);
       upstreamId = (await authorityTask(page, upstreamTitle)).id;
@@ -171,20 +171,33 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       // never selected by accident.
       await page.locator(".oc-m5-board").getByText(title, { exact: true }).click();
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      // Prerequisites are part of the plan boundary. Release the running
+      // manual Task before editing them, then resume it after the round trip.
+      const released = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === "/v1/work/tasks/move", { timeout: MUTATION_RESPONSE_TIMEOUT });
+      await ribbon(page, "改状态").click();
+      await page.getByRole("dialog", { name: "改状态" }).getByRole("button", { name: "待办", exact: true }).click();
+      await settleMutation(released, 200, async () => (await authorityTask(page, title)).column === "Backlog");
       // 要先完成: the upstream number is typed into the Task's own facts and submitted with Enter.
       await page.getByLabel("上游 Task 编号").fill(upstreamId);
       const linked = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/work/dependencies/add", { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByLabel("上游 Task 编号").press("Enter");
       await settleMutation(linked, 200, () => authorityHasDependency(page, taskId, upstreamId));
-      const twoNodes = page.getByRole("img", { name: /共 2 个节点/ });
-      await enterTaskDag(page, dagHref, twoNodes);
+      // An independent upstream affair remains outside this affair's member
+      // graph. The graph therefore has one member node and names the boundary
+      // prerequisite separately instead of pretending it belongs to the work.
+      const oneNode = page.getByRole("img", { name: /共 1 个节点/ });
+      const independent = page.locator('[aria-label="独立前置"]');
+      await enterTaskDag(page, dagHref, oneNode);
+      await expect(independent).toContainText(upstreamTitle);
       await reloadVerified(page, { waitUntil: "commit", timeout: 30_000 }).catch(() => undefined);
-      await enterTaskDag(page, dagHref, twoNodes);
+      await enterTaskDag(page, dagHref, oneNode);
+      await expect(independent).toContainText(upstreamTitle);
       // Opening the root in the graph shows its direct upstream next to the graph.
       await enterTaskDag(page, `${dagHref}&sel=${taskId}`, page.getByRole("heading", { level: 1, name: title }));
       await expect(page.locator(".oc-work-deps")).toContainText(`#${upstreamId}`);
-      await checkpoint(page, testInfo, timeline, { case_id: "C024", step: "dependency-restored-after-refresh", visible: "两节点 DAG 与连线在整页刷新后仍存在，根任务详情同时显示直接上游编号", authority: { root_task_id: taskId, upstream_task_id: upstreamId, dependency_present: true }, founder_review: "图、直接上游和依赖关系是否用一致语言表达同一协作关系" });
+      await checkpoint(page, testInfo, timeline, { case_id: "C024", step: "dependency-restored-after-refresh", visible: "本事项的一节点 DAG 与独立前置在整页刷新后仍存在，根任务详情同时显示直接上游编号", authority: { root_task_id: taskId, upstream_task_id: upstreamId, dependency_present: true }, founder_review: "事项成员图、独立前置和直接上游是否用一致语言表达同一协作关系" });
 
       const unlinked = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/work/dependencies/remove", { timeout: MUTATION_RESPONSE_TIMEOUT });
@@ -192,6 +205,13 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await settleMutation(unlinked, 200, async () => !(await authorityHasDependency(page, taskId, upstreamId)));
       await expect(page.locator(".oc-work-deps")).not.toContainText(`#${upstreamId}`);
       await enterTaskDag(page, dagHref, page.getByRole("img", { name: /共 1 个节点/ }));
+      await expect(page.locator('[aria-label="独立前置"]')).toHaveCount(0);
+      await enterTaskDag(page, `${dagHref}&sel=${taskId}`, page.getByRole("heading", { level: 1, name: title }));
+      const resumed = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === "/v1/work/tasks/move", { timeout: MUTATION_RESPONSE_TIMEOUT });
+      await ribbon(page, "改状态").click();
+      await page.getByRole("dialog", { name: "改状态" }).getByRole("button", { name: "进行中", exact: true }).click();
+      await settleMutation(resumed, 200, async () => (await authorityTask(page, title)).column === "Work in progress");
       await checkpoint(page, testInfo, timeline, { case_id: "C024", step: "dependency-round-trip", visible: "DAG 依赖经添加、刷新恢复和移除形成闭环", authority: { root_task_id: taskId, upstream_task_id: upstreamId }, founder_review: "依赖的添加、恢复与移除是否让人始终看得懂 DAG 关系" });
     });
 

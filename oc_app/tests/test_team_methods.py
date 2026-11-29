@@ -166,12 +166,15 @@ class TeamMethodTests(unittest.IsolatedAsyncioTestCase):
         team.actor = lambda: TeamActor("actor", permissions=frozenset({"team.govern"}))
         team.drafts = SimpleNamespace(rows=lambda: [{
             "draft_id": "pending-role", "status": "pending", "body": body,
+            "title": "Add a candidate reviewer",
         }])
         current = lambda: CatalogEvidence(evidence.value.context, evidence.value.selection)
         with catalog.bind(projection, evidence=current(), current=current):
             candidate = team.list_roster()["candidates"][0]
             self.assertEqual((candidate["name"], candidate["hand"], candidate["assignable"]),
                              ("candidate-role", "", False))
+            self.assertEqual((candidate["title"], candidate["draft_title"]),
+                             ("candidate-role", "Add a candidate reviewer"))
             self.assertNotIn("candidate-role", [row["role"] for row in team.context_candidates()["candidates"]])
 
             def unavailable():
@@ -304,8 +307,11 @@ class TeamDraftV2Tests(unittest.TestCase):
         old_fence = sources.current()
         calls = []
 
-        def impacts(*, role_keys, profile_keys):
+        def impacts(*, role_keys, profile_keys, role_nodes):
             calls.append((role_keys, profile_keys))
+            # A newly added Role has no identity in the reviewed base and
+            # therefore cannot already be referenced by a Work input.
+            self.assertEqual(role_nodes, {})
             return {
                 "complete": True, "truncated": False,
                 "project_types": [{"ref": "type://research", "role": "research", "version": {"revision": "1"}}],

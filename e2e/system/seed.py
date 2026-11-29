@@ -7,6 +7,7 @@ does not create the Task under test: that business action must come from the UI.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -132,8 +133,8 @@ def seed(root: Path) -> None:
         )
         connection.execute(
             "INSERT INTO work_task(task_id, project, title, description, status, active, "
-            "revision, idempotency_key, metadata, created_at, updated_at) "
-            "VALUES(9001, ?, ?, ?, 'done', 1, 1, NULL, '{}', ?, ?)",
+            "revision, idempotency_key, metadata, created_at, updated_at, affair_root_id) "
+            "VALUES(9001, ?, ?, ?, 'done', 1, 1, NULL, '{}', ?, ?, 9001)",
             (FIXTURE_PROJECT, "系统 E2E：研究来源核验规则",
              "Root Task 已形成 findings，等待 Founder 审核是否沉淀为项目知识。",
              timestamp, timestamp),
@@ -146,17 +147,19 @@ def seed(root: Path) -> None:
     # knowledge decision. The browser performs the approval and then reads the
     # resulting durable Project document from its owner surface.
     task_storage = ContentTaskContextStorage(store)
+    findings_body = "研究结论：所有外部事实都要保留一手来源，无法核验时失败关闭。\n"
     findings = task_storage.write(
         "9001",
         "findings.md",
-        "研究结论：所有外部事实都要保留一手来源，无法核验时失败关闭。\n",
+        findings_body,
         expected_etag=None,
     )
     promotion_id = "kpr_00000000000000000000000000000053"
+    draft_body = "# 来源核验规则\n\n项目研究结论必须引用一手来源；无法核验时明确标记未知。\n"
     draft = task_storage.write(
         "9001",
         f"promotions/{promotion_id}.md",
-        "# 来源核验规则\n\n项目研究结论必须引用一手来源；无法核验时明确标记未知。\n",
+        draft_body,
         expected_etag=None,
     )
 
@@ -166,6 +169,16 @@ def seed(root: Path) -> None:
         genre="product",
         path="source-policy.md",
         source_refs=[findings["ref"]],
+    )
+    # This row is a stable-id fixture, but it must carry the same immutable
+    # source and draft evidence as a proposal created through the application.
+    # Otherwise the current approval path correctly treats it as legacy data
+    # and refuses to curate unversioned bytes.
+    policy.update(
+        source_policy="affair",
+        source_versions={findings["ref"]: findings["etag"]},
+        source_state="done",
+        draft_digest=hashlib.sha256(draft_body.encode("utf-8")).hexdigest(),
     )
     ObjectDbKnowledgePromotionRepository(factory=runtime.relational).put(
         KnowledgePromotion(

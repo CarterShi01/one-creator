@@ -110,6 +110,7 @@ class TeamApplication:
                              "assignable": False, "execution_profile": operation["op"] == "add_profile",
                              "group": "培养中", "status": "candidate",
                              "draft_id": draft["draft_id"], "title": operation.get("title") or key,
+                             "draft_title": draft.get("title") or operation.get("title") or key,
                              "created_at": draft.get("created_at")})
         return rows
 

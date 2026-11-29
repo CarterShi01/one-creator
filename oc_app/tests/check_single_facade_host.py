@@ -77,13 +77,13 @@ def _structure() -> None:
     assert compile_spy.call_count == 1
     assert facade.compiled.index.channels.services is facade.http.module_routes.channels
     human_routes = {(route.method, route.path) for route in HUMAN_ROUTES}
-    # The user-facing Automation hub adds thirteen /v1/automation routes plus
+    # The user-facing Automation hub adds its explicit /v1/automation routes plus
     # /v1/attention. Retired execution-plane Hands and Runtime Center routes
     # remain absent; Automation is now a product resource, not that old plane.
     # The Agent module adds six /v1/agent/* paths; the /v1/reconciliation/*
     # paths stay as their aliases until clients move over.
-    assert len(HUMAN_ROUTES) == 92
-    assert len(human_routes) == 92
+    assert len(HUMAN_ROUTES) == 108
+    assert len(human_routes) == 108
     assert not any(path.startswith(("/v1/hands/", "/v1/runtime-"))
                    for _, path in human_routes)
     assert {(method, path) for method, path in human_routes

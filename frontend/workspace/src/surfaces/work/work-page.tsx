@@ -6,7 +6,7 @@ import { TASK_STATUS_LABEL, type ProjectTask, type TaskContextDocument, type Tas
 import { AccessibleTree, ComboBox, Skeleton, VirtualList, type AccessibleTreeRow } from "@/ui/primitives";
 import { ActionIcon } from "@/ui/enterprise";
 import {
-  buildWorkTree, instantLabel, invalidateAfterReceipt, queryKeys, spaceQueries, taskFacts, taskProjectLabel, useAfterPrimary, useReadsSettled, useSeen,
+  buildWorkTree, instantLabel, invalidateAfterReceipt, queryKeys, reconcileWorkTaskReceipt, spaceQueries, taskFacts, taskProjectLabel, useAfterPrimary, useReadsSettled, useSeen,
   workApi, workQueries,
 } from "@/query";
 import type { ActionTarget, WorkTreeRow } from "@/query";
@@ -285,7 +285,8 @@ function TaskObject({ task, onNavigate }: {
   const mutate = async (request: TaskMutationRequest) => {
     setError("");
     try {
-      await workApi.mutate(request);
+      const receipt = await workApi.mutate(request);
+      reconcileWorkTaskReceipt(receipt);
       await invalidateAfterReceipt([queryKeys.work.all, queryKeys.space.all]);
     } catch (reason) { setError(failure(reason, "没有保存，请重试。")); }
   };
@@ -345,7 +346,8 @@ function StatusForm({ task, onDone }: { readonly task: ProjectTask; readonly onD
   const move = async (status: "todo" | "running" | "blocked" | "done") => {
     setBusy(true); setError("");
     try {
-      await workApi.mutate({ action: "move", task_id: task.id, status, expected_revision: task.revision });
+      const receipt = await workApi.mutate({ action: "move", task_id: task.id, status, expected_revision: task.revision });
+      reconcileWorkTaskReceipt(receipt);
       await invalidateAfterReceipt([queryKeys.work.all, queryKeys.space.all]);
       onDone(`已改为「${statusLabel[status]}」。`);
     } catch (reason) { setError(failure(reason, "没有改成，请重试。")); setBusy(false); }
@@ -406,6 +408,7 @@ function CreateTaskDialog({ project, projects: known, onDone, onCreated, onNavig
     <CreateTask defaultProject={project} projects={projects} busy={busy} onCancel={onDone} onNavigate={(href) => { onDone(); onNavigate(href); }} onCreate={(request, target) => {
       setBusy(true); setError("");
       void workApi.mutate(request, target).then(async (result) => {
+        reconcileWorkTaskReceipt(result);
         await invalidateAfterReceipt([queryKeys.work.all, queryKeys.space.all]);
         const row = (result ?? {}) as { id?: unknown; task?: { id?: unknown } };
         const id = row.id != null ? String(row.id) : row.task?.id != null ? String(row.task.id) : "";
@@ -456,6 +459,7 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
       if (!task) return;
       if (task.dag.role === "root") {
         const result = await workApi.controlAffair(task, action);
+        reconcileWorkTaskReceipt(result);
         await refresh(task.id);
         context.notify(result.ok
           ? action === "pause" ? "整件事已暂停后续领取；已有 Agent 在下次调用时收到指令。"
@@ -553,7 +557,8 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
         await confirmAndCall({
           confirm: () => ({ title: `把「${selected.title}」换到成员的当前版本？`, body: "这个任务的成员在规划后有了新版本。换过之后，Agent 按新版本领取和执行。", confirmLabel: "换到当前版本" }),
           call: async () => {
-            await workApi.upgradeProfiles(selected.id, selected.revision);
+            const receipt = await workApi.upgradeProfiles(selected.id, selected.revision);
+            reconcileWorkTaskReceipt(receipt);
             await invalidateAfterReceipt([queryKeys.work.task(selected.id), queryKeys.work.board(), queryKeys.work.lease(selected.id)]);
           },
           done: "已换到成员的当前版本。",

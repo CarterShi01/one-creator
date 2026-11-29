@@ -1,6 +1,6 @@
 """Team Profile catalog and runtime state ports."""
 
-from typing import Protocol
+from typing import Mapping, Protocol
 
 from ..api.types import HandDescriptor, MethodDescriptor, ProfileDescriptor, TeamRoleDescriptor
 
@@ -25,7 +25,8 @@ class TeamRoleImpactReader(Protocol):
     """Authorized, bounded metadata only; no cross-owner transaction or writes."""
 
     def __call__(self, *, role_keys: tuple[str, ...],
-                 profile_keys: tuple[str, ...]) -> dict: ...
+                 profile_keys: tuple[str, ...],
+                 role_nodes: Mapping[str, tuple[str, ...]]) -> dict: ...
 
 
 __all__ = ["DraftRepository", "ProfileCatalog", "TeamRoleImpactReader"]

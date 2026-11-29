@@ -56,17 +56,18 @@ test("J16 Founder 从等待回答到停止形成真实 Agent 租约控制闭环"
     await ribbon("暂停").click();
     expect((await paused).status()).toBe(200);
     await expect(lease).toContainText("已要求暂停");
-    // 暂停 on a paused lease lets the Agent continue.
+    // A paused lease exposes the explicit continue action.
     const resumed = control("resume");
-    await ribbon("暂停").click();
+    await ribbon("继续").click();
     expect((await resumed).status()).toBe(200);
     // Wait for the refreshed lease revision before issuing the next CAS-protected instruction.
     await expect(lease).not.toContainText("已要求暂停");
     await ribbon("停止").click();
-    const confirm = page.getByRole("alertdialog", { name: "停止这次执行？" });
-    await expect(confirm).toContainText("任务会被标记为卡住");
+    const confirm = page.getByRole("alertdialog", { name: "停止「系统 E2E：Agent 租约控制」？" });
+    await expect(confirm).toContainText("阻止整件事继续领取");
+    await expect(confirm).toContainText("不保证已即时停止外部操作");
     const stopped = control("stop");
-    await confirm.getByRole("button", { name: "确认停止" }).click();
+    await confirm.getByRole("button", { name: "停止", exact: true }).click();
     expect((await stopped).status()).toBe(200);
     await expect(lease).toContainText("尚未被任何 Agent 领取");
 

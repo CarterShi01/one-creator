@@ -588,7 +588,7 @@ class OwnerMetadataTests(unittest.TestCase):
             self.assertTrue(result["ok"])
             reports = self.details("work")
             self.assertEqual(len(reports), 1)
-            self.assertEqual(reports[0]["mutation_count"], 2)
+            self.assertEqual(reports[0]["mutation_count"], 5)
             self.assertEqual(reports[0]["intent"], "创建任务计划")
             self.assertTrue(all(item["state"] == "committed" for item in reports[0]["mutations"]))
             self.work.commit_plan(tasks, project="demo", root_key="root", plan_digest=preview["plan_digest"])

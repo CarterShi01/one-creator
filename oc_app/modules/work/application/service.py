@@ -17,7 +17,7 @@ import base64
 import binascii
 import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
 from re import fullmatch
@@ -273,23 +273,20 @@ class WorkApplication:
         return self.input_candidates_reader(selected, query, limit)
 
     def role_impacts(self, *, role_keys: tuple[str, ...], profile_keys: tuple[str, ...],
+                     role_nodes: Mapping[str, tuple[str, ...]],
                      limit: int = 128) -> dict:
-        if type(limit) is not int or not 1 <= limit <= 128 or len(role_keys) > 128:
+        if (type(limit) is not int or not 1 <= limit <= 128 or len(role_keys) > 128
+                or not isinstance(role_nodes, Mapping) or set(role_nodes) - set(role_keys)):
             raise ValueError("role impact lookup must be bounded")
-        role_nodes: dict[str, set[str]] = {}
+        normalized_nodes: dict[str, set[str]] = {}
         omissions = []
-        if self.team is None:
-            raise RuntimeError("Team owner is unavailable for Work impact lookup")
-        for key in role_keys:
-            try:
-                role = self.team.get_role(key)
-            except KeyError:
-                continue
-            version = role.get("graph_version")
-            if not isinstance(version, dict):
-                omissions = [{"owner": "work", "reason": "method_identity_unavailable"}]
-                continue
-            role_nodes[key] = {str(version["node_id"]), *(str(node) for node in version.get("skill_node_ids") or ())}
+        for key, identities in role_nodes.items():
+            if (not isinstance(key, str) or not key or not isinstance(identities, tuple)
+                    or not identities or len(identities) > 129
+                    or any(not isinstance(identity, str) or not identity or len(identity) > 512
+                           for identity in identities)):
+                raise ValueError("role impact lookup must be bounded")
+            normalized_nodes[key] = set(identities)
         allocations, methods = [], []
         allocation_seen, method_seen = set(), set()
         truncated = False
@@ -312,7 +309,7 @@ class WorkApplication:
                                             "version": {"revision": str(task["revision"])}})
             for binding in task.get("context_bindings") or ():
                 version = (binding.get("version") or {}).get("graph_version") or {}
-                for key, nodes in role_nodes.items():
+                for key, nodes in normalized_nodes.items():
                     identity = (str(task["id"]), key)
                     if version.get("node_id") in nodes and identity not in method_seen:
                         method_seen.add(identity)
@@ -1114,7 +1111,7 @@ class WorkApplication:
 
         if not completed_retry:
             for key in order:
-                task = self._require_task(task_ids[key], action="update", _pending_plan_digest=expected)
+                task = self._require_pending_plan_task(task_ids[key], expected)
                 edges = dependency_edges(task)
                 for parent in by_key[key]["depends_on"]:
                     edges = [edge for edge in edges if edge["depends_on"] != task_ids[parent]]
@@ -1131,7 +1128,7 @@ class WorkApplication:
             # Members can be complete individually while the Root's pending gate
             # keeps the entire plan non-runnable. Publish the Root last.
             for key in [value for value in reversed(order) if value != root_key] + [root_key]:
-                task = self._require_task(task_ids[key], action="update", _pending_plan_digest=expected)
+                task = self._require_pending_plan_task(task_ids[key], expected)
                 self._publish_materials(task, clear_pending=True)
         receipts = [{
             "key": key, "task_id": identity, "deduped": completed_retry,
@@ -1983,6 +1980,22 @@ class WorkApplication:
                 raise ValueError("finish the exact pending plan before mutating its execution members")
             if root is not None and root["status"] in {"running", "done", "archived"}:
                 raise ValueError("the affair's final integration has started; do not mutate its completed members")
+        return selected
+
+    def _require_pending_plan_task(self, task_id: str, plan_digest: str) -> dict:
+        """Return only a Task owned by this exact unpublished plan.
+
+        ``commit_plan`` has already authorized the Project-level create (or an
+        existing Root update) before it creates any state.  Its internal DAG
+        linking and material publication are part of that one atomic command,
+        not a second user-requested Task update.  The pending digest is the
+        capability fence that prevents this narrow path from touching an
+        unrelated or already published Task.
+        """
+
+        selected = self._require_task(task_id)
+        if selected.get("plan_pending") != plan_digest:
+            raise ValueError("Task is not owned by this exact pending plan")
         return selected
 
     def _require_dependencies(self, identifiers: list[str]) -> None:

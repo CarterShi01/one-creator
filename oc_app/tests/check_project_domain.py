@@ -72,7 +72,7 @@ async def check() -> None:
         )
         assert document["ref"] == "project://one-creator/context/design/context-role.md"
         assert content.store.read(
-            "content/projects/one-creator/documents/design/context-role.md",
+            "content/projects/one-creator/design/context-role.md",
             byte_budget=10000,
         )["data"] == b"# Context Role\n\nCurrent design.\n"
         for collection in ("notes", "resources"):
@@ -86,8 +86,8 @@ async def check() -> None:
                 f"project.{collection}", project="one-creator", purpose="recovery").path.exists()
         genres = await api.invoke_read_only("project/resource/list", {
             "project": "one-creator"})
-        assert genres["entries"][0]["name"] == "product"
-        assert genres["entries"][0]["genre"]["mode"] == "authoritative-document"
+        assert [row["name"] for row in genres["entries"]] == ["design", "notes", "resources"]
+        assert genres["entries"][0]["metadata"]["doc_type"] == "design"
         paused = await api.invoke("project/pause-project", {"slug": "one-creator", "expected_revision": 1})
         assert paused["status"] == "paused" and paused["revision"] == 2
         resumed = await api.invoke("project/resume-project", {"slug": "one-creator", "expected_revision": 2})

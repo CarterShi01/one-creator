@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ProjectTask, TaskInputBinding } from "@oc/contract/task";
-import { invalidateAfterReceipt, queryKeys, workApi } from "@/query";
+import { invalidateAfterReceipt, queryKeys, reconcileWorkTaskReceipt, workApi } from "@/query";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : "操作没有完成，请重读任务后再试。";
@@ -78,7 +78,8 @@ export function TaskInputForm({ task, onDone }: {
   };
   return <form className="oc-work-form" onSubmit={(event) => {
     event.preventDefault(); setBusy(true); setError("");
-    void workApi.setInputs(task, bindings).then(async () => {
+    void workApi.setInputs(task, bindings).then(async (receipt) => {
+      reconcileWorkTaskReceipt(receipt);
       await invalidateAfterReceipt([queryKeys.work.all, queryKeys.space.all]);
       onDone("已保存本次依据及其读取版本。");
     }, (reason: unknown) => { setError(message(reason)); setBusy(false); });
@@ -132,7 +133,8 @@ export function PrepareTaskForm({ task, onDone }: {
   const criteria = acceptance.split("\n").map((row) => row.trim()).filter(Boolean);
   return <form className="oc-work-form" onSubmit={(event) => {
     event.preventDefault(); setBusy(true); setError("");
-    void workApi.prepare(task, criteria, brief).then(async () => {
+    void workApi.prepare(task, criteria, brief).then(async (receipt) => {
+      reconcileWorkTaskReceipt(receipt);
       await invalidateAfterReceipt([queryKeys.work.all, queryKeys.space.all]);
       onDone("执行约定已保存，可以让 Agent 领取。");
     }, (reason: unknown) => { setError(message(reason)); setBusy(false); });

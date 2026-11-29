@@ -58,6 +58,7 @@
     "team_view",
     "team_item",
     "team_task",
+    "method_ref",
     "axis",
     "bucket",
     "knowledge",
@@ -492,6 +493,13 @@
       "canonical": "/?v=team&obj=role%3Aproduct-manager",
       "surface": "team.object",
       "migration": "replace"
+    },
+    {
+      "id": "team-method-object",
+      "input": "/?v=team&obj=role%3Aevidence&method_ref=ctxg%3Av1%3Atest",
+      "canonical": "/?v=team&obj=role%3Aevidence&method_ref=ctxg%3Av1%3Atest",
+      "surface": "team.object",
+      "migration": "preserve"
     },
     {
       "id": "retired-infra-bucket",

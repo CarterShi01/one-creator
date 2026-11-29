@@ -1,15 +1,15 @@
 {
   "bootstrap_source": {
-    "capability_manifest_digest": "sha256:0645447f69e2b9c83a8c4c9ed52d5bd68c25483b7f6e61147ba03cbdf98898c8",
+    "capability_manifest_digest": "sha256:5907ef147a76c56ce3ec6ab85152a36f3ffe7b336ffc604e4a58de7d76aa46e4",
     "profile": "runtime",
     "schema": "oc.distribution-bootstrap-source/1",
     "server_ref": "mcp-server://oc-app"
   },
   "files": 6,
-  "installation_plan_digest": "sha256:ccfd0204e076884ee37f69e2159e301b80d8944bfac2999f52f550e453c80954",
+  "installation_plan_digest": "sha256:c406a4b9790aa3f1e7b98269636e2abf08ce28096b7f7b71bf55cbfde13fe2ea",
   "schema": "oc.bundle/2",
   "tar": "claude-code.tar.gz",
-  "tar_digest": "sha256:f83af53a246a8d6b1d84879cbd4cefc6b2cfdb7fb8ed0c2ed83e2fa948251b22",
+  "tar_digest": "sha256:c50e636c8d1f69b81e030180fd46719e6f2ff032db24195eac16c3191f1b4fbd",
   "target": "claude-code",
-  "version": "sha256:c9f4779abff24e76206fb8a6de1ddc1f3de42514f64232e8ecbe59447ad98e8d"
+  "version": "sha256:607fd17376a09d5f67338b45ad5a5b3c70856fac3f9e15b89920c181f19a9025"
 }

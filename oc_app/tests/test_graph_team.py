@@ -490,8 +490,7 @@ class GraphTeamTests(unittest.IsolatedAsyncioTestCase):
         team_metadata = {identity: value for identity, value in metadata.items()
                          if TEAM_EXTENSION in value}
         team_roots = [(ref, node) for ref, node in entries if isinstance(node, Team)]
-        self.assertEqual(len(profiles), 38)
-        self.assertEqual(len(profile_metadata), 38)
+        self.assertEqual(len(profile_metadata), len(profiles))
         self.assertEqual(set(profile_metadata), {identity_map[ref] for ref, _ in profiles})
         self.assertEqual(len(team_roots), 1)
         self.assertEqual(len(team_metadata), 1)

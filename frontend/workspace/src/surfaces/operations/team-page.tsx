@@ -344,7 +344,7 @@ function MemberObject({ member, loading, methodRef, onSelectMethod }: {
     </header>
     <section className="oc-object__section oc-team-section" aria-labelledby="team-body-title">
       <h2 id="team-body-title">职责与做法</h2>
-      {member.candidate ? <p className="oc-resource-muted">它还在培养中：草案「{member.candidate.title}」通过后成为正式成员。</p>
+      {member.candidate ? <p className="oc-resource-muted">它还在培养中：草案「{member.candidate.draft_title}」通过后成为正式成员。</p>
         : loading ? <p className="oc-resource-muted" aria-busy="true">正在读取正文…</p>
         : methodRef && methodRef !== version?.reference && !capabilities.some((item) => item.refs.includes(methodRef))
           ? <MethodBody reference={methodRef} role={member.name} />

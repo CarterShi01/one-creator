@@ -19,12 +19,19 @@ def _digest(value) -> dict:
 
 
 def team_definition_projection(definition) -> dict:
+    from .graph_team import BUSINESS_ROLE_EXTENSION
+
     profiles = {}
     for node in definition.nodes.values():
-        if node.kind != "role" or PROFILE_EXTENSION not in node.extensions:
+        profile = node.extensions.get(PROFILE_EXTENSION)
+        business_role = node.extensions.get(BUSINESS_ROLE_EXTENSION)
+        if node.kind != "role" or (profile is None and business_role is None):
             continue
-        metadata = thaw_json(node.extensions[PROFILE_EXTENSION])
-        if not isinstance(metadata, dict) or not metadata.get("profile_id"):
+        if profile is not None and business_role is not None:
+            raise ValueError("Team node has conflicting business identities")
+        metadata = thaw_json(profile if profile is not None else business_role)
+        key = "profile_id" if profile is not None else "role_id"
+        if not isinstance(metadata, dict) or not metadata.get(key):
             continue
         nodes, pending = {}, [node.node_id]
         while pending:
@@ -46,8 +53,12 @@ def team_definition_projection(definition) -> dict:
             nodes[identity] = row
         # No account roots, credential/connector configuration, tool schemas,
         # or literal instruction bodies are copied into human change history.
-        profiles[str(metadata["profile_id"])] = {
-            "name": str(metadata["profile_id"]), "hand": str(metadata.get("hand") or ""),
+        name = str(metadata[key])
+        profiles[name] = {
+            "name": name,
+            "identity_kind": "profile" if profile is not None else "business-role",
+            "business_metadata": _digest(metadata),
+            "hand": str(metadata.get("hand") or ""),
             "project": str(metadata.get("project") or ""), "nodes": nodes,
         }
     return profiles

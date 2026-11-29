@@ -5,7 +5,7 @@ Project, or ``None`` for every visible Task), an optional association when
 creating, or an optional assertion next to a Task id.
 """
 
-from typing import Protocol
+from typing import Mapping, Protocol
 
 
 class WorkAPI(Protocol):
@@ -22,6 +22,7 @@ class WorkAPI(Protocol):
     def prepare_task(self, task_id: str, acceptance: list[str], *,
                      expected_revision: str, brief: str = "") -> dict: ...
     def role_impacts(self, *, role_keys: tuple[str, ...], profile_keys: tuple[str, ...],
+                     role_nodes: Mapping[str, tuple[str, ...]],
                      limit: int = 128) -> dict: ...
     def task_graph(self, *, project: str | None = None, task_id: str | None = None,
                    limit: int = 1000) -> dict: ...

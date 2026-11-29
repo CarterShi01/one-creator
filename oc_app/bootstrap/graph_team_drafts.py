@@ -245,7 +245,8 @@ _DRAFT_REASON = re.compile(r"^Team draft (?P<draft>\S+) · (?P<profile>[^:]+): (
 
 
 def _impact_usage(reader: TeamRoleImpactReader | None, *, role_keys: tuple[str, ...],
-                  profile_keys: tuple[str, ...]) -> dict:
+                  profile_keys: tuple[str, ...],
+                  role_nodes: Mapping[str, tuple[str, ...]]) -> dict:
     if reader is None:
         return {
             "complete": False, "truncated": False,
@@ -253,7 +254,7 @@ def _impact_usage(reader: TeamRoleImpactReader | None, *, role_keys: tuple[str, 
             "omissions": [{"owner": owner, "reason": "impact_reader_unavailable"}
                           for owner in ("project", "work")],
         }
-    value = reader(role_keys=role_keys, profile_keys=profile_keys)
+    value = reader(role_keys=role_keys, profile_keys=profile_keys, role_nodes=role_nodes)
     if (not isinstance(value, dict) or set(value) != {
             "complete", "truncated", "project_types", "allocations", "method_inputs", "omissions",
     } or type(value["complete"]) is not bool or type(value["truncated"]) is not bool):
@@ -343,11 +344,24 @@ class DraftProposalSources:
         operations = graph_draft_operations(spec)
         role_keys = sorted({str(operation.get("role") or operation.get("profile"))
                             for operation in operations})
-        from .graph_team import team_profile_paths
+        from .graph_team import team_business_role_paths, team_profile_paths
         profile_keys = set(team_profile_paths(head.definition, _paths(head.definition)))
         profile_keys.update(operation["profile"] for operation in operations if operation["op"] == "add_profile")
         affected_profiles = tuple(sorted(profile_keys.intersection(role_keys)))
-        usage = _impact_usage(impact_reader, role_keys=tuple(role_keys), profile_keys=affected_profiles)
+        paths = _paths(head.definition)
+        business_paths = team_business_role_paths(head.definition, paths)
+        role_nodes = {}
+        for key in role_keys:
+            path = business_paths.get(key)
+            if path is None:
+                continue
+            identity = paths[path]
+            node = head.definition.nodes[identity]
+            role_nodes[key] = (identity, *(node.members.skills if node.members else ()))
+        usage = _impact_usage(
+            impact_reader, role_keys=tuple(role_keys), profile_keys=affected_profiles,
+            role_nodes=role_nodes,
+        )
         member = role_keys[0] if len(role_keys) == 1 else ",".join(role_keys)
         subject = digest(draft_subject(draft))
         proposal_id = "oc.proposal." + subject[7:39]
