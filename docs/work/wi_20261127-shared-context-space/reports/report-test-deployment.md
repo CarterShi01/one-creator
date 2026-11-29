@@ -12,8 +12,10 @@ summary: "以不可变源码、真实数据副本、双 Agent、原生核心迁�
 
 ## 0. 交付身份与禁止事项
 
-- 开发基线 `ef4ab80c858201f0f814ce6586aa14e48981d377`；实施分支 `feat/shared-context-space-20261127`。
-  必须核对实际交付提交，不把远端 master 当作已经包含这次实现。
+- 开发基线 `ef4ab80c858201f0f814ce6586aa14e48981d377`；主实现提交
+  `5592465f4856c9aff6a5cfbacaf6612a0614afd6`。
+  2026-11-29 所有者明确授权合入远端 master，测试机从合并后的 master 接棒；
+  必须记录实际拉取的提交并确认包含主实现，不沿用先前仅含开发分支的离线包作为集成验收基线。
 - Contexture 锁定源码 `202b414d0318773d304e3b54724ff4e1ba46f077`，Python 3.12；
   按仓库 source manager/锁文件恢复，不使用其他工作区可导入的 1.1.0 或任意升级 SDK。
 - 开发机原用户工作区未修改；未操作生产、未做真实 Send、未覆盖已发布版本或签名。
@@ -23,6 +25,31 @@ summary: "以不可变源码、真实数据副本、双 Agent、原生核心迁�
 
 开发机结果与已知失败见[实施记录](report-implementation.md)；
 精确 owner 合同见 [Project](report-project-content.md) / [Team](report-team-methods.md)。
+
+### 0.1 从合并后的 master 接棒
+
+先确认测试机工作区干净；有本地改动或分支分歧就停止，不执行 reset/强制覆盖。
+
+```powershell
+git status --short
+git fetch origin master
+git switch master
+git pull --ff-only origin master
+git merge-base --is-ancestor 5592465f4856c9aff6a5cfbacaf6612a0614afd6 HEAD
+git log -1 --format="%H %cI %s"
+```
+
+`merge-base` 必须退出 0。记录该不可变 HEAD，用它构建、测试与试部署，避免测试期间继续拉代码而混淆结果。
+同步纳入上游 `0de0773c0415f2d975592e12e7f724e90bcabd8a` 的发行/运行时修复：
+已发布版本保护、签名模块不依赖启动目录、由目标 runtime 协调宿主集成。
+不得为适配本次业务改动退回旧启动或更新链。
+
+### 0.2 测试和试部署顺序
+
+1. **隔离 fresh 环境**：初始化、构建、基础及组合旅程通过后再进入下一层。
+2. **真实数据副本**：备份可恢复、停写、Work/文件/原生图三层对账和中断回退演练，不能只测空库。
+3. **独立测试实例试部署**：记录构建来源、数据根、运行版本、健康与实际 Agent/分享回执，不使用生产数据根。
+4. **正式环境**：由所有者根据测试报告另行批准迁移/灰度窗口和发布；合入 master 本身不代表这些已完成。
 
 ## 1. 先建立隔离验收环境
 
@@ -77,8 +104,10 @@ npm --prefix frontend\web run build
 npm run test:ui-contract -- desktop-workspace.spec.ts shared-context-space.spec.ts --workers=2
 ```
 
-开发机 49/50，唯一旧失败是离线用例过时 selector；不要恢复已退休离线壳或删掉用例。
-改用当前连接提示的实际语义后继续验证离线/恢复，不允许未上线 Agent 伪装可用。
+11 月 27 日开发分支为 49/50，旧失败是离线用例过时 selector。
+本次合并的上游已把该 selector 改为当前连接提示的实际可访问语义；
+合并后的结果见实施记录的 master 集成验证，不沿用旧失败数。
+继续验证离线/恢复，不恢复已退休离线壳，不允许未上线 Agent 伪装可用。
 共享前端全单测 214 项与两个 production build 通过，不能替代无 mock 的实际业务旅程。
 
 ## 3. Linux/原生持久化必须补的门
@@ -162,7 +191,8 @@ py -3.12 -X utf8 -B -m oc_app.modules.work.adapters.boundary_admin --database "<
 - Space v2 包含根标记与专有载荷前缀；旧接收器零业务写入。Web 导入界面压缩包上限 64 MB，
   服务内部还检查单文件/文件数/解压总预算；超限必须明确失败，不静默截断。
 - 全量迁移/备份回退必须在副本演练后再申请生产窗口。已启用新语义后，旧二进制不能直接解释数据。
-- 新发布版本由发布机分配；不得覆盖现有 0.5.12 的字节、签名或校验和。
+- 新发布版本由发布机分配；不得覆盖已发布 0.5.12、0.5.13 等版本的字节、签名或校验和。
+  试部署使用明确测试制品；当前源码的版本号不是复用既有正式发布标识的授权。
 - 发布前检查源码白名单、锁依赖、前端独立制品、native seed/manifest/受保护指令审阅、
   数据迁移/备份与正式签名。用户现场未通过，不得只因 build 成功就公开“全部可用”。
 - 最终把通过/未验证/已知缺陷/后续事项分别交所有者确认，再执行受控启用。
