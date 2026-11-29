@@ -11,9 +11,9 @@ import yaml
 
 from oc_app.platform.invocation.permissions import require_permission
 
-from ..api.types import HandDescriptor, ProfileDescriptor, ResourceDescriptor
+from ..api.types import HandDescriptor, ProfileDescriptor, ResourceDescriptor, TeamRoleDescriptor
 from ..domain import (
-    DRAFT_SCHEMA, decide_draft, is_candidate_member, matches, parse_graph_draft,
+    DRAFT_SCHEMA, DRAFT_SCHEMA_V2, decide_draft, graph_draft_operations, is_candidate_member, matches, parse_graph_draft,
     parse_selector, project_slug, validate_draft,
 )
 from .graph_authoring import ManagedTeamAuthoring, require_managed
@@ -47,10 +47,12 @@ class TeamApplication:
         self.drafts.save(rows)
         scope: dict = {"read_path": "/v1/team/draft", "query": {"draft_id": draft_id}}
         row = next((row for row in rows if row.get("draft_id") == draft_id), None)
-        profile = _draft_profile(row) if decided and row is not None else None
-        if profile:
+        profiles = _draft_profiles(row) if decided and row is not None else ()
+        if len(profiles) == 1:
             # A decision changes one member: its page and Activity group the change there.
-            scope["profile"] = profile
+            scope["profile"] = profiles[0]
+        elif profiles:
+            scope["profiles"] = list(profiles)
         emit_change(self.changes, "team", draft_id, scope=scope)
 
     def profile_descriptors(self) -> tuple[ProfileDescriptor, ...]:
@@ -61,32 +63,34 @@ class TeamApplication:
         """Typed runtime-type declarations for Infra/Distribution validation."""
         return self.catalog.hands()
 
+    def business_role_descriptors(self) -> tuple[TeamRoleDescriptor, ...]:
+        return self.catalog.business_roles()
+
     def list_roster(self) -> dict:
         """The members, plus the candidates (「培养中」) that pending drafts would add.
 
-        Candidates are computed from pending ``add_profile`` drafts on every
+        Candidates are computed from pending ``add_profile`` / ``add_role`` drafts on every
         read; nothing is stored for them. Only a person who decides drafts sees
         them.
         """
         self.require_tenant("read")
-        rows = [profile.to_dict() for profile in self.catalog.profiles()]
+        rows = [profile.to_dict() for profile in self.catalog.business_roles()]
         candidates = self._candidates()
         groups = {"内置": sum(row["origin"] == "builtin" for row in rows),
-                  "我沉淀的": sum(row["origin"] == "captured" for row in rows),
+                  "我沉淀的": sum(row["origin"] != "builtin" for row in rows),
                   "培养中": len(candidates)}
-        return {"count": len(rows), "roles": rows, "candidates": candidates, "groups": groups}
+        return {
+            "count": len(rows), "roles": rows, "business_roles": rows,
+            "profiles": [row for row in rows if row["assignable"]],
+            "candidates": candidates, "groups": groups,
+        }
 
     def _candidates(self) -> list[dict]:
         try:
             require_permission(self.actor().permissions, "team.govern")
         except PermissionError:
             return []
-        try:
-            drafts = self.drafts.rows()
-        except Exception:
-            # The roster never fails because the draft store is unavailable
-            # (e.g. a Team authority that is not activated): no candidates then.
-            return []
+        drafts = self.drafts.rows()
         rows = []
         for draft in drafts:
             if draft.get("status") != "pending":
@@ -95,20 +99,25 @@ class TeamApplication:
                 spec = parse_graph_draft(str(draft.get("body") or ""))
             except ValueError:
                 continue
-            if not is_candidate_member(spec):
+            if spec is None or not is_candidate_member(spec):
                 continue
-            rows.append({"name": spec["profile"], "origin": "candidate", "description": spec["description"],
-                         "hand": spec["hand"], "project": spec.get("project", ""),
-                         "group": "培养中", "status": "candidate",
-                         "draft_id": draft["draft_id"], "title": draft.get("title") or spec["profile"],
-                         "created_at": draft.get("created_at")})
+            for operation in graph_draft_operations(spec):
+                if operation["op"] not in {"add_profile", "add_role"}:
+                    continue
+                key = operation.get("role") or operation["profile"]
+                rows.append({"name": key, "origin": "candidate", "description": operation["description"],
+                             "hand": operation.get("hand", ""), "project": operation.get("project", "*"),
+                             "assignable": False, "execution_profile": operation["op"] == "add_profile",
+                             "group": "培养中", "status": "candidate",
+                             "draft_id": draft["draft_id"], "title": operation.get("title") or key,
+                             "created_at": draft.get("created_at")})
         return rows
 
     def check_draft_body(self, body: str) -> None:
         """Refuse a draft body this Team could never apply.
 
         The product's managed Team translates only typed
-        ``oc.team-graph-draft/1`` documents (its port says so with
+        ``oc.team-graph-draft/1`` or bounded ``/2`` documents (its port says so with
         ``requires_typed_drafts``), so a free-form draft would wait for an
         approval that cannot happen. Without such a port (static catalogs, an
         operator port that registers explicit proposals) any non-empty body is
@@ -118,17 +127,43 @@ class TeamApplication:
             return
         if parse_graph_draft(str(body or "")) is None:
             raise ValueError(
-                f"Team draft body must be an {DRAFT_SCHEMA} YAML document "
-                "(op: add_skill, update_skill, add_profile, update_profile or bind_tool); "
+                f"Team draft body must be an {DRAFT_SCHEMA} or {DRAFT_SCHEMA_V2} YAML document "
+                "(/2: base_revision and 1-10 add_role/update_role/add_skill/update_skill operations); "
                 "free-form drafts cannot be approved. See the team/capture procedure for an example"
             )
 
     def get_role(self, name: str) -> dict:
         self.require_tenant("read")
-        for profile in self.catalog.profiles():
+        for profile in self.catalog.business_roles():
             if profile.name == name:
                 return profile.to_dict()
         raise KeyError(name)
+
+    def list_methods(self, *, query: str = "", limit: int = 32) -> dict:
+        self.require_tenant("read")
+        if not isinstance(query, str) or len(query) > 200:
+            raise ValueError("method query must be at most 200 characters")
+        if type(limit) is not int or not 1 <= limit <= 128:
+            raise ValueError("method limit must be between 1 and 128")
+        terms = query.casefold().split()
+        methods = [
+            row for row in self.catalog.methods()
+            if all(term in f"{row.name} {row.description} {row.role}".casefold() for term in terms)
+        ]
+        methods.sort(key=lambda row: (row.role, row.kind, row.name, row.graph_version.node_id))
+        return {
+            "schema": "oc.team-methods/1", "methods": [row.to_dict() for row in methods[:limit]],
+            "count": len(methods[:limit]), "truncated": len(methods) > limit,
+        }
+
+    def context_candidates(self, *, query: str = "", limit: int = 32) -> dict:
+        methods = self.list_methods(query=query, limit=limit)
+        return {"candidates": methods["methods"], "truncated": methods["truncated"]}
+
+    def read_method(self, ref: str, *, graph_version: dict | None = None,
+                    byte_budget: int = 262144) -> dict:
+        self.require_tenant("read")
+        return self.catalog.read_method(ref, graph_version=graph_version, byte_budget=byte_budget)
 
     def resolve_project_types(self, types: list[str]) -> dict:
         """Resolve mandatory Project Types against the current Team authority.
@@ -144,7 +179,7 @@ class TeamApplication:
         if len(requested) != len(set(requested)):
             raise ValueError("Project Types must not contain duplicates")
         requested = sorted(requested)
-        by_name = {profile.name: profile for profile in self.catalog.profiles()}
+        by_name = {profile.name: profile for profile in self.catalog.business_roles()}
         required_roles = []
         unresolved = []
         for project_type in requested:
@@ -158,6 +193,7 @@ class TeamApplication:
                 "name": profile.name,
                 "description": profile.description,
                 "skills": list(profile.skills),
+                "assignable": isinstance(profile, ProfileDescriptor),
             }
             if profile.graph_version is not None:
                 required["graph_version"] = profile.graph_version.to_dict()
@@ -173,10 +209,10 @@ class TeamApplication:
     def list_resources(self, kind: str = "") -> dict:
         self.require_tenant("read")
         seen: dict[tuple[str, str], ResourceDescriptor] = {}
-        for profile in self.catalog.profiles():
+        for profile in self.catalog.business_roles():
             for name in profile.skills:
                 seen.setdefault(("skill", name), ResourceDescriptor(name, "skill"))
-            for name in profile.plugins:
+            for name in profile.plugins if isinstance(profile, ProfileDescriptor) else ():
                 seen.setdefault(("cc-plugin", name), ResourceDescriptor(
                     name, "cc-plugin", hand="claude-code"))
         rows = [seen[key].to_dict() for key in sorted(seen)
@@ -186,9 +222,11 @@ class TeamApplication:
     def scope_roster(self, selector: str) -> dict:
         self.require_tenant("read")
         ast = parse_selector(selector)
-        rows = [profile.to_dict() for profile in self.catalog.profiles()
-                if matches(ast, {"name": profile.name, "hand": profile.hand,
-                                 "division": profile.division, "project": profile.project})]
+        rows = []
+        for profile in self.catalog.business_roles():
+            row = profile.to_dict()
+            if matches(ast, {key: row[key] for key in ("name", "hand", "division", "project")}):
+                rows.append(row)
         return {"count": len(rows), "roles": rows}
 
     def resolve_assignment(self, project: str | None, assignee: str,
@@ -479,11 +517,18 @@ class TeamApplication:
 
 def _draft_profile(row: dict) -> str:
     """The member a draft changes: its typed body's ``profile``, else its name."""
+    return ",".join(_draft_profiles(row))
+
+
+def _draft_profiles(row: dict) -> tuple[str, ...]:
     try:
         spec = parse_graph_draft(str(row.get("body") or ""))
     except ValueError:
         spec = None
-    return str((spec or {}).get("profile") or row.get("name") or "")
+    if spec is not None:
+        return tuple(sorted({str(operation.get("role") or operation["profile"])
+                             for operation in graph_draft_operations(spec)}))
+    return (str(row["name"]),) if row.get("name") else ()
 
 
 __all__ = ["TeamActor", "TeamApplication"]

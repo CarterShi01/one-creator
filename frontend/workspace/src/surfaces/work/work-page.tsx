@@ -16,6 +16,7 @@ import { CreateTask } from "./create-task";
 import { LeasePanel } from "./lease-panel";
 import { useTaskBoard } from "./task-board";
 import { TaskDagCanvas } from "./task-dag";
+import { PrepareTaskForm, TaskInputForm, TaskInputs } from "./task-inputs";
 import "./work-board.css";
 import "./work-page.css";
 
@@ -81,6 +82,13 @@ function taskActionLabel(task: ProjectTask, status: "todo" | "running" | "blocke
 /** Why a card stands where it does, from what the board knows about it (status and size). */
 function cardTrace(task: ProjectTask): { readonly heat: "hot" | "warm" | "cold"; readonly reason: string } {
   const size = task.dag.size && task.dag.size > 1 ? ` · ${task.dag.size} 个任务` : "";
+  const affair = task.affair_summary;
+  if (task.plan_pending) return { heat: "hot", reason: "计划准备尚未完成，请按原预览继续" };
+  if (task.affair_control) return { heat: "hot", reason: task.affair_control === "pause" ? "整件事已暂停" : "整件事已停止领取" };
+  if (affair && affair.members_total > 1) return {
+    heat: affair.state === "blocked" ? "hot" : affair.running ? "warm" : "cold",
+    reason: `${statusLabel[affair.state]} · ${affair.members_done}/${affair.members_total} 已完成${affair.running ? ` · ${affair.running} 在做` : ""}`,
+  };
   if (task.status === "blocked") return { heat: "hot", reason: `卡住了${size}` };
   if (task.status === "running") return { heat: "warm", reason: `${task.execution.unattended ? "托管中" : "正在执行"}${size}` };
   if (task.status === "ready") return { heat: "warm", reason: `可以开始${size}` };
@@ -164,6 +172,12 @@ function TaskGraph({ task, route, onNavigate }: {
   const dag = useQuery({ ...workQueries.dag(root), enabled: /^\d+$/.test(root) });
   const at = (id: string) => workHref({ view: "dag", project: route.params.project || undefined, q: route.params.q || undefined, task: id });
   return <section className="oc-m5-dag-workspace" aria-label={`「${task.title}」的依赖图`}>
+    {dag.data?.external_prerequisites?.length ? <div className="oc-work-section" aria-label="独立前置">
+      <strong>独立前置（不属于这件事）</strong>
+      {dag.data.external_prerequisites.map((row) => row.available && row.id
+        ? <button type="button" className="quiet" key={row.ref} onClick={() => onNavigate(at(row.id!))}>{row.title || `#${row.id}`}</button>
+        : <span role="status" key={row.ref}>一项前置目前不可读</span>)}
+    </div> : null}
     {dag.isPending ? <div className="oc-m5-dag-empty"><strong>正在读取依赖图…</strong></div>
       : dag.isError && !dag.data ? <div className="oc-m5-dag-empty" role="alert"><strong>这件工作的依赖图没有读到</strong><p>{failure(dag.error, "请稍后重试。")}</p></div>
       : <TaskDagCanvas graph={dag.data} selectedId={task.id} onSelect={(id) => onNavigate(at(id))} />}
@@ -264,6 +278,9 @@ function TaskObject({ task, onNavigate }: {
   const lease = useQuery(workQueries.lease(task.id));
   const open = lease.data?.lease && ["active", "waiting_human"].includes(lease.data.lease.state) ? lease.data.lease : null;
   const [dependency, setDependency] = useState("");
+  const [prerequisiteScope, setPrerequisiteScope] = useState<"task" | "affair">(
+    task.dag.role === "root" ? "affair" : "task",
+  );
   const [error, setError] = useState("");
   const mutate = async (request: TaskMutationRequest) => {
     setError("");
@@ -278,26 +295,39 @@ function TaskObject({ task, onNavigate }: {
       <div className="oc-object__title">
         <h1 id="task-object-title" tabIndex={-1} data-restoration-key="surface-title">{task.title}</h1>
         <span className="oc-status" data-tone={open?.state === "waiting_human" ? "attention" : STATUS_TONE[task.status] ?? "idle"}>
-          {open?.state === "waiting_human" ? "等你回答" : statusLabel[task.status]}</span>
+          {open?.state === "waiting_human" ? "等你回答" : statusLabel[task.affair_summary?.state ?? task.status]}</span>
         <small>#{task.id}{task.dag.role === "root" ? " · 整件事" : ""}</small>
+        {task.dag.role === "task" && task.dag.root_id ? <button type="button" className="quiet"
+          onClick={() => onNavigate(workHref({ task: task.dag.root_id! }))}>回到整件事</button> : null}
       </div>
       <dl className="oc-object__facts oc-work-facts">
         <div><dt>项目</dt><dd>{projectHref ? <a href={projectHref} onClick={(event) => { event.preventDefault(); onNavigate(projectHref); }}>{task.project}</a> : "无项目"}</dd></div>
         <div><dt>谁在做</dt><dd>{open ? open.holder.machine ? `${open.holder.agent} · 托管 · ${open.holder.machine_label ?? open.holder.machine}` : open.holder.label || open.holder.agent : "还没人领"}</dd></div>
         <div><dt>推进方式</dt><dd>{executionLabel(task)}</dd></div>
         <div><dt>要先完成</dt><dd className="oc-work-deps">{task.dependencies.length ? task.dependencies.map((id) => <span key={id}>#{id}
-          <button type="button" className="quiet" aria-label={`移除 Task ${id} 依赖`} onClick={() => void mutate({ action: "remove_dependency", task_id: task.id, depends_on: id })}>×</button></span>) : "无"}
-          <form onSubmit={(event) => { event.preventDefault(); const id = dependency.trim().replace(/^#/, ""); if (!/^\d+$/.test(id)) return; void mutate({ action: "add_dependency", task_id: task.id, depends_on: id }); setDependency(""); }}>
+          <small>{task.dependency_edges?.find((edge) => edge.depends_on === id)?.scope === "affair" ? "整件事开始前" : "这一步之前"}</small>
+          <button type="button" className="quiet" aria-label={`移除 Task ${id} 依赖`} onClick={() => void mutate({ action: "remove_dependency", task_id: task.id, depends_on: id, expected_revision: task.revision })}>×</button></span>) : "无"}
+          <form onSubmit={(event) => { event.preventDefault(); const id = dependency.trim().replace(/^#/, ""); if (!/^\d+$/.test(id)) return; void mutate({ action: "add_dependency", task_id: task.id, depends_on: id, dependency_scope: task.dag.role === "root" ? prerequisiteScope : "task", expected_revision: task.revision }); setDependency(""); }}>
+            {task.dag.role === "root" ? <select aria-label="前置作用范围" value={prerequisiteScope} onChange={(event) => setPrerequisiteScope(event.target.value === "affair" ? "affair" : "task")}>
+              <option value="affair">整件事开始前</option><option value="task">只在最终集成前</option>
+            </select> : null}
             <input aria-label="上游 Task 编号" inputMode="numeric" pattern="#?[0-9]+" value={dependency} onChange={(event) => setDependency(event.target.value)} placeholder="加上游 #" />
           </form></dd></div>
       </dl>
       {error ? <p role="alert">{error}</p> : null}
+      {task.plan_pending ? <p role="alert">这份计划还没准备完整，不能开始执行。让 Agent 按原来的精确预览重试，不要重复创建。</p> : null}
+      {task.affair_summary && task.affair_summary.members_total > 1 ? <p>
+        整体进展：{task.affair_summary.members_done}/{task.affair_summary.members_total} 已完成，
+        {task.affair_summary.running} 项正在推进，{task.affair_summary.blocked} 项卡住。
+        这不是最终验收结论。
+      </p> : null}
     </header>
     <section className="oc-object__section oc-work-section" aria-labelledby="task-description-title">
       <h2 id="task-description-title">说明</h2>
       <p>{task.description || "这件任务还没有补充说明。"}</p>
       {task.execution.mode === "automatic" && task.status !== "done" ? <small className="oc-resource-muted">自动任务会在产出执行发现并明确全部验收通过后完成。</small> : null}
     </section>
+    <TaskInputs task={task} />
     <TaskMaterials taskId={task.id} />
     <section className="oc-object__section oc-work-section" aria-labelledby="task-progress-title">
       <h2 id="task-progress-title">进展</h2>
@@ -421,7 +451,41 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
     };
     const heldLease = async (id: string) => (await workApi.lease(id)).lease;
     const refresh = (id: string) => invalidateAfterReceipt([queryKeys.work.lease(id), queryKeys.work.task(id), queryKeys.work.board(), queryKeys.agent.all, queryKeys.hub.all]);
+    const control = async (context: DirectActionContext, action: "pause" | "resume") => {
+      const task = await current(context);
+      if (!task) return;
+      if (task.dag.role === "root") {
+        const result = await workApi.controlAffair(task, action);
+        await refresh(task.id);
+        context.notify(result.ok
+          ? action === "pause" ? "整件事已暂停后续领取；已有 Agent 在下次调用时收到指令。"
+            : "已恢复整件事的领取；业务阻塞仍保留，不会重启已结束的会话。"
+          : "领取闸门已更新，但部分执行者未收到指令，请重读进展。", !result.ok);
+        return;
+      }
+      const lease = await heldLease(task.id);
+      if (!lease || !["active", "waiting_human"].includes(lease.state)) {
+        context.notify("现在没有 Agent 在做这个步骤，没有可控制的执行。", true);
+        return;
+      }
+      await workApi.controlLease(task.id, action, "", lease.control.revision);
+      await refresh(task.id);
+      context.notify(action === "resume" ? "已让这一步继续。"
+        : lease.holder.machine ? "已要求暂停，托管电脑几秒内会把指令交给会话。" : "已要求暂停，Agent 下一次调用 OC 时停下。");
+    };
     const handlers: Record<string, DirectActionHandler> = {
+      "work.inputs": async (context) => {
+        const task = await current(context);
+        if (!task) return;
+        context.open("选择本次依据", (close) => <TaskInputForm task={task}
+          onDone={(text) => { close(); if (text) context.notify(text); }} />);
+      },
+      "work.prepare": async (context) => {
+        const task = await current(context);
+        if (!task) return;
+        context.open("准备开工", (close) => <PrepareTaskForm task={task}
+          onDone={(text) => { close(); if (text) context.notify(text); }} />);
+      },
       "work.new-task": (context) => {
         const { route: at, projects: options } = live.current;
         const project = at.params.project && at.params.project !== "none" ? at.params.project : "";
@@ -440,19 +504,18 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
         if (!task) return;
         context.open("改状态", (close) => <StatusForm task={task} onDone={(text) => { close(); if (text) context.notify(text); }} />);
       },
-      "work.pause": async (context) => {
-        const task = await current(context);
-        if (!task) return;
-        const lease = await heldLease(task.id);
-        if (!lease || !["active", "waiting_human"].includes(lease.state)) { context.notify("现在没有 Agent 在做这个任务，没有可暂停的。", true); return; }
-        const resume = lease.control.desired === "pause";
-        await workApi.controlLease(task.id, resume ? "resume" : "pause", "", lease.control.revision);
-        await refresh(task.id);
-        context.notify(resume ? "已让它继续。" : lease.holder.machine ? "已要求暂停，托管电脑几秒内会把指令交给会话。" : "已要求暂停，Agent 下一次调用 OC 时停下。");
-      },
+      "work.pause": (context) => control(context, "pause"),
+      "work.resume": (context) => control(context, "resume"),
       "work.stop": async (context) => {
         const task = await current(context);
         if (!task) return;
+        if (task.dag.role === "root") {
+          if (!await context.confirm({ title: `停止「${task.title}」？`, body: "阻止整件事继续领取，并向各步骤正在做的 Agent 发出停止意图；不保证已即时停止外部操作。", confirmLabel: "停止", danger: true })) return;
+          const result = await workApi.controlAffair(task, "stop");
+          await refresh(task.id);
+          context.notify(result.ok ? "已停止整件事的后续领取，并记录已有执行者的停止意图。" : "领取已停止，但部分停止意图未记录，请核对进展。", !result.ok);
+          return;
+        }
         const lease = await heldLease(task.id);
         if (!lease || !["active", "waiting_human"].includes(lease.state)) { context.notify("现在没有 Agent 在做这个任务，没有可停止的。", true); return; }
         await confirmAndCall({

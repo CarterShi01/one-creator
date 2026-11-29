@@ -55,6 +55,14 @@ RESOLVED_REFS = {
     "team/architect", "team/architect/architecture-review-rubric",
     "team/security/owasp-asvs-review", "team/social-media",
 }
+REVISED_PROGRAM_SHA256 = {
+    "team/govern-team-change": "6bd87c35aa60760a14ad4e0ca9a3798cfe266ed563bacc218ec71fd3b3fe92f4",
+    "project/resource": "353e206cfc5a449b425164987599a50e1d814c6d33b5847c7acd000e40b68b72",
+    "work": "ca40aca7b1ed3c20773c9e7bbc597c59c009c67452bc310e8aa1519dd70024ae",
+    "work/task-execution": "140923380ff86eebb14662a295ffb12988c898256f5379c223350f36ed9170eb",
+    "work/root-task-execution": "1be114827a14b0106647216f1a9c6f44ddca443ae67956283c2cb72fd70b38f4",
+    "work/root-task-execution/root-task-result/project-knowledge": "29e710d6e909482bf406c92e1711bfaea9df8c571b42f678a3559681abc113ee",
+}
 NEW_FIXTURE_IDS = {
     "team/architect/write-adr-from-decision": "review-fixture-added-adr",
     "team/architect/threat-modeling": "review-fixture-added-threat-model",
@@ -80,6 +88,7 @@ NEW_FIXTURE_IDS = {
     "work/take": "review-fixture-action-work-take",
     "work/take-task": "review-fixture-action-work-take-task",
     "work/split": "review-fixture-action-work-split",
+    "work/save-results": "review-fixture-action-work-save-results",
     "agent/archive-session": "review-fixture-action-agent-archive-session",
     "agent/resume": "review-fixture-action-agent-resume",
     "agent/organize-sessions": "review-fixture-action-agent-organize-sessions",
@@ -110,6 +119,21 @@ NEW_ROLE_FIXTURE_IDS = {
     "work/task-context": "review-fixture-added-work-task-context",
 }
 NEW_TOOL_FIXTURE_IDS = {
+    "work/set-context-bindings": "review-fixture-work-set-inputs",
+    "work/read-inputs": "review-fixture-work-read-inputs",
+    "work/prepare-task": "review-fixture-work-prepare-task",
+    "project/resource/propose-knowledge": "review-fixture-project-propose-knowledge",
+    "project/resource/context-candidates": "review-fixture-project-candidates",
+    "project/resource/read-version": "review-fixture-project-read-version",
+    "project/resource/read-metadata": "review-fixture-project-read-metadata",
+    "project/resource/update-metadata": "review-fixture-project-update-metadata",
+    "project/resource/mkdir": "review-fixture-project-mkdir",
+    "project/resource/move": "review-fixture-project-move",
+    "project/resource/trash": "review-fixture-project-trash",
+    "project/resource/recovery-status": "review-fixture-project-recovery-status",
+    "project/resource/repair-mutation": "review-fixture-project-repair-mutation",
+    "project/resource/preview-layout-migration": "review-fixture-project-preview-layout",
+    "project/resource/apply-layout-migration": "review-fixture-project-apply-layout",
     "account/sharing/list-drafts": "review-fixture-sharing-list-drafts",
     "account/sharing/get-draft": "review-fixture-sharing-get-draft",
     "account/sharing/create-draft": "review-fixture-sharing-create-draft",
@@ -267,9 +291,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 142)
-        self.assertEqual(len(inventory.source_digests), 142)
-        self.assertEqual(len(inventory.reviews), 142)
+        self.assertEqual(len(nodes), 143)
+        self.assertEqual(len(inventory.source_digests), 143)
+        self.assertEqual(len(inventory.reviews), 143)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -287,7 +311,10 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             expected = row["instructions"]
             if row["ref"] in _OPERATION_PROGRAMS:
                 expected += CHANGE_OPERATION_GUIDANCE
-            self.assertEqual(source, expected)
+            if row["ref"] in REVISED_PROGRAM_SHA256:
+                self.assertEqual(hashlib.sha256(source.encode()).hexdigest(), REVISED_PROGRAM_SHA256[row["ref"]])
+            else:
+                self.assertEqual(source, expected)
             self.assertEqual(hashlib.sha256(source.encode()).hexdigest(), _PINS[row["ref"]])
             self.assertEqual(hashlib.sha256(row["instructions"].encode()).hexdigest(), row["source_sha256"])
             self.assertEqual(inventory.source_digests[row["ref"]], "sha256:" + _PINS[row["ref"]])
@@ -307,10 +334,10 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 142)
+        self.assertEqual(len(result.lowered.literal_inventory), 143)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 274)
-        self.assertEqual(len(bridge.execution), 132)
+        self.assertEqual(len(result.plan.definition.nodes), 290)
+        self.assertEqual(len(bridge.execution), 147)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -347,7 +374,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 132)
+        self.assertEqual(len(bridge.execution), 147)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)
@@ -394,7 +421,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(rebuilt, node.instructions)
             self.assertTrue(set(targets) <= set(identities.values()))
             converted += len(targets)
-        self.assertEqual(converted, 385)
+        self.assertEqual(converted, 392)
 
     def test_every_multiwrite_program_has_explicit_typed_operation_guidance(self):
         compiled, manifest, _ = cold_runtime()
@@ -402,7 +429,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         self.assertEqual({ref for ref, node in nodes.items() if CHANGE_OPERATION_GUIDANCE in node.instructions},
                          _OPERATION_PROGRAMS)
-        self.assertEqual(len(_OPERATION_PROGRAMS), 36)
+        self.assertEqual(len(_OPERATION_PROGRAMS), 37)
         identities = dict(manifest.node_ids)
         required = {identities[target] for _, _, target in _OPERATION_NAVIGATION}
         for ref in _OPERATION_PROGRAMS:

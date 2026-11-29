@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
-import { parseTeamGraphVersion, type TeamCandidateMember, type TeamGraphVersion } from "@oc/contract/team-tree";
 import {
-  invalidateAfterReceipt, lastActivityBy, memberFacts, operationsApi, operationsQueries, queryKeys, rankMembers, usageBySubject, usageQueries,
+  parseTeamGraphVersion, parseTeamMethods,
+  type TeamCandidateMember, type TeamGraphVersion, type TeamMethod,
+} from "@oc/contract/team-tree";
+import {
+  apiClient, invalidateAfterReceipt, lastActivityBy, memberFacts, operationsApi, operationsQueries, queryKeys, rankMembers, usageBySubject, usageQueries,
   useSeen, waitingBy,
 } from "@/query";
 import type { ActionTarget } from "@/query";
@@ -13,6 +16,7 @@ import { CollectionGrid, registerDirectActions, ResourceCard, ResourceEmpty, Res
 import type { DirectActionContext, DirectActionHandler, ExplorerSpec } from "../resource";
 import { DisclosurePath, ProcedureDocument, ToolInputContract } from "./capability-detail";
 import { buildTeamGraph, type TeamGraphMember, type TeamGraphNode } from "./team-graph";
+import { readTeamMethod } from "./team-method-read";
 import { ShareDraftForm } from "../user-center/share-draft-form";
 import { shareDraftHref } from "@/query/sharing-model";
 import "./team-page.css";
@@ -20,11 +24,11 @@ import "./team-page.css";
 /**
  * 团队 on the resource template (resource-experience spec 7.2). The first
  * screen is a card wall of members, candidates and members with drafts first,
- * then by recent change; it reads only `GET /v1/team/roster` (the server says
- * each member's origin). One member opens beside the explorer — members by
+ * then by recent change, beside a bounded metadata-only method index. One
+ * responsibility opens beside the explorer — members by
  * origin, nested under their parent member where the accepted Team tree has
- * one — as 概况 + 正文与能力 + 历史版本; only then the served Team tree is
- * read. Team drafts wait in the Review rail and are approved through the
+ * one — as 概况 + 职责与做法 + 历史版本. The served tree is metadata; each body is
+ * read on demand by exact native reference. Drafts wait in Review and use the
  * single decide path.
  */
 
@@ -40,6 +44,7 @@ interface Member {
   readonly group: Group;
   readonly description: string;
   readonly hand: string;
+  readonly assignable: boolean;
   readonly division: string;
   /** Declared connectors: external tools suggested to go with this member. */
   readonly tools: readonly string[];
@@ -60,9 +65,10 @@ function rosterMember(row: Readonly<Record<string, unknown>>): Member | null {
   try { version = row.graph_version == null ? undefined : parseTeamGraphVersion(row.graph_version); } catch { version = undefined; }
   return {
     name, title: typeof row.title === "string" && row.title ? row.title : name,
-    group: row.origin === "captured" ? "captured" : "builtin",
+    group: row.origin === "builtin" ? "builtin" : "captured",
     description: typeof row.description === "string" ? row.description : "",
     hand: typeof row.hand === "string" ? row.hand : "", division: typeof row.division === "string" ? row.division : "",
+    assignable: row.assignable === true,
     tools: strings(row.mcp), ...(version ? { version } : {}),
   };
 }
@@ -80,26 +86,90 @@ function failure(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-/** `oc.team-graph-draft/1`: the one draft body the managed Team applies. */
-function updateDraftBody(name: string, description: string, instructions: string): string {
-  const block = instructions.replace(/\r\n/g, "\n").split("\n").map((line) => `  ${line}`).join("\n");
-  return `schema: oc.team-graph-draft/1\nop: update_profile\nprofile: ${name}\ndescription: ${JSON.stringify(description)}\ninstructions: |\n${block}\n`;
+function updateDraftBody(name: string, version: TeamGraphVersion, description: string, instructions: string): string {
+  return JSON.stringify({
+    schema: "oc.team-graph-draft/2", base_revision: version.revision,
+    operations: [{ op: "update_role", role: name, node_id: version.node_id, description, instructions }],
+  }, null, 2);
+}
+
+function useMethodBody(ref: string, enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.operations.all, "team-method", ref] as const,
+    enabled: Boolean(ref) && enabled, retry: false,
+    queryFn: ({ signal }) => readTeamMethod(apiClient, ref, { signal }),
+  });
+}
+
+function MethodReference({ reference }: { readonly reference: string }) {
+  const [message, setMessage] = useState("");
+  return <div className="oc-team-method-reference">
+    <button type="button" onClick={() => {
+      if (!navigator.clipboard) { setMessage("当前环境不支持复制，请展开方法引用手动复制。"); return; }
+      void navigator.clipboard.writeText(`请读取我当前有权访问的 OC 方法 ${reference}，按这个版本的做法处理我的问题；不要因此创建或分配任务。`)
+        .then(() => setMessage("已复制给 Agent；未执行、未创建任务。"),
+          (error: unknown) => setMessage(failure(error, "没有复制，请重试。")));
+    }}>复制给 Agent</button>
+    <details><summary>方法引用</summary><code>{reference}</code></details>
+    {message ? <span role="status">{message}</span> : null}
+  </div>;
+}
+
+function MethodBody({ reference, role }: { readonly reference: string; readonly role: string }) {
+  const body = useMethodBody(reference);
+  if (!reference) return <p className="oc-resource-muted">当前职责没有可读取的已接纳方法引用。</p>;
+  if (body.isPending) return <p className="oc-resource-muted" aria-busy="true">正在按需读取方法…</p>;
+  if (body.isError) return <p role="alert">方法正文没有读到：{failure(body.error, "请重新读取目录。")} 不会改读最新版。</p>;
+  if (body.data.role !== role) return <p role="alert">所选方法不属于当前职责，请重新查找；不会拼接成这个职责的方法。</p>;
+  return <div className="oc-team-method-body">
+    <ProcedureDocument value={body.data.content} />
+    {body.data.truncated ? <p role="alert">正文超过本次预算，仅显示 {body.data.bytes} / {body.data.total_bytes} 字节；不是完整方法。</p> : null}
+    <small>修订 {body.data.graph_version.revision} · {body.data.origin === "builtin" ? "OC 内置" : "已接纳的方法"}</small>
+    <MethodReference reference={body.data.ref} />
+  </div>;
+}
+
+function MethodLibrary({ query, onSearch, onOpen }: {
+  readonly query: string; readonly onSearch: (value: string) => void; readonly onOpen: (method: TeamMethod) => void;
+}) {
+  const methods = useQuery({
+    queryKey: [...queryKeys.operations.all, "team-methods", query] as const, retry: false,
+    queryFn: async ({ signal }) => parseTeamMethods(await apiClient.get<unknown>(
+      `/v1/team/methods?${new URLSearchParams({ query, limit: "32" })}`, signal)),
+  });
+  return <section className="oc-team-method-library" aria-labelledby="team-methods-title">
+    <header><h2 id="team-methods-title">查找做法</h2><p>先找职责与方法，按需打开正文；借用方法不要求分配工作或绑定 Agent。</p></header>
+    <label>查找职责与做法<input type="search" maxLength={200} value={query} onChange={(event) => onSearch(event.target.value)} placeholder="用途、方法或职责…" /></label>
+    {methods.isPending ? <p role="status">正在读取授权方法目录…</p>
+      : methods.isError ? <p role="alert">方法目录没有读到：{failure(methods.error, "请重试。")}</p>
+      : <><ul className="oc-object-list">{methods.data.methods.map((method) => <li key={method.ref} className="oc-object-row">
+        <button type="button" className="oc-team-method-link" aria-label={`查看方法「${method.name}」（${method.role}）`} onClick={() => onOpen(method)}>
+          <strong>{method.name}</strong><span>{method.description || "尚未写用途"}</span>
+          <small>{method.role} · {method.kind === "role" ? "职责做法" : "方法"} · 修订 {method.graph_version.revision}</small>
+        </button>
+      </li>)}</ul>
+        {!methods.data.methods.length ? <p className="oc-resource-muted">当前授权范围内没有匹配的方法。</p> : null}
+        {methods.data.truncated ? <p className="oc-resource-muted">仅列出前 32 项，请缩小查询。</p> : null}
+      </>}
+  </section>;
 }
 
 // ---- collection -------------------------------------------------------------------
 
-function teamHref(group: string): string {
+function teamHref(group: string, query = ""): string {
   const params = new URLSearchParams({ v: "team" });
   if (group) params.set("group", group);
+  if (query) params.set("q", query);
   return `/cockpit?${params.toString()}`;
 }
 
 /** The first screen: every member as a card, ranked (spec 5.1); 加载更多 past 24. */
-function MemberWall({ members, group, onOpen }: {
-  readonly members: readonly Member[]; readonly group: string; readonly onOpen: (name: string) => void;
+function MemberWall({ members, group, query, onOpen }: {
+  readonly members: readonly Member[]; readonly group: string; readonly query: string; readonly onOpen: (name: string) => void;
 }) {
   const page = useResourcePage();
-  const visible = useMemo(() => members.filter((member) => !group || member.group === group), [members, group]);
+  const visible = useMemo(() => members.filter((member) => (!group || member.group === group)
+    && (!query || `${member.name} ${member.title} ${member.description}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()))), [members, group, query]);
   const drafts = useMemo(() => waitingBy(page?.review ?? [], "member"), [page?.review]);
   const last = useMemo(() => lastActivityBy(page?.activity ?? [], "member"), [page?.activity]);
   const usageRead = useQuery(usageQueries.byPrefix("team://role/"));
@@ -185,12 +255,18 @@ function MemberTree({ members, model, selected, query, onOpen }: {
 
 // ---- object -----------------------------------------------------------------------
 
-function Capability({ member }: { readonly member: TeamGraphMember }) {
-  return <details className="oc-team-capability">
-    <summary className="oc-object-row"><span className="oc-object-row__main"><strong>{member.name}</strong><small>{member.description || "没有写说明"}</small></span>
+function Capability({ member, selectedRef, onSelect, roleRef, role }: {
+  readonly member: TeamGraphMember; readonly selectedRef: string; readonly roleRef: string; readonly role: string;
+  readonly onSelect: (ref: string) => void;
+}) {
+  const reference = member.refs[0] ?? "";
+  const expanded = selectedRef === reference;
+  return <details className="oc-team-capability" open={expanded}>
+    <summary className="oc-object-row" onClick={(event) => { event.preventDefault(); onSelect(expanded ? roleRef : reference); }}><span className="oc-object-row__main"><strong>{member.name}</strong><small>{member.description || "没有写说明"}</small></span>
       <span className="oc-object-row__end">{member.kind === "skill" ? "做法" : member.kind === "tool" ? "工具" : "连接"}</span></summary>
     <div className="oc-object-row__body">
-      {member.kind === "skill" ? member.instructions ? <ProcedureDocument value={member.instructions} />
+      {member.kind === "skill" ? member.metadataOnly ? expanded ? <MethodBody reference={reference} role={role} /> : null
+        : member.instructions ? <ProcedureDocument value={member.instructions} />
         : <p>这里只公开了它的摘要。</p> : null}
       {member.kind === "tool" ? <><DisclosurePath kind="tool" /><ToolInputContract {...(member.inputSchema ? { schema: member.inputSchema } : {})} /></> : null}
     </div>
@@ -243,7 +319,9 @@ function MemberHistory({ nodeId }: { readonly nodeId: string }) {
   </>;
 }
 
-function MemberObject({ member, loading }: { readonly member: Member; readonly loading: boolean }) {
+function MemberObject({ member, loading, methodRef, onSelectMethod }: {
+  readonly member: Member; readonly loading: boolean; readonly methodRef: string; readonly onSelectMethod: (ref: string) => void;
+}) {
   const node = member.node;
   const version = versionOf(member);
   const capabilities = node?.members ?? [];
@@ -258,17 +336,22 @@ function MemberObject({ member, loading }: { readonly member: Member; readonly l
         <div><dt>职责</dt><dd>{member.description || "还没有写职责"}</dd></div>
         {node?.description && node.description !== member.description ? <div><dt>什么时候用</dt><dd>{node.description}</dd></div> : null}
         <div><dt>来源</dt><dd>{member.group === "builtin" ? "OC 内置" : member.group === "captured" ? "你添加的成员 / 内容" : "等你在右侧「等你决定」 里决定的草案"}</dd></div>
-        {member.hand ? <div><dt>由谁来做</dt><dd>{member.hand}{member.division ? ` · ${member.division}` : ""}</dd></div> : null}
+        <div><dt>使用方式</dt><dd>{member.assignable ? "可以借用方法，也可作为工作分配的 Profile" : "通用职责与方法，不作为工作分配的 Profile"}</dd></div>
+        {member.hand ? <div><dt>执行适配</dt><dd>{member.hand}{member.division ? ` · ${member.division}` : ""}</dd></div> : null}
         {member.tools.length ? <div><dt>建议配套的外部工具</dt><dd>{member.tools.join("、")}<small>由你的 Agent 自己接入</small></dd></div> : null}
         {version ? <div><dt>版本</dt><dd>修订 {version.revision}</dd></div> : null}
       </dl>
     </header>
     <section className="oc-object__section oc-team-section" aria-labelledby="team-body-title">
-      <h2 id="team-body-title">正文与能力</h2>
+      <h2 id="team-body-title">职责与做法</h2>
       {member.candidate ? <p className="oc-resource-muted">它还在培养中：草案「{member.candidate.title}」通过后成为正式成员。</p>
         : loading ? <p className="oc-resource-muted" aria-busy="true">正在读取正文…</p>
-        : node?.instructions ? <ProcedureDocument value={node.instructions} /> : <p className="oc-resource-muted">这里只公开了它的摘要。</p>}
-      {capabilities.length ? <div className="oc-object-list oc-team-capabilities">{capabilities.map((item) => <Capability key={item.id} member={item} />)}</div>
+        : methodRef && methodRef !== version?.reference && !capabilities.some((item) => item.refs.includes(methodRef))
+          ? <MethodBody reference={methodRef} role={member.name} />
+        : !methodRef || methodRef === version?.reference ? <MethodBody reference={version?.reference ?? ""} role={member.name} />
+        : <p><button type="button" onClick={() => onSelectMethod(version?.reference ?? "")}>查看职责正文</button></p>}
+      {capabilities.length ? <div className="oc-object-list oc-team-capabilities">{capabilities.map((item) =>
+        <Capability key={item.id} member={item} role={member.name} selectedRef={methodRef} roleRef={version?.reference ?? ""} onSelect={onSelectMethod} />)}</div>
         : member.candidate || loading ? null : <p className="oc-resource-muted">还没有挂上能力。</p>}
     </section>
     {member.candidate ? null : <section className="oc-object__section oc-team-section" id="team-history" tabIndex={-1} aria-labelledby="team-history-title">
@@ -281,9 +364,22 @@ function MemberObject({ member, loading }: { readonly member: Member; readonly l
 // ---- direct actions ------------------------------------------------------------------
 
 function EditForm({ member, onDone }: { readonly member: Member; readonly onDone: (text?: string) => void }) {
-  const node = member.node;
+  const version = versionOf(member);
+  const body = useMethodBody(version?.reference ?? "");
+  if (!version) return <p role="alert">没有读到精确方法版本，不能创建编辑草案。</p>;
+  if (body.isPending) return <p role="status">正在读取编辑依据…</p>;
+  if (body.isError) return <p role="alert">没有读到编辑依据：{failure(body.error, "请重新打开。")}</p>;
+  if (body.data.truncated) return <p role="alert">正文超过读取预算，不能用截断内容覆盖方法。</p>;
+  if (body.data.text_only !== true) return <p role="alert">这个方法包含原生节点引用或处理约定，不能当普通文本直接覆盖。请让 Agent 提出明确的图草案并核对完整差异。</p>;
+  return <EditMethodForm member={member} version={version} initialInstructions={body.data.content} onDone={onDone} />;
+}
+
+function EditMethodForm({ member, version, initialInstructions, onDone }: {
+  readonly member: Member; readonly version: TeamGraphVersion; readonly initialInstructions: string;
+  readonly onDone: (text?: string) => void;
+}) {
   const [description, setDescription] = useState(member.description);
-  const [instructions, setInstructions] = useState(node?.instructions ?? "");
+  const [instructions, setInstructions] = useState(initialInstructions);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -293,7 +389,7 @@ function EditForm({ member, onDone }: { readonly member: Member; readonly onDone
     setBusy(true); setError("");
     void operationsApi.createDraft({
       kind: "role", target_scope: "role", name: member.name, title: `修改「${member.name}」`,
-      reason: reason.trim() || "在团队页里编辑", body: updateDraftBody(member.name, description.trim(), instructions),
+      reason: reason.trim() || "在团队页里编辑", body: updateDraftBody(member.name, version, description.trim(), instructions),
     }).then(async () => {
       await invalidateAfterReceipt([queryKeys.operations.all, queryKeys.space.all]);
       onDone("已提交草案，在右侧「等你决定」里决定。");
@@ -319,7 +415,8 @@ export function TeamPage({ route, onNavigate }: {
   useSeen("team", "oc-app://team");
   const raw = route.params.obj ?? "";
   const name = raw.startsWith("role:") ? raw.slice("role:".length) : "";
-  // The collection reads the roster only; the served tree is read for an open member.
+  const methodRef = (route.params as Readonly<Record<string, string | undefined>>).method_ref ?? "";
+  // The served hierarchy is read only for an open responsibility.
   const roster = useQuery({ queryKey: queryKeys.operations.roster(), queryFn: ({ signal }) => operationsApi.roster(signal), staleTime: 10_000, retry: false });
   const tree = useQuery({ ...operationsQueries.teamTree(), enabled: Boolean(name) });
   const model = useMemo(() => tree.data ? buildTeamGraph(tree.data) : null, [tree.data]);
@@ -328,8 +425,8 @@ export function TeamPage({ route, onNavigate }: {
     const rows: Member[] = (roster.data?.roles ?? []).map(rosterMember).filter((row): row is Member => row !== null);
     const known = new Set(rows.map((row) => row.name));
     for (const candidate of roster.data?.candidates ?? []) {
-      if (!known.has(candidate.name)) rows.push({ name: candidate.name, title: candidate.name, candidate, description: candidate.description,
-        hand: candidate.hand, division: "", tools: [], group: "candidate" });
+      if (!known.has(candidate.name)) rows.push({ name: candidate.name, title: candidate.title || candidate.name, candidate, description: candidate.description,
+        hand: candidate.hand, assignable: false, division: "", tools: [], group: "candidate" });
     }
     return rows.sort((a, b) => a.title.localeCompare(b.title));
   }, [roster.data]);
@@ -338,7 +435,13 @@ export function TeamPage({ route, onNavigate }: {
   // The accepted graph names the member's node (a renamed Role keeps its profile name).
   const node = listed && !listed.candidate ? model?.nodes.find((item) => item.kind === "role"
     && (item.portalRole?.name ?? item.label) === listed.name) : undefined;
-  const selected = listed && node ? { ...listed, title: node.label, node } : listed;
+  const selected = listed && node ? {
+    ...listed, title: node.label, description: node.description,
+    hand: node.portalRole?.hand ?? listed.hand,
+    assignable: node.portalRole && "execution_profile" in node.portalRole
+      ? node.portalRole.execution_profile === true : listed.assignable,
+    node,
+  } : listed;
   const target: ActionTarget | undefined = name ? { kind: "member", id: name, title: selected?.title ?? name } : undefined;
   useReportView(selected && !selected.candidate ? `team://role/${selected.name}` : null);
 
@@ -383,14 +486,17 @@ export function TeamPage({ route, onNavigate }: {
     const params = new URLSearchParams({ v: "team" });
     if (group) params.set("group", group);
     if (name) params.set("obj", `role:${name}`);
+    if (methodRef) params.set("method_ref", methodRef);
     if (value) params.set("q", value);
     window.history.replaceState(null, "", `/cockpit?${params.toString()}`);
     window.dispatchEvent(new Event("cockpit-route-change"));
   };
   const counts = (["candidate", "captured", "builtin"] as const).map((key) => `${members.filter((member) => member.group === key).length} 个${GROUP_LABEL[key]}`);
-  const open = (next: string) => {
+  const open = (next: string, methodRef = "") => {
     const params = new URLSearchParams({ v: "team", obj: `role:${next}` });
     if (group) params.set("group", group);
+    if (query) params.set("q", query);
+    if (methodRef) params.set("method_ref", methodRef);
     onNavigate(`/cockpit?${params.toString()}`);
   };
 
@@ -399,26 +505,31 @@ export function TeamPage({ route, onNavigate }: {
   const collection = failed ? <div role="alert" className="oc-team-state"><h2>团队目录暂时读不到</h2><p>{failed}</p>
     <button type="button" onClick={() => { void roster.refetch(); }}>重新读取</button></div>
     : loading ? <div className="oc-collection"><Skeleton variant="cards" label="正在读取团队" rows={6} /></div>
-    : !members.length ? <div className="oc-collection"><ResourceEmpty title="团队里还没有成员" /></div>
-    : <MemberWall members={members} group={group} onOpen={open} />;
+    : <div className="oc-team-collection">
+      <MethodLibrary query={query} onSearch={setQuery} onOpen={(method) => open(method.role, method.ref)} />
+      {!members.length ? <div className="oc-collection"><ResourceEmpty title="团队里还没有职责与方法" /></div>
+        : <MemberWall members={members} group={group} query={query} onOpen={open} />}
+    </div>;
 
   const explorer: ExplorerSpec | undefined = name ? {
-    back: { label: "全部团队", href: teamHref(group) }, label: "团队成员",
+    back: { label: "全部团队", href: teamHref(group, query) }, label: "团队成员",
     search: { value: query, onChange: setQuery, placeholder: "查找成员…", label: "查找成员" },
     tree: loading ? <Skeleton rows={6} label="正在读取团队" /> : <MemberTree members={members} model={model} selected={name} query={query} onOpen={open} />,
   } : undefined;
 
   const object = !name ? null
-    : selected ? <MemberObject member={selected} loading={!selected.candidate && tree.isPending} />
+    : selected ? <><MemberObject member={selected} loading={!selected.candidate && tree.isPending}
+      methodRef={methodRef} onSelectMethod={(ref) => open(name, ref)} />
+      {tree.isError && !selected.candidate ? <p role="alert">职责目录没有读到：{failure(tree.error, "请重试。")}</p> : null}</>
     : loading ? <Skeleton variant="page" label="正在读取成员" />
     : <div className="oc-team-state" role="alert"><p>找不到这个成员，它可能已被改名或移除。</p>
-      <button type="button" onClick={() => onNavigate(teamHref(group))}>回到全部团队</button></div>;
+      <button type="button" onClick={() => onNavigate(teamHref(group, query))}>回到全部团队</button></div>;
 
   return <ResourcePage module="team" target={target} label="团队" onNavigate={onNavigate} primaryPending={loading}
     facts={selected ? memberFacts(selected) : undefined}
-    heading={{ title: "团队", summary: loading ? "" : counts.join(" · ") }}
+    heading={{ title: "团队", summary: loading ? "" : `积累职责与做法 · ${counts.join(" · ")}` }}
     view={name || !members.length ? undefined : <label className="oc-team-filter"><span>来源</span>
-      <ComboBox label="来源" value={group} onChange={(value) => onNavigate(teamHref(value))}
+      <ComboBox label="来源" value={group} onChange={(value) => onNavigate(teamHref(value, query))}
         options={[{ value: "", label: "全部成员" }, ...(["candidate", "captured", "builtin"] as const).map((key) => ({ value: key, label: GROUP_LABEL[key] }))]} /></label>}
     bar={selected ? <span className="oc-region-bar__title"><b>成员</b><small>{GROUP_LABEL[selected.group]}</small></span> : undefined}
     collection={collection} explorer={explorer} object={object} />;

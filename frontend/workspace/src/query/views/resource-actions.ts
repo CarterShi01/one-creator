@@ -198,7 +198,7 @@ const ICONS = {
   "team.edit": "pencil", "team.history": "history",
   "work/plan": "list-tree", "work/take": "hand", "work/take-task": "hand", "work/split": "list-tree", "work/explain": "message-circle-question-mark",
   "work/tidy": "layers", "work.new-task": "plus", "work.add-note": "message-square-text", "work.change-status": "circle-dot",
-  "work.pause": "pause", "work.stop": "square", "work.upgrade-profiles": "circle-arrow-up", "work.archive": "archive",
+  "work.pause": "pause", "work.resume": "play", "work.stop": "square", "work.upgrade-profiles": "circle-arrow-up", "work.archive": "archive",
   "automation/review": "circle-check",
 } as const satisfies Readonly<Record<string, ActionIconName>>;
 

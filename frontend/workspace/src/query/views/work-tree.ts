@@ -141,7 +141,13 @@ export function buildWorkTree(input: WorkTreeInput): readonly WorkTreeRow[] {
     for (const root of [...roots].sort(byId)) {
       const card = all.get(root)!;
       const family = familyFrom(root, input.families.get(root), [...all.values()]);
-      const parents = treeParents(root, family);
+      const parents = new Map(treeParents(root, family));
+      // Membership, unlike prerequisites, includes steps with no handoff edge.
+      for (const card of family.cards.values()) {
+        if (card.id !== root && card.dag.root_id === root && !parents.has(card.id)) {
+          parents.set(card.id, root);
+        }
+      }
       const children = new Map<string, string[]>();
       for (const [child, parent] of parents) {
         if (!children.has(parent)) children.set(parent, []);

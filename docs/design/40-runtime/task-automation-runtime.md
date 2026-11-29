@@ -10,6 +10,8 @@ owns: [task-automation-runtime]
 
 # 自动 Task 的领取、租约与唤醒
 
+术语索引：[Project](../glossary.md#project)。
+
 术语：[Role](../glossary.md#role)、[Task Lease](../glossary.md#task-lease)、
 [Task Context](../glossary.md#task-context)、[Wake Level](../glossary.md#wake-level)、
 [principal](../glossary.md#principal)、[authority](../glossary.md#authority)。

@@ -10,6 +10,8 @@ owns: [composition]
 
 # 应用组合与请求生命周期
 
+术语索引：[Project](../glossary.md#project)、[Team](../glossary.md#team)。
+
 组合根把可替换的存储、外部连接和模块规则接起来，而不建立跨协议的转发链。
 [Host](../glossary.md#host) 管入站服务，[Application](../glossary.md#application) 管业务调用，
 [Adapter](../glossary.md#adapter) 管具体 I/O。

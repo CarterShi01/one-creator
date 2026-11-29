@@ -97,11 +97,16 @@ _CATALOG_CHANNELS = frozenset({
 })
 _QUERY_PATHS = frozenset({
     "/v1/team/roster", "/v1/team/resources", "/v1/team/tree",
+    "/v1/team/methods", "/v1/team/method", "/v1/team/method-candidates",
     "/v1/projects/types",
     "/v1/work/tasks", "/v1/work/task",
     "/v1/work/context", "/v1/work/board", "/v1/work/dag",
+    "/v1/work/inputs", "/v1/work/input-candidates",
 })
 _CATALOG_ROUTES = frozenset({
+    ("GET", "/v1/space/export"),
+    ("POST", "/v1/space/import/preview"),
+    ("POST", "/v1/space/import/commit"),
     ("GET", "/v1/account/sharing/drafts"),
     ("GET", "/v1/account/sharing/draft"),
     ("GET", "/v1/account/sharing/draft-file"),

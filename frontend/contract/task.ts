@@ -32,11 +32,36 @@ export interface AffairSpec {
 }
 
 export interface TaskDagMembership {
-  /** Derived from native dependency links on every read; never persisted. */
+  /** Read projection of stable affair membership, independent of prerequisite links. */
   root_id: string | null;
   root_ids: string[];
   role: "root" | "task" | "shared" | "unknown";
   size: number | null;
+}
+
+export interface TaskInputBinding {
+  ref: string;
+  version?: { etag?: string; graph_version?: Readonly<Record<string, unknown>> } | null;
+  required: boolean;
+  usage: string;
+}
+
+export interface TaskInputCandidate {
+  ref: string;
+  name: string;
+  kind: string;
+  node_id?: string;
+  description?: string;
+}
+
+export interface TaskInputsView {
+  schema: "oc.work-inputs/1";
+  task_ref: string;
+  complete: boolean;
+  documents: Array<{ ref: string; content: string; bytes: number; required: boolean; truncated: boolean; usage: string }>;
+  methods: Array<{ ref: string; content: string; bytes: number; required: boolean; truncated: boolean; usage: string }>;
+  omissions: Array<{ ref: string; reason: string; required: boolean }>;
+  budget: { limit_bytes: number; content_bytes: number; remaining_bytes: number };
 }
 
 export interface ProjectTask {
@@ -52,6 +77,15 @@ export interface ProjectTask {
   status: TaskStatus;
   assignee: string | null;
   dependencies: string[];
+  affair_ref?: string;
+  dependency_edges?: Array<{ depends_on: string; scope: "task" | "affair" }>;
+  context_bindings?: TaskInputBinding[];
+  plan_pending?: string | null;
+  affair_control?: string | null;
+  affair_summary?: {
+    state: TaskStatus; members_total: number; members_done: number;
+    running: number; blocked: number; ready: number; integration_pending: boolean;
+  };
   dag: TaskDagMembership;
   execution: {
     mode: TaskExecutionMode;
@@ -102,6 +136,7 @@ export interface TaskDagPage {
   cards: ProjectTask[];
   links: Array<{ parent: string; child: string }>;
   truncated: false;
+  external_prerequisites?: Array<{ ref: string; id?: string; title?: string; status?: string; available: boolean }>;
 }
 
 export interface TaskContextDocument {
@@ -140,7 +175,8 @@ export type TaskMutationRequest =
       unattended?: true; machine?: string; agent?: string }
   | { action: "move"; task_id: string; status: "todo" | "running" | "blocked" | "done";
       expected_revision?: string }
-  | { action: "add_dependency" | "remove_dependency"; task_id: string; depends_on: string }
+  | { action: "add_dependency" | "remove_dependency"; task_id: string; depends_on: string;
+      dependency_scope?: "task" | "affair"; expected_revision?: string }
   | { action: "archive"; task_id: string };
 
 /**

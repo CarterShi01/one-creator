@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import unquote
-from oc_app.kernel.references import PROJECT_EDITABLE_COLLECTIONS
 from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
 from oc_app.platform.owner_change_projection import ChangeRecorder, owner_actor, owner_mutation_scope, record_owner_change
@@ -181,12 +180,9 @@ class ProjectApplication:
     def list_resources(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
         slug = self._resource_subject(subject_ref, write=False)
         listing = self._resource_store().list(slug, self._resource_path(slug, path), limit=limit)
-        if not path.strip("/"):
-            # The folders a person edits are named once, by the owner.
-            listing = {**listing, "entries": [
-                {**entry, "editable": entry.get("name") in PROJECT_EDITABLE_COLLECTIONS}
-                for entry in listing.get("entries", [])]}
-        return listing
+        writable = self.repository.project(slug).status != "archived"
+        return {**listing, "writable": writable, "entries": [
+            {**entry, "editable": writable} for entry in listing.get("entries", [])]}
 
     def read_resource(self, subject_ref: str, *, ref: str,
                       byte_budget: int = 262_144,
@@ -204,6 +200,128 @@ class ProjectApplication:
         )
         return self._tail_resource_view(value, tail_bytes) if tail_bytes else value
 
+    def read_resource_version(self, subject_ref: str, *, ref: str,
+                              expected_etag: str | None = None,
+                              byte_budget: int = 262_144) -> dict:
+        slug = self._resource_subject(subject_ref, write=False)
+        return self._resource_store().read_version(
+            slug, self._resource_path(slug, ref),
+            expected_etag=expected_etag, byte_budget=byte_budget)
+
+    def read_resource_bytes(self, subject_ref: str, *, ref: str,
+                            byte_budget: int = 2_097_152) -> dict:
+        slug = self._resource_subject(subject_ref, write=False)
+        return self._resource_store().read_bytes(
+            slug, self._resource_path(slug, ref), byte_budget=byte_budget)
+
+    def export_resource_tree(self, subject_ref: str, *, max_file_bytes: int = 8_388_608,
+                             max_entries: int = 100_000,
+                             max_total_bytes: int = 1_073_741_824) -> dict:
+        slug = self._resource_subject(subject_ref, write=False)
+        return self._resource_store().export_tree(
+            slug, max_file_bytes=max_file_bytes, max_entries=max_entries, max_total_bytes=max_total_bytes)
+
+    def import_resource_metadata(self, subject_ref: str, *, resources: dict, source: dict,
+                                 expected_revisions: dict[str, int] | None = None) -> dict:
+        slug = self._resource_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
+        result = self._resource_store().import_metadata(
+            slug, resources=resources, source=source, expected_revisions=expected_revisions)
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
+
+    def restore_resource_history(self, subject_ref: str, *, entry_id: str) -> dict:
+        self._resource_subject(subject_ref, write=False)
+        slug = self._resource_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
+        result = self._resource_store().restore_history(slug, entry_id)
+        if result["changed"]:
+            emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
+
+    def type_role_impacts(self, role_keys: tuple[str, ...], *, limit: int = 128) -> dict:
+        if (not isinstance(role_keys, tuple) or len(role_keys) > 1000
+                or any(not isinstance(key, str) or not key or len(key) > 512
+                       or any(ord(char) < 32 for char in key) for key in role_keys)):
+            raise ValueError("role_keys must be a tuple of at most 1000 readable Role keys")
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ValueError("limit must be an integer between 1 and 1000")
+        wanted = set(role_keys)
+        if not wanted:
+            return {"project_types": [], "complete": True, "truncated": False, "omissions": []}
+        visible = self.visible_projects() if self.visible_projects is not None else None
+        impacts, permission_limited, truncated = [], False, False
+        for project in sorted(self.repository.projects(), key=lambda row: row.slug):
+            if visible is not None and project.slug not in visible:
+                permission_limited = True
+                continue
+            try:
+                current = self.get_project(project.slug)
+            except PermissionError:
+                permission_limited = True
+                continue
+            for role in sorted(wanted.intersection(current["types"])):
+                if len(impacts) == limit:
+                    truncated = True
+                    continue
+                impacts.append({"ref": f"project://{current['slug']}", "role": role,
+                                "version": {"revision": current["revision"]}})
+        omissions = []
+        if permission_limited:
+            omissions.append({"owner": "project", "reason": "permission_limited"})
+        if truncated:
+            omissions.append({"owner": "project", "reason": "entry_budget"})
+        return {"project_types": impacts, "complete": not permission_limited and not truncated,
+                "truncated": truncated, "omissions": omissions}
+
+    def context_candidates(self, subject_ref: str, *, query: str = "", limit: int = 32) -> dict:
+        slug = self._resource_subject(subject_ref, write=False)
+        project = self.repository.project(slug)
+        result = self._resource_store().candidates(slug, query=query, limit=limit)
+        raw_description = project.description.encode("utf-8")
+        description = raw_description[:4096].decode("utf-8", errors="ignore")
+        return {**result, "subject": {
+            "ref": f"project://{slug}", "name": project.title,
+            "description": description, "description_truncated": len(raw_description) > 4096,
+            "parent": project.parent,
+        }}
+
+    def read_resource_metadata(self, subject_ref: str, *, ref: str) -> dict:
+        slug = self._resource_subject(subject_ref, write=False)
+        return self._resource_store().metadata(slug, self._resource_path(slug, ref))
+
+    def update_resource_metadata(self, subject_ref: str, *, ref: str,
+                                 expected_revision: int, **changes: object) -> dict:
+        slug = self._resource_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
+        result = self._resource_store().update_metadata(
+            slug, self._resource_path(slug, ref, write=True), expected_revision=expected_revision,
+            changes=dict(changes))
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
+
+    def resource_recovery_status(self, subject_ref: str) -> dict:
+        slug = self._resource_subject(subject_ref, write=False)
+        return self._resource_store().recovery_status(slug)
+
+    def repair_resource_mutation(self, subject_ref: str, *, recovery_id: str) -> dict:
+        slug = self._resource_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
+        result = self._resource_store().repair_metadata(slug, recovery_id)
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
+
+    def preview_resource_layout_migration(self, subject_ref: str) -> dict:
+        slug = self._resource_subject(subject_ref, write=False)
+        return self._resource_store().preview_layout_migration(slug)
+
+    def apply_resource_layout_migration(self, subject_ref: str, *, plan: dict) -> dict:
+        slug = self._resource_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
+        result = self._resource_store().apply_layout_migration(slug, plan)
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
+
     @staticmethod
     def _tail_resource_view(value: dict, tail_bytes: int) -> dict:
         text_file = value.get("kind") == "file" and value.get("encoding") == "utf-8"
@@ -215,9 +333,11 @@ class ProjectApplication:
         raw = value["content"].encode("utf-8")
         start = max(0, len(raw) - tail_bytes)
         content = raw[start:].decode("utf-8", errors="ignore")
+        start = len(raw) - len(content.encode("utf-8"))
         return {
             **value,
             "content": content,
+            "content_bytes": len(content.encode("utf-8")),
             "truncated": start > 0,
             "view": {
                 "mode": "tail",
@@ -231,7 +351,7 @@ class ProjectApplication:
         slug = self._resource_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
         result = self._resource_store().write(
-            slug, self._resource_path(slug, ref), body, expected_etag=expected_etag)
+            slug, self._resource_path(slug, ref, write=True), body, expected_etag=expected_etag)
         emit_change(self.changes, "project", f"project://{slug}", outcome=result)
         return result
 
@@ -241,7 +361,7 @@ class ProjectApplication:
         slug = self._resource_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
         result = self._resource_store().upload(
-            slug, self._resource_path(slug, ref), content, encoding=encoding,
+            slug, self._resource_path(slug, ref, write=True), content, encoding=encoding,
             expected_etag=expected_etag,
         )
         emit_change(self.changes, "project", f"project://{slug}", outcome=result)
@@ -253,13 +373,12 @@ class ProjectApplication:
         slug = self._resource_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
         result = self._resource_store().append(
-            slug, self._resource_path(slug, destination), body, title=title,
+            slug, self._resource_path(slug, destination, write=True), body, title=title,
             expected_etag=expected_etag)
         emit_change(self.changes, "project", f"project://{slug}", outcome=result)
         return result
 
-    # Folders, moves and recycling are the page's own operations and stay
-    # inside the editable folders (notes, resources).
+    # All public relative paths use the same owner authorization and Type gates.
     def mkdir_resource(self, subject_ref: str, *, path: str) -> dict:
         slug = self._resource_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
@@ -319,6 +438,7 @@ class ProjectApplication:
         if not value.startswith("project://"):
             raise ValueError("a Project Resource subject_ref must be a project:// ref")
         slug = value.removeprefix("project://")
+        self._authorize(slug, "update" if write else "read")
         project = self.repository.project(slug)
         if self.context_authorize is not None:
             self.context_authorize(slug, write)
@@ -364,8 +484,8 @@ class ProjectApplication:
         self._require_type_roles(self.repository.project(slug).types)
 
     @staticmethod
-    def _resource_path(slug: str, ref: str) -> str:
-        """One Project file path from any of its spellings.
+    def _resource_path(slug: str, ref: str, *, write: bool = False) -> str:
+        """One canonical path; only explicit old Space paths translate documents/.
 
         Accepted: a path inside the Project (``notes/a.md``), the space path
         (``projects/<slug>/notes/a.md``; curated documents live under
@@ -383,15 +503,15 @@ class ProjectApplication:
             if owner != slug:
                 raise PermissionError("Project Resource path belongs to another Project")
             head, _, tail = value.partition("/")
-            if head == "documents":
+            if head == "documents" and tail.partition("/")[0] in {
+                    "product", "design", "adr", "research", "runbook", "reference"}:
+                if write:
+                    raise ValueError("legacy Space document paths are read-only aliases; write the canonical Project ref")
                 value = tail
         return value
 
     def _editable_path(self, slug: str, ref: str) -> str:
-        value = self._resource_path(slug, ref)
-        if value.partition("/")[0] not in PROJECT_EDITABLE_COLLECTIONS or "/" not in value:
-            raise ValueError("pages, folders, moves and recycling stay inside notes/ or resources/")
-        return value
+        return self._resource_path(slug, ref, write=True)
 
 
 __all__ = ["ProjectApplication", "utc_now"]

@@ -24,11 +24,19 @@ export function projectFacts(project: { readonly status: string }, selection: {
 }
 
 /** A Task and its lease, if any. */
-export function taskFacts(task: { readonly status: string; readonly upgrade_required?: boolean },
-                          lease: { readonly state: string } | null | undefined): Facts {
+export function taskFacts(task: {
+  readonly status: string; readonly upgrade_required?: boolean;
+  readonly dag?: { readonly role: string }; readonly affair_control?: string | null;
+}, lease: { readonly state: string; readonly control?: { readonly desired: string } } | null | undefined): Facts {
+  const unfinished = !["done", "archived"].includes(task.status);
+  const held = Boolean(lease && ["active", "waiting_human"].includes(lease.state));
+  const controllable = unfinished && (task.dag?.role === "root" || held);
+  const paused = Boolean(task.affair_control) || held && lease?.control?.desired === "pause";
   return facts(
-    ["task.unfinished", task.status !== "done"],
-    ["task.held", Boolean(lease && ["active", "waiting_human"].includes(lease.state))],
+    ["task.unfinished", unfinished], ["task.held", held],
+    ["task.controllable", controllable],
+    ["task.paused", controllable && paused],
+    ["task.continuing", controllable && !paused],
     ["task.upgrade-required", task.upgrade_required === true],
   );
 }

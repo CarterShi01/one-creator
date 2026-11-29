@@ -123,6 +123,7 @@ class ProfileDescriptor:
 
     def to_dict(self) -> dict:
         value = {"name": self.name, "title": self.title or self.name, "origin": self.origin, "hand": self.hand, "project": self.project,
+                "assignable": True,
                 "division": self.division, "model": self.model,
                 "description": self.description,
                 "execution": {"fallback_hands": list(self.fallback_hands)},
@@ -135,6 +136,58 @@ class ProfileDescriptor:
         if self.graph_version is not None:
             value["graph_version"] = self.graph_version.to_dict()
         return value
+
+
+@dataclass(frozen=True, slots=True)
+class BusinessRoleDescriptor:
+    """A native business responsibility, not an executable Work allocation."""
+
+    name: str
+    description: str
+    project: str = "*"
+    tags: tuple[str, ...] = ()
+    skills: tuple[str, ...] = ()
+    compatible_harnesses: tuple[str, ...] = ()
+    graph_version: ProfileGraphVersion | None = None
+    origin: str = "captured"
+    title: str = ""
+
+    def to_dict(self) -> dict:
+        value = {
+            "name": self.name, "title": self.title or self.name,
+            "description": self.description, "project": self.project,
+            "tags": list(self.tags), "skills": list(self.skills),
+            "compatible_harnesses": list(self.compatible_harnesses),
+            "origin": self.origin, "assignable": False,
+            "hand": "", "division": "", "mcp": [], "plugins": [],
+            "is_orchestrator": False,
+        }
+        if self.graph_version is not None:
+            value["graph_version"] = self.graph_version.to_dict()
+        return value
+
+
+TeamRoleDescriptor = ProfileDescriptor | BusinessRoleDescriptor
+
+
+@dataclass(frozen=True, slots=True)
+class MethodDescriptor:
+    ref: str
+    name: str
+    kind: str
+    description: str
+    role: str
+    role_ref: str
+    graph_version: ProfileGraphVersion
+    origin: str
+
+    def to_dict(self) -> dict:
+        return {
+            "ref": self.ref, "name": self.name, "kind": self.kind,
+            "description": self.description, "role": self.role,
+            "role_ref": self.role_ref, "node_id": self.graph_version.node_id,
+            "graph_version": self.graph_version.to_dict(), "origin": self.origin,
+        }
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,6 +218,6 @@ class ResourceDescriptor:
 
 
 __all__ = [
-    "HandDescriptor", "McpBindingDescriptor", "ProfileDescriptor", "ProfileGraphVersion",
-    "ResourceDescriptor",
+    "BusinessRoleDescriptor", "HandDescriptor", "McpBindingDescriptor", "MethodDescriptor",
+    "ProfileDescriptor", "ProfileGraphVersion", "ResourceDescriptor", "TeamRoleDescriptor",
 ]

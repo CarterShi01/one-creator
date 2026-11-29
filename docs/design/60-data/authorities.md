@@ -10,6 +10,8 @@ owns: [object-db, external-authorities]
 
 # Object DB 与外部 Authority
 
+术语索引：[Project](../glossary.md#project)、[Team](../glossary.md#team)。
+
 术语：[authority](../glossary.md#authority)、[Object DB](../glossary.md#object-db)、
 [owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、
 [projection](../glossary.md#projection)、[Task Context](../glossary.md#task-context)、

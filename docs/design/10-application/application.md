@@ -15,6 +15,8 @@ acceptance_questions:
 
 # OC App 应用架构
 
+术语索引：[Project](../glossary.md#project)、[Team](../glossary.md#team)。
+
 OC App 是能力型模块化单体。[Contexture](../glossary.md#contexture) 提供声明、编译、依赖注入、
 渐进披露和协议投影；[owner Module](../glossary.md#owner-module) 提供业务规则、授权和持久化端口。
 框架不会替模块决定谁拥有数据，也不会替外部 Agent 运行模型。

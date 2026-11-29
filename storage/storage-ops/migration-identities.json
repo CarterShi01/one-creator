@@ -50,6 +50,8 @@
   ["retired.drop.v8", "retired.drop", 8, "b73b28bb54c418890510178b1ad212aa4c5c11075164777e4e733e61948b931b", "[\"retired.drop.v7\"]", false],
   ["project.v3", "project", 3, "809cf48c41654a02cc8804c1a781fa0bf65db241a2059997e6752f421a63c9cb", "[\"retired.drop.v8\"]", false],
   ["retired.drop.v9", "retired.drop", 9, "7570066df1b95ca85f762d8e208cc4716d4eb2422ad2e3135311dc5344e54d33", "[\"project.v3\"]", false],
-  ["automation.v2", "automation", 2, "ff763355064d9fc8c08339c3b0eae0d2c42c90542700c61a27a37614a5b55d01", "[\"retired.drop.v9\"]", false]
+  ["automation.v2", "automation", 2, "ff763355064d9fc8c08339c3b0eae0d2c42c90542700c61a27a37614a5b55d01", "[\"retired.drop.v9\"]", false],
+  ["account.sharing.v1", "account.sharing", 1, "7ef3a28a74cb9051dba3ce8837ac42a382abba96517bb445f43346e5dc3b71bc", "[\"account.v5\"]", false],
+  ["work.affairs.v1", "work.tasks", 3, "1760ec24eb17a3b94d34395e1ff25a05aebc2f7b8490949b12cc4901a88b149c", "[\"work.tasks.v2\"]", false]
  ]
 }

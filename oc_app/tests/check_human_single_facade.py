@@ -202,8 +202,11 @@ def check() -> None:
                 app_process.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 app_process.kill()
+                app_process.wait(timeout=10)
             if app_process.stderr is not None:
                 app_process.stderr.close()
+            runtime.relational.close_pooled()
+            store.factory.close_pooled()
 
 
 def main() -> int:

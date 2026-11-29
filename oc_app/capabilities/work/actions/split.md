@@ -13,8 +13,12 @@ The original Task then waits until all of them are done.
    - one depends on another only when it cannot start without that one's output.
 4. Show the person the plan: the sub-Tasks, which blocks which, and what remains of the original Task once they
    are all done.
-5. After the person agrees:
-   - create each sub-Task with `work/create-task` in the original Task's Project, blockers first;
-   - make the original wait for each with `work/add-dependency` (`task_id` is the original, `depends_on` the sub-Task);
-   - leave one comment on the original with `work/add-comment`: which sub-Tasks, and why it was split.
-6. Tell the person which sub-Tasks exist now and which can start.
+5. Preview with `work/planning/validate-plan`, supplying the original affair Root as `target_task_id`
+   and its `expected_revision`, plus the reviewed `member_revisions` from the existing Task graph.
+   Include that original Task as the final integration key, and the
+   proposed execution members and their real prerequisite edges. Do not create a replacement affair.
+6. After the person agrees to this exact preview, call `work/planning/commit-plan` with the same
+   inputs, member snapshot and digest. A partial failure is retried with the same preview, not by manually recreating
+   members. Leave one comment on the original with `work/add-comment`: what was split and why.
+7. Tell the person which sub-Tasks exist now and which can start. The original Task keeps its identity,
+   notes and address; dependencies between separate affairs never change either affair's membership.

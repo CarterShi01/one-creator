@@ -15,6 +15,8 @@ acceptance_questions:
 
 # 入站协议与交互边界
 
+术语索引：[Project](../glossary.md#project)。
+
 [Contexture](../glossary.md#contexture) 负责能力协议；
 协议是 [Application](../glossary.md#application) 的入站适配器，
 不是新的 [authority](../glossary.md#authority)。

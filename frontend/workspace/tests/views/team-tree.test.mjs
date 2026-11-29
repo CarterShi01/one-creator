@@ -79,3 +79,24 @@ test("managed payload rejects missing/mixed/partial/duplicate identity and wrong
   assert.equal(redacted.roster[0].graph_version.reference, paths.roster[0].graph_version.reference);
   assert.deepEqual(await acceptManagedTeamTree(redacted, "actor"), redacted);
 });
+
+test("native business Roles have stable role keys and no forged execution Hand", async () => {
+  const tree = managedTeamTreeFixture(true);
+  const identity = tree.identities.find((row) => row.profile_id === "worker");
+  delete identity.profile_id;
+  identity.role_id = "research";
+  Object.assign(tree.roster[0], {
+    name: "research", title: "研究做法", origin: "market", hand: "", execution_profile: false,
+  });
+  tree.catalog.nodes.find((node) => node.kind === "skill").name = "kanban-orchestrator";
+  sealTeamTree(tree);
+  const accepted = await acceptManagedTeamTree(tree, "actor");
+  assert.equal(accepted.roster[0].name, "research");
+  assert.equal(accepted.roster[0].hand, "");
+  assert.equal(accepted.roster[0].execution_profile, false);
+  assert.equal(accepted.identities[1].role_id, "research");
+  const forged = structuredClone(tree);
+  forged.roster[0].hand = "codex";
+  sealTeamTree(forged);
+  await assert.rejects(acceptManagedTeamTree(forged, "actor"), /cannot assert execution/);
+});

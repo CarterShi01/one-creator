@@ -10,6 +10,8 @@ owns: [e2e]
 
 # 系统用户旅程与 E2E 合同
 
+术语索引：[Project](../glossary.md#project)、[Team](../glossary.md#team)。
+
 术语索引：[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、
 [Task Lease](../glossary.md#task-lease)、[Task DAG](../glossary.md#task-dag)、
 [Application](../glossary.md#application)、[Domain](../glossary.md#domain)。

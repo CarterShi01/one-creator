@@ -40,6 +40,7 @@ function readOnlyHint(path: string): string | null {
 const opLabels: Readonly<Record<string, string>> = {
   write: "写入", create: "新建", mkdir: "新建目录", move: "移动", delete: "删除", trash: "回收", restore: "恢复",
   external: "外部修改", commit: "提交", revert: "回滚", import: "导入",
+  "move-directory": "移动目录", "trash-directory": "回收目录", metadata: "资料元数据",
 };
 
 function typeLabel(entry: SpaceEntry): string {
@@ -257,6 +258,8 @@ function HistoryPanel({ path, isFile, current, onNavigate, onRestored }: {
     {confirm ? <Dialog open className="oc-files-dialog" role="alertdialog" title="确认恢复" onOpenChange={(open) => { if (!open && !restore.isPending) setConfirm(null); }}>
       <strong>把 {confirm.path} 恢复到 {instantLabel(confirm.at)} 的版本？</strong>
       <p>恢复会作为一次新的写入记录下来，当前内容仍保留在变更记录里。</p>
+      {["move-directory", "trash-directory"].includes(confirm.op)
+        ? <p>目录版本会恢复其中记录的文件和空目录，不删除后来新增的其他材料。</p> : null}
       {restore.isError ? <p role="alert">{textError(restore.error)}</p> : null}
       <div><button type="button" disabled={restore.isPending} onClick={() => restore.mutate(confirm.id)}>{restore.isPending ? "正在恢复…" : "确认恢复"}</button>
         <button type="button" onClick={() => setConfirm(null)}>取消</button></div>
@@ -264,7 +267,13 @@ function HistoryPanel({ path, isFile, current, onNavigate, onRestored }: {
     {history.isPending ? <p aria-busy="true">正在读取变更记录…</p>
       : (history.isError && history.data === undefined) ? <p role="alert">{textError(history.error)}<button type="button" onClick={() => void history.refetch()}>重新读取</button></p>
       : <HistoryTimeline label="变更记录" empty="这里还没有变更记录。" items={entries.map((entry) => {
-        const viewable = entry.source === "files" && entry.after !== null && entry.op !== "delete" && entry.op !== "trash";
+        const directory = ["move-directory", "trash-directory"].includes(entry.op);
+        const hasVersion = entry.after !== null || entry.before !== null;
+        const viewable = entry.source === "files" && hasVersion && !directory;
+        const material = spaceArea(entry.path) === "projects"
+          && !/(?:^|\/)project-resources\.json$/i.test(entry.path)
+          && !/^projects\/[^/]+\/project\.(?:md|json)$/i.test(entry.path);
+        const restorable = entry.source === "files" && hasVersion && material;
         const sameFile = isFile && entry.path === path;
         return {
           id: entry.id,
@@ -276,7 +285,8 @@ function HistoryPanel({ path, isFile, current, onNavigate, onRestored }: {
             : <>
               {viewable ? <button type="button" aria-expanded={open?.id === entry.id && open.mode === "view"} onClick={() => toggle(entry.id, "view")}>查看此版本</button> : null}
               {viewable && sameFile ? <button type="button" aria-expanded={open?.id === entry.id && open.mode === "diff"} onClick={() => toggle(entry.id, "diff")}>与当前比较</button> : null}
-              {viewable && spaceArea(entry.path) === "projects" ? <button type="button" disabled={restore.isPending} onClick={() => setConfirm(entry)}>恢复到此版本</button> : null}
+              {restorable ? <button type="button" disabled={restore.isPending} onClick={() => setConfirm(entry)}>
+                {directory ? "恢复目录版本" : "恢复到此版本"}</button> : null}
               {!sameFile && entry.path ? <a href={filesHref(entry.path)} onClick={(event) => { event.preventDefault(); onNavigate(filesHref(entry.path)); }}>打开</a> : null}
             </>,
           children: open?.id === entry.id ? <VersionBody id={entry.id} current={sameFile ? current : undefined} mode={open.mode} /> : null,
@@ -290,30 +300,50 @@ function ImportDialog({ preview, receipt, busy, error, onConfirm, onClose }: {
   readonly error: unknown; readonly onConfirm: () => void; readonly onClose: () => void;
 }) {
   const refused = [...preview.projects.refused.map((row) => ({ ...row, area: "项目" })), ...preview.team.refused.map((row) => ({ ...row, area: "团队" }))];
-  return <Dialog open className="oc-files-dialog" title={receipt ? "导入完成" : "导入预览"} aria-labelledby="files-import-title"
+  const title = receipt ? receipt.complete === true ? "导入完成" : receipt.complete === false ? "导入未全部完成" : "导入结果待核对" : "导入预览";
+  return <Dialog open className="oc-files-dialog" title={title} aria-labelledby="files-import-title"
     onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-    <header><h2 id="files-import-title">{receipt ? "导入完成" : "导入预览"}</h2></header>
-    {receipt ? <dl className="oc-files-counts">
+    <header><h2 id="files-import-title">{title}</h2></header>
+    {receipt ? <><dl className="oc-files-counts">
       <div><dt>新建项目</dt><dd>{receipt.projects.created}</dd></div>
       <div><dt>写入文件</dt><dd>{receipt.projects.files_written}</dd></div>
       <div><dt>团队</dt><dd>{receipt.team.revision != null ? `已提交 r${receipt.team.revision}` : "没有变化"}</dd></div>
-    </dl> : <>
+    </dl>
+      {receipt.failed.length ? <section role="alert" className="oc-files-refused" aria-label="未完成的导入">
+        <h3>未完成 · {receipt.failed.length} 项</h3><ul>{receipt.failed.map((row, index) =>
+          <li key={`${row.path}:${index}`}><code>{row.path || "(未命名)"}</code><span>{row.reason}
+            {row.committed ? "；已有写入，先核对恢复状态，不要直接重放。" : ""}</span></li>)}</ul>
+      </section> : null}
+      {receipt.complete !== true ? <p role="status">已提交的内容不会自动回滚。请核对变更记录与恢复状态，再重新预览未完成的部分。</p>
+        : <p>预览中允许导入的内容已完成；跳过项没有被导入，也不会继承来源的本地认可。</p>}
+    </> : <>
       <dl className="oc-files-counts">
         <div><dt>新建项目</dt><dd>{preview.projects.create.length}</dd></div>
         <div><dt>更新文件</dt><dd>{preview.projects.update}</dd></div>
         <div><dt>未变化</dt><dd>{preview.projects.unchanged}</dd></div>
+        <div><dt>目录</dt><dd>{preview.projects.directories}</dd></div>
+        <div><dt>分类与来源</dt><dd>{preview.projects.metadata}</dd></div>
         <div><dt>团队变更</dt><dd>{preview.team.changes}</dd></div>
         <div><dt>工作记录（跳过）</dt><dd>{preview.work.skipped}</dd></div>
         {preview.agents.skipped ? <div><dt>Agent 自述（跳过）</dt><dd>{preview.agents.skipped}</dd></div> : null}
       </dl>
       {preview.projects.create.length ? <p>将新建：{preview.projects.create.join("、")}</p> : null}
-      {refused.length ? <section className="oc-files-refused" aria-label="不会导入的内容"><h3>不会导入 · {refused.length} 项</h3>
-        <ul>{refused.map((row, index) => <li key={`${row.path}:${index}`}><code>{row.path || "(未命名)"}</code><span>{row.area} · {row.reason}</span></li>)}</ul></section> : null}
+      {preview.projects.metadata_preview.length ? <details><summary>核对资料分类与来源 · {preview.projects.metadata} 项</summary>
+        <p>来源记录只说明来处，不代表本地认可；覆盖资源的现有认可记录会保留在历史中。</p>
+        <ul>{preview.projects.metadata_preview.map((row) => <li key={row.path}>
+          <code>{row.path}</code><p>分类：{row.before.doc_type ?? "未分类"} → {row.after.doc_type ?? "未分类"}；
+            标签：{row.before.tags.join("、") || "无"} → {row.after.tags.join("、") || "无"}</p>
+          {row.before.curated ? <p>包含本地认可记录，导入后会清空当前绑定；历史仍保留。</p> : null}
+        </li>)}</ul>
+        {preview.projects.metadata_preview_truncated ? <p>这里只列出前 128 项，清单尚未完全展开；可取消后缩小导入范围再核对。</p> : null}
+      </details> : null}
       {preview.limits.length ? <ul className="oc-files-hint">{preview.limits.map((line) => <li key={line}>{line}</li>)}</ul> : null}
       <p className="oc-files-hint">团队部分走受治理的提交，需要相应权限。</p>
     </>}
+    {refused.length ? <section className="oc-files-refused" aria-label="不会导入的内容"><h3>不会导入 · {refused.length} 项</h3>
+      <ul>{refused.map((row, index) => <li key={`${row.path}:${index}`}><code>{row.path || "(未命名)"}</code><span>{row.area} · {row.reason}</span></li>)}</ul></section> : null}
     {error ? <p role="alert">{textError(error)}</p> : null}
-    <div>{receipt ? <button type="button" onClick={onClose}>完成</button> : <>
+    <div>{receipt ? <button type="button" onClick={onClose}>{receipt.complete === true ? "完成" : "关闭"}</button> : <>
       <button type="button" disabled={busy} onClick={onConfirm}>{busy ? "正在导入…" : "确认导入"}</button>
       <button type="button" disabled={busy} onClick={onClose}>取消</button></>}</div>
   </Dialog>;

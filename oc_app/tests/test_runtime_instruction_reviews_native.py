@@ -1,6 +1,6 @@
 """Parent-runner-only native persistence tests, not production acceptance.
 
-All 142 authored programs use source-pinned reviewed templates.
+All 143 authored programs use source-pinned reviewed templates.
 An independent fixture authority approves the exact seed for persistence and
 generation rebinding tests, not as production source adoption.
 Real cold ApplicationServices are retained. Only outbound connection lifecycle
@@ -84,7 +84,7 @@ class RuntimeInstructionReviewNativeTests(unittest.IsolatedAsyncioTestCase):
     async def test_exact_approved_seed_reopens_all_templates_and_zero_review_gaps(self):
         root, compiled, manifest, _, inventory, result, _ = native_fixture("reopen")
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(inventory.reviews), 142)
+        self.assertEqual(len(inventory.reviews), 143)
         host = Host()
         with patch("sqlite3.connect", side_effect=AssertionError("No business SQL")):
             with FileJournal.open(root / "journal", schema=journal_schema()) as journal:

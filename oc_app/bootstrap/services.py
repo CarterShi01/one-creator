@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from ..modules.project.adapters import (
     ObjectDbKnowledgePromotionRepository, ObjectDbProjectRepository,
@@ -227,6 +228,8 @@ class ApplicationServices:
             team=self.team_api,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
             planning_context_reader=self._planning_context_closure,
+            input_reader=self._read_work_input,
+            input_candidates_reader=self._work_input_candidates,
             clock=self.clock,
             access_authorize=self._authorize_work_access,
             credential=calling_credential,
@@ -330,6 +333,10 @@ class ApplicationServices:
             repository=self.project_knowledge_repository,
             projects=self.project_repository,
             project_context=self.project_context_storage,
+            target_metadata_reader=lambda slug, path: self.project_api.read_resource_metadata(
+                f"project://{slug}", ref=path,
+            ),
+            record_curation=self.project_context_storage.record_curation,
             work=self.work_api,
             actor=lambda: ProjectKnowledgeActor(
                 principal_id=self.caller().principal_id,
@@ -385,6 +392,7 @@ class ApplicationServices:
         )
         self.hosting_wake = HostingWake(self.work_lease_api, self.work_lease_api.hosting)
         self.work_api.task_closed = self.work_lease_api.end_task_leases
+        self.work_api.task_is_held = lambda task_id: self.work_lease_repository.open_for_task(task_id) is not None
         self.agent.presence = self.work_lease_api
         self.account_api.agent_disconnected = self.agent.disconnected
         from ..modules.automation.router.api import AutomationActor
@@ -417,49 +425,70 @@ class ApplicationServices:
             PrebuiltReleaseCatalog(), ShellLauncherRenderer(),
         )
     def _planning_context_closure(self, project: str, byte_budget: int) -> dict:
-        """Read one Project's Resource closure without changing state."""
-
-        project_row = self.project_api.get_project(project)
-        remaining = max(0, min(int(byte_budget), 1_048_576))
-
-        def documents(api, subject_ref: str) -> dict:
-            nonlocal remaining
-            rows, queue, visited = [], [""], set()
-            try:
-                while queue and remaining > 0:
-                    path = queue.pop(0)
-                    if path in visited:
-                        continue
-                    visited.add(path)
-                    listing = api.list_resources(subject_ref, path=path, limit=200)
-                    prefix = subject_ref.rstrip("/") + "/context/"
-                    for entry in listing.get("entries", []):
-                        ref = str(entry.get("ref") or "")
-                        relative = ref.removeprefix(prefix).strip("/")
-                        if entry.get("kind") in {"collection", "directory"}:
-                            if relative:
-                                queue.append(relative)
-                            continue
-                        if not ref or remaining <= 0:
-                            continue
-                        try:
-                            selected = api.read_resource(
-                                subject_ref, ref=ref, byte_budget=remaining,
-                            )
-                        except (FileNotFoundError, PermissionError, RuntimeError, ValueError):
-                            continue
-                        content = str(selected.get("content") or "")
-                        remaining = max(0, remaining - len(content.encode("utf-8")))
-                        rows.append(selected)
-            except (FileNotFoundError, PermissionError, RuntimeError, ValueError) as error:
-                return {"available": False, "error": str(error),
-                        "documents": rows}
-            return {"available": True, "documents": rows,
-                    "truncated": remaining == 0}
-
+        """Discover candidates without loading the Project's entire body tree."""
+        from ..modules.work.application.inputs import input_budget
+        input_budget(byte_budget)
         return {
-            "project": project_row,
-            "project_resources": documents(self.project_api, f"project://{project}"),
+            "project": self.project_api.get_project(project),
+            "project_resources": self.project_api.context_candidates(f"project://{project}"),
+            "selection": "Select relevant references, pin them with work/set-context-bindings, then read work/read-inputs.",
+        }
+
+    def _read_work_input(self, binding: dict, byte_budget: int) -> dict:
+        """Resolve through each owner using the current caller, never its raw store."""
+        from ..modules.work.application.inputs import source_kind, InputSourceFailure
+        ref = binding["ref"]
+        version = binding.get("version") or {}
+        if source_kind(ref) == "method":
+            from contexture.core.graph.errors import GraphError
+            try:
+                return self.team_api.read_method(
+                    ref, graph_version=version.get("graph_version"), byte_budget=byte_budget,
+                )
+            except GraphError as error:
+                if error.code == "permission_denied":
+                    raise PermissionError("selected method is unavailable to the current caller") from error
+                if error.code in {"source_changed", "source_version_unavailable", "profile_scope_invalid"}:
+                    reason = "source_unavailable" if error.code == "profile_scope_invalid" else error.code
+                    raise InputSourceFailure(reason) from error
+                raise
+        source = urlsplit(ref)
+        if source.scheme == "project":
+            return self.project_api.read_resource_version(
+                f"project://{source.netloc}", ref=ref,
+                expected_etag=version.get("etag"), byte_budget=byte_budget,
+            )
+        identifier = source.path.strip("/").split("/", 1)[0]
+        selected = self.work_api.read_context(
+            f"work://task/{identifier}", ref=ref, byte_budget=byte_budget,
+        )
+        expected = version.get("etag")
+        if expected is not None and selected.get("etag") != expected:
+            raise RuntimeError("source_version_unavailable")
+        return selected
+
+    def _work_input_candidates(self, task: dict, query: str, limit: int) -> dict:
+        documents = (
+            self.project_api.context_candidates(
+                f"project://{task['project']}", query=query, limit=limit,
+            ) if task.get("project") else {"candidates": [], "truncated": False}
+        )
+        return {
+            "schema": "oc.work-input-candidates/1", "task_ref": task["ref"],
+            "documents": documents,
+            "methods": self.team_api.context_candidates(query=query, limit=limit),
+        }
+
+    def team_role_impacts(self, *, role_keys: tuple[str, ...], profile_keys: tuple[str, ...]) -> dict:
+        project = self.project_api.type_role_impacts(role_keys)
+        work = self.work_api.role_impacts(role_keys=role_keys, profile_keys=profile_keys)
+        omissions = [*project["omissions"], *work["omissions"]]
+        truncated = project["truncated"] or work["truncated"]
+        return {
+            "complete": project["complete"] and work["complete"],
+            "truncated": truncated, "project_types": project["project_types"],
+            "allocations": work["allocations"], "method_inputs": work["method_inputs"],
+            "omissions": omissions,
         }
 
     def _project_exists(self, slug: str) -> bool:

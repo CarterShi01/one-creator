@@ -120,7 +120,7 @@
 | [0136](0136-memory-owns-task-context-with-scope-and-trust.md) | Memory 以 scope 和 trust 同时承载 Task 执行记录与长期记忆 | ✅ accepted | 2026-09-07 | founder, architect |  |
 | [0137](0137-project-documents-single-write-to-central-desk-or-project-git.md) | Project 多文种按 policy 单写到中央私有 Desk 或 Project Git | ✅ accepted | 2026-09-07 | founder, architect |  |
 | [0138](0138-cockpit-next-becomes-the-single-canonical-web.md) | Cockpit Next 接管唯一 canonical Web 并退役 Legacy | ✅ accepted | 2026-09-12 | founder | 取代 ['0132'] |
-| [0139](0139-root-task-is-the-native-dag-sink.md) | Root Task 是 Kanboard 原生依赖 DAG 的唯一汇点 | ✅ accepted | 2026-09-06 | founder, architect |  |
+| [0139](0139-root-task-is-the-native-dag-sink.md) | Root Task 是 Kanboard 原生依赖 DAG 的唯一汇点 | ↩️ superseded | 2026-09-06 | founder, architect | → 0176 |
 | [0140](0140-team-external-mcp-bindings-use-one-agentgateway-channel.md) | Team 外部 MCP 由原生 Role、固定合同和单一 AgentGatewayChannel 承载 | ✅ accepted | 2026-09-20 | founder, architect | 取代 ['0060'] |
 | [0141](0141-cockpit-chat-automation-top-level-and-unified-memory-navigation.md) | Cockpit 将聊天与自动化提升为一级入口，并统一记忆导航 | ✅ accepted | 2026-09-21 | founder |  |
 | [0142](0142-principal-message-domain-and-session-pull-only-processing.md) | Message 成为 principal 收件域；所有 Agent 在当前 Session 中按需拉取处理 | ✅ accepted | 2026-09-21 | founder, architect | 取代 ['0134'] |
@@ -157,3 +157,4 @@
 | [0173](0173-hosting-is-woken-over-one-outbound-stream-changes-carry-facts-not-liveness.md) | 托管电脑经一条连出的长连接被唤醒后自己来取；变更事件只表达事实变化，不表达存活 | ✅ accepted | 2026-11-25 | founder, architect |  |
 | [0174](0174-the-action-ribbon-is-a-three-row-band-availability-is-declared-one-public-origin.md) | 动作带是三排分组带；动作是否适用由目录声明；一台 OC 只有一个对外地址 | ✅ accepted | 2026-11-25 | founder, architect |  |
 | [0175](0175-resource-pages-paper-frame-region-bars-task-graph-is-a-detail-state.md) | 资源页是纸框里的一张亮纸；导航放在所属区域的横条里；依赖图是任务详情的第二种状态 | ✅ accepted | 2026-11-26 | founder, architect |  |
+| [0176](0176-shared-context-space-stable-affairs-and-owner-methods.md) | 共享上下文空间以主题、方法、稳定事项组合，归属与前置分离 | ✅ accepted | 2026-11-27 | founder, architect | 取代 ['0139'] |

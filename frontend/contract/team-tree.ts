@@ -4,12 +4,15 @@ import type { ContextureMemberDescriptorV1, ContextureNodeCatalogV1, ContextureN
  * execution metadata is joined by the server, never by display code. */
 export interface TeamTreeProfile {
   readonly name: string;
+  readonly title?: string;
+  readonly origin?: string;
   readonly division: string;
   readonly hand: string;
   readonly project?: string;
   readonly is_orchestrator: boolean;
   readonly description: string;
   readonly assignable: boolean;
+  readonly execution_profile?: boolean;
 }
 
 /** Human metadata omits global definition/manifest digests and instruction material. */
@@ -43,7 +46,7 @@ export interface ManagedTeamTreeSnapshot {
   };
   readonly root_ref: string;
   readonly catalog: ContextureNodeCatalogV1;
-  readonly identities: readonly { readonly ref: string; readonly node_id: string; readonly profile_id?: string }[];
+  readonly identities: readonly { readonly ref: string; readonly node_id: string; readonly profile_id?: string; readonly role_id?: string }[];
   readonly roster: readonly ManagedTeamTreeProfile[];
 }
 
@@ -111,8 +114,10 @@ export function parseManagedTeamTree(raw: unknown): ManagedTeamTreeSnapshot {
   };
   const identities = list(row.identities).map((rawIdentity) => {
     const identity = object(rawIdentity);
+    if (identity.profile_id !== undefined && identity.role_id !== undefined) throw new Error("Conflicting Team business identity");
     return { ref: text(identity.ref), node_id: text(identity.node_id),
-      ...(identity.profile_id === undefined ? {} : { profile_id: text(identity.profile_id) }) };
+      ...(identity.profile_id === undefined ? {} : { profile_id: text(identity.profile_id) }),
+      ...(identity.role_id === undefined ? {} : { role_id: text(identity.role_id) }) };
   });
   const idByRef = new Map(identities.map((identity) => [identity.ref, identity.node_id]));
   if (idByRef.size !== identities.length || new Set(identities.map((identity) => identity.node_id)).size !== identities.length) {
@@ -195,10 +200,16 @@ export function parseManagedTeamTree(raw: unknown): ManagedTeamTreeSnapshot {
     const skills = node.members.filter((member) => member.kind === "skill").map((member) => idByRef.get(member.ref));
     if (skills.length !== graph_version.skill_node_ids.length || skills.some((id) => !graph_version.skill_node_ids.includes(id ?? ""))) throw new Error("Partial accepted Profile");
     if (profile.assignable !== false) throw new Error("Managed metadata does not prove installed worker capability");
-    const orchestrator = node.members.some((member) => member.kind === "skill" && byRef.get(member.ref)?.name === "kanban-orchestrator");
+    const executionProfile = profile.execution_profile === undefined ? true : flag(profile.execution_profile);
+    const orchestrator = executionProfile && node.members.some((member) => member.kind === "skill" && byRef.get(member.ref)?.name === "kanban-orchestrator");
     if (profile.is_orchestrator !== orchestrator || profile.description !== node.description) throw new Error("Accepted Profile/card metadata mismatch");
+    const hand = text(profile.hand, executionProfile);
+    if (!executionProfile && (hand || profile.is_orchestrator)) throw new Error("Business Role cannot assert execution");
     return {
-      name: text(profile.name), division: text(profile.division, false), hand: text(profile.hand),
+      name: text(profile.name), division: text(profile.division, false), hand,
+      ...(profile.title === undefined ? {} : { title: text(profile.title) }),
+      ...(profile.origin === undefined ? {} : { origin: text(profile.origin) }),
+      ...(profile.execution_profile === undefined ? {} : { execution_profile: executionProfile }),
       ...(profile.project === undefined ? {} : { project: text(profile.project) }),
       description: text(profile.description, false), is_orchestrator: flag(profile.is_orchestrator),
       assignable: false, graph_version,
@@ -206,9 +217,11 @@ export function parseManagedTeamTree(raw: unknown): ManagedTeamTreeSnapshot {
   });
   if (new Set(roster.map((profile) => profile.name)).size !== roster.length
       || new Set(roster.map((profile) => profile.graph_version.node_id)).size !== roster.length) throw new Error("Duplicate accepted Profile");
-  const profileIdentities = identities.filter((identity) => identity.profile_id !== undefined);
+  const profileIdentities = identities.filter((identity) => identity.profile_id !== undefined || identity.role_id !== undefined);
   if (profileIdentities.length !== roster.length || profileIdentities.some((identity) =>
-    !roster.some((profile) => profile.name === identity.profile_id && profile.graph_version.reference === identity.ref))) {
+    !roster.some((profile) => profile.name === (identity.profile_id ?? identity.role_id)
+      && profile.graph_version.reference === identity.ref
+      && (identity.role_id === undefined || profile.execution_profile === false)))) {
     throw new Error("Incomplete accepted Profile roster");
   }
   if (!Number.isFinite(Date.parse(text(row.observed_at)))) throw new Error("Invalid Team observation");
@@ -234,6 +247,8 @@ export interface TeamCandidateMember {
   readonly draft_id: string;
   readonly title: string;
   readonly created_at: string | null;
+  readonly execution_profile?: boolean;
+  readonly assignable?: false;
 }
 
 /** GET /v1/team/roster: members plus candidates (only for a person who decides drafts). */
@@ -242,4 +257,86 @@ export interface TeamRoster {
   readonly roles: readonly Readonly<Record<string, unknown>>[];
   readonly candidates?: readonly TeamCandidateMember[];
   readonly groups?: Readonly<Record<string, number>>;
+}
+
+export interface TeamMethodGraphVersion extends TeamGraphVersion {
+  readonly definition_digest: string;
+  readonly manifest_digest: string;
+  readonly profile_digest?: string;
+}
+
+export interface TeamMethod {
+  readonly ref: string;
+  readonly node_id: string;
+  readonly name: string;
+  readonly kind: "role" | "skill";
+  readonly description: string;
+  readonly role: string;
+  readonly role_ref: string;
+  readonly origin: string;
+  readonly graph_version: TeamMethodGraphVersion;
+}
+
+export interface TeamMethods {
+  readonly schema: "oc.team-methods/1";
+  readonly methods: readonly TeamMethod[];
+  readonly count: number;
+  readonly truncated: boolean;
+}
+
+export interface TeamMethodRead extends TeamMethod {
+  readonly content: string;
+  readonly bytes: number;
+  readonly total_bytes: number;
+  readonly truncated: boolean;
+  readonly text_only?: boolean;
+}
+
+function digest(value: unknown): string {
+  const result = text(value);
+  if (!/^sha256:[0-9a-f]{64}$/.test(result)) throw new Error("Invalid Team method digest");
+  return result;
+}
+
+export function parseTeamMethod(raw: unknown): TeamMethod {
+  const row = object(raw);
+  const rawVersion = object(row.graph_version);
+  const version = parseTeamGraphVersion(rawVersion);
+  const ref = text(row.ref);
+  const node_id = text(row.node_id);
+  if ((row.kind !== "role" && row.kind !== "skill") || ref !== version.reference || node_id !== version.node_id) {
+    throw new Error("Invalid Team method identity");
+  }
+  const encode = (value: string): string => {
+    const bytes = new TextEncoder().encode(value);
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  };
+  if (ref !== `ctxg:v1:${encode(version.graph_id)}:${version.generation_uuid}:${encode(node_id)}`) throw new Error("Invalid Team method reference");
+  const graph_version: TeamMethodGraphVersion = {
+    ...version, definition_digest: digest(rawVersion.definition_digest), manifest_digest: digest(rawVersion.manifest_digest),
+    ...(rawVersion.profile_digest === undefined ? {} : { profile_digest: digest(rawVersion.profile_digest) }),
+  };
+  return {
+    ref, node_id, kind: row.kind, name: text(row.name), description: text(row.description, false),
+    role: text(row.role), role_ref: text(row.role_ref), origin: text(row.origin), graph_version,
+  };
+}
+
+export function parseTeamMethods(raw: unknown): TeamMethods {
+  const row = object(raw);
+  if (row.schema !== "oc.team-methods/1") throw new Error("Unsupported Team methods");
+  const methods = list(row.methods).map(parseTeamMethod);
+  if (row.count !== methods.length || new Set(methods.map((method) => method.ref)).size !== methods.length) throw new Error("Invalid Team method count");
+  return { schema: "oc.team-methods/1", methods, count: methods.length, truncated: flag(row.truncated) };
+}
+
+export function parseTeamMethodRead(raw: unknown): TeamMethodRead {
+  const row = object(raw);
+  const method = parseTeamMethod(row);
+  const content = text(row.content, false);
+  const bytes = new TextEncoder().encode(content).byteLength;
+  if (row.bytes !== bytes || !Number.isSafeInteger(row.total_bytes) || typeof row.total_bytes !== "number"
+      || row.total_bytes < bytes || flag(row.truncated) !== (row.total_bytes > bytes)) throw new Error("Invalid Team method byte budget");
+  return { ...method, content, bytes, total_bytes: row.total_bytes, truncated: flag(row.truncated),
+    ...(row.text_only === undefined ? {} : { text_only: flag(row.text_only) }) };
 }

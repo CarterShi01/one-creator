@@ -12,6 +12,9 @@ from oc_app.modules.team.application import TeamActor, TeamApplication
 
 
 class Catalog:
+    def business_roles(self) -> tuple[ProfileDescriptor, ...]:
+        return self.profiles()
+
     def profiles(self) -> tuple[ProfileDescriptor, ...]:
         return (
             ProfileDescriptor(

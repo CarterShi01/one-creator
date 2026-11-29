@@ -52,6 +52,7 @@ def registered_schemas():
         work_leases_schema_contribution(), work_planning_v2_schema_contribution(),
         work_tasks_v2_schema_contribution(), *automation_schemas(),
         *retired_drop_contributions(), *sharing_schemas(),
+        work_affairs_schema_contribution(),
     )
 
 
@@ -60,6 +61,13 @@ def work_tasks_schema_contribution():
     from storage.api import Migration
     from oc_app.modules.work.adapters.objectdb_store import WORK_TASKS_SCHEMA_SQL
     return Migration("work.tasks.v1", "work.tasks", 1, WORK_TASKS_SCHEMA_SQL, (), baseline=False)
+
+def work_affairs_schema_contribution():
+    """Stable affair membership; legacy rows require an approved owner backfill."""
+    from storage.api import Migration
+    from oc_app.modules.work.adapters.objectdb_store import WORK_AFFAIRS_V1_SQL
+    return Migration("work.affairs.v1", "work.tasks", 3, WORK_AFFAIRS_V1_SQL,
+                     ("work.tasks.v2",), baseline=False)
 
 
 def work_leases_schema_contribution():

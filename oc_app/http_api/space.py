@@ -10,11 +10,24 @@ from urllib.parse import parse_qs
 
 from contexture.core.principal import bound
 
+from oc_app.kernel.failures import RevisionConflict
 from oc_app.modules.space.api import SpaceAPI
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 
 _BODY_LIMIT = 192 * 1024 * 1024
 _CHUNK = 1024 * 1024
+
+
+async def _failure(send: Any, status: int, code: str, error: Exception) -> None:
+    value: dict[str, Any] = {"error": getattr(error, "error_code", code), "detail": str(error)[:300]}
+    if getattr(error, "committed", False):
+        value["committed"] = True
+        status = 409
+    for key in ("recovery_id", "recovery_ref"):
+        detail = getattr(error, key, None)
+        if isinstance(detail, str) and detail:
+            value[key] = detail
+    await send_json(send, status, value)
 
 
 async def _body(receive: Any) -> dict:
@@ -90,15 +103,21 @@ class SpaceHttpApplication:
         except OverflowError as error:
             await send_json(send, 413, {"error": str(error)})
         except PermissionError as error:
-            await send_json(send, 403, {"error": "forbidden", "detail": str(error)[:300]})
+            await _failure(send, 403, "forbidden", error)
         except KeyError as error:
             await send_json(send, 400, {"error": "missing_parameter", "detail": str(error)[:300]})
         except FileNotFoundError as error:
-            await send_json(send, 404, {"error": "not_found", "detail": str(error)[:300]})
+            await _failure(send, 404, "not_found", error)
+        except RevisionConflict as error:
+            await _failure(send, 409, "revision_conflict", error)
         except (IsADirectoryError, NotADirectoryError) as error:
             await send_json(send, 400, {"error": "wrong_kind", "detail": str(error)[:300]})
         except (TypeError, ValueError) as error:
-            await send_json(send, 422, {"error": "invalid_request", "detail": str(error)[:300]})
+            await _failure(send, 422, "invalid_request", error)
+        except RuntimeError as error:
+            if not getattr(error, "committed", False):
+                raise
+            await _failure(send, 409, "mutation_incomplete", error)
         else:
             if value is None:
                 await send_json(send, 404, {"error": "not_found"})

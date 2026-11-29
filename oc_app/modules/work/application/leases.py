@@ -1176,7 +1176,8 @@ class WorkLeaseApplication:
 
     def control_task(self, task_id: str, action: str, *, project: str | None = None,
                      note: str = "",
-                     expected_control_revision: int | None = None) -> dict:
+                     expected_control_revision: int | None = None,
+                     scope: str = "task", expected_revision: str | None = None) -> dict:
         """Stop, pause, resume or redirect the Agent holding one Task.
 
         A direction given with ``steer`` stays in force until the next steer; a
@@ -1186,6 +1187,36 @@ class WorkLeaseApplication:
         selected = str(action or "").strip().lower()
         if selected not in CONTROL_ACTIONS:
             raise ValueError("action must be stop, pause, resume or steer")
+        if scope not in {"task", "affair"}:
+            raise ValueError("control scope must be task or affair")
+        if scope == "affair":
+            _, root = self._task_scope(task_id, project, write=True)
+            changed = self.work.set_affair_control(
+                str(root["id"]), selected, expected_revision=expected_revision,
+            )
+            members = [task for task in self.work.store.list_tasks()
+                       if str(task.get("affair_root_id")) == str(root["id"])]
+            controls = []
+            for member in members:
+                lease = self.repository.open_for_task(str(member["id"]))
+                if lease is None:
+                    continue
+                try:
+                    result = self.control_task(str(member["id"]), selected, note=note)
+                except (KeyError, ValueError, LeaseConflict) as error:
+                    controls.append({"task_id": str(member["id"]), "recorded": False, "error": str(error)})
+                    continue
+                public = result["lease"]
+                controls.append({
+                    "task_id": str(member["id"]), "lease_id": public["lease_id"],
+                    "recorded": True,
+                    "state": public["state"],
+                    "control_revision": public.get("control", {}).get("revision"),
+                    "external_execution_confirmed": False,
+                })
+            return {"ok": all(row["recorded"] for row in controls), "committed": True,
+                    "scope": "affair", "task": changed["task"], "controls": controls,
+                    "message": "Intents recorded; external execution changes only when its Agent observes them."}
         slug, task = self._task_scope(task_id, project, write=True)
         lease = self.repository.open_for_task(str(task["id"]))
         if lease is None:

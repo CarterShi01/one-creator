@@ -26,6 +26,8 @@ ACTIONS = (
         ),
         sentence="请用 OC 的 work/take 去 OC 领一个任务来做。",
         uses=("work/ready-tasks", "work/get-task", "work/claim/register-agent",
+              "work/prepare-task", "work/read-inputs", "work/task-context/list-context",
+              "work/task-context/read-context",
               "work/claim/next-task", "work/claim/claim-task", "work/claim/report-progress",
               "work/claim/ask-human", "work/claim/submit-task", "work/claim/release-task"),
     ),
@@ -40,6 +42,8 @@ ACTIONS = (
         ),
         sentence="请用 OC 的 work/take-task 领任务「{target}」来做。",
         uses=("work/get-task", "work/task-lease", "work/claim/register-agent",
+              "work/prepare-task", "work/read-inputs", "work/task-context/list-context",
+              "work/task-context/read-context",
               "work/claim/claim-task", "work/claim/report-progress", "work/claim/ask-human",
               "work/claim/submit-task", "work/claim/release-task"),
     ),
@@ -54,7 +58,7 @@ ACTIONS = (
         ),
         sentence="请用 OC 的 work/split 把任务「{target}」拆成几个子任务。",
         uses=("work/get-task", "work/list-comments", "work/task-graph", "work/task-lease",
-              "work/create-task", "work/add-dependency", "work/add-comment"),
+              "work/planning/validate-plan", "work/planning/commit-plan", "work/add-comment"),
     ),
     Action(
         module="work", name="explain", title="讲讲结果", target="task",
@@ -85,10 +89,31 @@ ACTIONS = (
     ),
     # What the page does itself: no sentence, no Skill, no MCP node.
     Action(
+        module="work", name="save-results", title="留下成果", target="task",
+        icon="archive", group="organize", order=5,
+        hint="让 Agent 从已有结果中挑出值得保留的项目资料、通用方法和后续事项；各项确认后才落地。",
+        description="Retain useful results from this Task through the existing Project, Team and Work owner procedures, with explicit per-item outcomes.",
+        sentence="请用 OC 的 work/save-results 帮我把任务「{target}」值得保留的成果留下来。",
+        uses=("work/get-task", "work/task-graph", "work/task-context/list-context",
+              "work/task-context/read-context"),
+    ),
+    Action(
+        module="work", name="prepare", title="准备开工", target="task", kind="direct",
+        icon="target", command="work.prepare", group="new", order=15,
+        requires=("task.unfinished",),
+        hint="补齐这件工作的完成标准与执行约定，让下一个 Agent 有据可依。",
+    ),
+    Action(
+        module="work", name="inputs", title="选择依据", target="task", kind="direct",
+        icon="layers", command="work.inputs", group="use", order=25,
+        requires=("task.unfinished",),
+        hint="选择这次真正需要的资料和方法，固定读取版本；不复制整个项目背景。",
+    ),
+    Action(
         module="work", name="new-task", title="新建任务", kind="direct",
         icon="plus", prominent=True,
         command="work.new-task", group="new", order=20,
-        hint="自己填写标题、目标和完成标准，新建一个任务。",
+        hint="先记下一件事；开始交给 Agent 前再补充完成标准。",
     ),
     Action(
         module="work", name="add-note", title="补充说明", target="task", kind="direct",
@@ -104,15 +129,21 @@ ACTIONS = (
     ),
     Action(
         module="work", name="pause", title="暂停", target="task", kind="direct",
-        icon="pause", requires=("task.held",),
+        icon="pause", requires=("task.unfinished", "task.controllable", "task.continuing"),
         command="work.pause", group="organize", order=20,
-        hint="让正在做这个任务的 Agent 先停下，之后可以继续。",
+        hint="暂停整件事的后续领取，或暂停当前步骤的执行；Agent 在下次调用时收到指令。",
+    ),
+    Action(
+        module="work", name="resume", title="继续", target="task", kind="direct",
+        icon="play", requires=("task.unfinished", "task.controllable", "task.paused"),
+        command="work.resume", group="organize", order=20,
+        hint="恢复整件事的领取，或让当前步骤继续；不消除业务阻塞，也不重启已结束的会话。",
     ),
     Action(
         module="work", name="stop", title="停止", target="task", kind="direct",
-        icon="square", requires=("task.held",), danger=True,
+        icon="square", requires=("task.unfinished", "task.controllable"), danger=True,
         command="work.stop", group="organize", order=30,
-        hint="结束 Agent 对这个任务的这次执行，任务转为卡住。",
+        hint="停止整件事的后续领取，或结束当前步骤的执行；不保证外部操作即时停止。",
     ),
     Action(
         # POST /v1/work/tasks/upgrade-profiles; the page offers it only while the

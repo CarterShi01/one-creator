@@ -10,6 +10,8 @@ owns: [external-source-supply]
 
 # 外部源码与参考材料供给
 
+术语索引：[Team](../glossary.md#team)。
+
 术语：[Adapter](../glossary.md#adapter)、[Hand](../glossary.md#hand)、
 [authority](../glossary.md#authority)、[Host](../glossary.md#host)、
 [Contexture](../glossary.md#contexture)。

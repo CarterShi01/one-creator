@@ -16,6 +16,9 @@ summary: "以八个里程碑、二十八个有依赖的工作包交付共享上�
 同时承接[前项交接](../../wi_20261126-product-evolution/reports/report-handoff.md)及原 47 项/L01-L04；
 本计划不重复造其功能，也不把尚需 Linux、真实身份或正式发行验证的项目视为已经通过。
 
+实施交接：[Project 内容 owner 冻结报告](../reports/report-project-content.md)
+记录 W12-W15 切片的精确接口、元数据/提升幂等及组合层接线；不替代发布 Gate。
+
 **本次交付是文档，不表示已经开始下面的业务实现，也不表示生产数据迁移已获批准。**
 所有工作包当前均未实施。不得把文档写完、夹具通过或一个页面完成标成整项 done。
 
@@ -439,3 +442,17 @@ A01-A24 是 spec 的唯一端到端验收编号，包回执引用这些编号，
 - 本机默认 `python` 是 3.8，当前系统链接检查不支持它；使用已安装的 Python 3.12 后通过。
   后续按 W01 准备仓库锁定环境，不能把工具链不满足要求当业务失败修补。
 - 本次没有运行产品构建、业务迁移或真实 Agent/官网分享测试，也没有声称已部署或已发布。
+
+## 12. 实施接续与验收范围
+
+上节记录的是先前文档交付，不是后续开发的最终结果。本次授权实施的真实源码基线、工具链、
+工作包状态、逐项测试与测试部署接棒，统一维护在：
+
+- [机器可读基线](../reports/baseline.json)。
+- [实施记录与接棒](../reports/report-implementation.md)。
+- [Project owner 精确合同](../reports/report-project-content.md)。
+- [Team 原生方法精确合同](../reports/report-team-methods.md)。
+- [正式架构决策 0176](../../../adr/0176-shared-context-space-stable-affairs-and-owner-methods.md)。
+
+本机可验证的实现与合同测试不替代 G1/G6/G7 的真实接力、正式数据副本迁移/备份和所有者验收。
+不以运行时长或模拟成功把这些门提前标为完成。

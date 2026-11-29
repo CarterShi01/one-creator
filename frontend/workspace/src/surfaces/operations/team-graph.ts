@@ -116,14 +116,16 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
   const compileMembers = (role: ContextureNodeDescriptorV1): TeamGraphMember[] => {
     const compiled = new Map<string, TeamGraphMember>();
     for (const member of catalogChildren(catalog, role.ref).filter((node): node is ContextureNodeDescriptorV1 & { readonly kind: "skill" | "tool" } => node.kind === "skill" || node.kind === "tool")) {
-      const id = memberId(member);
+      const id = managed
+        ? `${member.kind}:${encodeURIComponent(managed.view.graph_id)}:${encodeURIComponent(identityByRef.get(member.ref) ?? "")}`
+        : memberId(member);
       const existing = compiled.get(id);
       const instructions = catalogInstructions(member);
       const inputSchema = member.tool?.input_schema;
       const readOnly = member.tool?.read_only;
       bindings += 1;
-      if (member.kind === "skill") { uniqueSkills.add(member.name); skillInstances += 1; }
-      else { uniqueTools.add(member.name); toolInstances += 1; }
+      if (member.kind === "skill") { uniqueSkills.add(managed ? member.ref : member.name); skillInstances += 1; }
+      else { uniqueTools.add(managed ? member.ref : member.name); toolInstances += 1; }
       compiled.set(id, existing ? {
         ...existing,
         instructions: existing.instructions || instructions,
@@ -171,11 +173,15 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
     return [...compiled.values()];
   };
 
+  const businessChildren = (role: ContextureNodeDescriptorV1): ContextureNodeDescriptorV1[] =>
+    catalogChildren(catalog, role.ref, { kind: "role" }).flatMap((child) =>
+      managed && !roster.has(child.ref) ? businessChildren(child) : [child]);
+
   const visit = (role: ContextureNodeDescriptorV1, parentId: string): void => {
     const id = nodeId(role.ref);
     const portalRole = roster.get(managed ? role.ref : role.name);
     const members = compileMembers(role);
-    const children = catalogChildren(catalog, role.ref, { kind: "role" });
+    const children = businessChildren(role);
     const base: Omit<TeamGraphNode, "searchText"> = {
       id, ref: role.ref, label: role.name, kind: "role", description: role.description,
       instructions: catalogInstructions(role), uses: role.uses, refs: [role.ref], sources: sourceLabels(role),
@@ -188,7 +194,7 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
     for (const child of children) visit(child, id);
   };
 
-  for (const role of catalogChildren(catalog, sourceRoot.ref, { kind: "role" })) visit(role, rootBase.id);
+  for (const role of businessChildren(sourceRoot)) visit(role, rootBase.id);
   const root = nodes.get(rootBase.id)!;
   const rootChildren = [...edges.values()].filter((edge) => edge.source === root.id).map((edge) => edge.target);
   const aggregateMembers = new Map<string, TeamGraphMember>();

@@ -10,7 +10,8 @@ owns: [mcp-role-map]
 
 # 双 MCP Role 图谱
 
-术语索引：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
+术语索引：[Project](../glossary.md#project)、[Team](../glossary.md#team)、
+[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
 [Hand](../glossary.md#hand)、[Task Lease](../glossary.md#task-lease)、
 [Wake Level](../glossary.md#wake-level)、[Substrate](../glossary.md#substrate)、
 [authority](../glossary.md#authority)、[principal](../glossary.md#principal)、[Host](../glossary.md#host)、
@@ -23,7 +24,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 59 / 83 / 132 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 59 / 84 / 147 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 15 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -95,8 +96,8 @@ owns: [mcp-role-map]
 | `agent` | See which Agents are connected to OC, what each can do and runs, and archive their sessions; not Tasks. | 0 | 8 | 11 |
 | `project` | Manage the Project tree, lifecycle and resources; not Tasks. | 2 | 10 | 7 |
 | `project/types` | Resolve mandatory Project Types to Team Roles before typed work. | 0 | 0 | 1 |
-| `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 8 |
-| `work` | Manage Tasks, status, dependencies, plans and leases; not Project direction or identity. | 5 | 6 | 17 |
+| `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 20 |
+| `work` | Manage Tasks, status, dependencies, plans and leases; not Project direction or identity. | 5 | 7 | 20 |
 | `work/planning` | Inspect Team candidates, preview, and idempotently commit an allocated Task DAG. | 0 | 5 | 3 |
 | `work/task-execution` | Execute one ordinary Task from its managed inputs. | 1 | 0 | 0 |
 | `work/task-execution/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 0 |

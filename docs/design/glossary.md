@@ -2,6 +2,23 @@
 
 OC 专有名词只在这里定义一次；章节负责解释机制和边界。
 
+### Shared Context Space
+
+共享上下文空间：在人、Agent 和机器之间保有可授权、可接续的主题材料、职责方法与行动事实。
+共享通过有权的稳定引用、精确版本和按需预算组合，不等于默认公开、全量塞入上下文或接管执行现场。
+
+### Project
+
+主题上下文目录，组织材料、决策与相关事项。子 Topic 仍是带 parent 的 Project；
+普通材料子目录不会自动成为 Project。不要求先有目标、仓库、固定文种、Task 或 Team。
+它不是 Agent 的本机执行 Workspace。
+
+### Team
+
+可复用职责与方法的组织，沿用同一原生 Role/Skill 图。通用职责与方法不要求执行 Hand；
+Profile 是其中可分配给 Work 的执行子集，不是在线 Agent。
+方法引用、执行分配、安装状态、权限与信任是不同关系。
+
 ### Contexture
 
 `oc_app` 的应用框架。它提供 Contexture application、Role / Skill / Tool / Resource / Prompt 声明、惰性
@@ -56,13 +73,15 @@ Operations 内部聚合的物理部署记录，地址为 `deployed-unit://core/.
 
 ### Root Task
 
-一件完整工作的最终集成与整体验收 Task，也是其 Work 依赖 DAG 中没有下游的唯一汇点。
-Root 不是容器、父卡或持久归属字段；它和成员关系都从 `blocks / is blocked by` 依赖边实时推导。
+一件完整工作的稳定身份、最终集成与整体验收 Task，与成员使用同一种 Task 模型。
+`affair_root_id` 指向自己或所属 Root，归属不再从依赖推导。
+拆分保留 Root ID、URL 和评论；只读整体进展不是另一套事项状态机。
 
 ### Task DAG
 
-一个 Root Task 及其全部传递上游依赖组成的闭合工作图。节点都是普通 Work Task，边只有业务
-依赖；OC 不另存成员数组、事项对象或第二张 DAG。现行完整合同见
+同一类 Work Task 的执行前置图。事项成员与依赖分开，前置可约束一步或整件事；
+共享前置不会被吸收进所依赖事项。Root 隐含等待自身成员完成，循环检测计入这个等待。
+OC 不另造 WorkItem 或第二张 DAG。现行完整合同见
 [`20-modules/work.md`](20-modules/work.md)。
 
 ### Task Context
@@ -72,6 +91,11 @@ Work 控制生命周期的 Task 范围 Markdown 执行记录，以
 该根默认是 `OC_STORAGE_ROOT/content`，因此默认物理路径确有两层 `content`。Task Context 不属于 Project。
 Work 按 Task DAG 管理 `spec/brief/inherited`；Task Context 自身不拥有状态、DAG 或租约。
 其 trust 为 working/archived，不自动等于可供其它任务默认相信的长期知识。
+
+### Context Binding
+
+一次工作明确选择的来源 ref、精确 version、required 与 usage；引用 Project 资料、Task Context 或 Team 方法，
+不复制正文。候选发现、版本固定与按预算读取是不同步骤；必需缺口不能用空内容或最新版冒充成功。
 
 ### Task Lease
 

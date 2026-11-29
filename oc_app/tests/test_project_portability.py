@@ -139,7 +139,8 @@ class ProjectPortabilityTests(unittest.TestCase):
         self.assertEqual(result["status"], "imported")
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["status"], "completed")
-        self.assertEqual(rows[0]["resource_count"], 2)
+        # Two files and their two folders, each with a separate metadata facet.
+        self.assertEqual(rows[0]["resource_count"], 8)
 
 
 if __name__ == "__main__":

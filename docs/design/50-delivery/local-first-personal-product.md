@@ -9,6 +9,8 @@ last_reconciled: "2026-11-20"
 
 # 本机产品、账户与私有实例
 
+术语索引：[Project](../glossary.md#project)。
+
 术语：[principal](../glossary.md#principal)、[authority](../glossary.md#authority)、
 [Hand](../glossary.md#hand)、[Object DB](../glossary.md#object-db)、
 [Storage Catalog](../glossary.md#storage-catalog)。

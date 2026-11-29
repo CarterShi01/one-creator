@@ -10,6 +10,8 @@ owns: [cockpit]
 
 # Cockpit 人类界面
 
+术语索引：[Project](../glossary.md#project)、[Team](../glossary.md#team)。
+
 术语：[principal](../glossary.md#principal)、[owner Module](../glossary.md#owner-module)、
 [Projection](../glossary.md#projection)、[Task DAG](../glossary.md#task-dag)、
 [Task Lease](../glossary.md#task-lease)、[Role](../glossary.md#role)、

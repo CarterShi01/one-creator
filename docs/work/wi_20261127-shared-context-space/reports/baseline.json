@@ -1,0 +1,29 @@
+{
+  "schema": "oc.shared-context-baseline/1",
+  "date": "2026-11-27",
+  "base_commit": "ef4ab80c858201f0f814ce6586aa14e48981d377",
+  "implementation_branch": "feat/shared-context-space-20261127",
+  "worktree": "one-creator-master-review-20261127",
+  "original_worktree_modified": false,
+  "contexture_commit": "202b414d0318773d304e3b54724ff4e1ba46f077",
+  "python": "3.12.10",
+  "node": "26.13.0",
+  "npm": "11.20.0",
+  "source_contracts": {
+    "owner_modules_and_four_layers": "preserved",
+    "primary_navigation": "preserved",
+    "resource_page_ribbon_review_activity": "preserved",
+    "sharing_final_send": "human_only",
+    "production_data_conversion": "not_authorized_or_executed",
+    "release_publication": "not_executed"
+  },
+  "initial_observations": [
+    "Default Python was 3.8; use the explicit 3.12 launcher.",
+    "The globally importable Contexture referred to another worktree and version 1.1.0; prepare and use the locked local source.",
+    "Initial check_work passed.",
+    "Initial Work ObjectDb tests exposed Windows pooled-SQLite cleanup failures and a stale migration-tail assertion before implementation.",
+    "Initial frontend typecheck required restoring the worktree's missing locked dependencies."
+  ],
+  "evidence_index": "report-implementation.md",
+  "production_acceptance": false
+}

@@ -707,7 +707,8 @@ class ManagedOCGraph:
         if team.managed_authoring is not None:
             raise ValueError("Team managed Graph permits only one authoring authority")
         self.team_authoring = ManagedTeamDrafts(
-            self, ReleaseIntentCoordinator(self.owner, manifests=self.provider))
+            self, ReleaseIntentCoordinator(self.owner, manifests=self.provider),
+            impact_reader=getattr(services, "team_role_impacts", None))
         team.managed_authoring = self.team_authoring
         return team
 

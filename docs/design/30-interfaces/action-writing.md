@@ -10,6 +10,8 @@ owns: []
 
 # OC action writing guide
 
+术语索引：[Project](../glossary.md#project)、[Team](../glossary.md#team)。
+
 A person using OC knows a few simple operations: press a button, copy one sentence, say it to their own Agent.
 The Agent uses that sentence to fetch a procedure from OC, reasons with its own model, and calls OC's Tools.
 OC has no model and starts no Agent, so the procedure text is the only place where OC shapes what an Agent does:

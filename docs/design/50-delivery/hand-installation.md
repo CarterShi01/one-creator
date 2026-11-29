@@ -10,6 +10,8 @@ owns: [hand-installation]
 
 # Hand 安装、升级与卸载
 
+术语索引：[Project](../glossary.md#project)。
+
 术语：[Hand](../glossary.md#hand)、[Adapter](../glossary.md#adapter)、
 [Role](../glossary.md#role)、[principal](../glossary.md#principal)、
 [authority](../glossary.md#authority)、[Managed Unit](../glossary.md#managed-unit)。

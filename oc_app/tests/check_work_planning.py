@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 import tempfile
+from contextlib import ExitStack, closing
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,14 +25,14 @@ class IdempotentMemoryStore(MemoryStore):
         super().__init__()
         self.idempotency: dict[tuple[str | None, str], str] = {}
 
-    def create_task(self, *, project, title, description, dependencies, metadata):
+    def create_task(self, *, project, title, description, dependencies, metadata, affair_root_id=None):
         key = str(metadata.get("oc_idempotency_key") or "")
         if key and (project, key) in self.idempotency:
             task_id = self.idempotency[(project, key)]
             return {"ok": True, "deduped": True, "task": self.get_task(task_id)}
         result = super().create_task(
             project=project, title=title, description=description,
-            dependencies=dependencies, metadata=metadata,
+            dependencies=dependencies, metadata=metadata, affair_root_id=affair_root_id,
         )
         if key:
             self.idempotency[(project, key)] = result["task"]["id"]
@@ -76,9 +77,11 @@ class Team:
 
 async def check() -> None:
     with (tempfile.TemporaryDirectory(prefix="oc-work-plan-") as directory,
-          content_fixture(directory) as content):
+          content_fixture(directory) as content, ExitStack() as cleanup):
         from oc_app.bootstrap.storage import storage_runtime
-        storage_runtime(Path(directory) / "object.db").initialize()
+        runtime = storage_runtime(Path(directory) / "object.db")
+        runtime.initialize()
+        cleanup.callback(runtime.relational.close_pooled)
         store = IdempotentMemoryStore()
         application = WorkApplication(
             store,
@@ -233,7 +236,7 @@ async def check() -> None:
         assert preview["team"]["capability_gaps"] == [{
             "task": "research", "capability_gaps": ["domain-research"],
         }]
-        assert preview["schema"] == "oc.task-plan/3"
+        assert preview["schema"] == "oc.task-plan/4"
 
         invalid_inspection = application.validate_plan(project="demo", tasks=tasks, root_key="verify",
             inspection={
@@ -325,9 +328,9 @@ async def check() -> None:
         assert store.rows[ids["verify"]]["execution"]["hand"] == "claude-code"
         assert committed["root_id"] == ids["verify"]
         assert committed["graph"]["root_id"] == ids["verify"]
-        assert committed["schema"] == "oc.task-plan-commit/3"
+        assert committed["schema"] == "oc.task-plan-commit/4"
         assert committed["receipt"]["ref"].startswith("work-plan://plan:")
-        with sqlite3.connect(Path(directory) / "object.db") as connection:
+        with closing(sqlite3.connect(Path(directory) / "object.db")) as connection:
             # retired.drop.v9: no plan receipt or change evidence table remains.
             assert not connection.execute(
                 "SELECT name FROM sqlite_schema WHERE name IN "

@@ -19,9 +19,16 @@ export function normalizeTask(value: unknown): ProjectTask | null {
   const status = String(row.status ?? "");
   const execution = record(row.execution);
   const dag = record(row.dag);
+  const summary = record(row.affair_summary);
   const mode = String(execution.mode ?? "manual");
   if (!ID.test(id) || !(TASK_STATUS as readonly string[]).includes(status)
       || !MODES.has(mode)) return null;
+  if (Object.keys(summary).length && (
+    !TASK_STATUS.includes(summary.state as ProjectTask["status"])
+    || ["members_total", "members_done", "running", "blocked", "ready"].some((key) =>
+      !Number.isInteger(summary[key]) || Number(summary[key]) < 0)
+    || Number(summary.members_total) < 1 || Number(summary.members_done) > Number(summary.members_total)
+  )) throw new TypeError("invalid affair summary");
   const project = typeof row.project === "string" && row.project ? row.project : null;
   return {
     id, ref: typeof row.ref === "string" && row.ref ? row.ref : `work://task/${id}`,
@@ -54,6 +61,30 @@ export function normalizeTask(value: unknown): ProjectTask | null {
         ? execution.agent : null,
     },
     revision: String(row.revision ?? ""),
+    ...(typeof row.affair_ref === "string" ? { affair_ref: row.affair_ref } : {}),
+    ...(Array.isArray(row.dependency_edges) ? { dependency_edges: row.dependency_edges.map((value) => {
+      const edge = record(value);
+      if (!ID.test(String(edge.depends_on)) || !["task", "affair"].includes(String(edge.scope))) {
+        throw new TypeError("invalid Task prerequisite scope");
+      }
+      return { depends_on: String(edge.depends_on), scope: edge.scope as "task" | "affair" };
+    }) } : {}),
+    ...(Array.isArray(row.context_bindings) ? { context_bindings: row.context_bindings.map((value) => {
+      const binding = record(value);
+      if (typeof binding.ref !== "string" || typeof binding.required !== "boolean" || typeof binding.usage !== "string") {
+        throw new TypeError("invalid Task input binding");
+      }
+      return { ref: binding.ref, required: binding.required, usage: binding.usage,
+        version: binding.version == null ? null : record(binding.version) };
+    }) } : {}),
+    plan_pending: typeof row.plan_pending === "string" ? row.plan_pending : null,
+    affair_control: typeof row.affair_control === "string" ? row.affair_control : null,
+    ...(Object.keys(summary).length ? { affair_summary: {
+      state: summary.state as ProjectTask["status"],
+      members_total: Number(summary.members_total), members_done: Number(summary.members_done),
+      running: Number(summary.running), blocked: Number(summary.blocked), ready: Number(summary.ready),
+      integration_pending: summary.integration_pending === true,
+    } } : {}),
     ...(typeof row.depth === "number" ? { depth: row.depth } : {}),
     ...(row.upgrade_required === true ? { upgrade_required: true } : {}),
   };
@@ -110,6 +141,18 @@ export function taskDag(value: unknown): TaskDagPage {
     project: typeof source.project === "string" && source.project ? source.project : null,
     root_id: String(source.root_id ?? ""), selected_id: String(source.selected_id ?? ""),
     cards, links, truncated: false,
+    ...(Array.isArray(source.external_prerequisites) ? {
+      external_prerequisites: source.external_prerequisites.map((value) => {
+        const row = record(value);
+        if (typeof row.ref !== "string" || typeof row.available !== "boolean") {
+          throw new TypeError("invalid external prerequisite");
+        }
+        return { ref: row.ref, available: row.available,
+          ...(typeof row.id === "string" ? { id: row.id } : {}),
+          ...(typeof row.title === "string" ? { title: row.title } : {}),
+          ...(typeof row.status === "string" ? { status: row.status } : {}) };
+      }),
+    } : {}),
   };
 }
 
@@ -129,7 +172,7 @@ export function acceptTaskMutation(value: unknown):
     const requestId = String(row.request_id ?? "");
     if (!title || title.length > 200 || description.length > 100_000
         || dependencies.length > 200 || dependencies.some((id) => !ID.test(id))
-        || acceptance.length === 0 || acceptance.length > 100
+        || executionMode === "automatic" && acceptance.length === 0 || acceptance.length > 100
         || requiredCapabilities.length > 100
         || row.spec != null && (typeof row.spec !== "object" || Array.isArray(row.spec))
         || !MODES.has(executionMode) || requestId && !REQUEST_ID.test(requestId)) return { ok: false, reason: "invalid create Task" };
@@ -152,7 +195,7 @@ export function acceptTaskMutation(value: unknown):
     }
     return { ok: true, value: {
       action, title, description, dependencies,
-      acceptance, required_capabilities: requiredCapabilities,
+      ...(acceptance.length ? { acceptance, required_capabilities: requiredCapabilities } : {}),
       execution_mode: executionMode as ProjectTask["execution"]["mode"],
       ...(requestId ? { request_id: requestId } : {}),
       ...(typeof row.assignee === "string" && row.assignee ? { assignee: row.assignee } : {}),
@@ -179,8 +222,13 @@ export function acceptTaskMutation(value: unknown):
   }
   if (action === "add_dependency" || action === "remove_dependency") {
     const dependsOn = String(row.depends_on ?? "");
+    if (row.dependency_scope != null && !["task", "affair"].includes(String(row.dependency_scope))) {
+      return { ok: false, reason: "invalid dependency_scope" };
+    }
     return ID.test(dependsOn)
-      ? { ok: true, value: { action, task_id: taskId, depends_on: dependsOn } }
+      ? { ok: true, value: { action, task_id: taskId, depends_on: dependsOn,
+        ...(row.dependency_scope ? { dependency_scope: row.dependency_scope as "task" | "affair" } : {}),
+        ...(typeof row.expected_revision === "string" ? { expected_revision: row.expected_revision } : {}) } }
       : { ok: false, reason: "invalid depends_on" };
   }
   if (action === "archive") return { ok: true, value: { action, task_id: taskId } };

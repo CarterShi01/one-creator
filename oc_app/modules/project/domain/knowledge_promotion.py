@@ -20,10 +20,11 @@ class KnowledgePromotion(BaseModel):
     state: Literal["pending", "rejected", "approved", "applied"] = "pending"
     revision: int = Field(default=1, ge=1)
     idempotency_key: str = Field(min_length=1, max_length=256)
-    genre: Literal["product", "design", "adr", "research", "runbook", "reference"]
+    genre: str = Field(default="", max_length=100)
     path: str = Field(min_length=3, max_length=300)
     title: str = Field(min_length=1, max_length=200)
     draft_ref: str
+    draft_body: str | None = Field(default=None, max_length=262_144)
     source_refs: tuple[str, ...] = Field(min_length=1, max_length=20)
     target_ref: str
     # "project-git" only appears on rows written before the Git target was

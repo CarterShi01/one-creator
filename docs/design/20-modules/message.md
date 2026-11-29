@@ -10,6 +10,8 @@ owns: [message]
 
 # 收件箱：个人持久消息与处置
 
+术语索引：[Project](../glossary.md#project)。
+
 收件箱是 [owner Module](../glossary.md#owner-module) [Automation](automation.md) 的 `inbox` 组件，
 保存某个 [principal](../glossary.md#principal) 应知道或处理的持久事实。
 它不是聊天会话，不拥有被引用的 Task、Project 或外部事件。

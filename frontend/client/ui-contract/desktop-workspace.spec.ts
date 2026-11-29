@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { join } from "node:path";
 import { createRequire } from "node:module";
 import {
   m5SpacePageFixture, m9DispatchFixture, mockDispatchApi, mockM5Api, mockSpaceAuthorities, mockM6KnowledgeSystemApi,
@@ -11,7 +10,7 @@ const desktop = (href: string) => href;
 // axe-core is a Web contract dependency; resolve it from the Web package that owns it.
 const axe = createRequire(new URL("../../web/package.json", import.meta.url))("axe-core") as { source: string };
 const shell = '[data-workspace-shell="desktop"]';
-const screenshot = (page: Page, name: string) => page.screenshot({ path: join("output", "desktop-workspace", `${name}.png`), fullPage: true });
+const screenshot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
@@ -200,7 +199,7 @@ test("object tabs, Task DAG, history and refresh retain desktop presentation and
   await page.locator('[data-resource-path="resources/memory.md"]').click();
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
   await expect(page).toHaveURL(/\/cockpit/);
-  await page.getByRole("link", { name: /^进行中 .* 卡住 .* 可以开始/ }).click();
+  await page.getByRole("link", { name: "相关工作", exact: true }).click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice/);
   await page.locator('.oc-m5-board [data-task-row="305"]').click();
   await page.getByRole("navigation", { name: "任务的两种看法" }).getByRole("link", { name: "依赖图" }).click();

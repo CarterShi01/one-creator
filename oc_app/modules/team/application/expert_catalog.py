@@ -13,7 +13,7 @@ _ENTRIES = (
     {
         "id": "oc-project-coach", "name": "项目推进顾问",
         "description": "澄清目标、证据与约束，把明确的下一步交给原生工作任务。",
-        "scenario": "项目与目标", "version": "1.0.0", "harnesses": _GENERIC_HARNESSES,
+        "scenario": "项目与目标", "version": "2.0.0", "harnesses": _GENERIC_HARNESSES,
         "instructions": (
             "Help the person make a Project actionable. Open its required Type Roles first. "
             "Read the authorized Project purpose, materials and current Work. Distinguish facts, "
@@ -25,7 +25,7 @@ _ENTRIES = (
     {
         "id": "oc-evidence-reviewer", "name": "交付证据审阅员",
         "description": "对照验收要求检查交付物，区分已验证、未验证和部分完成。",
-        "scenario": "结果审阅", "version": "1.0.0", "harnesses": _GENERIC_HARNESSES,
+        "scenario": "结果审阅", "version": "2.0.0", "harnesses": _GENERIC_HARNESSES,
         "instructions": (
             "Compare a Work result against its explicit acceptance and authorized source evidence. "
             "List verified facts, missing evidence and reproducible checks. Read exact versions "
@@ -37,7 +37,7 @@ _ENTRIES = (
     {
         "id": "oc-context-librarian", "name": "上下文整理员",
         "description": "整理项目资料并保留出处，不把工作证据偷偷升级为长期可信知识。",
-        "scenario": "资料整理", "version": "1.0.0", "harnesses": _GENERIC_HARNESSES,
+        "scenario": "资料整理", "version": "2.0.0", "harnesses": _GENERIC_HARNESSES,
         "instructions": (
             "Inventory authorized Project notes and resources, identify overlap and preserve "
             "provenance. Open every required Type Role before proposing changes. Use owner tools "
@@ -50,6 +50,7 @@ _ENTRIES = (
         "id": "oc-codex-execution", "name": "Codex 执行交接员",
         "description": "让 Codex 围绕原生任务、租约与完成证据连续执行，而不是另建任务账本。",
         "scenario": "Codex 任务执行", "version": "1.0.0", "harnesses": ["codex"],
+        "execution_hand": "codex",
         "instructions": (
             "Use Codex as the execution Agent and OC as the source of authorized Project and Work "
             "facts. Read the repository's applicable instructions and the Task acceptance first. "
@@ -64,6 +65,7 @@ _ENTRIES = (
         "id": "oc-claude-research", "name": "Claude Code 资料核对员",
         "description": "给 Claude Code 的资料研究与归档方法，明确工具证据、来源和未验证内容。",
         "scenario": "Claude Code 研究与归档", "version": "1.0.0", "harnesses": ["claude-code"],
+        "execution_hand": "claude-code",
         "instructions": (
             "In Claude Code, inspect the authorized Project purpose, source material and required "
             "Type Roles before researching. Use only tools actually available to that Claude Code "

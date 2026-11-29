@@ -10,6 +10,8 @@ owns: [linux-center-acquisition]
 
 # Linux 中心获取与远程客户端旅程
 
+术语索引：[Project](../glossary.md#project)。
+
 术语：[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、
 [authority](../glossary.md#authority)、[principal](../glossary.md#principal)。
 

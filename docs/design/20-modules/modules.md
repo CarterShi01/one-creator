@@ -4,7 +4,7 @@ title: "业务模块与事实权威"
 status: current
 summary: "十个业务模块按事实权威分界并与前端一级入口对应；能力树、HTTP、文件视图和 Agent 动作都是公开面的投影，不产生重复业务模型。"
 canon: modules
-last_reconciled: "2026-11-26"
+last_reconciled: "2026-11-27"
 acceptance_questions:
   - "Project、Task、Agent 和 Workspace 分别由谁解释？前端每个一级入口对应哪个后端模块？"
   - "Account 与 Authorization 的职责为何不同？"
@@ -14,6 +14,8 @@ acceptance_questions:
 ---
 
 # 业务模块与事实权威
+
+术语索引：[Project](../glossary.md#project)、[Team](../glossary.md#team)、[Hand](../glossary.md#hand)。
 
 [owner Module](../glossary.md#owner-module) 是事实的业务解释者，
 不是某个 UI 页、MCP 根或存储目录的同义词。
@@ -26,9 +28,9 @@ acceptance_questions:
 
 | 事实 | 业务 owner | 边界 |
 |---|---|---|
-| 项目树、类型、标签、状态、内容政策；项目动作（含组合审查） | Project | 项目不是机器目录 |
-| Task、依赖、分配、Context、租约与 presence | Work | Task 可以没有 Project |
-| 成员（领域专家）、它们的能力与团队草案 | Team | 成员不是运行中的 Agent；团队管理是普通 Tool 与动作 |
+| 主题目录、递归子主题、材料、分类/来源/认可、类型与状态 | Project | 上下文目录，不登记 Agent 的本机执行目录；普通子目录不自动升格 |
+| 稳定事项与成员归属、前置、分配、所选依据、Context、租约与 presence | Work | Task 可无 Project/Team；前置不改变归属，整体进展只是投影 |
+| 可复用职责与方法、执行 Profile 子集、团队草案 | Team | 无 Hand 的方法也有效；成员不是在线 Agent；同一原生 Role/Skill 图治理 |
 | 接入的 Agent：名册、会话（上传 → 方案 → 批准 → 应用）、自述、断开协调 | Agent | 登记与在场仍归 Work，身份与凭据仍归 Account；会话只存概括与提炼 |
 | 账号、身份链接、凭据、Session与私有分享草稿/意图/本实例回执 | Account | 不以账号状态替代资源授权；不拥有Project/Team源内容 |
 | Tenant、Membership、Scope、Role、capability | Authorization | 是业务实时授权边界 |
@@ -49,7 +51,7 @@ Runtime MCP 有六个根：`agent`、`project`、`work`、`team`、`automation`�
 |---|---|---|---|
 | **Agent** | 已连接 · 接入新 Agent；对象上的会话、自述、改名、断开 | `agent`（会话、自述、名册） | `account`（OAuth client、凭据、改名与断开的写入）、`work`（在场与租约）、`system/distribution`（接入说明 `/v1/distribution/setup`） |
 | **项目** | 全部项目、类型管理、一个项目与资料 | `project` | `team`（必需类型成员）、`work`（项目任务）、`agent`（会话方案） |
-| **工作** | 看板 · 依赖图、任务、租约 | `work` | `automation`（任务来源 `task-origin`、中控代答） |
+| **工作** | 看板 · 依赖图、稳定事项、所选依据、租约 | `work` | `project/team`（有权、精确版本的资料/方法），`automation`（任务来源、中控代答） |
 | **团队** | 我的团队、专家市场、一个成员、草案 | `team` | `account/sharing`（同一资源包/预览回执） |
 | **自动化** | 中控 · 消息 · 执行 · 定时；通知设置 | `automation`（中控 = `router`，消息 = `inbox`，定时 = `reports`，推送设置 = `delivery`） | `work`（执行页的租约与派发） |
 | **运行中心 › 概览** | 位置与访问地址、版本、自动更新 | `system/instance` | `system/plan`（套餐状态） |
@@ -87,6 +89,10 @@ sources 像任何外部生产者一样经 `MessageSink` 写消息，reports 的�
 资源动作是所属模块的 [Skill](../glossary.md#skill)，目录只提供短句，不保存“动作运行”。
 Work 的 [Task DAG](../glossary.md#task-dag) 只有一套，
 看板、Root 执行、HTTP 查询和独立 Autopilot 都使用它。
+Project、Team、Work 分别回答「围绕什么」「可复用什么做法」「要推进哪件事」；
+互相引用不转移归属、写权限、执行权或信任。Space 经各 owner 组合，不再有绕过 Project 的第二条正文写入链。
+Project 资源 metadata 随同一 Content Store 保管并通过既有 CAS/Operation/History 记录；
+Work 仅保存输入引用与版本，不建通用 Context 内核、万能 Node 或额外沉淀状态机。
 
 已声明能力不代表已配置外部服务；生成 manifest 不代表正式发布或现场通过。
 测试应分别覆盖模型、仓储、入站协议和真实连接，不能把其中一层的成功替代全部证据。

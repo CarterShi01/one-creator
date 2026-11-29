@@ -10,6 +10,8 @@ owns: []
 
 # Cockpit 页面结构与恢复
 
+术语索引：[Project](../glossary.md#project)、[Team](../glossary.md#team)。
+
 术语：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、
 [principal](../glossary.md#principal)、[Projection](../glossary.md#projection)。
 

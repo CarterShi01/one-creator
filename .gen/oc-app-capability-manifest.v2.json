@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:c481cebcefb3794c01f7cd73158f160808d3c34e1ff9b317552785f266dcbc90",
+  "content_digest": "sha256:5907ef147a76c56ce3ec6ab85152a36f3ffe7b336ffc604e4a58de7d76aa46e4",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -598,6 +598,22 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "project/resource/apply-layout-migration",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/resource/apply-layout-migration",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/resource/context-candidates",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/resource/context-candidates",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "project/resource/decide-knowledge-promotion",
       "primitive": "tool",
       "read_only": false,
@@ -630,6 +646,38 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "project/resource/mkdir",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/resource/mkdir",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/resource/move",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/resource/move",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/resource/preview-layout-migration",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/resource/preview-layout-migration",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project/resource/propose-knowledge",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/resource/propose-knowledge",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "project/resource/read",
       "primitive": "tool",
       "read_only": true,
@@ -638,12 +686,60 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "project/resource/read-metadata",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/resource/read-metadata",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project/resource/read-version",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/resource/read-version",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project/resource/recovery-status",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/resource/recovery-status",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project/resource/repair-mutation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/resource/repair-mutation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "project/resource/search",
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/project/resource/search",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project/resource/trash",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/resource/trash",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/resource/update-metadata",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/resource/update-metadata",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "project/resource/write",
@@ -950,6 +1046,22 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "work/prepare-task",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/prepare-task",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/read-inputs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work/read-inputs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "work/ready-tasks",
       "primitive": "tool",
       "read_only": true,
@@ -986,6 +1098,14 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/work/root-task-execution/root-task-result/project-knowledge/propose-knowledge",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/set-context-bindings",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/set-context-bindings",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -1099,5 +1219,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:dbcf2147b773acf2aacb9fda1da182efeb74584711198a56e37df8743454d243"
+  "source_revision": "sha256:8af4c1bdee562c96fc6657c1d51d5830a741fbde6e0e160a13f50624f8605b6d"
 }

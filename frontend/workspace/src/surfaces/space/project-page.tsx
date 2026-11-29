@@ -14,9 +14,9 @@ import { ActionIcon } from "@/ui/enterprise";
 import { FileDropReview } from "@/ui/patterns/FileDropReview";
 import { CollectionGrid, confirmAndCall, registerDirectActions, ResourceCard, ResourceEmpty, ResourcePage, useReportView, useResourcePage } from "../resource";
 import type { DirectActionHandler, ExplorerSpec } from "../resource";
-import { displayName, ProjectExplorerTree, relativeRef as relative } from "./project-explorer";
+import { displayName, ProjectExplorerTree, projectResourceRef, relativeRef as relative } from "./project-explorer";
 import { ShareDraftForm } from "../user-center/share-draft-form";
-import { projectSharePath, shareDraftHref } from "@/query/sharing-model";
+import { shareDraftHref } from "@/query/sharing-model";
 import "./project-page.css";
 
 /**
@@ -43,19 +43,28 @@ function projectHref(route: RouteSnapshot, slug: string, detail: { path?: string
   return `/cockpit?${params.toString()}`;
 }
 
+function projectWorkHref(project: string): string {
+  return `/cockpit?${new URLSearchParams({ v: "work", project }).toString()}`;
+}
+
 function parentOf(path: string): string {
   return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 }
 
-/** Whether a path lies in a folder the server marks editable (its top-level listing says which). */
+function childPath(parent: string, name: string): string {
+  return parent ? `${parent}/${name}` : name;
+}
+
+/** An empty root marker means the owner supports the universal content tree. */
 function writable(path: string, roots: ReadonlySet<string>): boolean {
-  return roots.has(path.split("/")[0] ?? "");
+  return roots.has("") || roots.has(path.split("/")[0] ?? "");
 }
 
 /** The top-level folders of one Project that the person edits, as the server reports them. */
 function useEditableRoots(project: string, ready = true): ReadonlySet<string> {
   const listing = useQuery({ ...spaceQueries.resources(project, ""), enabled: Boolean(project) && ready });
-  return useMemo(() => new Set((listing.data?.entries ?? []).filter((entry) => entry.editable).map((entry) => entry.name)), [listing.data]);
+  return useMemo(() => listing.data?.writable ? new Set([""])
+    : new Set((listing.data?.entries ?? []).filter((entry) => entry.editable).map((entry) => entry.name)), [listing.data]);
 }
 
 function failure(error: unknown, fallback: string): string {
@@ -100,7 +109,7 @@ function ProjectWall({ projects, route, loading, failed, onRetry, onNavigate }: 
       const parent = project.parent ? parents.get(project.parent) : undefined;
       return <ResourceCard initial={project.title} title={project.title} href={projectHref(route, slug)} onOpen={() => onNavigate(projectHref(route, slug))}
         state={{ label: STATUS_LABEL[project.status] ?? project.status, tone: project.status === "active" ? undefined : "muted" }}
-        summary={`${parent ? `${parent} › ` : ""}${project.description || "还没有写目的"}`} rank={ranked.ranks.get(slug)} data={{ "data-project-row": slug }} />;
+        summary={`${parent ? `${parent} › ` : ""}${project.description || "可以先整理资料，再补充说明"}`} rank={ranked.ranks.get(slug)} data={{ "data-project-row": slug }} />;
     }} />;
 }
 
@@ -144,7 +153,7 @@ function ProjectFacts({ project, projects, onNavigate }: {
   // The totals are their own read: the facts render from the Project index at once.
   const counted = useQuery(spaceQueries.taskCounts(project.slug)).data;
   const parent = project.parent ? projects.find((item) => item.slug === project.parent) : undefined;
-  const workHref = `/cockpit?${new URLSearchParams({ v: "work", project: project.slug }).toString()}`;
+  const workHref = projectWorkHref(project.slug);
   const parentHref = parent ? `/cockpit?${new URLSearchParams({ v: "projects", obj: `project:${parent.slug}` }).toString()}` : "";
   const count = (value: number | null | undefined) => value == null ? "—" : String(value);
   return <header className="oc-object__head">
@@ -153,7 +162,7 @@ function ProjectFacts({ project, projects, onNavigate }: {
       <span className="oc-status" data-tone={project.status === "active" ? "ok" : "idle"}>{STATUS_LABEL[project.status] ?? project.status}</span>
     </div>
     <dl className="oc-object__facts oc-project-facts">
-      <div><dt>目的</dt><dd>{project.description || "还没有写目的"}</dd></div>
+      <div><dt>说明</dt><dd>{project.description || "还没有补充说明，可以先整理资料。"}</dd></div>
       <div><dt>上级</dt><dd>{parent ? <a href={parentHref} onClick={(event) => { event.preventDefault(); onNavigate(parentHref); }}>{parent.title}</a> : "无"}</dd></div>
       <div><dt>任务</dt><dd><a href={workHref} onClick={(event) => { event.preventDefault(); onNavigate(workHref); }}>
         进行中 {count(counted?.running)} · 卡住 {count(counted?.blocked)} · 可以开始 {count(counted?.ready)} · 待办 {count(counted?.todo)}</a></dd></div>
@@ -177,12 +186,14 @@ function DocumentBody({ project, docRef, editing, onEditing }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const rel = relative(project, docRef);
+  const editableText = body.data?.encoding !== "base64" && !body.data?.truncated;
+  const metadata = body.data?.metadata;
   // What the listing knows about this page: when it last changed (no author or version is recorded per page).
   const listing = useQuery(spaceQueries.resources(project, parentOf(rel)));
   const updated = updatedLabel(listing.data?.entries.find((entry) => entry.ref === docRef)?.updated_at);
   useEffect(() => { setDraft(body.data?.content ?? ""); setError(""); }, [docRef, body.data?.etag]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
-    if (!body.data) return;
+    if (!body.data || !editableText) return;
     setSaving(true); setError("");
     try {
       await spaceApi.writeResource(project, docRef, draft, body.data.etag);
@@ -199,10 +210,24 @@ function DocumentBody({ project, docRef, editing, onEditing }: {
       <span>{rel.split("/").map(displayName).join(" / ")}</span>
       <h2 id="project-document-title">{displayName(rel.split("/").at(-1) ?? "")}</h2>
       {updated ? <p className="oc-project-document__meta">更新于 {updated}</p> : null}
+      {metadata ? <dl className="oc-project-resource-meta">
+        {metadata.doc_type ? <div><dt>类别</dt><dd>{metadata.doc_type}</dd></div> : null}
+        {metadata.tags.length ? <div><dt>标签</dt><dd>{metadata.tags.join(" · ")}</dd></div> : null}
+        <div><dt>来源</dt><dd>{metadata.provenance.kind === "imported" ? "导入资料 · 尚未接纳为规范"
+          : metadata.provenance.kind === "work_result" ? "工作结果" : "本地整理"}
+          {metadata.provenance.source_refs.length ? <details><summary>来源引用与版本</summary>
+            {metadata.provenance.source_refs.map((ref) => <code key={ref}>{ref}</code>)}
+            {metadata.provenance.source_version ? <code>{metadata.provenance.source_version}</code> : null}
+            {metadata.provenance.source_etag ? <code>{metadata.provenance.source_etag}</code> : null}
+            {metadata.provenance.draft_edited ? <p>分享草稿中编辑过这份材料。</p> : null}
+          </details> : null}</dd></div>
+        {metadata.curation ? <div><dt>提升记录</dt><dd>{metadata.curation_state === "curated" ? "已提升 · 正文版本一致" : "提升后已修改"}
+          <code>{metadata.curation.receipt_ref}</code></dd></div> : null}
+      </dl> : null}
     </header>
     {body.isPending ? <p className="oc-resource-muted">正在读取…</p>
       : body.isError && !body.data ? <p role="alert">{failure(body.error, "这一页暂时读不到。")}</p>
-      : editing ? <form className="oc-project-editor" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      : editing && editableText ? <form className="oc-project-editor" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <textarea aria-label="正文" rows={22} value={draft} autoFocus onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); onEditing(false); } }} />
         <div><button type="submit" className="primary" disabled={saving}>{saving ? "正在保存…" : "保存"}</button>
@@ -233,7 +258,10 @@ function SearchResults({ project, query, route, onNavigate }: {
   </section>;
 }
 
-interface TrashReceipt { readonly history: readonly string[]; readonly name: string; readonly parent: string }
+interface TrashReceipt {
+  readonly history: readonly string[]; readonly directories: readonly string[];
+  readonly name: string; readonly parent: string;
+}
 
 /** What a folder holds, newest change first: the page beside the explorer when no page is open. */
 function FolderListing({ project, path, onOpen, onFolder }: {
@@ -247,18 +275,19 @@ function FolderListing({ project, path, onOpen, onFolder }: {
   const entries = [...listing.data.entries].sort((a, b) => Number(a.kind === "file") - Number(b.kind === "file")
     || (b.updated_at ?? 0) - (a.updated_at ?? 0));
   if (!entries.length) return <p className="oc-resource-muted">{path ? "这个目录是空的。" : "这个项目还没有资料。Agent 写进来的内容会出现在这里。"}</p>;
-  return <ul className="oc-object-list oc-project-files" aria-label={path ? `「${path.split("/").map(displayName).join(" / ")}」里的内容` : "项目的目录"}>
+  return <><ul className="oc-object-list oc-project-files" aria-label={path ? `「${path.split("/").map(displayName).join(" / ")}」里的内容` : "项目的目录"}>
     {entries.map((entry) => {
       const rel = relative(project, entry.ref);
       const folder = entry.kind !== "file";
       return <li key={entry.ref}><button type="button" className="oc-object-row" data-listing-path={rel} onClick={() => folder ? onFolder(rel) : onOpen(entry)}>
         <ActionIcon name={folder ? "folder" : "file-text"} size={15} />
         <span>{displayName(entry.name)}</span>
+        {entry.metadata?.doc_type ? <small className="oc-project-files__type">{entry.metadata.doc_type}</small> : null}
         {fresh(rel) ? <span className="oc-resource-new">新</span> : null}
         <small className="oc-object-row__end">{updatedLabel(entry.updated_at)}</small>
       </button></li>;
     })}
-  </ul>;
+  </ul>{listing.data.truncated ? <p className="oc-resource-muted">仅显示当前目录的一部分，请使用搜索定位其余资料。</p> : null}</>;
 }
 
 /** The project search: it lives in the main region's bar; the query is the address's `q`. */
@@ -270,10 +299,11 @@ function ProjectSearch({ route, slug }: { readonly route: RouteSnapshot; readonl
     }} />;
 }
 
-function ProjectContent({ project, route, editable, editing, onEditing, receipt, onRestore, onNavigate }: {
+function ProjectContent({ project, route, editable, editing, onEditing, receipt, restoring, restoreError, onRestore, onNavigate }: {
   readonly project: ProjectCard; readonly route: RouteSnapshot; readonly editable: ReadonlySet<string>;
   readonly editing: boolean; readonly onEditing: (value: boolean) => void;
   readonly receipt: TrashReceipt | null; readonly onRestore: () => void; readonly onNavigate: (href: string) => void;
+  readonly restoring: boolean; readonly restoreError: string;
 }) {
   const slug = project.slug;
   const client = useQueryClient();
@@ -290,7 +320,7 @@ function ProjectContent({ project, route, editable, editing, onEditing, receipt,
     if (!name) return;
     setError("");
     try {
-      await spaceApi.mkdirResource(slug, `${path}/${name}`);
+      await spaceApi.mkdirResource(slug, childPath(path, name));
       await client.invalidateQueries({ queryKey: queryKeys.space.resources(slug, path) });
       setFolder(""); setCreating(false);
     } catch (reason) { setError(failure(reason, "目录没有建成。")); }
@@ -301,12 +331,14 @@ function ProjectContent({ project, route, editable, editing, onEditing, receipt,
       <h2 id="project-content-title">内容{where ? <small>/ {where}</small> : null}</h2>
       {writable(path, editable) && !doc ? creating
         ? <form className="oc-project-pages__mkdir" onSubmit={(event) => { void mkdir(event); }}>
-          <input aria-label="新目录名" required autoFocus value={folder} onChange={(event) => setFolder(event.target.value)} placeholder={`在「${where}」里新建目录`} />
+          <input aria-label="新目录名" required autoFocus value={folder} onChange={(event) => setFolder(event.target.value)} placeholder={`在「${where || "项目根目录"}」里新建目录`} />
           <button type="submit">建立</button><button type="button" onClick={() => setCreating(false)}>取消</button>
         </form>
         : <button type="button" className="quiet oc-project-pages__add" onClick={() => setCreating(true)}>＋ 新建目录</button> : null}
     </header>
-    {receipt?.history.length ? <p className="oc-project-undo" role="status">已回收「{receipt.name}」<button type="button" onClick={onRestore}>恢复</button></p> : null}
+    {receipt && (receipt.history.length || receipt.directories.length) ? <p className="oc-project-undo" role="status">已回收「{receipt.name}」
+      <button type="button" disabled={restoring} onClick={onRestore}>{restoring ? "正在恢复…" : "恢复"}</button></p> : null}
+    {restoreError ? <p role="alert">{restoreError}</p> : null}
     {error ? <p role="alert">{error}</p> : null}
     <div className="oc-project-content__page">
       {query.trim() ? <SearchResults project={slug} query={query.trim()} route={route} onNavigate={onNavigate} />
@@ -381,16 +413,18 @@ export function ProjectsPage({ route, onNavigate }: {
 
   const [editing, setEditing] = useState(false);
   const [receipt, setReceipt] = useState<TrashReceipt | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState("");
   const [directory, setDirectory] = useState("");
   useEffect(() => { setEditing(false); }, [slug, route.params.doc]);
-  useEffect(() => { setReceipt(null); }, [slug]);
+  useEffect(() => { setReceipt(null); setRestoreError(""); }, [slug]);
 
   // Handlers read the selection at the moment they run.
   // The Project itself comes first; its folders are read once the index has answered.
   const editable = useEditableRoots(slug, useAfterPrimary(!index.isPending));
   const live = useRef({ slug, route, path: route.params.path ?? "", doc: route.params.doc ?? "", editable });
   live.current = { slug, route, path: route.params.path ?? "", doc: route.params.doc ?? "", editable };
-  const uploadDirectory = writable(route.params.path ?? "", editable) && (route.params.path ?? "").startsWith("resources") ? route.params.path! : "resources";
+  const uploadDirectory = writable(route.params.path ?? "", editable) ? route.params.path ?? "" : "";
 
   useEffect(() => {
     const refresh = (...paths: string[]) => Promise.all([...new Set(paths)].map((path) =>
@@ -401,7 +435,7 @@ export function ProjectsPage({ route, onNavigate }: {
       return doc && writable(rel, roots) ? { rel, ref: doc } : null;
     };
     const needPage = (context: Parameters<DirectActionHandler>[0]) =>
-      context.notify("先在内容里打开「笔记」或「资料」下的一页。", true);
+      context.notify("先在项目内容里打开一页。", true);
     const lifecycle = (action: "pause" | "resume", label: string, body: string): DirectActionHandler => async (context) => {
       const { slug: current } = live.current;
       const title = context.target?.title ?? current;
@@ -418,7 +452,7 @@ export function ProjectsPage({ route, onNavigate }: {
       "project.share-draft": (context) => {
         const { slug: current, doc, path } = live.current;
         if (!current) { context.notify("先打开要分享的项目。", true); return; }
-        const chosen = projectSharePath(doc ? relative(current, doc) : path);
+        const chosen = doc ? relative(current, doc) : path;
         context.open("生成项目分享草稿", (close) => <ShareDraftForm kind="project" sourceRef={`project://${current}`}
           title={context.target?.title || current} initialPaths={chosen ? [chosen] : []} onCancel={close}
           onSubmitting={() => { close(); context.navigate("/cockpit?v=user&user_view=sent"); }}
@@ -426,13 +460,13 @@ export function ProjectsPage({ route, onNavigate }: {
       },
       "project.new-page": (context) => {
         const { slug: current, path, route: at, editable: roots } = live.current;
-        const folder = writable(path, roots) ? path : "notes";
+        const folder = writable(path, roots) ? path : "";
         context.open("新建一页", (close) => <NameForm label="页面名称" placeholder="例如 会议记录" onDone={close}
-          note={`新页面放在「${folder.split("/").map(displayName).join(" / ")}」里。`}
+          note={`新页面放在「${folder ? folder.split("/").map(displayName).join(" / ") : "项目根目录"}」里。`}
           submit={async (name) => {
             const file = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.md`;
             // Without an etag the server only creates: a page of that name is never overwritten.
-            const result = await spaceApi.writeResource(current, `project://${current}/context/${folder}/${file}`, `# ${name.replace(/\.md$/i, "")}\n`)
+            const result = await spaceApi.writeResource(current, projectResourceRef(current, childPath(folder, file)), `# ${name.replace(/\.md$/i, "")}\n`)
               .catch((reason: unknown) => {
                 throw (reason as { status?: unknown } | null)?.status === 409 ? new Error("同名页已存在，换个名字。") : reason;
               });
@@ -449,35 +483,45 @@ export function ProjectsPage({ route, onNavigate }: {
             // The same confirmation as a file dropped on the window.
             window.dispatchEvent(new CustomEvent("cockpit-files-dropped", { detail: [file], cancelable: true }));
           }} /></label>
-          <p>文件会放进「资料」目录（当前在资料里的子目录时放进那里），确认后才上传。</p>
+          <p>文件会放进当前目录；在项目概况时放进项目根目录，确认后才上传。</p>
           <div className="oc-resource-dialog__actions"><button type="button" onClick={close}>取消</button></div>
         </div>);
       },
-      "project.edit": (context) => {
-        if (!selectedPage()) { needPage(context); return; }
+      "project.edit": async (context) => {
+        const page = selectedPage();
+        if (!page) { needPage(context); return; }
+        const body = await spaceApi.resourceBody(live.current.slug, page.ref);
+        if (body.encoding === "base64" || body.truncated) {
+          context.notify("只有完整读取的文本可以直接编辑；二进制文件请通过上传替换。", true);
+          return;
+        }
         setEditing(true);
       },
       "project.move": (context) => {
         const page = selectedPage();
-        if (!page) { needPage(context); return; }
-        const { slug: current, route: at } = live.current;
-        context.open("移动", (close) => <NameForm label="移动到" initial={page.rel} onDone={close}
-          note="写新的路径，例如 notes/归档/旧会议.md；只写名字就是改名。"
+        const { slug: current, route: at, path, editable: roots } = live.current;
+        const selected = page ?? (path && writable(path, roots) ? { rel: path, ref: "" } : null);
+        if (!selected) { context.notify("先打开要移动的文件或目录。", true); return; }
+        context.open("移动", (close) => <NameForm label="移动到" initial={selected.rel} onDone={close}
+          note="填写项目内的新相对路径，例如 访谈/已整理/摘要.md；只写名字就是改名。"
           submit={async (value) => {
-            const destination = value.includes("/") ? value : `${parentOf(page.rel)}/${value}`;
+            const destination = value.includes("/") ? value : childPath(parentOf(selected.rel), value);
             // Moving is one write transaction; do not couple its etag read to
             // a render query that the resource stream may cancel mid-submit.
-            const body = await spaceApi.resourceBody(current, page.ref);
-            const result = await spaceApi.moveResource(current, page.rel, destination, body.etag);
-            await refresh(parentOf(page.rel), parentOf(destination));
-            onNavigate(projectHref(at, current, { path: parentOf(destination), doc: result.ref }));
+            const etag = selected.ref ? (await spaceApi.resourceBody(current, selected.ref)).etag
+              : (await spaceApi.resources(current, parentOf(selected.rel))).entries.find((entry) => relative(current, entry.ref) === selected.rel)?.etag;
+            if (!etag) throw new Error("这一项已经变了，请刷新后再试。");
+            const result = await spaceApi.moveResource(current, selected.rel, destination, etag);
+            await refresh(parentOf(selected.rel), parentOf(destination), destination);
+            onNavigate(projectHref(at, current, selected.ref
+              ? { path: parentOf(destination), doc: result.ref } : { path: destination }));
           }} />);
       },
       "project.trash": async (context) => {
         const { slug: current, path, doc, route: at, editable: roots } = live.current;
         const docRel = relative(current, doc);
-        const rel = doc && writable(docRel, roots) ? docRel : writable(path, roots) && path.includes("/") ? path : "";
-        if (!rel) { context.notify("先打开「笔记」或「资料」下的一页或一个子目录。", true); return; }
+        const rel = doc && writable(docRel, roots) ? docRel : writable(path, roots) ? path : "";
+        if (!rel) { context.notify("先打开要回收的文件或目录。", true); return; }
         const name = displayName(rel.split("/").at(-1) ?? rel);
         if (!await context.confirm({ title: `回收「${name}」？`, body: "回收的内容记在这个项目的历史里，可以从历史恢复。", confirmLabel: "回收", danger: true })) return;
         try {
@@ -490,7 +534,8 @@ export function ProjectsPage({ route, onNavigate }: {
           const etag = listing.entries.find((entry) => relative(current, entry.ref) === rel)?.etag;
           if (!etag) throw new Error("这一项已经变了，请刷新后再试。");
           const result = await spaceApi.trashResource(current, rel, etag);
-          setReceipt({ history: result.history ?? [], name, parent });
+          setRestoreError("");
+          setReceipt({ history: result.history ?? [], directories: result.directories ?? [], name, parent });
           await refresh(parent);
           onNavigate(projectHref(at, current, { path: parent }));
           context.notify(`已回收「${name}」。`);
@@ -515,17 +560,19 @@ export function ProjectsPage({ route, onNavigate }: {
   }, [client, onNavigate]);
 
   const restore = async () => {
-    if (!receipt) return;
+    if (!receipt || restoring) return;
+    setRestoring(true); setRestoreError("");
     try {
-      // Recycling is a delete kept in the space history; restoring is a history restore.
+      for (const path of receipt.directories) await spaceApi.mkdirResource(slug, path);
       for (const id of receipt.history) await spaceFilesApi.restore(id);
       await client.invalidateQueries({ queryKey: queryKeys.space.resources(slug, receipt.parent) });
       setReceipt(null);
-    } catch { /* the strip stays; the person can try again */ }
+    } catch (reason) { setRestoreError(failure(reason, "恢复尚未完成；已恢复的部分保留，请核对后重试。")); }
+    finally { setRestoring(false); }
   };
 
   const upload = async (file: File) => {
-    const ref = `project://${slug}/context/${uploadDirectory}/${file.name}`;
+    const ref = projectResourceRef(slug, childPath(uploadDirectory, file.name));
     const result = await spaceApi.uploadResource(slug, ref, await readFile(file));
     await client.invalidateQueries({ queryKey: queryKeys.space.resources(slug, uploadDirectory) });
     onNavigate(projectHref(route, slug, { path: uploadDirectory, doc: result.ref }));
@@ -546,7 +593,7 @@ export function ProjectsPage({ route, onNavigate }: {
   // What holds for the opened project: its status, and whether an editable page or folder is open (spec 9.6).
   const docRel = relative(slug, route.params.doc ?? "");
   const facts = project ? projectFacts(project, {
-    page: Boolean(route.params.doc), folder: (route.params.path ?? "").includes("/"),
+    page: Boolean(route.params.doc), folder: Boolean(route.params.path),
     writable: route.params.doc ? writable(docRel, editable) : writable(route.params.path ?? "", editable),
   }) : undefined;
 
@@ -554,11 +601,17 @@ export function ProjectsPage({ route, onNavigate }: {
     : !project ? index.isPending || detail.isPending ? <Skeleton variant="page" label="正在读取项目" />
       : <div className="oc-project-state" role="alert"><p>找不到这个项目，它可能已被删除或改了名字。</p>
         <button type="button" onClick={() => onNavigate("/cockpit?v=projects")}>回到全部项目</button></div>
-    : <article className="oc-object oc-project-object" aria-labelledby="project-object-title">
-      <ProjectFacts project={project} projects={projects} onNavigate={onNavigate} />
+    : <article className="oc-object oc-project-object" aria-label={project.title}>
+      {!route.params.path && !route.params.doc && !route.params.q ? <>
+        <ProjectFacts project={project} projects={projects} onNavigate={onNavigate} />
+        {projects.some((item) => item.parent === project.slug) ? <section className="oc-project-topics" aria-label="子主题">
+          <h2>子主题</h2><ul>{projects.filter((item) => item.parent === project.slug).map((item) =>
+            <li key={item.slug}><a href={projectHref(route, item.slug)} onClick={(event) => { event.preventDefault(); onNavigate(projectHref(route, item.slug)); }}>{item.title}</a></li>)}</ul>
+        </section> : null}
+      </> : null}
       <ProjectContent project={project} route={route} editable={editable} editing={editing} onEditing={setEditing}
-        receipt={receipt} onRestore={() => void restore()} onNavigate={onNavigate} />
-      <FileDropReview target={`${project.title} / ${uploadDirectory.split("/").map(displayName).join(" / ")}`}
+        receipt={receipt} restoring={restoring} restoreError={restoreError} onRestore={() => void restore()} onNavigate={onNavigate} />
+      <FileDropReview target={`${project.title} / ${uploadDirectory ? uploadDirectory.split("/").map(displayName).join(" / ") : "项目根目录"}`}
         validate={validFile} onConfirm={upload} />
     </article>;
 
@@ -566,6 +619,8 @@ export function ProjectsPage({ route, onNavigate }: {
     heading={{ title: "项目", summary: index.isPending ? "正在读取…" : `${total} 个项目` }}
     view={slug ? undefined : <ProjectFilters projects={projects} route={route} onNavigate={onNavigate} />}
     bar={project ? <><span className="oc-region-bar__title"><b>项目</b><small>{[project.parent ? projects.find((item) => item.slug === project.parent)?.title ?? project.parent : "", project.title].filter(Boolean).join(" / ")}</small></span>
+      <a className="oc-project-work-link" href={projectWorkHref(project.slug)}
+        onClick={(event) => { event.preventDefault(); onNavigate(projectWorkHref(project.slug)); }}>相关工作</a>
       <span className="oc-region-bar__grow" /><ProjectSearch route={route} slug={project.slug} /></> : undefined}
     collection={collection} explorer={explorer} object={object} onNavigate={onNavigate} />;
 }

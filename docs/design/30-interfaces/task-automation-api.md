@@ -10,6 +10,8 @@ owns: [automation-interface]
 
 # Work 领取、租约与自动执行接口
 
+术语索引：[Project](../glossary.md#project)。
+
 自动执行使用 Work 的原生 Task 和
 [Task Lease](../glossary.md#task-lease)，
 不通过另一套命令、任务状态或会话数据库改变业务权威。

@@ -8,5 +8,11 @@ class WorkConflictError(RevisionConflict):
 class LeaseConflict(WorkConflictError):
     """Another holder owns the Task, or the lease changed underneath a writer."""
 
+class WorkBoundaryMigrationRequired(RevisionConflict):
+    error_code = "work_boundary_migration_required"
 
-__all__ = ["LeaseConflict", "WorkConflictError"]
+    def __init__(self) -> None:
+        super().__init__("Installed Work data needs an approved affair-boundary migration; run the offline preview before enabling writes.")
+
+
+__all__ = ["LeaseConflict", "WorkConflictError", "WorkBoundaryMigrationRequired"]

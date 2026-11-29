@@ -10,6 +10,8 @@ owns: [end-to-end-flows]
 
 # 用户旅程到业务终态
 
+术语索引：[Project](../glossary.md#project)。
+
 术语索引：[Root Task](../glossary.md#root-task)、[Task DAG](../glossary.md#task-dag)、
 [Task Context](../glossary.md#task-context)、[Task Lease](../glossary.md#task-lease)、
 [Hand](../glossary.md#hand)、[Role](../glossary.md#role)、

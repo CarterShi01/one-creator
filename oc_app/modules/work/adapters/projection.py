@@ -20,6 +20,8 @@ META_KEYS = (
     # Hosted: an automatic Task run unattended by a hosting computer, optionally
     # on one machine and with one Agent kind.
     "oc_unattended", "oc_machine", "oc_agent",
+    "oc_context_bindings_json",
+    "oc_plan_pending", "oc_affair_control",
 )
 
 
@@ -60,6 +62,8 @@ def task_document(
     metadata: dict,
     dependencies: list[str],
     revision: str,
+    affair_root_id: str | None = None,
+    dependency_edges: list[dict] | None = None,
 ) -> dict[str, Any]:
     """Project one stored Task; *status* is a member of STATUSES or ``archived``.
 
@@ -68,6 +72,7 @@ def task_document(
     allocation = _allocation(task_id, metadata)
     mode = metadata.get("oc_execution_mode") or "manual"
     return {
+        "work_contract": "oc.work/3",
         "id": task_id,
         "ref": task_ref(task_id),
         "context_ref": task_context_ref(task_id),
@@ -81,6 +86,12 @@ def task_document(
         "plan_receipt_ref": metadata.get("oc_plan_receipt_ref") or None,
         "idempotency_key": metadata.get("oc_idempotency_key") or None,
         "dependencies": dependencies,
+        "dependency_edges": dependency_edges if dependency_edges is not None else [
+            {"depends_on": value, "scope": "task"} for value in dependencies],
+        "affair_root_id": affair_root_id,
+        "plan_pending": metadata.get("oc_plan_pending") or None,
+        "affair_control": metadata.get("oc_affair_control") or None,
+        "context_bindings": json.loads(metadata.get("oc_context_bindings_json") or "[]"),
         "execution": {
             "mode": mode,
             "hand": metadata.get("oc_hand") or None,

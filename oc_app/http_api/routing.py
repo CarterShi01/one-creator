@@ -14,6 +14,7 @@ from contexture.core.graph.errors import GraphError
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 from oc_app.platform.http.operations import execute_operation
 from oc_app.platform.invocation.permissions import PermissionRequired
+from oc_app.kernel.failures import RevisionConflict
 
 from .query import query_values
 from .routes import ApiRoute
@@ -26,6 +27,7 @@ def authoring_error_status(code: str) -> int:
     if code == "permission_denied":
         return 403
     if code in {"approval_stale", "revision_conflict", "idempotency_conflict",
+                "source_changed", "source_version_unavailable",
                 "identity_conflict", "profile_identity_migration_required"}:
         return 409
     if code in {"schema_invalid", "contract_mismatch", "binding_contract_invalid"}:
@@ -136,13 +138,12 @@ class ModuleRouteHttpApplication:
         except PermissionError as error:
             await send_json(send, 403, {"error": "forbidden", "detail": str(error)})
         except GraphError as error:
-            status = (authoring_error_status(error.code)
-                      if route.channel == "team_api" and route.operation in {
-                          "decide_draft",
-                      } else 503)
+            status = authoring_error_status(error.code)
             await send_json(send, status, {"error": error.code})
         except (KeyError, FileNotFoundError):
             await send_json(send, 404, {"error": "not_found"})
+        except RevisionConflict as error:
+            await send_json(send, 409, {"error": error.error_code, "detail": str(error)})
         except (TypeError, ValueError) as error:
             await send_json(send, 422, {"error": str(error)})
         except NotImplementedError:
