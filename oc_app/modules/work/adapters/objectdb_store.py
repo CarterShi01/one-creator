@@ -11,6 +11,7 @@ changed first".
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Callable
 from datetime import datetime, timezone
 from contextlib import nullcontext
@@ -21,6 +22,8 @@ from storage.relational import SQLiteFactory, SQLiteRepository
 
 from ..domain import WorkConflictError, WorkBoundaryMigrationRequired
 from .projection import STATUSES, owned_metadata, task_document
+
+_LOG = logging.getLogger(__name__)
 
 WORK_TASKS_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS work_board (
@@ -286,8 +289,39 @@ class ObjectDbWorkStore(SQLiteRepository):
         return self._document(row, self._dependencies(connection, int(row["task_id"])),
                               self._edges(connection, int(row["task_id"])))
 
+    def _adopt_legacy_boundaries(self, connection) -> int:
+        """Give every pre-affair Task its affair, once, inside this write.
+
+        Old rows arrive from ``work.affairs.v1`` without an affair.  Leaving them
+        so made every read and write fail, so the store settles them the first
+        time it meets one, by the rule the old model itself used.  Revisions are
+        untouched: nothing a client holds becomes stale.
+        """
+
+        if connection.execute("SELECT 1 FROM work_task WHERE affair_root_id IS NULL LIMIT 1").fetchone() is None:
+            return 0
+        from ..application.boundary_migration import resolve_legacy_boundaries
+        rows = [self._task(connection, row) for row in connection.execute("SELECT * FROM work_task ORDER BY task_id")]
+        resolved = resolve_legacy_boundaries(rows)
+        for identity, root in resolved["mappings"].items():
+            connection.execute(
+                "UPDATE work_task SET affair_root_id=? WHERE task_id=? AND affair_root_id IS NULL",
+                (int(root), int(identity)),
+            )
+        _LOG.warning(
+            "work: settled %d pre-affair Tasks (%d joined an existing sink, %d stand alone%s)",
+            len(resolved["mappings"]), resolved["joined"], resolved["standalone"],
+            "; old sinks were unusable, every Task kept its own identity" if resolved["fallback"] else "",
+        )
+        return len(resolved["mappings"])
+
+    def adopt_legacy_boundaries(self) -> int:
+        with self._write() as connection:
+            return self._adopt_legacy_boundaries(connection)
+
     def _validate_graph(self, connection) -> None:
         from ..domain import cycle_problem, membership_problem
+        self._adopt_legacy_boundaries(connection)
         rows = [self._task(connection, row) for row in connection.execute("SELECT * FROM work_task")]
         problem = membership_problem(rows) or cycle_problem(rows)
         if problem:
@@ -343,6 +377,9 @@ class ObjectDbWorkStore(SQLiteRepository):
             ):
                 edges.setdefault(int(edge["task_id"]), []).append(
                     {"depends_on": str(edge["depends_on"]), "scope": edge["dependency_scope"]})
+        if any(row["affair_root_id"] is None for row in rows):
+            self.adopt_legacy_boundaries()
+            return self.list_tasks(include_archived=include_archived)
         return [self._document(row, [edge["depends_on"] for edge in edges.get(int(row["task_id"]), [])],
                                edges.get(int(row["task_id"]), [])) for row in rows]
 
@@ -353,7 +390,12 @@ class ObjectDbWorkStore(SQLiteRepository):
             return None
         with self._read() as connection:
             row = self._row(connection, identifier)
-            return None if row is None else self._task(connection, row)
+            if row is None:
+                return None
+            if row["affair_root_id"] is not None:
+                return self._task(connection, row)
+        self.adopt_legacy_boundaries()
+        return self.get_task(task_id)
 
     @_task_change_boundary
     def create_task(self, *, project: str | None, title: str, description: str,
@@ -453,9 +495,10 @@ class ObjectDbWorkStore(SQLiteRepository):
             row = self._existing(connection, task_id)
             identifier = int(row["task_id"])
             self._verify(row, expected_revision)
-            before = self._task(connection, row)
             if row["affair_root_id"] is None:
-                raise WorkBoundaryMigrationRequired()
+                self._adopt_legacy_boundaries(connection)
+                row = self._existing(connection, task_id)
+            before = self._task(connection, row)
             changed = row["status"] != status
             if changed:
                 connection.execute(

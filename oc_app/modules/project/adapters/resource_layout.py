@@ -51,24 +51,28 @@ class CanonicalProjectFolder:
             return None
 
     def legacy_roots(self) -> dict[str, dict]:
+        """The old genre folders that still live under documents/.
+
+        Only a real ``documents/<genre>`` directory is a second spelling of a
+        canonical path.  Whatever else a person or their OS left in documents/
+        (a .DS_Store, a note, a folder of drafts) is outside the public tree:
+        it stays on disk untouched and must not stop the Project from opening.
+        The layout migration still names it as a blocker; everyday access
+        does not fail on it.
+        """
+
         documents = self._exists("documents")
-        if documents is None:
+        if documents is None or documents["kind"] != "directory":
             return {}
-        if documents["kind"] != "directory":
-            raise ProjectLayoutConflict("legacy documents root is not a directory")
         rows = self.raw.list("documents", hash_content=False, limit=10_000)
         if len(rows) >= 10_000:
             raise ProjectLayoutConflict("legacy Project layout exceeds the inspection limit")
-        _unique(rows)
-        unknown = [row["name"] for row in rows if row["name"] not in LEGACY_GENRES]
-        if unknown:
-            raise ProjectLayoutConflict("unknown legacy Project document layout: " + ", ".join(unknown))
-        for row in rows:
-            if row["kind"] != "directory":
-                raise ProjectLayoutConflict(f"legacy genre is not a directory: {row['name']}")
-            if self._exists(row["name"]) is not None:
-                raise ProjectLayoutConflict(f"two physical roots represent the same Project URI: {row['name']}")
-        return {row["name"]: row for row in rows}
+        roots = {row["name"]: row for row in rows
+                 if row["name"] in LEGACY_GENRES and row["kind"] == "directory"}
+        for name in roots:
+            if self._exists(name) is not None:
+                raise ProjectLayoutConflict(f"two physical roots represent the same Project URI: {name}")
+        return roots
 
     def physical(self, path: str, *, allow_root: bool = False) -> str:
         value = resource_path(path, allow_root=allow_root)
