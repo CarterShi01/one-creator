@@ -43,15 +43,6 @@ Agent 的能力已经足够强，瓶颈在上下文：背景、方法和进展�
 OC 只做上下文这一层。它不是 Agent 运行时、模型网关或编排平台：自身不调用模型，也不主动行动；
 模型、会话、工具和凭据仍由各个 Agent 自己保管。
 
-## 为什么需要它
-
-|  |  |
-|---|---|
-| **看清你拥有什么** | 来自所有 Agent 的项目、任务、技能和决定，都在一个清楚的视图里。 |
-| **资产在你自己手里** | 所有内容就是你机器上的一个普通文件夹，可以打开、导出、备份、搬家。 |
-| **一份资料，每个 Agent 都能用** | 任何支持 MCP 的 Agent 都接入同一个空间，随时加入新的或换掉旧的。 |
-| **决定权在你** | Agent 提出，你来决定。每次改动都有记录，可以按差异逐项查看。 |
-
 ## 架构
 
 <div align="center">
@@ -63,7 +54,7 @@ OC 只做上下文这一层。它不是 Agent 运行时、模型网关或编排�
   人通过桌面客户端、浏览器或手机，经 HTTP 使用同一个实例。
 - **Agent 主动来取，OC 从不推送。** Agent 读取上下文、领取任务、汇报并提交。
   OC 不调用模型，不设定时器，也不会伸手进任何 Agent 的会话。
-- **可选的自动化，分两条线。** *中控 Agent* 不是 OC 的一部分，而是你已在使用的个人 AI 助手（例如 OpenClaw）：
+- **可选的自动化，分两条线。** *中控 Agent* 不是 OC 的一部分，而是你已在使用的个人 AI 助手（例如 Muse、GrokBot、OpenClaw 等）：
   它像其他 Agent 一样经 MCP 接入，定时回来签到并处理你的消息。
   *托管*是桌面客户端里的一个组件：它从 OC 领取托管任务，再通过
   [Agent Client Protocol](https://agentclientprotocol.com)（ACP，stdio）驱动同一台电脑上已安装的 Agent。
@@ -71,9 +62,10 @@ OC 只做上下文这一层。它不是 Agent 运行时、模型网关或编排�
 - **数据在你自己的机器上。** 实例把所有内容保存在一个属于你的普通文件夹里。
   官方服务只负责账号、权限管理和分享内容管理；你没有明确分享的内容，不会离开你的实例。
 
-OC 是一个模块化单体，构建在 [Contexture](https://github.com/CarterShi01/Contexture) 之上。
-Contexture 是一个声明角色、技能和工具并通过 MCP 提供给 Agent 的框架。
-人和 Agent 从不同的入口进来，走的是同一套业务规则。
+OC 构建在 [Contexture-mcp](https://github.com/CarterShi01/Contexture) 框架之上。
+Contexture-mcp 用同一个模型描述应用结构与 Agent 交互（*One model for application structure and agent interaction*）：
+角色、技能和工具只声明一次，既是应用自身的模块结构，也是 Agent 经 MCP 看到的接口。
+因此人和 Agent 从不同的入口进来，走的是同一套业务规则。
 
 ## 三个基本概念
 

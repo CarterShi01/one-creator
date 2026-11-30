@@ -25,8 +25,9 @@
 <rect x="740" y="60" width="170" height="160" rx="10" fill="#ffffff" stroke="#d9d3c7" />
 <text x="756" y="90" font-size="16" fill="#1b2228" font-weight="700" text-anchor="start" letter-spacing="0">中控 Agent</text>
 <text x="756" y="120" font-size="12.5" fill="#5f6f7a" font-weight="400" text-anchor="start" letter-spacing="0">你已在用的个人 AI 助手</text>
-<text x="756" y="142" font-size="12.5" fill="#5f6f7a" font-weight="400" text-anchor="start" letter-spacing="0">独立于 OC 之外，</text>
-<text x="756" y="164" font-size="12.5" fill="#5f6f7a" font-weight="400" text-anchor="start" letter-spacing="0">例如 OpenClaw</text>
+<text x="756" y="142" font-size="12.5" fill="#5f6f7a" font-weight="400" text-anchor="start" letter-spacing="0">独立于 OC 之外，例如</text>
+<text x="756" y="164" font-size="12.5" fill="#5f6f7a" font-weight="400" text-anchor="start" letter-spacing="0">Muse、GrokBot、</text>
+<text x="756" y="186" font-size="12.5" fill="#5f6f7a" font-weight="400" text-anchor="start" letter-spacing="0">OpenClaw 等</text>
 <rect x="925" y="60" width="215" height="250" rx="10" fill="#ffffff" stroke="#d9d3c7" />
 <text x="945" y="90" font-size="16" fill="#1b2228" font-weight="700" text-anchor="start" letter-spacing="0">托管电脑</text>
 <rect x="947.0" y="108" width="170" height="30" rx="15" fill="#e9f4f4" stroke="#087985" /><text x="1032" y="128" font-size="13" fill="#087985" font-weight="500" text-anchor="middle" letter-spacing="0">OC 托管组件</text>

@@ -26,7 +26,8 @@
 <text x="756" y="90" font-size="16" fill="#1b2228" font-weight="700" text-anchor="start" letter-spacing="0">Router agent</text>
 <text x="756" y="120" font-size="12.5" fill="#5f6f7a" font-weight="400" text-anchor="start" letter-spacing="0">a personal AI assistant</text>
 <text x="756" y="142" font-size="12.5" fill="#5f6f7a" font-weight="400" text-anchor="start" letter-spacing="0">you already use, outside</text>
-<text x="756" y="164" font-size="12.5" fill="#5f6f7a" font-weight="400" text-anchor="start" letter-spacing="0">OC, such as OpenClaw</text>
+<text x="756" y="164" font-size="12.5" fill="#5f6f7a" font-weight="400" text-anchor="start" letter-spacing="0">OC: Muse, GrokBot,</text>
+<text x="756" y="186" font-size="12.5" fill="#5f6f7a" font-weight="400" text-anchor="start" letter-spacing="0">OpenClaw and others</text>
 <rect x="925" y="60" width="215" height="250" rx="10" fill="#ffffff" stroke="#d9d3c7" />
 <text x="945" y="90" font-size="16" fill="#1b2228" font-weight="700" text-anchor="start" letter-spacing="0">Hosted computer</text>
 <rect x="947.0" y="108" width="170" height="30" rx="15" fill="#e9f4f4" stroke="#087985" /><text x="1032" y="128" font-size="13" fill="#087985" font-weight="500" text-anchor="middle" letter-spacing="0">OC Hosting</text>

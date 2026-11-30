@@ -46,15 +46,6 @@ OC is the context layer and nothing else. It is not an agent runtime, a model ga
 orchestrator: it calls no model and never acts by itself. Models, sessions, tools and
 credentials stay with each agent.
 
-## Why
-
-|  |  |
-|---|---|
-| **See what you have** | Projects, tasks, skills and decisions from all your agents in one clear view. |
-| **Yours to keep** | Everything is a plain folder of files on your own machine. Open it, export it, back it up, move it. |
-| **One source for every agent** | Any MCP agent joins the same space. Add a new one or drop an old one at any time. |
-| **You stay in control** | Agents propose, you decide. Every change is recorded and can be reviewed as a diff. |
-
 ## Architecture
 
 <div align="center">
@@ -68,7 +59,7 @@ credentials stay with each agent.
 - **Agents pull; OC never pushes.** An agent reads context, claims a task, reports and submits. OC
   calls no model, sets no timer and never reaches into an agent's session.
 - **Optional automation, in two lines.** A *router agent* is not part of OC. It is a personal AI
-  assistant you already use, such as OpenClaw: it connects over MCP like any other agent, checks
+  assistant you already use, such as Muse, GrokBot or OpenClaw: it connects over MCP like any other agent, checks
   in on a schedule and handles your messages. *Hosting* is a component of the desktop app: it
   claims hosted tasks from OC, then drives the agents installed on that same computer through the
   [Agent Client Protocol](https://agentclientprotocol.com) (ACP, over stdio). This is the only
@@ -77,9 +68,11 @@ credentials stay with each agent.
   official service handles accounts, access management and shared content; nothing you have not
   explicitly shared leaves your instance.
 
-OC is a modular monolith built on [Contexture](https://github.com/CarterShi01/Contexture), a
-framework for declaring roles, skills and tools and projecting them over MCP. People and agents
-enter through different doors and reach the same business rules.
+OC is built on the [Contexture-mcp](https://github.com/CarterShi01/Contexture) framework:
+*one model for application structure and agent interaction*. Roles, skills and tools are declared
+once, and that single declaration is both the application's module structure and the interface
+agents see over MCP. People and agents enter through different doors and reach the same business
+rules.
 
 ## Three building blocks
 
