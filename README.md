@@ -14,7 +14,6 @@ It runs on your own computer or your own server, and it is a plain folder you ca
 
 **English** · [简体中文](README.zh-CN.md)
 
-[Website](https://contextoctopus.com) ·
 [Get started](docs/handbook/00-start-here.md) ·
 [Handbook](docs/handbook/README.md) ·
 [Product](docs/product/README.md) ·
@@ -25,11 +24,6 @@ It runs on your own computer or your own server, and it is a plain folder you ca
 ![Desktop](https://img.shields.io/badge/desktop-Windows%20%C2%B7%20macOS-087985)
 ![Server](https://img.shields.io/badge/server-Linux%20x86__64%20%C2%B7%20ARM64-087985)
 ![Agents](https://img.shields.io/badge/agents-any%20MCP%20agent-5f6f7a)
-![Docker](https://img.shields.io/badge/docker-not%20required-5f6f7a)
-
-<br>
-
-<img src="docs/assets/readme/project.png" width="900" alt="A project in the ContextOctopus desktop app: the topic tree on the left, its materials in the middle, changes and pending decisions on the right">
 
 </div>
 
@@ -67,16 +61,20 @@ Each one works on its own. Combine them only when the work calls for it.
 | **Team** | Reusable roles and methods | What do I know how to do, and how? | A pool of running agents or accounts |
 | **Work** | One concrete job, its state, hand-offs and evidence | What are we doing, and how far along is it? | A chat session or a workflow engine |
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/assets/readme/team.png" alt="Team: roles and methods, with a proposal waiting for the owner's decision"></td>
-    <td width="50%"><img src="docs/assets/readme/work.png" alt="Work: a task with its dependency graph"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Team</b> · roles and methods you build up over time</td>
-    <td align="center"><b>Work</b> · tasks any agent can pick up and continue</td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/assets/readme/team.png" width="900" alt="Team: roles and methods, with a proposal waiting for the owner's decision"><br>
+  <sub><b>Team</b> · roles and methods you build up over time</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/readme/work.png" width="900" alt="Work: a task with its dependency graph"><br>
+  <sub><b>Work</b> · tasks any agent can pick up and continue</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/readme/project.png" width="900" alt="Project: the topic tree, its materials, changes and pending decisions"><br>
+  <sub><b>Project</b> · a topic with its materials and decisions</sub>
+</p>
 
 ## How it works
 
@@ -95,36 +93,36 @@ its result with evidence. One task is held by one agent at a time.
 - **Projects as context folders**: nested topics, free-form materials and attachments, types and tags, history and restore.
 - **Teams of roles and skills**: your own experts plus an expert marketplace; methods are versioned and reviewed before they change.
 - **Work you can hand over**: a task board, dependency graphs, leases, questions and answers, pause and stop, completion evidence.
-- **Curated context, not a dump**: an agent gets only the references a job needs, at exact versions and within a size budget.
-- **Review and change history**: one report per goal, expandable to files and bounded diffs; proposals wait for your decision.
 - **Connect any MCP agent**: one MCP endpoint, OAuth sign-in, per-agent access you can rename or revoke.
 - **Optional automation**: a resident router agent, schedules, and local hosting that drives agents on your own computer.
 - **Explicit sharing**: send a project or a team to another person only after you review the exact version.
 - **Desktop, web and phone**: the desktop app is the full workspace; web and phone cover progress, replies and controls.
-- **Self-managed data**: export, import, backup, restore and signed updates, with no Docker required.
+- **Self-managed data**: export, import, backup, restore and signed updates.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  you["<b>You</b><br>desktop · web · phone"]
-  agents["<b>Your agents</b><br>Claude Code · Codex · any MCP agent<br><i>own models, sessions, tools, credentials</i>"]
-  subgraph oc["Your OC instance · your computer or your server"]
-    direction TB
-    core["Project · Team · Work<br>permissions · messages · evidence"]
-    data[("A plain folder you own")]
-    core --- data
-  end
-  official["Official service<br><i>account and plan only</i>"]
-  you -- "HTTP /v1" --> oc
-  agents -- "MCP /mcp · OAuth" --> oc
-  oc -. "sign-in · explicit sharing" .-> official
-```
+<div align="center">
+<img src="docs/assets/readme/architecture.en.svg" width="960" alt="Architecture: you and your agents sit on different machines and each opens its own connection to your OC instance; optional automation adds a router agent and a hosted computer that drives local agents over ACP">
+</div>
+
+- **One instance, many machines.** Your agents live wherever you work: a laptop, a workstation, a
+  cloud box. Each one opens its own connection to your OC over MCP and signs in with OAuth. People
+  use the same instance over HTTP from the desktop app, a browser or a phone.
+- **Agents pull; OC never pushes.** An agent reads context, claims a task, reports and submits. OC
+  calls no model, sets no timer and never reaches into an agent's session.
+- **Optional automation, in two lines.** A *router agent* is one resident agent that checks in on a
+  schedule and handles your messages. *Hosting* is a component of the desktop app: it holds an
+  outbound wake stream to OC, claims hosted tasks, and then drives the agents installed on that
+  same computer through the [Agent Client Protocol](https://agentclientprotocol.com) over stdio.
+  This is the only place where something drives an agent, and it happens locally, on a computer
+  you switched on for it. Permission questions come back to you as messages.
+- **Your data, your machine.** The instance keeps everything in a plain folder you own. The
+  official service holds your account and plan; it never relays or stores your projects,
+  conversations or files.
 
 OC is a modular monolith built on [Contexture](https://github.com/CarterShi01/Contexture), a
 framework for declaring roles, skills and tools and projecting them over MCP. People and agents
-enter through different doors and reach the same business rules. The official service holds your
-account and plan; it never relays or stores your projects, conversations or files.
+enter through different doors and reach the same business rules.
 
 ## Get started
 
@@ -145,29 +143,17 @@ Platform status: Windows x64 is the active desktop preview; macOS builds exist b
 channel is paused; the Linux server runtime ships for x86-64 and ARM64. The exact matrix is kept in
 [Delivery](docs/design/50-delivery/delivery.md).
 
-## Build from source
+## Repository layout
 
-Requires Python 3.12+, [uv](https://docs.astral.sh/uv/) and Node.js 20.19+.
-
-```bash
-# Server: prepare the Contexture source, install, then run a local instance
-python ops/source_manager.py prepare --id contexture && uv sync
-export PYTHONPATH=vendor/contexture:.
-python -m deployment.native create --root /tmp/oc/instance
-python -m deployment.native start  --root /tmp/oc/instance
-
-# Desktop UI (install workspace first, then the client)
-npm --prefix frontend/workspace ci && npm --prefix frontend/client ci
-npm --prefix frontend/client run dev
-```
-
-| Path | What lives there |
+| Directory | What lives there |
 |---|---|
-| `oc_app/` | The application: owner modules, capabilities and actions, HTTP and MCP surfaces |
-| `frontend/` | Shared workspace, desktop client (Electron) and lightweight web |
-| `hosting/` | Optional local component that drives agents on your own computer |
-| `deployment/` · `distribution/` | Native runtime, installers and agent bootstrap packages |
-| `official/` | Website and the account service |
+| `oc_app/` | The application itself: the Project, Team, Work and Automation modules, their actions, and the HTTP and MCP surfaces |
+| `frontend/` | What people see: the shared workspace, the desktop client and the lightweight web and phone view |
+| `hosting/` | The optional local component that claims hosted tasks and drives agents over ACP |
+| `hands/` | The agent directory: how each supported agent connects to OC and how it is started when hosted |
+| `distribution/` | The bootstrap that connects an agent's host to OC, as a reversible file transaction |
+| `deployment/` | The native runtime for a computer or a Linux server: install, update, backup and restore |
+| `storage/` | Where OC keeps data: files, history, export, import and recovery |
 | `docs/` | Product, Handbook, Design and decision records |
 
 ## Documentation
