@@ -2,6 +2,16 @@ import type { ShareRecord } from "../../contract/sharing.js";
 
 export const SHARING_STATE_SCHEMA = "oc.sharing-state/1";
 export const SHARING_NONCES_MAX = 100_000;
+/** How long a revoked or expired share's envelope is kept before it is dropped. */
+export const SHARING_TERMINAL_RETENTION_DAYS = 30;
+
+/** When a share stopped being downloadable, or null while it still is. */
+export function shareTerminalAt(item: ShareRecord, now: number): number | null {
+  const expires = Date.parse(item.expires_at);
+  const revoked = item.revoked_at === null ? null : Date.parse(item.revoked_at);
+  if (revoked !== null) return Math.min(revoked, expires);
+  return expires <= now ? expires : null;
+}
 
 export interface StoredShare {
   readonly item: ShareRecord;

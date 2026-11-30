@@ -12,6 +12,8 @@ import { SharingError, sharingStorageError } from "./errors.js";
 import {
   SHARING_STATE_SCHEMA,
   SHARING_NONCES_MAX,
+  SHARING_TERMINAL_RETENTION_DAYS,
+  shareTerminalAt,
   type MutableSharingState,
   type SharingPackages,
   type SharingRepository,
@@ -173,13 +175,16 @@ export class FileSharingRepository implements SharingRepository {
   private readonly stateKey: Buffer;
   private readonly packageKey: Buffer;
   private readonly budgets: SharingBudgets;
+  private readonly clock: () => number;
 
   constructor(directory: string, masterKeyBase64: string, options: {
     readonly budgets?: SharingBudgets;
+    readonly clock?: () => number;
     readonly initialize?: boolean;
     readonly recoverUncommitted?: boolean;
   } = {}) {
     this.budgets = { ...(options.budgets ?? DEFAULT_SHARING_BUDGETS) };
+    this.clock = options.clock ?? Date.now;
     if ([this.budgets.totalBytes, this.budgets.senderBytes, this.budgets.senderItems]
       .some((value) => !Number.isSafeInteger(value) || value < 1)) {
       throw new Error("Sharing budgets must be positive safe integers");
@@ -227,6 +232,18 @@ export class FileSharingRepository implements SharingRepository {
     return this.withLock(() => {
       const state = structuredClone(this.load()) as MutableSharingState;
       const before = JSON.stringify(state);
+      // Envelopes that stopped being downloadable long ago leave with the
+      // next write: no daemon, and the mutation never sees them.
+      const now = this.clock();
+      const horizon = now - SHARING_TERMINAL_RETENTION_DAYS * 24 * 3600 * 1000;
+      const pruned = state.shares.filter((share) => {
+        const terminalAt = shareTerminalAt(share.item, now);
+        return terminalAt !== null && terminalAt <= horizon;
+      }).map((share) => share.item.id);
+      if (pruned.length > 0) {
+        const gone = new Set(pruned);
+        state.shares = state.shares.filter((share) => !gone.has(share.item.id));
+      }
       const pending = new Map<string, Buffer>();
       const result = mutation(state, {
         read: (id) => this.readPackage(id),
@@ -250,6 +267,15 @@ export class FileSharingRepository implements SharingRepository {
       // The state rename is the commit point. A crash before it leaves only
       // encrypted, unreferenced packages, removed under the next startup lock.
       atomicWrite(this.path, encryptedState);
+      // After the commit point a pruned share's package is unreferenced; a
+      // crash here leaves it for the same startup sweep as any other orphan.
+      let removed = false;
+      for (const id of pruned) {
+        if (pending.has(id)) continue;
+        try { unlinkSync(this.packagePath(id)); removed = true; }
+        catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+      }
+      if (removed) syncDirectory(this.packagesDirectory);
       return result;
     });
   }
@@ -280,8 +306,11 @@ export class FileSharingRepository implements SharingRepository {
       .map((share) => share.item.sender_account_id));
     for (const sender of senders) {
       const shares = state.shares.filter((share) => share.item.sender_account_id === sender);
-      if (shares.length > this.budgets.senderItems) {
-        throw new SharingError(413, "sharing_sender_items_exceeded", "This sender Account reached its retained sharing item budget.");
+      // Only shares that can still be downloaded hold a slot: a revoked or
+      // expired one must never stop this Account from sending again.
+      const now = this.clock();
+      if (shares.filter((share) => shareTerminalAt(share.item, now) === null).length > this.budgets.senderItems) {
+        throw new SharingError(413, "sharing_sender_items_exceeded", "This sender Account reached its live sharing item budget; revoke a share or wait for one to expire.");
       }
       const bytes = shares.reduce((sum, share) => {
         // Reserve the eventual revoke timestamp, not another share or package.

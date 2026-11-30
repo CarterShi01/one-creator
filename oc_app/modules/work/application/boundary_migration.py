@@ -1,4 +1,11 @@
-"""Explicit offline preview/apply for legacy Task affair boundaries."""
+"""Legacy Task affair boundaries: the automatic upgrade rule and the offline preview.
+
+Before ``work.affairs.v1`` an affair was *defined* as the Tasks that flow into
+one dependency sink (ADR 0139).  Converting old rows therefore replays that old
+rule once; it is not a guess about new data.  Where the old rule gave no single
+answer the Task keeps its own identity, which loses nothing: its prerequisites
+stay exactly as they were.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +13,7 @@ import hashlib
 import json
 from collections import deque
 
-from ..domain.graph import cycle_problem, dependency_edges, membership_problem
+from ..domain.graph import annotate_dag_membership, cycle_problem, dependency_edges, membership_problem
 
 
 def digest(value: object) -> str:
@@ -88,4 +95,55 @@ def validate_boundary_manifest(manifest: dict, tasks: list[dict], expected_diges
     return converted
 
 
-__all__ = ["preview_boundaries", "validate_boundary_manifest", "snapshot_digest"]
+def _usable(tasks: list[dict], mapping: dict[str, str]) -> bool:
+    converted = [{**task, "affair_root_id": mapping.get(str(task["id"]), task.get("affair_root_id"))}
+                 for task in tasks]
+    if membership_problem(converted) or cycle_problem(converted):
+        return False
+    try:
+        annotate_dag_membership(converted)
+    except Exception:
+        return False
+    return True
+
+
+def resolve_legacy_boundaries(tasks: list[dict]) -> dict:
+    """The affair of every Task that has none, decided without a person.
+
+    ``tasks`` is every Task, archived ones included.  A Task with one old sink
+    joins it; anything the old rule left open (several sinks, another Project,
+    an archived or already finished sink) stands as its own affair.  The result
+    never changes a Task that already has an affair.
+    """
+
+    by_id = {str(task["id"]): task for task in tasks}
+    legacy = [identity for identity, task in by_id.items() if task.get("affair_root_id") is None]
+    if not legacy:
+        return {"mappings": {}, "joined": 0, "standalone": 0, "fallback": False}
+    preview = preview_boundaries(tasks)
+    mapping = {identity: str(preview["mappings"].get(identity, identity)) for identity in legacy}
+
+    def root_of(identity: str) -> str | None:
+        if identity in mapping:
+            return mapping[identity]
+        task = by_id.get(identity)
+        return None if task is None else str(task.get("affair_root_id"))
+
+    for identity in legacy:
+        root = mapping[identity]
+        if root == identity:
+            continue
+        target = by_id.get(root)
+        if (target is None or root_of(root) != root
+                or (target["status"] == "done" and by_id[identity]["status"] != "done")
+                or (target["status"] == "archived") != (by_id[identity]["status"] == "archived")):
+            mapping[identity] = identity
+    fallback = not _usable(tasks, mapping)
+    if fallback:
+        mapping = {identity: identity for identity in legacy}
+    joined = sum(1 for identity, root in mapping.items() if identity != root)
+    return {"mappings": mapping, "joined": joined, "standalone": len(mapping) - joined, "fallback": fallback}
+
+
+__all__ = ["preview_boundaries", "validate_boundary_manifest", "snapshot_digest",
+           "resolve_legacy_boundaries"]

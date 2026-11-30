@@ -421,7 +421,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(rebuilt, node.instructions)
             self.assertTrue(set(targets) <= set(identities.values()))
             converted += len(targets)
-        self.assertEqual(converted, 392)
+        self.assertEqual(converted, 189)
 
     def test_every_multiwrite_program_has_explicit_typed_operation_guidance(self):
         compiled, manifest, _ = cold_runtime()
@@ -429,7 +429,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         self.assertEqual({ref for ref, node in nodes.items() if CHANGE_OPERATION_GUIDANCE in node.instructions},
                          _OPERATION_PROGRAMS)
-        self.assertEqual(len(_OPERATION_PROGRAMS), 37)
+        self.assertEqual(len(_OPERATION_PROGRAMS), 8)
         identities = dict(manifest.node_ids)
         required = {identities[target] for _, _, target in _OPERATION_NAVIGATION}
         for ref in _OPERATION_PROGRAMS:

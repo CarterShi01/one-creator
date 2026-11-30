@@ -38,15 +38,15 @@ export function ShareDraftForm({ sourceRef, title, kind, initialPaths = [], onCr
     // result must still be discoverable after the principal is rechecked.
     onSubmitting();
   }}>
-    <p>为「{title}」生成保存在当前私有实例的分享草稿，不会发送或上传官方。</p>
+    <p>为「{title}」生成一份分享草稿。草稿只保存在这台 OC 上，现在不会发送，也不会上传任何内容。</p>
     <p>来源：<code>{sourceRef}</code></p>
-    {kind === "project" ? <label>导出范围（每行一个项目内相对路径）<textarea rows={5} value={paths} onChange={(event) => setPaths(event.target.value)}
-      placeholder="留空：由 Project owner 导出此项目允许分享的范围" /></label>
-      : <p>导出所选成员及 owner 允许携带的定义和依赖，不导出正在运行的 Agent 会话。具体文件在草稿内核对。</p>}
-    {kind === "project" ? <p>使用项目页面里的相对路径，如 interviews/结论.md；分类不会改变文件路径。草稿内会列出实际导出的文件和来源。</p> : null}
-    <p>下一步进入发件箱，核对资源包文件清单、固定来源版本、正文、收件人和隐私；只有你亲自确认才发送。</p>
+    {kind === "project" ? <label>要分享哪些内容（每行一个文件或文件夹，可不填）<textarea rows={5} value={paths} onChange={(event) => setPaths(event.target.value)}
+      placeholder="不填：分享这个项目里允许分享的全部内容" /></label>
+      : <p>会带上这位成员的职责、做法和它依赖的内容，不包含任何 Agent 的对话。具体有哪些文件，生成草稿后可以逐个查看。</p>}
+    {kind === "project" ? <p>填项目页面里看到的路径，例如 interviews/结论.md。生成草稿后会列出实际带上的文件。</p> : null}
+    <p>下一步在发件箱里核对附件、正文和收件人；只有你亲自确认才会发送。</p>
     {create.isError ? <p role="alert">{sharingFailure(create.error)}</p> : null}
     <div className="oc-resource-dialog__actions"><button type="submit" className="primary" disabled={create.isPending}>
-      {create.isPending ? "正在生成本地快照…" : "生成本地草稿"}</button><button type="button" disabled={create.isPending} onClick={onCancel}>取消</button></div>
+      {create.isPending ? "正在生成草稿…" : "生成草稿"}</button><button type="button" disabled={create.isPending} onClick={onCancel}>取消</button></div>
   </form>;
 }

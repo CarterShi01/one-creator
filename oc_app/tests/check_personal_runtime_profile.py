@@ -46,7 +46,9 @@ def main() -> int:
             # Machine and deployed-unit declarations were retired: OC tracks no
             # infrastructure of its own.
             assert not hasattr(services, "infrastructure_api")
-            assert not hasattr(services, "operations_api")
+            # The retired machine-operations declarations are gone; the name now
+            # belongs to the change-report owner and nothing else.
+            assert type(services.operations_api).__name__ == "ChangeOperations"
             assert not hasattr(services, "hands_provider")
             assert not hasattr(services, "runtime_center_api")
             assert not hasattr(services, "team_ops_api")

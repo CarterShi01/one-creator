@@ -10,6 +10,7 @@ import { SHARING_LIMITS } from "../dist/contract/sharing.js";
 import { SharingInstanceAuthenticator, sharingRequestMessage } from "../dist/src/sharing/auth.js";
 import { DEFAULT_SHARING_BUDGETS, sharingBudgets, sharingConfig, sharingMasterKey } from "../dist/src/sharing/config.js";
 import { FileSharingRepository } from "../dist/src/sharing/file-store.js";
+import { SHARING_TERMINAL_RETENTION_DAYS } from "../dist/src/sharing/repository.js";
 import { SharingError } from "../dist/src/sharing/errors.js";
 import { SharingService } from "../dist/src/sharing/service.js";
 import { fixture, payload, signedHeaders } from "./sharing-fixtures.mjs";
@@ -132,7 +133,9 @@ test("maintenance dry-run preserves bytes and confirm removes only authenticated
     assert.deepEqual(readFileSync(context.homeRepository.path), homeBefore);
     assert.deepEqual(readFileSync(context.repository.path), stateBefore);
     assert.equal(context.service.sendStatus(context.senderPrincipal, "revoked").item.revoked_at !== null, true);
-    assert.equal(context.service.item(context.recipientPrincipal, expired.id).item.body, expired.body);
+    assert.equal(context.service.item(context.senderPrincipal, expired.id).item.body, expired.body);
+    assert.equal(context.service.item(context.recipientPrincipal, expired.id).item.body, "",
+      "the envelope survives maintenance; an expired message is no longer served to its recipient");
     assert.throws(() => context.service.package(context.recipientPrincipal, expired.id), rejects("share_expired", 410));
     assert.throws(() => context.service.package(context.recipientPrincipal, revoked.id), rejects("share_revoked", 410));
     assert.equal(maintenance.maintainPackages(true, context.clock()).already_missing_count, 2);
@@ -183,7 +186,9 @@ test("the maintenance CLI defaults to dry-run, requires explicit confirm and ret
     const limitedItems = new SharingService(context.homeRepository, new FileSharingRepository(
       context.sharingStateDirectory, context.masterKey, { budgets: { ...DEFAULT_SHARING_BUDGETS, senderItems: 1 } },
     ), context.clock);
-    assert.throws(() => limitedItems.send(context.senderPrincipal, { ...input, intent_id: "no-new-slot" }),
+    assert.equal(limitedItems.send(context.senderPrincipal, payload(context, { intent_id: "new-slot" })).replayed, false,
+      "a revoked envelope holds no item slot");
+    assert.throws(() => limitedItems.send(context.senderPrincipal, payload(context, { intent_id: "second-live" })),
       rejects("sharing_sender_items_exceeded", 413));
     assert.equal(limitedBytes.send(context.senderPrincipal, { ...input, intent_id: "after-clean" }).replayed, false,
       "only the removed package bytes are released; retained envelopes remain charged");
@@ -418,6 +423,105 @@ test("expiry and sender revoke stop future downloads but preserve mailbox eviden
       new FileSharingRepository(context.sharingStateDirectory, context.masterKey), context.clock);
     assert.throws(() => restarted.package(context.recipientPrincipal, second.id), rejects("share_revoked", 410));
     assert.equal(downloaded.package_base64, payload(context).package_base64);
+  } finally { context.close(); }
+});
+
+test("revoked and expired shares hold no item slot, so a sender is never locked out for life", () => {
+  const context = fixture();
+  try {
+    const limited = new FileSharingRepository(context.sharingStateDirectory, context.masterKey, {
+      budgets: { ...DEFAULT_SHARING_BUDGETS, senderItems: 1 }, clock: context.clock,
+    });
+    const service = new SharingService(context.homeRepository, limited, context.clock);
+    const first = service.send(context.senderPrincipal, payload(context, { intent_id: "slot-1" })).item;
+    assert.throws(() => service.send(context.senderPrincipal, payload(context, { intent_id: "slot-2" })),
+      rejects("sharing_sender_items_exceeded", 413));
+    service.revoke(context.senderPrincipal, { share_id: first.id });
+    service.send(context.senderPrincipal, payload(context, { intent_id: "slot-2", expires_in_days: 1 }));
+    assert.throws(() => service.send(context.senderPrincipal, payload(context, { intent_id: "slot-3" })),
+      rejects("sharing_sender_items_exceeded", 413));
+    context.advance(24 * 3600_000);
+    assert.equal(service.send(context.senderPrincipal, payload(context, { intent_id: "slot-3" })).replayed, false);
+    assert.equal(limited.inspect((state) => state.shares.length), 3, "terminal envelopes are still retained here");
+  } finally { context.close(); }
+});
+
+test("a recipient stops reading the message once a share is revoked or expired; the sender keeps their record", () => {
+  const context = fixture();
+  try {
+    const input = payload(context, { expires_in_days: 1 });
+    const expiring = context.service.send(context.senderPrincipal, input).item;
+    const revoking = context.service.send(context.senderPrincipal, payload(context, { intent_id: "to-revoke" })).item;
+    const inbox = () => context.service.mailbox(context.recipientPrincipal, "inbox").items;
+    assert.equal(context.service.item(context.recipientPrincipal, expiring.id).item.body, input.body);
+    assert.ok(inbox().every((item) => item.subject === input.subject && item.body === input.body));
+
+    context.service.revoke(context.senderPrincipal, { share_id: revoking.id });
+    const revoked = context.service.item(context.recipientPrincipal, revoking.id).item;
+    assert.deepEqual([revoked.subject, revoked.body], ["", ""]);
+    assert.notEqual(revoked.revoked_at, null);
+    assert.deepEqual(Object.keys(revoked).sort(), Object.keys(revoking).sort(), "the record keeps its shape");
+    assert.equal(revoked.package_digest, revoking.package_digest);
+    assert.equal(inbox().find((item) => item.id === revoking.id).body, "");
+    assert.equal(inbox().find((item) => item.id === expiring.id).body, input.body);
+
+    context.advance(24 * 3600_000);
+    const expired = context.service.item(context.recipientPrincipal, expiring.id).item;
+    assert.deepEqual([expired.subject, expired.body, expired.revoked_at], ["", "", null]);
+    assert.ok(inbox().every((item) => item.subject === "" && item.body === ""));
+
+    for (const id of [expiring.id, revoking.id]) {
+      assert.equal(context.service.item(context.senderPrincipal, id).item.body, input.body);
+    }
+    assert.ok(context.service.mailbox(context.senderPrincipal, "sent").items
+      .every((item) => item.subject === input.subject && item.body === input.body));
+    assert.equal(context.service.sendStatus(context.senderPrincipal, "to-revoke").item.body, input.body);
+    assert.throws(() => context.service.item(context.strangerPrincipal, revoking.id), rejects("share_not_found", 404));
+  } finally { context.close(); }
+});
+
+test("terminal envelopes and their packages leave after the retention window; a replay never recreates one silently", () => {
+  const context = fixture();
+  try {
+    const day = 24 * 3600_000;
+    const input = payload(context, { expires_in_days: 1 });
+    const expiring = context.service.send(context.senderPrincipal, input).item;
+    const revoking = context.service.send(context.senderPrincipal, payload(context, { intent_id: "to-revoke" })).item;
+    const live = context.service.send(context.senderPrincipal, payload(context, { intent_id: "live", expires_in_days: 30 })).item;
+    context.service.revoke(context.senderPrincipal, { share_id: revoking.id });
+    const ids = () => context.repository.inspect((state) => state.shares.map((share) => share.item.id).sort());
+    const packages = () => readdirSync(context.repository.packagesDirectory).sort();
+    const touch = () => context.repository.update((state) => { state.nonces.push({
+      digest: randomBytes(32).toString("hex"), expires_at: Math.floor(context.clock() / 1000) + 300,
+    }); });
+
+    context.advance(SHARING_TERMINAL_RETENTION_DAYS * day - 1000);
+    touch();
+    assert.deepEqual(ids(), [expiring.id, revoking.id, live.id].sort(), "nothing leaves inside the window");
+    assert.equal(packages().length, 3);
+
+    context.advance(2000);
+    touch();
+    assert.deepEqual(ids(), [expiring.id, live.id].sort(), "the revoked share left 30 days after its revoke");
+    assert.deepEqual(packages(), [`${expiring.id}.enc`, `${live.id}.enc`].sort());
+
+    context.advance(day);
+    assert.deepEqual(ids(), [expiring.id, live.id].sort(), "reads never prune");
+    touch();
+    assert.deepEqual(ids(), [live.id], "the expired share left 30 days after its expiry; the expired live one waits its own window");
+    assert.deepEqual(packages(), [`${live.id}.enc`]);
+
+    assert.throws(() => context.service.item(context.recipientPrincipal, expiring.id), rejects("share_not_found", 404));
+    assert.deepEqual(context.service.sendStatus(context.senderPrincipal, input.intent_id), { state: "not_found" });
+    // The original request carries its original confirmation: it cannot create a share again.
+    assert.throws(() => context.service.send(context.senderPrincipal, input), rejects("human_confirmation_expired", 400));
+    assert.throws(() => context.service.send(context.senderPrincipal, { ...input, body: "different" }),
+      rejects("human_confirmation_expired", 400));
+    assert.deepEqual(ids(), [live.id]);
+    assert.deepEqual(packages(), [`${live.id}.enc`]);
+
+    const restarted = new FileSharingRepository(context.sharingStateDirectory, context.masterKey, { clock: context.clock });
+    assert.equal(restarted.inspect((state) => state.shares.length), 1);
   } finally { context.close(); }
 });
 

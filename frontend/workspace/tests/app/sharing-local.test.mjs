@@ -15,12 +15,12 @@ const local = (state, result = null) => ({ state, instance_id: "instance-a", pre
   result, preview_expired: false, package_digest: "package" });
 
 test("local states remain instance-specific and missing extensions are not treated as an undownloaded or unapplied share", () => {
-  assert.equal(shareLocalLabel(undefined), "本实例状态未提供");
-  assert.equal(shareLocalLabel(local("imported")), "已导入本实例");
+  assert.equal(shareLocalLabel(undefined), "状态未读到");
+  assert.equal(shareLocalLabel(local("imported")), "已导入");
   assert.equal(shareLocalLabel(local("not_downloaded")), "尚未下载");
   for (const state of ["unconfirmed", "partial", "failed"]) {
     assert.equal(shareLocalNeedsReview(local(state)), true);
-    assert.match(shareLocalReviewMessage(local(state)), /核对/);
+    assert.match(shareLocalReviewMessage(local(state)), /确认|去看结果/);
   }
   assert.equal(shareLocalNeedsReview(local("downloaded")), false);
   assert.equal(shareLocalHasChanges(local("unconfirmed")), true);
@@ -49,8 +49,8 @@ test("existing Project links come from local results and an explicit new copy ca
   assert.equal(shareLocalProjectSlug(local("partial", { kind: "project", status: "partial", project_ref: "project://partial-copy" })), "partial-copy");
   assert.equal(shareLocalProjectSlug(local("imported", { kind: "team", status: "imported", revision: "12" })), "");
   assert.equal(shareLocalProjectSlug(local("imported", { kind: "project", status: "imported", project_ref: "https://foreign.example" })), "");
-  assert.throws(() => explicitCopyTarget(" ", "existing"), /明确填写/);
-  assert.throws(() => explicitCopyTarget(" existing ", "existing"), /不同/);
+  assert.throws(() => explicitCopyTarget(" ", "existing"), /填一个标识/);
+  assert.throws(() => explicitCopyTarget(" existing ", "existing"), /换一个/);
   assert.equal(explicitCopyTarget(" new-copy ", "existing"), "new-copy");
 });
 

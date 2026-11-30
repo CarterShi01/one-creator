@@ -8,7 +8,9 @@ from pathlib import Path
 from oc_app.bootstrap.storage import storage_runtime
 from oc_app.modules.work.adapters.objectdb_store import ObjectDbWorkStore
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.work.application.boundary_migration import preview_boundaries, validate_boundary_manifest
+from oc_app.modules.work.application.boundary_migration import (
+    preview_boundaries, resolve_legacy_boundaries, validate_boundary_manifest,
+)
 from oc_app.modules.work.domain.graph import annotate_dag_membership, cycle_problem, ready_ids
 from oc_app.tests.content_fixture import content_fixture
 
@@ -245,6 +247,69 @@ class BoundaryPreviewTests(unittest.TestCase):
         preview = preview_boundaries(tasks)
         self.assertNotIn("1", preview["mappings"])
         self.assertEqual(preview["problems"][0]["reason"], "ambiguous_roots")
+
+
+def _legacy(identity, deps=(), status="todo", project=None, affair=None):
+    return {"id": identity, "project": project, "dependencies": list(deps), "status": status,
+            "affair_root_id": affair}
+
+
+class LegacyBoundaryAdoptionTests(unittest.TestCase):
+    """Old rows settle themselves; nothing an upgrade can meet leaves Work unreadable."""
+
+    def _settled(self, tasks):
+        resolved = resolve_legacy_boundaries(tasks)
+        converted = [{**task, "affair_root_id": resolved["mappings"].get(task["id"], task["affair_root_id"])}
+                     for task in tasks]
+        annotate_dag_membership(converted)
+        annotate_dag_membership([task for task in converted if task["status"] != "archived"])
+        return resolved
+
+    def test_single_sink_chain_joins_its_sink(self):
+        resolved = self._settled([_legacy("1", status="done"), _legacy("2", ["1"]), _legacy("3", ["2"])])
+        self.assertEqual(resolved["mappings"], {"1": "3", "2": "3", "3": "3"})
+        self.assertEqual((resolved["joined"], resolved["standalone"], resolved["fallback"]), (2, 1, False))
+
+    def test_shared_prerequisite_stands_alone_and_keeps_its_dependants(self):
+        resolved = self._settled([_legacy("1", status="done"), _legacy("2", ["1"]), _legacy("3", ["1"])])
+        self.assertEqual(resolved["mappings"], {"1": "1", "2": "2", "3": "3"})
+
+    def test_other_project_finished_or_archived_sink_never_adopts(self):
+        resolved = self._settled([
+            _legacy("1", project="a"), _legacy("2", ["1"], project="b"),
+            _legacy("3"), _legacy("4", ["3"], status="done"),
+            _legacy("5", status="done"), _legacy("6", ["5"], status="archived"),
+        ])
+        self.assertEqual(resolved["mappings"], {str(n): str(n) for n in range(1, 7)})
+
+    def test_archived_chain_stays_together(self):
+        resolved = self._settled([_legacy("1", status="archived"), _legacy("2", ["1"], status="archived")])
+        self.assertEqual(resolved["mappings"], {"1": "2", "2": "2"})
+
+    def test_existing_affairs_are_never_rewritten(self):
+        resolved = self._settled([_legacy("1", affair="2"), _legacy("2", ["1"], affair="2"), _legacy("3")])
+        self.assertEqual(resolved["mappings"], {"3": "3"})
+
+    def test_nothing_to_do(self):
+        self.assertEqual(resolve_legacy_boundaries([_legacy("1", affair="1")])["mappings"], {})
+
+    def test_upgraded_application_reads_and_writes_without_an_operator(self):
+        with application() as app:
+            first = app.create_task("Old prerequisite")["task"]
+            second = app.create_task("Old sink", dependencies=[first["id"]])["task"]
+            with app.store._write() as connection:
+                connection.execute("UPDATE work_task SET affair_root_id=NULL")
+            self.assertEqual(len(app.list_tasks()["tasks"]), 2)
+            app.task_board(status="todo")
+            self.assertEqual(app.get_task(first["id"])["dag"]["root_id"], second["id"])
+            with app.store._write() as connection:
+                connection.execute("UPDATE work_task SET affair_root_id=NULL")
+            created = app.create_task("New after upgrade")["task"]
+            self.assertEqual(app.get_task(created["id"])["dag"]["root_id"], created["id"])
+            with app.store._write() as connection:
+                connection.execute("UPDATE work_task SET affair_root_id=NULL")
+            app.update_task(first["id"], title="Renamed")
+            self.assertEqual(app.get_task(first["id"])["title"], "Renamed")
 
 
 if __name__ == "__main__":

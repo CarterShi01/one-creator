@@ -13,9 +13,9 @@ export function useDraftPackageDownload(draft: DraftRecord) {
       setBusy(true); setMessage(""); setError("");
       try {
         const result = await downloadDraftPackage(draft, (input) => getPlatformBridge().saveFile(input));
-        setMessage(!result.saved ? "已取消这次附件包保存；没有执行新的发送或上传。"
-          : result.digestVerified ? "附件包已交给保存，并核对当前 revision / SHA256；请在本地复核文件和 manifest。这次下载没有上传或修改源数据。"
-            : "服务端已校验的本地附件包已交给保存，版本已复核；当前环境未进行客户端 SHA256 校验，请在本地核对 manifest。");
+        setMessage(!result.saved ? "已取消保存。没有发送，也没有上传任何内容。"
+          : result.digestVerified ? "附件已保存到本机，内容与这一版草稿一致。下载没有上传任何内容，也没有改动来源。"
+            : "附件已保存到本机。这个环境没法再核对一次文件是否完整，请打开后自己看一遍。");
       } catch (reason) { setError(sharingFailure(reason)); }
       finally { setBusy(false); }
     },

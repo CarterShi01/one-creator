@@ -140,6 +140,22 @@ class ProjectUniversalResourcesTests(unittest.TestCase):
         self.assertEqual(self.raw.read("documents/design/a.md", byte_budget=100)["data"], b"legacy")
         self.assertEqual(self.raw.read("design/a.md", byte_budget=100)["data"], b"new")
 
+    def test_stray_entries_under_legacy_documents_never_block_everyday_access(self) -> None:
+        self.raw.write("documents/design/a.md", b"legacy", create_only=True)
+        self.raw.write("documents/.DS_Store", b"\x00os", create_only=True)
+        self.raw.write("documents/readme.md", b"loose note", create_only=True)
+        self.raw.write("documents/drafts/x.md", b"draft", create_only=True)
+        self.raw.write("documents/runbook", b"a file named like a genre", create_only=True)
+        names = [row["name"] for row in self.app.list_resources("project://demo")["entries"]]
+        self.assertIn("design", names)
+        self.assertNotIn("documents", names)
+        self.assertEqual(self.app.read_resource("project://demo", ref="design/a.md")["content"], "legacy")
+        self.write("notes/new.md", "fresh")
+        self.assertEqual(self.app.read_resource("project://demo", ref="notes/new.md")["content"], "fresh")
+        for path, body in (("documents/.DS_Store", b"\x00os"), ("documents/readme.md", b"loose note"),
+                           ("documents/drafts/x.md", b"draft")):
+            self.assertEqual(self.raw.read(path, byte_budget=100)["data"], body)
+
     def test_reserved_paths_and_case_aliases_are_rejected(self) -> None:
         for path in ("project.md", "Project.JSON", "project-resources.json",
                      ".oc-meta/x.json", "ordinary/.private/x", "../outside"):

@@ -176,16 +176,22 @@ class WorkFirstClassMigrationTest(unittest.TestCase):
                 self.assertEqual(rows("SELECT name FROM sqlite_schema WHERE name IN "
                                       "('work_plan_commit_receipt', 'work_plan_change_evidence')"), [])
             store = ObjectDbWorkStore(factory=new.relational)
-            from oc_app.modules.work.application.boundary_migration import preview_boundaries
-            from oc_app.modules.work.adapters.boundary_admin import apply_boundaries
-            preview = preview_boundaries(store.list_tasks(include_archived=True))
+            # An upgraded instance must stay usable without an operator step:
+            # the first read settles the old rows by the old sink rule, even
+            # while a lease is still open, and no revision moves.
             with new.relational.transaction() as connection:
                 connection.execute("UPDATE work_task_lease SET is_open=1, state='active'")
-            with self.assertRaisesRegex(ValueError, "open leases"):
-                apply_boundaries(store, preview, expected_digest=preview["digest"])
+                before = {row["task_id"]: row["revision"]
+                          for row in connection.execute("SELECT task_id, revision FROM work_task")}
+            listed = {task["id"]: task for task in store.list_tasks(include_archived=True)}
+            self.assertEqual({key: task["affair_root_id"] for key, task in listed.items()},
+                             {"1": "2", "2": "2", "3": "3"})
+            with new.relational.connect() as connection:
+                self.assertEqual({row["task_id"]: row["revision"]
+                                  for row in connection.execute("SELECT task_id, revision FROM work_task")}, before)
+            self.assertEqual(store.adopt_legacy_boundaries(), 0)
             with new.relational.transaction() as connection:
                 connection.execute("UPDATE work_task_lease SET is_open=NULL, state='released'")
-            apply_boundaries(store, preview, expected_digest=preview["digest"])
             created = store.create_task(project=None, title="D", description="",
                                         dependencies=["1"], metadata={})["task"]
             self.assertEqual((created["id"], created["project"]), ("11", None))

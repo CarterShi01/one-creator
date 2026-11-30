@@ -33,6 +33,7 @@ export function createSharingApi(client: SharingClient) {
     },
     item: (id: string, signal?: AbortSignal) =>
       client.get<{ readonly item: ShareRecord }>(`${root}/item?share_id=${encodeURIComponent(id)}`, signal),
+    revoke: (id: string) => post<{ readonly item: ShareRecord }>("/revoke", { share_id: id }),
     previewImport: (id: string, targetSlug?: string) =>
       post<{ readonly preview: ImportPreview }>("/import/preview", {
         share_id: id, ...(targetSlug ? { target_slug: targetSlug } : {}),
