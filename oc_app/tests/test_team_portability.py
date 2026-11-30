@@ -130,6 +130,22 @@ class TeamPortabilityTests(unittest.IsolatedAsyncioTestCase):
     async def test_harness_and_scenario_search_selects_actual_specialized_methods(self):
         with bound(FOUNDER):
             entries = self.catalog.list(query="Codex 执行", harness="codex")["entries"]
+            # What an expert adds and what the Team must already have are stated per entry.
+            self.assertEqual(entries[0]["adds"], {"member": "Codex 执行交接员", "assignable": True})
+            self.assertEqual(entries[0]["requires"], [{"kind": "execution", "name": "codex", "met": None}])
+            self.assertFalse(entries[0]["ready"])
+            have = ExpertCatalog(build=self.port.starter, installed=lambda name: False,
+                                 hands=lambda: frozenset({"codex"})).list()["entries"]
+            ready = {item["id"]: item["ready"] for item in have}
+            self.assertEqual((ready["oc-codex-execution"], ready["oc-claude-research"], ready["oc-project-coach"]),
+                             (True, False, True))
+            coach = next(item for item in have if item["id"] == "oc-project-coach")
+            self.assertEqual((coach["adds"]["assignable"], coach["requires"]), (False, []))
+
+            def offline():
+                raise RuntimeError("team unavailable")
+            unknown = ExpertCatalog(build=self.port.starter, installed=lambda name: False, hands=offline).list()["entries"]
+            self.assertIsNone(next(item for item in unknown if item["id"] == "oc-codex-execution")["requires"][0]["met"])
             self.assertEqual([item["id"] for item in entries], ["oc-codex-execution"])
             self.assertNotIn("oc-codex-execution", [
                 item["id"] for item in self.catalog.list(harness="claude-code")["entries"]

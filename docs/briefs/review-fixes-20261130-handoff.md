@@ -25,9 +25,11 @@ Decision: [ADR 0177](../adr/0177-upgrades-never-wait-for-an-operator-and-review-
 | 7 | 每次写入校验要为每个 Task 发两条查询 | 整图两条语句读完 | `objectdb_store.py` |
 | 8 | `check_personal_runtime_profile` 断言一个已被重新启用的名字不存在 | 断言改为该名字属于改动报告的 owner | `oc_app/tests/check_personal_runtime_profile.py` |
 | 10 | 在某个目录里拖入或上传文件，目录信息还没读到时文件被悄悄放进项目根目录（界面合同测试在 master 上因此失败） | 文件放进当前所在目录；该目录能不能收由服务端回答 | `frontend/workspace/src/surfaces/space/project-page.tsx` |
+| 11 | 批准团队草案前看不到它波及哪些项目和任务（服务端算了，界面没显示） | 待决定卡片的「看改动」里列出把该成员当类型的项目、指派了它或用了它做法的任务；读不全时明说 | `oc_app/bootstrap/graph_team_drafts.py`、`oc_app/modules/team/application/service.py`、`frontend/workspace/src/query/views/resource-review.ts` |
+| 12 | 专家市场只有名字和适用 Agent | 每位专家写明加入后新增什么、需要先具备什么及是否满足；可只看现在就能加入的 | `oc_app/modules/team/application/expert_catalog.py`、`expert-market-page.tsx` |
 | 9 | 文档把未做的写成已做 | 实现矩阵的 S09/T04/E02/P03 改为如实状态；手册删掉不存在的页面提示；旧操作单里写错的参数已更正 | `docs/` |
 
-没有改的：授权前言（所有者确认保留）；私有 Web 对所有浏览器都是轻量壳（符合台账，见 §五）；
+没有改的（理由见 ADR 0177「评审里没有改、也不打算改的」）：授权前言（所有者确认保留）；写入已提交而改动记录失败时仍返回 503 并标明已提交；按邮箱填收件人；私有 Web 对所有浏览器都是轻量壳（符合台账，见 §五）；
 轻量 Web / 手机端自己的文案（只同步了共用部分）。
 
 ## 三、开发机已验证
@@ -37,9 +39,9 @@ Decision: [ADR 0177](../adr/0177-upgrades-never-wait-for-an-operator-and-review-
 | 检查 | 结果 |
 |---|---|
 | `oc_app/tests` 全部 `test_*` 与 `check_*` | 153 个文件，152 通过；`test_runtime_instruction_reviews_native` 需要父运行器提供原生存储目录，开发机没有，改动前同样失败 |
-| 新增：旧归属自动落定 7 例、`documents/` 杂项 1 例、改回即无净变化 1 例 | 通过 |
+| 新增：旧归属自动落定 7 例、`documents/` 杂项 1 例、改回即无净变化 1 例、草案影响读数、专家前置与就绪 | 通过 |
 | 指令审阅（`test_runtime_instruction_reviews`、`test_architecture_instruction_reviews`） | 通过；种子 290 节点、Role map、能力清单、四个发行包均为最新 |
-| `frontend/workspace` 单测 / 类型检查 / lint | 217/217，通过 |
+| `frontend/workspace` 单测 / 类型检查 / lint | 220/220，通过 |
 | `frontend/client` 界面合同（Playwright） | 141 条里 140 通过、3 条跳过；`resource-stream` 一条因开发机的系统 Python 没装 Contexture 起不了本地夹具而失败。含新增的撤回用例；文件拖放一条在改动前的 master 上失败，现已通过 |
 | `frontend/web` 界面合同的分享相关三份 | 连同 `mobile-independent` 共 27/27 |
 | `official/identity` 构建与测试 | 95/95 |
@@ -115,7 +117,20 @@ Decision: [ADR 0177](../adr/0177-upgrades-never-wait-for-an-operator-and-review-
 2. 通过标准：确认框里写的目标是当前目录，确认后文件出现在该目录。
 3. 在一个不允许写入的目录（如已归档项目）重复一次。通过标准：给出明确的拒绝提示，文件没有出现在别处。
 
-### T8 回归
+### T8 成员改动的影响提示
+
+1. 建一个类型为某位成员（例如 `goal`）的项目，再给这位成员指派一个任务。
+2. 在团队页修改这位成员的做法并提交为草案，在右侧「等你决定」里点「看改动」。
+3. 通过标准：列出了那个项目和那个任务；换一位没人用的成员重复，显示“目前没有项目或任务用到它”。
+4. 用一个只能看到部分项目的成员账号重复。通过标准：显示“还有你看不到或没列完的……可能也受影响”，不显示成没人用。
+
+### T9 专家市场
+
+1. 打开专家市场，分别选一位通用专家和「Codex 执行交接员」。
+2. 通过标准：详情里有“加入后”和“需要先具备”两行；团队里没有 Codex 执行成员时，后者显示“还没有”，列表里标“还缺前置”；勾选「只看现在就能加入的」后它从列表消失。
+3. 加入一位通用专家，流程与之前一致，成为团队草案等你接纳。
+
+### T10 回归
 
 两份承接文档里原有的真机项照旧执行，重点看这次动过的地方有没有带坏：
 计划提交与拆分、事项领取闸门、暂停与继续、Space 导出导入、Project 资料的移动 / 回收 / 恢复、人工发送的幂等重试。
@@ -124,7 +139,7 @@ Decision: [ADR 0177](../adr/0177-upgrades-never-wait-for-an-operator-and-review-
 
 - **私有 Web 现在对所有浏览器都是轻量壳。** 没装桌面客户端的私有云用户没有完整工作台，手机上的审阅页提示“请在桌面客户端继续”。这符合产品演进的台账，这次没有改。
 - **收件人仍按 OC 账号 ID 填写。** 页面现在说明了对方在哪里复制这个 ID，但填邮箱需要官方服务提供查找，这次没有做。
-- **专家市场的筛选和类型的改名 / 停用流程仍是部分完成。** 实现矩阵已如实标注，没有在这次补做。
+- **“哪些成员可以当类型”仍没有标记。** 现在任何团队成员都能被项目选作类型，这是原台账里就待定的设计问题。
 - **自动落定不经人确认，也不能撤销。** 详见 ADR 0177 的“代价与已知限制”。
 - **发版前请先完成 T1。** 在它通过之前，不要让已有任务数据的用户升级到含 `e7364681c` 的版本。
 

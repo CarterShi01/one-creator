@@ -330,6 +330,47 @@ class DraftProposalSources:
                 raise GraphError("approval_stale", "Authoring identity changed")
             yield
 
+    @staticmethod
+    def _usage(impact_reader, operations, definition) -> tuple[list[str], tuple[str, ...], dict]:
+        """Who else relies on the members a draft changes, as their owners report it."""
+        role_keys = sorted({str(operation.get("role") or operation.get("profile"))
+                            for operation in operations})
+        from .graph_team import team_business_role_paths, team_profile_paths
+        profile_keys = set(team_profile_paths(definition, _paths(definition)))
+        profile_keys.update(operation["profile"] for operation in operations if operation["op"] == "add_profile")
+        affected_profiles = tuple(sorted(profile_keys.intersection(role_keys)))
+        paths = _paths(definition)
+        business_paths = team_business_role_paths(definition, paths)
+        role_nodes = {}
+        for key in role_keys:
+            path = business_paths.get(key)
+            if path is None:
+                continue
+            identity = paths[path]
+            node = definition.nodes[identity]
+            role_nodes[key] = (identity, *(node.members.skills if node.members else ()))
+        usage = _impact_usage(
+            impact_reader, role_keys=tuple(role_keys), profile_keys=affected_profiles,
+            role_nodes=role_nodes,
+        )
+        return role_keys, affected_profiles, usage
+
+    def impacts(self, draft: Mapping[str, Any]) -> dict | None:
+        """The same usage read-out a review carries, without preparing a proposal.
+
+        The page shows it beside a pending draft so the person sees which
+        Projects and Tasks lean on a member before deciding its change.
+        ``None`` for a free-form draft, which names no member exactly.
+        """
+
+        with self._lock:
+            impact_reader = self._impact_reader
+        spec = parse_graph_draft(str(draft.get("body") or ""))
+        if spec is None:
+            return None
+        head = self.graph.owner.read(self.graph.graph_id)
+        return self._usage(impact_reader, graph_draft_operations(spec), head.definition)[2]
+
     def propose(self, draft: Mapping[str, Any]) -> str:
         with self._lock:
             impact_reader, business_version = self._impact_reader, str(self._impact_epoch + 1)
@@ -342,26 +383,7 @@ class DraftProposalSources:
             raise GraphError("revision_conflict", "Team draft base_revision no longer matches the current graph")
         commands = draft_commands(draft, spec, head.definition)
         operations = graph_draft_operations(spec)
-        role_keys = sorted({str(operation.get("role") or operation.get("profile"))
-                            for operation in operations})
-        from .graph_team import team_business_role_paths, team_profile_paths
-        profile_keys = set(team_profile_paths(head.definition, _paths(head.definition)))
-        profile_keys.update(operation["profile"] for operation in operations if operation["op"] == "add_profile")
-        affected_profiles = tuple(sorted(profile_keys.intersection(role_keys)))
-        paths = _paths(head.definition)
-        business_paths = team_business_role_paths(head.definition, paths)
-        role_nodes = {}
-        for key in role_keys:
-            path = business_paths.get(key)
-            if path is None:
-                continue
-            identity = paths[path]
-            node = head.definition.nodes[identity]
-            role_nodes[key] = (identity, *(node.members.skills if node.members else ()))
-        usage = _impact_usage(
-            impact_reader, role_keys=tuple(role_keys), profile_keys=affected_profiles,
-            role_nodes=role_nodes,
-        )
+        role_keys, affected_profiles, usage = self._usage(impact_reader, operations, head.definition)
         member = role_keys[0] if len(role_keys) == 1 else ",".join(role_keys)
         subject = digest(draft_subject(draft))
         proposal_id = "oc.proposal." + subject[7:39]
@@ -419,6 +441,9 @@ class ManagedTeamDrafts(NativeTeamAuthoring):
 
     def propose(self, draft: Mapping[str, Any]) -> str:
         return self.sources.propose(draft)  # type: ignore[attr-defined]
+
+    def impacts(self, draft: Mapping[str, Any]) -> dict | None:
+        return self.sources.impacts(draft)  # type: ignore[attr-defined]
 
     def mint_approvals(self, review: Mapping[str, Any]) -> tuple[str, str]:
         """The deciding Founder's one decision approves change and release."""

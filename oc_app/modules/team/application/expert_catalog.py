@@ -81,9 +81,24 @@ _ENTRIES = (
 
 
 class ExpertCatalog:
-    def __init__(self, *, build: Callable[[dict], ResourcePackage], installed: Callable[[str], bool]):
+    def __init__(self, *, build: Callable[[dict], ResourcePackage], installed: Callable[[str], bool],
+                 hands: Callable[[], frozenset[str]] | None = None):
         self.build = build
         self.installed = installed
+        #: The execution adapters this Team has now; ``None`` when nobody can say.
+        self.hands = hands
+
+    def _requires(self, item: dict, available: frozenset[str] | None) -> list[dict]:
+        """What must already be in the Team for this expert to work, and whether it is.
+
+        ``met`` is ``None`` when the Team could not be read: unknown is never
+        shown as satisfied or as missing.
+        """
+
+        hand = item.get("execution_hand")
+        if hand is None:
+            return []
+        return [{"kind": "execution", "name": hand, "met": None if available is None else hand in available}]
 
     def entry(self, entry_id: str) -> dict:
         for item in _ENTRIES:
@@ -98,6 +113,10 @@ class ExpertCatalog:
         if not isinstance(query, str) or len(query) > 200 or not isinstance(harness, str) or len(harness) > 100:
             raise ValueError("expert_catalog_query_invalid")
         needle = query.casefold().strip()
+        try:
+            available = self.hands() if self.hands is not None else None
+        except (RuntimeError, OSError, PermissionError):
+            available = None
         entries = []
         for original in _ENTRIES:
             item = dict(original)
@@ -116,6 +135,9 @@ class ExpertCatalog:
                 "harnesses": compatible, "license": "OC bundled",
                 "installed": self.installed(item["id"]), "package_digest": package.digest,
                 "source": "OC first-party, offline curated directory",
+                "adds": {"member": item["name"], "assignable": item.get("execution_hand") is not None},
+                "requires": (requires := self._requires(item, available)),
+                "ready": all(row["met"] is True for row in requires),
             })
         return {"entries": entries, "source": "OC first-party, offline curated directory"}
 

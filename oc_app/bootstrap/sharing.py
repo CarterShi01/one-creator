@@ -67,7 +67,10 @@ def build_account_sharing(services, instance_root: Path) -> AccountSharing:
             return False
         return True
 
-    catalog = ExpertCatalog(build=team.starter, installed=installed)
+    def hands() -> frozenset[str]:
+        return frozenset(str(row["name"]) for row in services.team_api.list_hands()["hands"])
+
+    catalog = ExpertCatalog(build=team.starter, installed=installed, hands=hands)
     return AccountSharing(
         repository=SharingRepository(factory=services.relational), actor=actor,
         projects=projects, team=team, catalog=catalog, client=client,
