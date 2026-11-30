@@ -7,10 +7,9 @@
 
 # ContextOctopus
 
-**Everything you do with AI. Clear to see. Yours to keep.**
+**A shared context space that keeps people and agents aligned.**
 
-A private, shared context space for you and every AI agent you use.<br>
-It runs on your own computer or your own server, and it is a plain folder you can open.
+Runs on your own computer or your team's central server.
 
 **English** · [简体中文](README.zh-CN.md)
 
