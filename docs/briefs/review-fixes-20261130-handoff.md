@@ -24,6 +24,7 @@ Decision: [ADR 0177](../adr/0177-upgrades-never-wait-for-an-operator-and-review-
 | 6 | 用户中心、类型管理、专家市场的文案是工程词汇 | 改为面向普通用户的说法；校验码、编号等收进可展开的“校验信息 / 诊断信息” | `frontend/workspace/src/surfaces/user-center/*`、`space/project-types-page.tsx`、`operations/expert-market-page.tsx`、`query/sharing-model.ts` |
 | 7 | 每次写入校验要为每个 Task 发两条查询 | 整图两条语句读完 | `objectdb_store.py` |
 | 8 | `check_personal_runtime_profile` 断言一个已被重新启用的名字不存在 | 断言改为该名字属于改动报告的 owner | `oc_app/tests/check_personal_runtime_profile.py` |
+| 10 | 在某个目录里拖入或上传文件，目录信息还没读到时文件被悄悄放进项目根目录（界面合同测试在 master 上因此失败） | 文件放进当前所在目录；该目录能不能收由服务端回答 | `frontend/workspace/src/surfaces/space/project-page.tsx` |
 | 9 | 文档把未做的写成已做 | 实现矩阵的 S09/T04/E02/P03 改为如实状态；手册删掉不存在的页面提示；旧操作单里写错的参数已更正 | `docs/` |
 
 没有改的：授权前言（所有者确认保留）；私有 Web 对所有浏览器都是轻量壳（符合台账，见 §五）；
@@ -35,12 +36,12 @@ Decision: [ADR 0177](../adr/0177-upgrades-never-wait-for-an-operator-and-review-
 
 | 检查 | 结果 |
 |---|---|
-| `oc_app/tests` 全部 `test_*` 与 `check_*` | __PY__ |
+| `oc_app/tests` 全部 `test_*` 与 `check_*` | 153 个文件，152 通过；`test_runtime_instruction_reviews_native` 需要父运行器提供原生存储目录，开发机没有，改动前同样失败 |
 | 新增：旧归属自动落定 7 例、`documents/` 杂项 1 例、改回即无净变化 1 例 | 通过 |
 | 指令审阅（`test_runtime_instruction_reviews`、`test_architecture_instruction_reviews`） | 通过；种子 290 节点、Role map、能力清单、四个发行包均为最新 |
 | `frontend/workspace` 单测 / 类型检查 / lint | 217/217，通过 |
-| `frontend/client` 界面合同（Playwright） | __CLIENT__ |
-| `frontend/web` 界面合同的分享相关三份 | __WEB__ |
+| `frontend/client` 界面合同（Playwright） | 141 条里 140 通过、3 条跳过；`resource-stream` 一条因开发机的系统 Python 没装 Contexture 起不了本地夹具而失败。含新增的撤回用例；文件拖放一条在改动前的 master 上失败，现已通过 |
+| `frontend/web` 界面合同的分享相关三份 | 连同 `mobile-independent` 共 27/27 |
 | `official/identity` 构建与测试 | 95/95 |
 | `official/site` 单测 | 63 通过；`update-metadata` 一份因开发机缺 `js-yaml` 失败，改动前同样失败 |
 | 文档校验（ADR、四层链接、生命周期自测） | 通过 |
@@ -108,7 +109,13 @@ Decision: [ADR 0177](../adr/0177-upgrades-never-wait-for-an-operator-and-review-
    - 所有按钮可用，流程能走通，没有布局错位或文字溢出。
    - 出错时提示是一句中文说明，后面括号里带状态码。
 
-### T7 回归
+### T7 拖放与上传的落点
+
+1. 打开一个项目的某个子目录，把一个文件拖进窗口；再用功能区的「上传」传一个文件。
+2. 通过标准：确认框里写的目标是当前目录，确认后文件出现在该目录。
+3. 在一个不允许写入的目录（如已归档项目）重复一次。通过标准：给出明确的拒绝提示，文件没有出现在别处。
+
+### T8 回归
 
 两份承接文档里原有的真机项照旧执行，重点看这次动过的地方有没有带坏：
 计划提交与拆分、事项领取闸门、暂停与继续、Space 导出导入、Project 资料的移动 / 回收 / 恢复、人工发送的幂等重试。

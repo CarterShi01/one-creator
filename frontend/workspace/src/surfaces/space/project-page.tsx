@@ -424,7 +424,9 @@ export function ProjectsPage({ route, onNavigate }: {
   const editable = useEditableRoots(slug, useAfterPrimary(!index.isPending));
   const live = useRef({ slug, route, path: route.params.path ?? "", doc: route.params.doc ?? "", editable });
   live.current = { slug, route, path: route.params.path ?? "", doc: route.params.doc ?? "", editable };
-  const uploadDirectory = writable(route.params.path ?? "", editable) ? route.params.path ?? "" : "";
+  // A dropped file goes where the person is looking. Whether that folder takes
+  // it is the server's answer, shown as such: never a silent move to the root.
+  const uploadDirectory = route.params.path ?? "";
 
   useEffect(() => {
     const refresh = (...paths: string[]) => Promise.all([...new Set(paths)].map((path) =>
