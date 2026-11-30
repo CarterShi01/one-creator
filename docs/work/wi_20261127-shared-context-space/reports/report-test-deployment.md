@@ -142,7 +142,13 @@ py -3.12 -X utf8 -B storage\storage-ops\selftest_oc_owned_preflight.py
 
 ### 4.2 Work 稳定边界
 
-隔离副本升级结构后，旧行仍保留 NULL。**不要启动普通写流量让它自行猜测。**
+> 2026-11-30 更正（[ADR 0177](../../../adr/0177-upgrades-never-wait-for-an-operator-and-review-corrections.md)）：
+> 旧行现在由存储在首次读写时自动落定，本节的离线应用步骤不再是升级的必经步骤，
+> 也不再有“不要启动普通写流量”的要求。下面第一条命令仍可在副本上预览映射；
+> 第二条的 `--accept-digest` 要传清单里的 `digest` 字段，不是 `source_digest`。
+> 现行验收步骤见[评审修复交接](../../../briefs/review-fixes-20261130-handoff.md)。
+
+隔离副本升级结构后，旧行仍保留 NULL，直到第一次读写。
 
 ```powershell
 py -3.12 -X utf8 -B -m oc_app.modules.work.adapters.boundary_admin --database "<绝对数据库路径>"

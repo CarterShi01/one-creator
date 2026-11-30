@@ -14,7 +14,7 @@ test("phone refresh restores instance A's existing Project while the same share 
   await page.goto("/m/user?view=inbox&share=share-remote");
   await page.getByRole("button", { name: "下载到本实例并预览" }).click();
   await page.getByRole("button", { name: "确认按此预览导入新项目" }).click();
-  await expect(page.getByRole("heading", { name: "当前实例：已导入本实例" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "当前实例：已导入" })).toBeVisible();
   const writes = a.writes.length;
   await page.reload();
   await expect(page.getByRole("heading", { name: "本实例导入回执", exact: true })).toBeVisible();
@@ -44,7 +44,7 @@ for (const status of ["unconfirmed", "partial"] as const) test(`phone ${status} 
   seedLocalShareReceipt(state, { state: status, id: `preview-${status}` });
   await page.goto("/m/user?view=inbox&share=share-remote");
   const local = page.getByRole("region", { name: "当前实例接收状态", exact: true });
-  await expect(local.getByRole("alert")).toContainText(status === "partial" ? "只完成了部分更改" : "可能已经发生更改");
+  await expect(local.getByRole("alert")).toContainText(status === "partial" ? "只导入了一部分" : "可能已经写入了内容");
   if (status === "partial") await expect(page.getByRole("button", { name: "确认按此预览导入新项目" })).toHaveCount(0);
   else {
     await expect(page.getByRole("button", { name: "确认按此预览导入新项目" })).toBeDisabled();
@@ -65,7 +65,7 @@ test("phone new-copy flow requires a different target and keeps the original app
   await copy.getByRole("textbox", { name: "另一份项目的目标标识" }).fill("another-project");
   await copy.getByRole("button", { name: "预览另一份项目复制" }).click();
   await page.getByRole("button", { name: "确认按此预览导入新项目" }).click();
-  await expect(page.getByRole("heading", { name: "当前实例：已导入本实例", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "当前实例：已导入", exact: true })).toBeVisible();
   expect(state.writes[0]).toEqual({ path: "/import/preview", body: { share_id: "share-remote", target_slug: "another-project" } });
   expect(state.local.result?.project_ref).toBe("project://another-project");
   expect(state.previews.get("original-copy")?.result?.project_ref).toBe("project://original-project");
@@ -78,7 +78,7 @@ test("local preview denial remains visible and does not fall back to redownloadi
   await page.route("**/v1/account/sharing/import/preview?id=*", (route) => route.fulfill({ status: 403, json: { error: "local_preview_forbidden" } }));
   await page.goto("/m/user?view=inbox&share=share-remote");
   await expect(page.getByRole("alert").filter({ hasText: "HTTP 403：local_preview_forbidden" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "当前实例：已导入本实例", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "当前实例：已导入", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "明确复制到另一项目…" })).toHaveCount(0);
   expect(state.writes).toEqual([]);
 });

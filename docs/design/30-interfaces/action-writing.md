@@ -135,13 +135,17 @@ transport retry repeats the exact key and arguments; a changed payload or refres
 a new call. Finish on failure paths too, retaining committed effects as partial rather than claiming
 rollback or complete success. Read-only actions do not begin an Operation.
 
+The protocol text rides only on the three Roles that own or reach these writes (`agent`, `project`,
+`project/resource`) and on an action whose own procedure calls `project/resource/write` or
+`project/resource/append`. Every other action carries just `ENTRY` and its procedure: when it does
+need to write Project Resources it opens `project` and reads the protocol there.
+
 An Operation is neither an approval nor an Agent session. Merely beginning one does not attach later
 standalone `project/resource/write` or `append` calls, and no time window or MCP metadata is assumed to
 carry the association. Examples use `notes/decision.md` or `resources/overview.md`. The original
 standalone writing Tools remain compatible single-call paths.
 
-The shared authorization contract is objective-level: the person's request authorizes its stated
-scope within their existing access. In-scope recoverable edits do not ask for per-file or per-version
+The shared authorization contract is objective-level: the person's request authorizes its stated scope within their existing access. In-scope recoverable edits do not ask for per-file or per-version
 approval or print every intermediate full text. Missing authorization, scope expansion, irreversible
 effects and explicit owner/action-specific consent still stop first. A factual report never replaces
 Team governance, session-archive acceptance or the person's final sharing Send.

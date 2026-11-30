@@ -120,7 +120,7 @@ Human ── Cockpit/HTTP ─────────────────┴
 
 | 文件 | 摘要 |
 |---|---|
-| [`50-delivery/delivery.md`](50-delivery/delivery.md) | 原生实例、桌面客户端、Agent MCP 接入和独立 Autopilot 分开交付；Windows-first 发布有签名与原生验收门，源码不等于已发布产品。 |
+| [`50-delivery/delivery.md`](50-delivery/delivery.md) | 原生实例、桌面客户端、Agent MCP 接入和独立 Hosting 组件分开交付；Windows-first 发布有签名与原生验收门，源码不等于已发布产品。 |
 | &nbsp;&nbsp;↳ [`50-delivery/external-source-supply.md`](50-delivery/external-source-supply.md) | 依赖、固定上游源码、宿主工具与参考材料有独立来源合同；受保护产品包按显式清单与摘要组装，不把开发仓库整体交付。 |
 | &nbsp;&nbsp;↳ [`50-delivery/hand-installation.md`](50-delivery/hand-installation.md) | Agent MCP 接入、桌面安装与 Autopilot 安装是独立事务；宿主登记、凭据、文件认领和执行就绪分别留证。 |
 | &nbsp;&nbsp;↳ [`50-delivery/instance-deployment.md`](50-delivery/instance-deployment.md) | 原生实例以独立数据根运行 oc-app 与 Storage 健康收据生产者；Linux 公网放置增加 HTTPS edge 与 systemd；身份认领、更新和备份保持明确边界。 |

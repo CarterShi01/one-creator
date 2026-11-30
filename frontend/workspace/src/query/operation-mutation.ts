@@ -47,7 +47,7 @@ function assertWritable(epoch: number): void {
 
 function failureMessage(error: unknown): string {
   if (error instanceof CockpitApiError && error.details?.committed === true) {
-    return "服务器确认更改已经发生，但本次请求的回执处理失败。请核对现有结果，不要另建资源或盲目重复提交。";
+    return "这次操作已经生效，只是结果还没确认回来。请先查看现有结果，不要直接重试或另建一份。";
   }
   const status = error && typeof error === "object" && "status" in error ? error.status : null;
   if (status === 0) return "无法确认操作结果，请恢复连接后重新读取并检查，不要重复提交。";

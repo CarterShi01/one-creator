@@ -39,7 +39,7 @@ Docker 构建会在编译后 `npm prune --omit=dev`，运行层只带生产依�
 | `OC_SHARING_MASTER_KEY_B64` | 严格、带 padding 的标准 base64，解码恰好 32 字节；错误或遗漏时启用配置拒绝启动 |
 | `OC_SHARING_STORAGE_MAX_BYTES` | 全局受管持久文件字节预算，默认 10 GiB（10737418240） |
 | `OC_SHARING_SENDER_MAX_BYTES` | 每发件账号的加密包＋保守信封字节预算，默认 512 MiB（536870912） |
-| `OC_SHARING_SENDER_MAX_ITEMS` | 每发件账号保留的信封条目数，默认 1000，包含到期/撤回记录 |
+| `OC_SHARING_SENDER_MAX_ITEMS` | 每发件账号同时有效（未撤回、未到期）的分享条目数，默认 1000；已撤回/到期记录不占名额 |
 | `OC_BILLING_PROVIDER=preview` | 预览支付；需 `OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64`、`OC_HOME_ACTIVATION_ISSUER` |
 | `OC_HOME_INSTALLER_*`、`OC_HOME_PERSONAL_RELEASE_*`、`OC_HOME_MARKETPLACE_URL` | 安装选项发布信息（全有或全无） |
 
@@ -73,7 +73,7 @@ Docker 构建会在编译后 `npm prune --omit=dev`，运行层只带生产依�
 | `GET /api/sharing/status` | Cookie 或实例签名；`enabled,account{id,email,display_name},instance_id,limits`，Cookie 的实例 ID 为 `null` |
 | `POST /api/sharing/send` | 仅实例签名；新接受 201，幂等重试 200，`{item,replayed}` |
 | `GET /api/sharing/mailbox?folder=inbox\|sent[&cursor=&limit=]` | Cookie 或签名；`{schema:'oc.share-mailbox/1',folder,items,next_cursor}` |
-| `GET /api/sharing/item?share_id=…` | 仅发件人或收件人；`{item}` |
+| `GET /api/sharing/item?share_id=…` | 仅发件人或收件人；`{item}`。撤回/到期后收件人得到同形记录，`subject`/`body` 为空串 |
 | `GET /api/sharing/package?share_id=…` | 同上，且未到期/未撤回；`{package_base64,digest,size}` |
 | `GET /api/sharing/preview?share_id=…[&path=…]` | 同上；`{account_id,item,preview}`，仅文本、文件元数据与声明依赖，无 HTML 执行或自动导入 |
 | `GET /api/sharing/send-status?intent_id=…` | 只查当前 owner 的意图；`{state:'accepted',item}` 或 `{state:'not_found'}` |
@@ -131,6 +131,7 @@ nonce
 同 owner+intent 的业务摘要绑定 draft ID、最初 reviewed revision、收件人集合（排序）、subject/body、
 包 digest/size 和 expiry 天数；不含 nonce、确认时间或来源实例 ID。
 同内容返回原记录，即使原确认已过期；新的 `confirmed_at` 也不改变幂等语义。
+信封在保留期后被清除（见下），此后同一原始请求因确认早已过期返回 `human_confirmation_expired`，不会静默重建分享。
 不同内容返回 `409 sharing_intent_conflict`，不会覆盖旧信封。
 网络超时先查单，`not_found` 后再以同业务意图、同 reviewed revision、新 nonce 重试。
 
@@ -149,8 +150,11 @@ nonce
   损坏锁、PID 复用或 recovery guard 遗留会 fail closed：停止服务、确认相关 PID 均已退出后再由运营清除锁。
 - 分享索引明文序列化上限 64 MiB，同时在窗 nonce 最多 100,000；满时 503，不降级禁用防重放。
   全局/每账号预算另见下节，均在同一跨进程锁内、发布任何新包前验证。
-- 撤回/到期只阻止后续包下载，信封与正文仍在双方列表可见，已下载副本无法召回。
-  不自动删除已接受数据；运营可显式清理到期/撤回包，保留原信封和查单事实。
+- 撤回/到期阻止后续包下载与预览，并且不再向收件人返回主题和正文：`mailbox`/`item` 仍给出同形记录与
+  撤回/到期状态，`subject`、`body` 为空串；发件人照常读取自己的记录。已下载副本无法召回。
+- 撤回或到期满 30 天（`SHARING_TERMINAL_RETENTION_DAYS`）的信封连同其包，在下一次普通写入时自动清除，
+  没有后台任务；只读请求不清除。清除后 `item` 返回 404、`send-status` 返回 `not_found`。
+  运营仍可用维护 CLI 提前清理到期/撤回包的字节。
 - 备份须停写后同时备份整个 sharing 目录与独立保管的密钥；Home backup 不含分享数据。
   恢复旧备份可能回退 nonce/撤回事实，恢复后至少等待 300 秒时间窗并核对撤回记录后开放访问。
   本组件支持写锁不意味着既有 Home 支持多实例部署；当前仍按单个 identity/Home 进程运营。
@@ -172,7 +176,8 @@ node --test tests\sharing.test.mjs tests\sharing-http.test.mjs
 
 三个预算环境变量仅接受正的安全十进制整数，不接受空值、0、符号、小数、指数或空白。
 全局计算为加密索引与所有受管包文件的实际 `size`；账号字节计算为每条信封 JSON 的 base64 大小上界
-加上该账号的实际加密包字节，正文/信封不是免费旁路。账号条目包含到期和撤回记录。
+加上该账号的实际加密包字节，正文/信封不是免费旁路。账号条目只计未撤回且未到期的分享，
+已撤回/到期记录不占条目名额，但在被清除前仍计入字节。
 账号信封预留首次撤回时间的字节；全局新发送预留预算的 10%（最多 32 MiB）给 nonce/撤回控制写入，
 减少正常配额耗尽时连撤回都无法记录的问题；所有持久增长仍不能超过全局总预算。
 8 MiB 原包经加密 JSON/base64 落盘后约占 10.7 MiB，因此预算不等于裸包总和。
@@ -201,8 +206,8 @@ node official\identity\dist\src\sharing\maintenance.js --confirm
 逐文件 unlink，不递归删除目录，不删除活跃包、未知文件、信封、正文、nonce 或 Home。
 计划先完整验证，再执行删除；中途 I/O 失败可重新 dry-run/confirm，已缺失的合格包计入
 `already_missing_count`。信封/意图/撤回事实不改，所以原 API 继续返回详情、accepted 和 410。
-释放的是包字节，不释放保留条目配额，也不承诺物理删除信封正文或清除已下载副本。
-首版仍没有自动保留期任务、数据库分页索引或在线密钥轮换。
+释放的是包字节；信封本身按上述 30 天保留期自动清除，不承诺清除已下载副本。
+首版仍没有数据库分页索引或在线密钥轮换。
 
 ### 官方账号 Web 轻量信箱
 

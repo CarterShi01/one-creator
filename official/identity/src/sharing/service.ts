@@ -7,7 +7,7 @@ import {
 import type { HomeRepository } from "../home/repository.js";
 import type { SharingPrincipal } from "./auth.js";
 import { SharingError, sharingStorageError } from "./errors.js";
-import type { SharingRepository, SharingState, StoredShare } from "./repository.js";
+import { shareTerminalAt, type SharingRepository, type SharingState, type StoredShare } from "./repository.js";
 import { resourcePreview } from "./resource-preview.js";
 
 const SEND_FIELDS = [
@@ -133,6 +133,17 @@ function accessible(state: SharingState, accountId: string, shareId: string): St
   return share;
 }
 
+/**
+ * What one Account may read of a share. The sender always reads their own
+ * record. A recipient reads the message only while the share is live: once it
+ * is revoked or expired the same record comes back with its status and with
+ * the subject and body emptied, so no client shape changes.
+ */
+function visible(item: ShareRecord, accountId: string, now: number): ShareRecord {
+  if (item.sender_account_id === accountId || shareTerminalAt(item, now) === null) return item;
+  return { ...item, subject: "", body: "" };
+}
+
 function cursorFor(principal: SharingPrincipal, folder: ShareFolder, item: ShareRecord): string {
   return Buffer.from(JSON.stringify([
     principal.account.id, folder, item.created_at, item.id,
@@ -239,6 +250,7 @@ export class SharingService {
       limit = Number(limitValue);
     }
     const anchor = cursor === null ? null : cursorAnchor(cursor, principal, folder);
+    const now = this.clock();
     return this.repository.inspect((state) => {
       const items = state.shares.map((share) => share.item).filter((item) => folder === "sent"
         ? item.sender_account_id === principal.account.id : item.recipients.includes(principal.account.id));
@@ -248,7 +260,8 @@ export class SharingService {
       const anchorIndex = anchor
         ? items.findIndex((item) => item.created_at === anchor[0] && item.id === anchor[1]) : -1;
       if (anchor && anchorIndex === -1) throw invalid("invalid_sharing_cursor");
-      const page = items.slice(anchorIndex + 1, anchorIndex + 1 + limit);
+      const page = items.slice(anchorIndex + 1, anchorIndex + 1 + limit)
+        .map((item) => visible(item, principal.account.id, now));
       return {
         schema: SHARING_MAILBOX_SCHEMA, folder, items: page,
         next_cursor: anchorIndex + 1 + page.length < items.length
@@ -259,7 +272,10 @@ export class SharingService {
 
   item(principal: SharingPrincipal, shareIdValue: unknown): { readonly item: ShareRecord } {
     const shareId = identifier(shareIdValue, "share_id");
-    return this.repository.inspect((state) => ({ item: accessible(state, principal.account.id, shareId).item }));
+    const now = this.clock();
+    return this.repository.inspect((state) => ({
+      item: visible(accessible(state, principal.account.id, shareId).item, principal.account.id, now),
+    }));
   }
 
   private availablePackage(

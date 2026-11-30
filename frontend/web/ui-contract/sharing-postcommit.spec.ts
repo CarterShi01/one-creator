@@ -20,7 +20,7 @@ test("phone accepted-send receipt failure keeps the known share and intent and o
   await review.getByRole("checkbox").check();
   await review.getByRole("button", { name: "亲自确认发送这一版" }).click();
   const changed = page.getByRole("alert", { name: "更改已经发生", exact: true });
-  await expect(changed).toContainText("官方中心已接受");
+  await expect(changed).toContainText("这份分享已经发出");
   await expect(changed).toContainText("share-accepted");
   await expect(changed).toContainText("accepted-intent");
   await expect(page.getByRole("heading", { name: /中心已接受，回执待核对/ })).toBeVisible();
@@ -87,7 +87,7 @@ test("phone downloads the immutable draft package through the shared save helper
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "下载附件包复核", exact: true }).click();
   const download = await downloadPromise;
-  await expect(page.getByText("附件包已交给保存，并核对当前 revision / SHA256", { exact: false })).toBeVisible();
+  await expect(page.getByText("附件已保存到本机，内容与这一版草稿一致", { exact: false })).toBeVisible();
   expect(download.suggestedFilename()).toBe("oc-share-draft.zip");
   expect(await readFile(await download.path())).toEqual(bytes);
   expect(state.writes).toEqual([]);

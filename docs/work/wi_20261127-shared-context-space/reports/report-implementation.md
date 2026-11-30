@@ -85,6 +85,8 @@ curation CAS/幂等条件、Resource Tools、迁移路由转发签名与恢复�
   整体进展投影、原 Root 拆分和中断计划的精确幂等续交。
 - 新增 `work.affairs.v1` 只追加结构，旧数据没有自动猜测归属。
   离线 owner 工具提供带摘要预演和显式接受；开放租约会阻断应用。
+  （2026-11-30 更正：这一做法使升级后的实例整个 Work 不可读写，已由
+  [ADR 0177](../../../adr/0177-upgrades-never-wait-for-an-operator-and-review-corrections.md) 改为存储自动落定。）
 - 为守住原迁移 runner 的 PRAGMA 隔离，依赖表通过复制/重建增加 CHECK 字段，
   没有放宽 runner。旧迁移身份保持不变。
 - 轻量事项可先记标题；Agent 执行前通过 `prepare-task` 补齐约定与验收。

@@ -1,7 +1,7 @@
 import type { DraftFile, DraftRecord, EditDraftFile, ImportPreview, ImportResult, SendShareDraft, ShareLocalRecord, SharingCommittedFailure, SharingCommittedResult, SharingStatus } from "@oc/contract/sharing";
 import { CockpitApiError } from "@frontend/frontend-core";
 
-export const DRAFT_STATUS_LABEL = { draft: "草稿", sending: "发送中", sent: "已发送", failed: "失败", unknown: "结果待核对" } as const;
+export const DRAFT_STATUS_LABEL = { draft: "草稿", sending: "发送中", sent: "已发送", failed: "失败", unknown: "结果待确认" } as const;
 
 export function projectSharePath(path: string): string {
   return path;
@@ -40,7 +40,7 @@ export function draftValidation(subject: string, body: string, recipients: reado
   if (recipients.some((value) => value.includes("@") || Array.from(value).some((char) => {
     const code = char.charCodeAt(0);
     return code < 32 || (code >= 127 && code <= 159);
-  }))) return "请填写稳定的 OC 账号 ID，不是邮箱地址。";
+  }))) return "这里要填对方的 OC 账号 ID，不是邮箱。对方可在「用户中心 › 账号信息」里复制。";
   return "";
 }
 
@@ -71,12 +71,12 @@ export function reviewedSendRequest(draft: DraftRecord, review: SendReview, expi
 }
 
 export const SHARE_LOCAL_LABELS = {
-  not_downloaded: "尚未下载", downloaded: "已下载，待核对导入", unconfirmed: "结果待核对",
-  imported: "已导入本实例", partial: "部分完成，需核对", failed: "处理失败，需核对",
+  not_downloaded: "尚未下载", downloaded: "已下载，还没导入", unconfirmed: "结果待确认",
+  imported: "已导入", partial: "只导入了一部分", failed: "没有导入成功",
 } as const;
 
 export function shareLocalLabel(local: ShareLocalRecord | undefined): string {
-  return local ? SHARE_LOCAL_LABELS[local.state] ?? "未知本实例状态" : "本实例状态未提供";
+  return local ? SHARE_LOCAL_LABELS[local.state] ?? "状态未知" : "状态未读到";
 }
 
 export function shareLocalNeedsReview(local: ShareLocalRecord | undefined): boolean {
@@ -84,9 +84,9 @@ export function shareLocalNeedsReview(local: ShareLocalRecord | undefined): bool
 }
 
 export function shareLocalReviewMessage(local: ShareLocalRecord): string {
-  if (local.state === "partial") return "本实例只完成了部分更改，请核对已写内容和目标状态。";
-  if (local.state === "unconfirmed") return "本实例处理结果待核对，可能已经发生更改；不要重新创建复制。";
-  if (local.state === "failed") return "本实例处理失败，请核对原预览与目标；失败记录不保证没有更改。";
+  if (local.state === "partial") return "只导入了一部分，请对照已写入的内容确认。";
+  if (local.state === "unconfirmed") return "上次导入的结果还没确认，可能已经写入了内容；请先去看结果，不要再导入一次。";
+  if (local.state === "failed") return "上次导入没有成功，但可能已经写入了一部分；请先去看结果再决定。";
   return "";
 }
 
@@ -109,8 +109,8 @@ export function importNeedsLocalReview(preview: ImportPreview, local?: ShareLoca
 
 export function explicitCopyTarget(value: string, existingSlug: string): string {
   const target = value.trim();
-  if (!target) throw new Error("请明确填写另一份项目的目标标识；不会自动选择新复制。");
-  if (existingSlug && target === existingSlug) throw new Error("新复制必须使用不同于本实例既有目标的标识；同一目标应读取既有回执。");
+  if (!target) throw new Error("请给新项目填一个标识。");
+  if (existingSlug && target === existingSlug) throw new Error("这个标识和已导入的项目相同，请换一个。");
   return target;
 }
 
@@ -162,16 +162,30 @@ export function canRetryAcceptedTeamPreview(
 }
 
 export function sharingCommittedMessage(committed: SharingCommittedFailure): string {
-  if (committed.result?.kind === "share") return "官方中心已接受此分享，但本实例发送回执尚未完成。更改已经发生；请核对既有发送，不要生成新草稿或再次发送。";
-  if (committed.retry_safe && committed.error === TEAM_PUBLICATION_PENDING && committed.result?.kind === "team") return "团队定义已接受，但热发布尚未完成。只能显式重试同一 preview_id / digest，不要重新预览或重复导入。";
-  if (committed.result?.kind === "project") return "目标项目已发生更改，但本实例导入回执尚未完成。请核对既有项目和已写文件，不要重新导入。";
-  if (committed.result?.kind === "team") return "团队已发生更改，但导入回执尚未完成。请核对已接受定义与发布状态，不要重新导入。";
-  return "服务器报告更改已经发生，但回执尚未完成。请核对现有结果，不要盲目重试或另建资源。";
+  if (committed.result?.kind === "share") return "这份分享已经发出，只是这台 OC 还没拿到确认。请到「已发送的分享」里确认，不要另建草稿或再发一次。";
+  if (committed.retry_safe && committed.error === TEAM_PUBLICATION_PENDING && committed.result?.kind === "team") return "新成员已经接纳，但还没有生效。请在这份预览上点重试，不要重新预览或再导入一次。";
+  if (committed.result?.kind === "project") return "项目已经写入了内容，只是结果还没确认回来。请打开项目对照已写入的文件，不要再导入一次。";
+  if (committed.result?.kind === "team") return "团队已经有改动，只是结果还没确认回来。请到「我的团队」确认，不要再导入一次。";
+  return "这次操作已经生效，只是结果还没确认回来。请先查看现有结果，不要直接重试或另建一份。";
 }
+
+/** What a refusal means to the person; the code stays visible for support. */
+const REFUSALS: Readonly<Record<number, string>> = {
+  400: "请求的内容不对，请检查后再试。",
+  401: "登录已失效，请重新登录。",
+  403: "你没有权限做这件事。",
+  404: "没有找到，可能已被删除，或你无权查看。",
+  409: "内容刚被改过，请重新读取后再试。",
+  410: "这份分享已撤回或已过期。",
+  413: "内容太大，超过了上限。",
+};
 
 export function sharingFailure(error: unknown): string {
   const committed = sharingCommittedFailure(error);
   if (committed) return sharingCommittedMessage(committed);
-  if (authoritativeSharingRefusal(error) && error instanceof CockpitApiError) return `HTTP ${error.status}：${error.message}`;
+  if (authoritativeSharingRefusal(error) && error instanceof CockpitApiError) {
+    const plain = REFUSALS[error.status] ?? "这个请求被拒绝了。";
+    return `${plain}（HTTP ${error.status}：${error.message}）`;
+  }
   return error instanceof Error && error.message ? error.message : "请求没有完成，请重新读取后再试。";
 }

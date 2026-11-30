@@ -55,7 +55,7 @@ export function fixture() {
     }, clock);
   }
   const masterKey = randomBytes(32).toString("base64");
-  const repository = new FileSharingRepository(sharingStateDirectory, masterKey);
+  const repository = new FileSharingRepository(sharingStateDirectory, masterKey, { clock });
   const service = new SharingService(homeRepository, repository, clock);
   const authenticator = new SharingInstanceAuthenticator(homeRepository, repository, clock);
   const senderPrincipal = { account: sender.account, instanceId: instances[0][0] };

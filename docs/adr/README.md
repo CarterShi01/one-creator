@@ -158,3 +158,4 @@
 | [0174](0174-the-action-ribbon-is-a-three-row-band-availability-is-declared-one-public-origin.md) | 动作带是三排分组带；动作是否适用由目录声明；一台 OC 只有一个对外地址 | ✅ accepted | 2026-11-25 | founder, architect |  |
 | [0175](0175-resource-pages-paper-frame-region-bars-task-graph-is-a-detail-state.md) | 资源页是纸框里的一张亮纸；导航放在所属区域的横条里；依赖图是任务详情的第二种状态 | ✅ accepted | 2026-11-26 | founder, architect |  |
 | [0176](0176-shared-context-space-stable-affairs-and-owner-methods.md) | 共享上下文空间以主题、方法、稳定事项组合，归属与前置分离 | ✅ accepted | 2026-11-27 | founder, architect | 取代 ['0139'] |
+| [0177](0177-upgrades-never-wait-for-an-operator-and-review-corrections.md) | 升级不等管理员：旧事项归属自动落定，旧目录容错；请求即授权确认；撤回可用 | ✅ accepted | 2026-11-30 | founder, architect |  |

@@ -77,7 +77,7 @@ test("only accepted Team publication may be explicitly retried, bound to the ide
     assert.equal(canRetryAcceptedTeamPreview(sharingCommittedFailure(error({ ...payload, ...change })), preview, preview), false);
   }
   assert.equal(authoritativeSharingRefusal(error({ error: "expired" }, 410)), true);
-  assert.match(sharingFailure(error({ ...payload, retry_safe: false })), /已经发生|已发生|已接受/);
+  assert.match(sharingFailure(error({ ...payload, retry_safe: false })), /已经有改动|已经生效|已经接纳/);
 });
 
 test("a committed response with incomplete result metadata still reports changed state but never authorizes a retry", () => {
@@ -86,7 +86,7 @@ test("a committed response with incomplete result metadata still reports changed
   assert.equal(committed.committed, true);
   assert.equal(committed.result, undefined);
   assert.equal(canRetryAcceptedTeamPreview(committed, { id: "p", digest: "d" }, { id: "p", digest: "d" }), false);
-  assert.match(sharingFailure(failure), /更改已经发生/);
+  assert.match(sharingFailure(failure), /已经生效/);
 });
 
 test("the generic operation banner also preserves committed facts without logging result payloads as an ordinary failed write", async () => {
@@ -97,7 +97,7 @@ test("the generic operation banner also preserves committed facts without loggin
   const observer = new MutationObserver(client, operationMutationOptions({ mutationFn: async () => { throw failure; }, retry: false }));
   try {
     await assert.rejects(observer.mutate(operationVariables(undefined)), (received) => received === failure);
-    assert.match(connectionState().actionError, /更改已经发生/);
+    assert.match(connectionState().actionError, /已经生效/);
     assert.doesNotMatch(connectionState().actionError, /private-share-id|private-intent-id|未发送|未导入/);
   } finally { client.clear(); updateConnectionState({ actionError: null }); }
 });

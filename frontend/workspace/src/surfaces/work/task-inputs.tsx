@@ -34,9 +34,9 @@ export function TaskInputs({ task }: { readonly task: ProjectTask }) {
         <span className="oc-object-row__end">{binding.required ? "必需" : "补充"} · 固定版本</span>
       </li>)}</ul>}
     {read.isFetching ? <p>正在核对选定版本…</p> : null}
-    {read.isError ? <p role="alert">{message(read.error)}</p> : null}
+    {read.isError ? <p role="alert">没能核对选定的依据，可以稍后重新打开这件事再看。<small>（{message(read.error)}）</small></p> : null}
     {read.data?.omissions.map((row) => <p role={row.required ? "alert" : "status"} key={row.ref}>
-      {sourceName(row.ref)}：{REASONS[row.reason] ?? row.reason}{row.required ? "；先解决这项，再交给 Agent 开工。" : ""}
+      {sourceName(row.ref)}：{REASONS[row.reason] ?? `暂时读不到（${row.reason}）`}{row.required ? "；先解决这项，再交给 Agent 开工。" : ""}
     </p>)}
     {read.data && read.data.complete ? <small className="oc-resource-muted">选定的必需来源可读；这不表示内容已被验证正确。</small> : null}
   </section>;

@@ -153,7 +153,7 @@ test.describe("share handoff", () => {
     expect(opened.searchParams.get("share")).toBe(share);
     expect(opened.searchParams.get("share_instance")).toBe(sharing.instanceId);
     expect(opened.searchParams.get("share_intent")).toBe("import");
-    await expect(page.getByRole("textbox", { name: "官方分享链接", exact: true })).toHaveValue(shareUrl);
+    await expect(page.getByRole("textbox", { name: "分享链接", exact: true })).toHaveValue(shareUrl);
     expect(sharing.writes.map((write) => write.path)).toEqual(["/import/preview"]);
     await page.reload();
     await expect(page.getByRole("region", { name: "导入预览", exact: true })).toBeVisible();
