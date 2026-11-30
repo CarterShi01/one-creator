@@ -38,11 +38,11 @@ Decision: [ADR 0177](../adr/0177-upgrades-never-wait-for-an-operator-and-review-
 
 | 检查 | 结果 |
 |---|---|
-| `oc_app/tests` 全部 `test_*` 与 `check_*` | 153 个文件，152 通过；`test_runtime_instruction_reviews_native` 需要父运行器提供原生存储目录，开发机没有，改动前同样失败 |
+| `oc_app/tests` 全部 `test_*` 与 `check_*` | 153 个文件全部通过。其中 `test_runtime_instruction_reviews_native` 要先设 `OC_RUNTIME_REVIEW_NATIVE_STORAGE=$(mktemp -d)`，`check_project_official_package` 要求 `node` 在 PATH 上且 `official/identity` 已构建 |
 | 新增：旧归属自动落定 7 例、`documents/` 杂项 1 例、改回即无净变化 1 例、草案影响读数、专家前置与就绪 | 通过 |
 | 指令审阅（`test_runtime_instruction_reviews`、`test_architecture_instruction_reviews`） | 通过；种子 290 节点、Role map、能力清单、四个发行包均为最新 |
 | `frontend/workspace` 单测 / 类型检查 / lint | 220/220，通过 |
-| `frontend/client` 界面合同（Playwright） | 141 条里 140 通过、3 条跳过；`resource-stream` 一条因开发机的系统 Python 没装 Contexture 起不了本地夹具而失败。含新增的撤回用例；文件拖放一条在改动前的 master 上失败，现已通过 |
+| `frontend/client` 界面合同（Playwright） | 141 条全部通过，另有 3 条按设计跳过。`resource-stream` 一条要设 `OC_DESKTOP_PYTHON` 指向装了 Contexture 的解释器。含新增的撤回用例；文件拖放一条在改动前的 master 上失败，现已通过 |
 | `frontend/web` 界面合同的分享相关三份 | 连同 `mobile-independent` 共 27/27 |
 | `official/identity` 构建与测试 | 95/95 |
 | `official/site` 单测 | 63 通过；`update-metadata` 一份因开发机缺 `js-yaml` 失败，改动前同样失败 |
