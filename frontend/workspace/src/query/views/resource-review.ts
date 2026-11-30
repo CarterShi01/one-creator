@@ -160,9 +160,32 @@ export function reviewFromDrafts(drafts: readonly TeamResourceDraft[]): readonly
       kind: "draft" as const, key: `draft:${draft.draft_id}`, module: "team" as const, at: draft.created_at ?? "",
       objects: [...members].map((id) => ({ kind: "member" as const, id })),
       text: draft.reason || draft.title, draftId: draft.draft_id, title: draft.title,
-      lines: [draft.effect ?? "", ...(draft.targets ?? []).map((target) => target.object_ref ?? target.path ?? "")].filter(Boolean),
+      lines: [draft.effect ?? "", ...(draft.targets ?? []).map((target) => target.object_ref ?? target.path ?? ""),
+        ...draftImpactLines(draft.impact)].filter(Boolean),
     };
   });
+}
+
+function names(rows: readonly { readonly ref: string }[], prefix: string): string {
+  const unique = [...new Set(rows.map((row) => row.ref.startsWith(prefix) ? row.ref.slice(prefix.length) : row.ref))];
+  return unique.length > 5 ? `${unique.slice(0, 5).join("、")} 等 ${unique.length} 个` : unique.join("、");
+}
+
+/**
+ * What else a member change reaches, in the person's words. Nothing is said
+ * when the server could not read it; a partial read says so instead of
+ * passing for the whole picture.
+ */
+export function draftImpactLines(impact: TeamResourceDraft["impact"]): readonly string[] {
+  if (!impact) return [];
+  const tasks = [...impact.allocations, ...impact.method_inputs];
+  const lines = [
+    impact.project_types.length ? `这些项目把它当作类型，会按新的做法来管：${names(impact.project_types, "project://")}` : "",
+    tasks.length ? `这些任务指派了它或选了它的做法：${names(tasks, "work://task/")}` : "",
+  ].filter(Boolean);
+  if (!impact.complete) lines.push("还有你看不到或没列完的项目、任务可能也受影响。");
+  else if (!lines.length) lines.push("目前没有项目或任务用到它。");
+  return lines;
 }
 
 /**

@@ -323,7 +323,24 @@ class TeamApplication:
         self.require_tenant("read")
         rows = [row for row in self.drafts.rows() if not status or row.get("status") == status]
         return {"ok": True, "count": len(rows),
-                "drafts": [self._public_draft(row) for row in rows]}
+                "drafts": [self._with_impact(self._public_draft(row), row) for row in rows]}
+
+    def _with_impact(self, public: dict, row: dict) -> dict:
+        """A pending draft with who else leans on the members it changes.
+
+        Shown before the decision, not after: changing a member that Projects
+        use as a Type or that Tasks are assigned to is a wider change than its
+        text. An unreadable usage is left out, never shown as "nobody".
+        """
+
+        impacts = getattr(self.managed_authoring, "impacts", None)
+        if row.get("status") != "pending" or impacts is None:
+            return public
+        try:
+            usage = impacts(row)
+        except (ValueError, KeyError, RuntimeError):
+            return public
+        return public if usage is None else {**public, "impact": usage}
 
     def get_draft(self, draft_id: str) -> dict:
         require_permission(self.actor().permissions, "team.govern")

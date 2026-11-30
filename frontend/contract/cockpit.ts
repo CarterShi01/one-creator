@@ -112,6 +112,20 @@ export interface TeamResourceDraft {
   target_scope?: string | null;
   targets: { layer?: string; path?: string; object_ref?: string }[];
   legacy?: Record<string, unknown>;
+  /** Who else leans on the members a pending draft changes; absent when it could not be read. */
+  impact?: TeamDraftImpact;
+}
+
+export interface TeamDraftImpact {
+  complete: boolean;
+  truncated: boolean;
+  /** Projects that use a changed member as a Type (`project://<slug>`). */
+  project_types: { ref: string; role: string }[];
+  /** Tasks assigned to a changed member (`work://task/<id>`). */
+  allocations: { ref: string; role: string }[];
+  /** Tasks that selected a changed member's method as an input. */
+  method_inputs: { ref: string; role: string }[];
+  omissions: { owner: string; reason: string }[];
 }
 
 export interface TeamRole {

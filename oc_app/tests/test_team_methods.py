@@ -325,6 +325,21 @@ class TeamDraftV2Tests(unittest.TestCase):
         self.assertTrue(enriched.evaluation["impacts"]["usage"]["complete"])
         self.assertNotEqual(proposal.as_json(), enriched.as_json())
         self.assertNotEqual(proposal.business_version, enriched.business_version)
+        # The page reads the same usage beside a pending draft, with no proposal prepared.
+        self.assertEqual([row["ref"] for row in sources.impacts(draft)["project_types"]], ["type://research"])
+        self.assertTrue(sources.impacts(draft)["complete"])
+        self.assertIsNone(sources.impacts({"body": "free-form text"}))
+
+        class Authoring:
+            impacts = staticmethod(sources.impacts)
+
+        from oc_app.modules.team.application.service import TeamApplication
+        listed = TeamApplication._with_impact(
+            type("T", (), {"managed_authoring": Authoring()})(), {"draft_id": "d"}, {**draft, "status": "pending"})
+        self.assertEqual([row["ref"] for row in listed["impact"]["project_types"]], ["type://research"])
+        decided = TeamApplication._with_impact(
+            type("T", (), {"managed_authoring": Authoring()})(), {"draft_id": "d"}, {**draft, "status": "approved"})
+        self.assertNotIn("impact", decided)
         with self.assertRaises(GraphError) as failure:
             with sources.hold(old_fence):
                 self.fail("old review fence survived a changed impact reader")
@@ -336,6 +351,9 @@ class TeamDraftV2Tests(unittest.TestCase):
         sources.set_impact_reader(unavailable)
         with self.assertRaisesRegex(RuntimeError, "work_impact_owner_unavailable"):
             sources.propose(draft)
+        unreadable = TeamApplication._with_impact(
+            type("T", (), {"managed_authoring": Authoring()})(), {"draft_id": "d"}, {**draft, "status": "pending"})
+        self.assertNotIn("impact", unreadable)
 
         def malformed(**keys):
             return {

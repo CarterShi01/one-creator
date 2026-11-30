@@ -160,6 +160,12 @@ export interface ExpertCatalogEntry {
   readonly installed: boolean;
   readonly package_digest: string;
   readonly source: string;
+  /** What joining adds: one member, and whether work can be assigned to it. */
+  readonly adds?: { readonly member: string; readonly assignable: boolean };
+  /** What the Team must already have; `met` is null when the Team could not be read. */
+  readonly requires?: readonly { readonly kind: "execution"; readonly name: string; readonly met: boolean | null }[];
+  /** Every requirement is known to be met. */
+  readonly ready?: boolean;
 }
 
 export interface ExpertCatalog {
