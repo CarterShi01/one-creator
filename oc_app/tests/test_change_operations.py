@@ -183,6 +183,17 @@ class ChangeOperationTests(unittest.TestCase):
                                body="different", expected_etag=expected)
             self.assertEqual(len(self.history.entries()[0]), 1)
 
+    def test_editing_a_file_and_putting_it_back_is_no_net_change(self):
+        """C02: only a facet that really differs may turn the report into a change."""
+        with bound(self.agent):
+            operation = self.begin()
+            first = self.apply(operation, "to-b", expected=self.etag())
+            self.apply(operation, "to-a", expected=first["result"]["etag"], body="A\n")
+            detail = self.operations.finish(operation)
+            self.assertTrue(detail["no_net_change"])
+            self.assertEqual([(delta["kind"], delta["net_change"]) for delta in detail["deltas"]],
+                             [("file", "none")])
+
     def test_a_b_a_and_create_delete_keep_body_and_metadata_evidence(self):
         with bound(self.agent):
             operation = self.begin()

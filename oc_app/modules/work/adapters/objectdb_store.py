@@ -289,6 +289,20 @@ class ObjectDbWorkStore(SQLiteRepository):
         return self._document(row, self._dependencies(connection, int(row["task_id"])),
                               self._edges(connection, int(row["task_id"])))
 
+    def _all_tasks(self, connection, *, include_archived: bool = True) -> list[dict]:
+        """Every Task in two statements, however many there are."""
+
+        query = "SELECT * FROM work_task" + ("" if include_archived else " WHERE active=1")
+        rows = connection.execute(query + " ORDER BY active DESC, task_id").fetchall()
+        edges: dict[int, list[dict]] = {}
+        for edge in connection.execute(
+            "SELECT task_id, depends_on, dependency_scope FROM work_task_dependency ORDER BY task_id, depends_on"
+        ):
+            edges.setdefault(int(edge["task_id"]), []).append(
+                {"depends_on": str(edge["depends_on"]), "scope": edge["dependency_scope"]})
+        return [self._document(row, [edge["depends_on"] for edge in edges.get(int(row["task_id"]), [])],
+                               edges.get(int(row["task_id"]), [])) for row in rows]
+
     def _adopt_legacy_boundaries(self, connection) -> int:
         """Give every pre-affair Task its affair, once, inside this write.
 
@@ -301,8 +315,7 @@ class ObjectDbWorkStore(SQLiteRepository):
         if connection.execute("SELECT 1 FROM work_task WHERE affair_root_id IS NULL LIMIT 1").fetchone() is None:
             return 0
         from ..application.boundary_migration import resolve_legacy_boundaries
-        rows = [self._task(connection, row) for row in connection.execute("SELECT * FROM work_task ORDER BY task_id")]
-        resolved = resolve_legacy_boundaries(rows)
+        resolved = resolve_legacy_boundaries(self._all_tasks(connection))
         for identity, root in resolved["mappings"].items():
             connection.execute(
                 "UPDATE work_task SET affair_root_id=? WHERE task_id=? AND affair_root_id IS NULL",
@@ -322,7 +335,7 @@ class ObjectDbWorkStore(SQLiteRepository):
     def _validate_graph(self, connection) -> None:
         from ..domain import cycle_problem, membership_problem
         self._adopt_legacy_boundaries(connection)
-        rows = [self._task(connection, row) for row in connection.execute("SELECT * FROM work_task")]
+        rows = self._all_tasks(connection)
         problem = membership_problem(rows) or cycle_problem(rows)
         if problem:
             if problem.startswith("work_boundary_migration_required"):
@@ -366,22 +379,12 @@ class ObjectDbWorkStore(SQLiteRepository):
     def list_tasks(self, *, include_archived: bool = False) -> list[dict]:
         """Every Task, whatever its Project; dependency state spans Projects."""
 
-        query = "SELECT * FROM work_task"
-        if not include_archived:
-            query += " WHERE active=1"
         with self._read() as connection:
-            rows = connection.execute(query + " ORDER BY active DESC, task_id").fetchall()
-            edges: dict[int, list[dict]] = {}
-            for edge in connection.execute(
-                "SELECT task_id, depends_on, dependency_scope FROM work_task_dependency ORDER BY task_id, depends_on"
-            ):
-                edges.setdefault(int(edge["task_id"]), []).append(
-                    {"depends_on": str(edge["depends_on"]), "scope": edge["dependency_scope"]})
-        if any(row["affair_root_id"] is None for row in rows):
+            tasks = self._all_tasks(connection, include_archived=include_archived)
+        if any(task["affair_root_id"] is None for task in tasks):
             self.adopt_legacy_boundaries()
             return self.list_tasks(include_archived=include_archived)
-        return [self._document(row, [edge["depends_on"] for edge in edges.get(int(row["task_id"]), [])],
-                               edges.get(int(row["task_id"]), [])) for row in rows]
+        return tasks
 
     def get_task(self, task_id: str) -> dict | None:
         try:

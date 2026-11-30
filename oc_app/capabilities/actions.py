@@ -224,13 +224,30 @@ def _body(directory: Path, name: str) -> str:
     return _FRONTMATTER.sub("", path.read_text(encoding="utf-8")).strip()
 
 
+#: The Tools that write Project Resources one call at a time. Only a procedure
+#: that reaches one can make several such writes for one objective, so only it
+#: carries the Operation protocol; every other action stays its own procedure.
+_RESOURCE_WRITES = ("project/resource/write", "project/resource/append")
+
+
+def writes_resources(action: Action, body: str) -> bool:
+    """Whether the procedure itself writes Project Resources, by ``uses`` or by name."""
+    return any(tool in action.uses or f"`{tool}`" in body for tool in _RESOURCE_WRITES)
+
+
 def skills(actions: tuple[Action, ...], declared_in: str) -> list[Skill]:
     """The Skills of one module's Agent actions; direct actions produce none."""
     directory = Path(declared_in).resolve().parent
-    return [Skill(name=action.name, description=action.description,
-                  instructions=ENTRY.format(ref=action.ref) + CHANGE_OPERATION_GUIDANCE + "\n\n" + _body(directory, action.name),
-                  uses=action.uses)
-            for action in actions if action.kind == "agent"]
+    result = []
+    for action in actions:
+        if action.kind != "agent":
+            continue
+        body = _body(directory, action.name)
+        protocol = CHANGE_OPERATION_GUIDANCE + "\n\n" if writes_resources(action, body) else ""
+        result.append(Skill(name=action.name, description=action.description,
+                            instructions=ENTRY.format(ref=action.ref) + protocol + body,
+                            uses=action.uses))
+    return result
 
 
-__all__ = ["Action", "ENTRY", "GROUPS", "KINDS", "TARGETS", "Variant", "skills"]
+__all__ = ["Action", "ENTRY", "GROUPS", "KINDS", "TARGETS", "Variant", "skills", "writes_resources"]
