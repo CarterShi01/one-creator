@@ -28,18 +28,23 @@ Runs on your own computer or your team's central server.
 
 ## What is ContextOctopus?
 
-Your projects, tasks, skills and decisions end up scattered across Claude Code, Codex, Copilot and
-whatever agent comes next. Each one remembers a little, in its own format, until the session ends.
+ContextOctopus (OC) exists to build a shared context space where people and agents stay aligned.
 
-ContextOctopus (OC) is the one place they all share. You see what exists and where things stand.
-Every agent reads the same material, so you never explain the background twice. When you switch
-agents, the work stays with you.
+Agents are already capable; context is the bottleneck. Background, methods and progress are
+scattered across agents, sessions and machines, and they vanish when a session ends, so people
+and agents rarely work from the same understanding. OC addresses this in three ways:
 
-> Keep the background in a **Project**. Build up your methods in a **Team**. Hand work on through **Work**.<br>
-> The participants change; the context does not. The job ends; the value stays.
+- **Keep, selectively.** You decide which background, methods and results are worth keeping.
+  What you keep is versioned and owned, and outlives any single session or agent.
+- **Share, by permission.** The same context is available to every agent you use and to the
+  people you authorize. You choose the scope explicitly; nothing is public by default.
+- **Stay aligned.** People and agents work from the same facts. A different agent can pick up
+  where the last one stopped, a different machine has the same background, and you can always
+  see where things stand.
 
-OC is **not** another agent runtime, model gateway or orchestrator. It has no model of its own and
-never acts by itself. Your agents keep their own models, sessions, tools and credentials.
+OC is the context layer and nothing else. It is not an agent runtime, a model gateway or an
+orchestrator: it calls no model and never acts by itself. Models, sessions, tools and
+credentials stay with each agent.
 
 ## Why
 
@@ -50,7 +55,36 @@ never acts by itself. Your agents keep their own models, sessions, tools and cre
 | **One source for every agent** | Any MCP agent joins the same space. Add a new one or drop an old one at any time. |
 | **You stay in control** | Agents propose, you decide. Every change is recorded and can be reviewed as a diff. |
 
+## Architecture
+
+<div align="center">
+<img src="docs/assets/readme/architecture.en.svg" width="960" alt="Architecture: you and your agents sit on different machines and each opens its own connection to your OC instance; optional automation adds a router agent and a hosted computer that drives local agents over ACP">
+</div>
+
+- **One instance, many machines.** Your agents live wherever you work: a laptop, a workstation, a
+  cloud host. Claude Code, Codex, Cursor, Gemini CLI and other MCP agents each connect to your OC
+  over MCP and sign in with OAuth. People use the same instance over HTTP from the desktop app,
+  a browser or a phone.
+- **Agents pull; OC never pushes.** An agent reads context, claims a task, reports and submits. OC
+  calls no model, sets no timer and never reaches into an agent's session.
+- **Optional automation, in two lines.** A *router agent* is not part of OC. It is a personal AI
+  assistant you already use, such as OpenClaw: it connects over MCP like any other agent, checks
+  in on a schedule and handles your messages. *Hosting* is a component of the desktop app: it
+  claims hosted tasks from OC, then drives the agents installed on that same computer through the
+  [Agent Client Protocol](https://agentclientprotocol.com) (ACP, over stdio). This is the only
+  link where something drives an agent, and it stays inside a computer you switched on for it.
+- **Your data, your machine.** The instance keeps everything in a plain folder you own. The
+  official service handles accounts, access management and shared content; nothing you have not
+  explicitly shared leaves your instance.
+
+OC is a modular monolith built on [Contexture](https://github.com/CarterShi01/Contexture), a
+framework for declaring roles, skills and tools and projecting them over MCP. People and agents
+enter through different doors and reach the same business rules.
+
 ## Three building blocks
+
+> Keep the background in a **Project**. Build up your methods in a **Team**. Hand work on through **Work**.<br>
+> The participants change; the context does not. The job ends; the value stays.
 
 Each one works on its own. Combine them only when the work calls for it.
 
@@ -75,18 +109,6 @@ Each one works on its own. Combine them only when the work calls for it.
   <sub><b>Project</b> · a topic with its materials and decisions</sub>
 </p>
 
-## How it works
-
-The whole product follows one idea: **data plus actions**. You look in OC; the doing happens in your agent.
-
-1. **Click an action in OC.** OC copies one short sentence, such as
-   *“Please tidy up my ‘Website redesign’ project in OC.”*
-2. **Say it to your agent.** The agent reads the exact procedure from OC over MCP and asks you before it changes anything.
-3. **The result appears in OC.** What changed is saved in your space, where you and your other agents can read it.
-
-For longer jobs, an agent claims a task under a time-limited lease, reports progress, and submits
-its result with evidence. One task is held by one agent at a time.
-
 ## Features
 
 - **Projects as context folders**: nested topics, free-form materials and attachments, types and tags, history and restore.
@@ -98,31 +120,6 @@ its result with evidence. One task is held by one agent at a time.
 - **Desktop, web and phone**: the desktop app is the full workspace; web and phone cover progress, replies and controls.
 - **Self-managed data**: export, import, backup, restore and signed updates.
 
-## Architecture
-
-<div align="center">
-<img src="docs/assets/readme/architecture.en.svg" width="960" alt="Architecture: you and your agents sit on different machines and each opens its own connection to your OC instance; optional automation adds a router agent and a hosted computer that drives local agents over ACP">
-</div>
-
-- **One instance, many machines.** Your agents live wherever you work: a laptop, a workstation, a
-  cloud box. Each one opens its own connection to your OC over MCP and signs in with OAuth. People
-  use the same instance over HTTP from the desktop app, a browser or a phone.
-- **Agents pull; OC never pushes.** An agent reads context, claims a task, reports and submits. OC
-  calls no model, sets no timer and never reaches into an agent's session.
-- **Optional automation, in two lines.** A *router agent* is one resident agent that checks in on a
-  schedule and handles your messages. *Hosting* is a component of the desktop app: it holds an
-  outbound wake stream to OC, claims hosted tasks, and then drives the agents installed on that
-  same computer through the [Agent Client Protocol](https://agentclientprotocol.com) over stdio.
-  This is the only place where something drives an agent, and it happens locally, on a computer
-  you switched on for it. Permission questions come back to you as messages.
-- **Your data, your machine.** The instance keeps everything in a plain folder you own. The
-  official service holds your account and plan; it never relays or stores your projects,
-  conversations or files.
-
-OC is a modular monolith built on [Contexture](https://github.com/CarterShi01/Contexture), a
-framework for declaring roles, skills and tools and projecting them over MCP. People and agents
-enter through different doors and reach the same business rules.
-
 ## Get started
 
 > [!NOTE]
@@ -131,15 +128,15 @@ enter through different doors and reach the same business rules.
 
 | Where | Best for | Start here |
 |---|---|---|
-| **On this computer** | Most people. Install it like any app. | [Start here](docs/handbook/00-start-here.md) |
-| **On your own Linux server** | Always on, reachable from your phone and other computers. | [Private cloud](docs/handbook/16-private-cloud.md) |
+| **On your own computer** | Most people. Install it like any app. | [Start here](docs/handbook/00-start-here.md) |
+| **On your team's central server** | Always on, shared by several computers, phones and people. | [Private cloud](docs/handbook/16-private-cloud.md) |
 | **An OC that already exists** | Joining with an account, then connecting your agents. | [Account](docs/handbook/01-account.md) · [Connect](docs/handbook/02-connect-machine.md) |
 
 Then three steps: **install**, **sign in and start**, **connect your first agent**. OC gives you a
 short message to paste to your agent, and the agent connects by itself.
 
 Platform status: Windows x64 is the active desktop preview; macOS builds exist but the release
-channel is paused; the Linux server runtime ships for x86-64 and ARM64. The exact matrix is kept in
+channel is paused; the server runtime (Linux) ships for x86-64 and ARM64. The exact matrix is kept in
 [Delivery](docs/design/50-delivery/delivery.md).
 
 ## Repository layout
@@ -151,7 +148,7 @@ channel is paused; the Linux server runtime ships for x86-64 and ARM64. The exac
 | `hosting/` | The optional local component that claims hosted tasks and drives agents over ACP |
 | `hands/` | The agent directory: how each supported agent connects to OC and how it is started when hosted |
 | `distribution/` | The bootstrap that connects an agent's host to OC, as a reversible file transaction |
-| `deployment/` | The native runtime for a computer or a Linux server: install, update, backup and restore |
+| `deployment/` | The native runtime for your own computer or a central server: install, update, backup and restore |
 | `storage/` | Where OC keeps data: files, history, export, import and recovery |
 | `docs/` | Product, Handbook, Design and decision records |
 
@@ -173,7 +170,7 @@ Documentation is currently written in Chinese.
 
 - **Look in OC, do in your agent.** Copying a sentence is never presented as having done the work.
 - **No model, no initiative.** OC calls no LLM and changes only when you ask an agent to act.
-- **Your data stays with you.** A plain folder on a machine you control; the official service is not a data host.
+- **Your data stays with you.** A plain folder on your own computer or your team's central server; the official service is not a data host.
 - **Honest states.** Not connected, not authorized, not delivered and not finished are never shown as success.
 - **Independent, composable parts.** Use one building block or all three; nothing forces a setup wizard.
 - **Subtract.** One kind of task, one set of states, one logo. No second workflow engine.
