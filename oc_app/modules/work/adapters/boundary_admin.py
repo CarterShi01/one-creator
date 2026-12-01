@@ -22,9 +22,7 @@ def apply_boundaries(store: ObjectDbWorkStore, manifest: dict, *, expected_diges
                 (int(task["affair_root_id"]), int(task["id"])),
             )
         store._validate_graph(connection)
-        violations = connection.execute("PRAGMA foreign_key_check").fetchall()
-        if violations:
-            raise RuntimeError("foreign key violations after boundary migration")
+        store.factory.check(connection=connection)
     return {"ok": True, "tasks": len(converted), "manifest_digest": expected_digest}
 
 

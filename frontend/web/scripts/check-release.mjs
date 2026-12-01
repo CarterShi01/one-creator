@@ -34,8 +34,15 @@ const nginx = await readFile(resolve(repository, "official/site/operations/oc-co
 for (const directive of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'self'", "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:", "X-Content-Type-Options nosniff", "Referrer-Policy strict-origin-when-cross-origin", "microphone=(self)"]) {
   if (!nginx.includes(directive)) failures.push(`nginx security policy is missing: ${directive}`);
 }
-if ((nginx.match(/add_header Strict-Transport-Security "max-age=31536000" always;/g) ?? []).length !== 7) {
-  failures.push("every Cockpit document and asset policy must retain HSTS when add_header inheritance resets");
+const hstsDirective = 'add_header Strict-Transport-Security "max-age=31536000" always;';
+const locationBlocks = [...nginx.matchAll(/^location\s+([^\{]+)\{([\s\S]*?)^\}/gm)];
+for (const [, location, body] of locationBlocks) {
+  if (body.includes("add_header ") && !body.includes(hstsDirective)) {
+    failures.push(`Cockpit location ${location.trim()} resets add_header inheritance without retaining HSTS`);
+  }
+}
+if (!nginx.includes(hstsDirective)) {
+  failures.push("Cockpit server policy is missing HSTS");
 }
 for (const policy of ["location = /sw.js", "Service-Worker-Allowed", "location = /manifest.webmanifest"]) {
   if (!nginx.includes(policy)) failures.push(`PWA delivery policy is missing: ${policy}`);

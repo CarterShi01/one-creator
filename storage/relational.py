@@ -251,9 +251,15 @@ class SQLiteFactory:
             if self._checkpoint(connection, restart=True)['busy']:
                 raise StorageBusy('WAL pressure: release long readers and retry explicit checkpoint')
 
-    def check(self) -> dict:
-        with self.connect(readonly=True) as connection:
-            self.registry.validate_schema(connection, self.registry.migrations)
+    def check(self, *, connection: sqlite3.Connection | None = None) -> dict:
+        """Validate the complete owned schema on a managed connection.
+
+        Maintenance adapters may borrow their active transaction so integrity
+        is checked before commit without taking raw SQLite mechanics back into
+        a product owner.
+        """
+        with self.read(connection=connection) as managed:
+            self.registry.validate_schema(managed, self.registry.migrations)
             return {"status": "ready", "migrations": len(self.registry.migrations),
                     "journal_mode": "wal"}
 

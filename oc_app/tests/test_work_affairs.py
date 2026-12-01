@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from oc_app.bootstrap.storage import storage_runtime
+from oc_app.modules.work.adapters.boundary_admin import apply_boundaries
 from oc_app.modules.work.adapters.objectdb_store import ObjectDbWorkStore
 from oc_app.modules.work.application import WorkActor, WorkApplication
 from oc_app.modules.work.application.boundary_migration import (
@@ -224,6 +225,18 @@ class StableAffairTests(unittest.TestCase):
 
 
 class BoundaryPreviewTests(unittest.TestCase):
+    def test_offline_apply_validates_storage_inside_the_same_transaction(self):
+        with application() as app:
+            first = app.create_task("Old prerequisite")["task"]
+            app.create_task("Old sink", dependencies=[first["id"]])
+            with app.store._write() as connection:
+                connection.execute("UPDATE work_task SET affair_root_id=NULL")
+                tasks = app.store._all_tasks(connection)
+            preview = preview_boundaries(tasks)
+            result = apply_boundaries(app.store, preview, expected_digest=preview["digest"])
+            self.assertEqual(result["tasks"], 2)
+            self.assertEqual(app.store.factory.check()["status"], "ready")
+
     def test_preview_and_source_digest(self):
         tasks = [
             {"id": "1", "project": None, "dependencies": [], "status": "done"},
